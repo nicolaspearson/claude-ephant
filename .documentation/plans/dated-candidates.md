@@ -1,0 +1,346 @@
+---
+kind: plan
+created: 2026-12-07
+spec: .documentation/specs/design.md
+---
+
+# Dated plan candidates
+
+## Why
+
+Plan candidates get lost. A candidate is a `question` note with no state, no
+date to look again and nothing that forces a decision, so it leaves the list
+only when the user happens to run a plan audit, and the start block's
+`newest <date>` hides how old the oldest is. More are written than resolved.
+This plan gives every candidate a look-again date, shows the due ones until
+each gets a disposition, and makes review a weekly habit, the pattern GTD's
+weekly review, Linear's triage snooze and `actions/stale` share: a closed set
+of dispositions, a dated deferred state, and a scheduled review separate from
+capture.
+
+## Requirements
+
+1. Every plan candidate written from now on states why it is worth a plan and
+   carries a look-again date, 14 days by default; `ele` refuses an undated
+   one. Converted candidates keep their words
+2. Due candidates show at session start, the oldest few in full and the rest
+   counted with a pointer to `/ele:plan-audit candidates`, until each is
+   promoted, snoozed or dropped with a reason; nothing expires on its own
+3. The start block shows how many candidates have reached their look-again
+   date, and the oldest candidate's date, not the newest
+4. A weekly reminder per owner shows each of that owner's projects with its
+   live count of due candidates and names `/ele:plan-audit candidates`, which
+   gives each due candidate in a project one disposition
+5. Existing candidates convert, dry run first, staggered oldest-first
+6. Handoffs stay as they are; the `lone_handoff_pending` trial's verdict is
+   recorded with its reason, and any change it calls for leaves as a plan
+   candidate
+
+## Context
+
+- As of 2026-12-07: `ele context` showed 17 live candidates in claude-ephant,
+  12 older than 14 days, oldest 2026-10-23; 41 in a work project of another
+  owner, 13 older than 14 days, oldest 2026-10-26. Merges reset a note's date,
+  so true ages may be older; some live candidates are merged buckets of many
+  questions
+- As of 2026-12-07: in claude-ephant, 66 candidates were written since
+  2026-10-22 and 26 resolved into a decision, fact or question; the decisions
+  that retired candidates all came in plan-audit or `/ele:plan new` sessions
+- As of 2026-12-07: a two-week trial runs to 2026-12-21: a project-scoped
+  weekly review nudge, body starting `Weekly candidate review`, in
+  claude-ephant and that work project, and `lone_handoff_pending` on for this
+  user. Candidate success: oldest candidate under 21 days and the over-14-day
+  count falling in both. Handoff measure: of the handoffs re-shown, how many
+  were then picked against closed unpicked
+- As of 2026-12-07: `cmd/ele` `isPlanCandidate` detects a candidate by body
+  prefix, any case, then optional spaces and `:`, `(` or `,`, any kind; its
+  only caller is `writeNotes`, which takes candidates from `liveNotes`'s
+  questions and prints
+  `<n> plan candidates, newest <date>; /ele:plan-audit groups them, ele context lists them.`,
+  returning it as `candidateLine` for the user's `systemMessage`; five
+  literals in `cmd/ele` `sessionstart_test.go` quote that line
+- As of 2026-12-07: `cmd/ele` `liveNotes` drops reminders, so a reminder never
+  reaches `writeNotes` or `ele context` (`projectContext`); plan-audit's Plan
+  candidates section reads `ele context`
+- As of 2026-12-07: `cmd/ele` `reminderSection` has no cap, is gated by the
+  `reminders` option, sits outside the notes budget and inside `blockBudget`,
+  and tells the session to close a reminder once done; `ele reminder close`
+  closes any open reminder through `applyChange`, whose refusal for an
+  ineligible id names no alternative; `ele reminder list` ends with a close
+  hint; `cmd/ele` help text calls close "mark reminders done or dropped"
+- As of 2026-12-07: `ele status` prints one notes line per owner, `_all`
+  included, counting every note by kind, superseded and closed ones too;
+  design.md SessionStart injection says it counts candidates as open questions
+- As of 2026-12-07: `internal/highlight` colours a fixed list of start-block
+  headers, `ele reminder list` lines by their exact prefix, and only
+  `ele reminder close|list|reopen` among reminder commands
+- As of 2026-12-07: the `reminders` option is described in
+  `internal/config` and `docs/data-and-privacy.md` as hiding every reminder
+- As of 2026-12-07: `internal/notes` `Parse` rejects an unknown front matter
+  key and `problem` an unknown kind or a `due` off a reminder; `ReadOwner`
+  skips such a note and counts it invalid, so an older `ele` drops it with an
+  `invalid notes skipped` line
+- As of 2026-12-07: `ele remember` stamps `Date`, `Time` and `ID` from now
+  with no flag to set them; `notes.Write` takes any valid `Note`, so a
+  conversion can keep a note's original date
+- As of 2026-12-07: `Note.Supersedes` holds comma-separated ids; one note may
+  supersede several; `cmd/ele` `supersededBy` maps each target to one
+  superseder; `ele forget` on a superseder makes the older note live again
+- As of 2026-12-07: session start reads the resolved owner and `_all`
+  (`notes.ReadFor`), and every owner only when an active plan has a
+  cross-project blocker (`foreignPlans.ownerNotes`); `ReadFor` already holds
+  every project of the owner. That `_all` holds a live candidate is not
+  checked
+- As of 2026-12-07: `ele owner` (`plannedNoteMoves`, `moveNotes`) is the only
+  plan-then-apply bulk rewrite; no command has a dry-run flag; recall scopes
+  by `--owner` or `--all`, the working directory's owner by default
+- As of 2026-12-07: candidate wording, describing a candidate as a `question`
+  or matched as one, sits in `plugin/skills/wrap/SKILL.md` Deferred work;
+  `plugin/skills/plan-audit/SKILL.md` Inbox triage, Plan candidates and Open
+  questions; `.documentation/specs/design.md` SessionStart injection, Session
+  handoff and Plans; `.documentation/specs/dev.md`;
+  `docs/notes-and-recall.md` What a session starts with;
+  `docs/handoffs-and-reminders.md` Wrapping up; `docs/dev.md`. Close is
+  taught for any reminder in `plugin/skills/remember/SKILL.md` What a note
+  holds and wrap's Due reminders. No eval case covers candidates; the Stop
+  hook reasons do not name them
+- As of 2026-12-07: `.documentation/plans/self-audit.md` writes candidates
+  through `/ele:remember` and states in Context how plan-audit matches one
+
+## Decisions
+
+- A candidate is a `reminder` whose body starts `Plan candidate:`, due on its
+  look-again date: an existing kind, so an older `ele` still reads it
+  - rejected: `due` on a `question`, because an older `ele` would drop every
+    candidate as invalid, a two-release rollout
+  - rejected: a `candidate` kind, because of the same forward-compat cost and
+    more ceremony than the lifecycle needs before it is proven
+- Default look-again date is 14 days from writing; a writer may name another
+  with a reason: twice the inbox item warning, and the backlog this targets is
+  everything past 14 days
+- `ele remember` refuses a candidate, matched as `isPlanCandidate` matches,
+  unless it is a reminder with an explicit `--due` and no `--every`, its
+  message naming `--kind reminder --due <date>`, 14 days out by default, so a
+  session on an old skill or deferral rule recovers in one step: a refusal
+  fails loudly where skill text drifts across four writers. The
+  reason-worth-a-plan half stays in skill text; the binary cannot judge it
+- Dispositions are exactly three: promote (inbox item of the active plan it
+  serves, asking which when several, else `/ele:plan new`, then a superseding
+  `decision` naming where it went, so it leaves the due list and recall can
+  trace it), snooze (a superseding reminder with a new due), drop (a
+  superseding `decision` giving the reason). Drop and promote decisions take
+  their place in the start block's decisions budget, oldest cut first: they
+  stop an idea being proposed again, and they age out on their own.
+  `ele reminder close` refuses a candidate, through a check in
+  `applyChange`'s pre-change loop, its message naming `ele reminder snooze`,
+  a drop decision and `/ele:plan-audit candidates`, since a bare close loses
+  the reason; `ele forget` stays the way to undo a note saved by mistake
+- No automatic expiry: silently losing an idea is the failure being fixed.
+  Revisit only if dated review does not shrink the backlog
+- A candidate's age is the earliest date in its supersession chain, and its
+  snooze count the reminders in that chain less one, both derived: no note
+  field, so merges and snoozes keep the age. A merge of reminder candidates
+  takes the highest count among them. The walk tolerates a cycle or a missing
+  id. Past 3 snoozes, `ele reminder snooze` refuses, naming promote and drop,
+  and `/ele:plan-audit candidates` offers only those
+- `ele reminder snooze` exists for the snooze count and for a verb that
+  accepts only candidates; whether `ele remember --supersedes` would refuse
+  the same body is left to pickup's premise check, and the command writes
+  through `notes.Write` either way
+- A merge supersedes only notes that are one decision, never a grab-bag: a
+  bucket cannot be promoted or dropped as one. An existing bucket converts as
+  it is, and `/ele:plan-audit candidates` splits it when it comes due, each
+  decision inside getting its own disposition: splitting takes judgement a
+  conversion has not got
+- Due candidates get their own start-block section, `Plan candidates due`,
+  after reminders: at most 3 shown in full, oldest first, each with its
+  snooze count, then `+N more due; /ele:plan-audit candidates`. Its
+  instruction names the three dispositions, not close. It and the review
+  nudge show whatever the `reminders` option says: a candidate written and
+  never seen is the failure
+  - rejected: listing them in the reminders section, because its instruction
+    teaches close, which drops a candidate without a reason
+- The count line becomes
+  `<n> plan candidates, <m> due, oldest <date>; /ele:plan-audit groups them, ele context lists them.`,
+  the oldest by chain age; before conversion an undated `question` candidate
+  older than 14 days counts as due and fills the section, so the overdue
+  signal holds until conversion. `ele status` adds a live candidate count,
+  chain heads only, to each owner's notes line, beside its kind counts,
+  which stay as they are; it and the review nudge use an owner-wide form of
+  the collector
+- One weekly review nudge per owner, `--global --every 7d`, body starting
+  `Candidate review`, recognised by that prefix as `isPlanCandidate` recognises
+  its own; the start block appends live due counts per project of that owner,
+  candidates of no project under `global` and `_all`'s under `everywhere`.
+  The review itself runs per project as `/ele:plan-audit candidates`
+  - rejected: one nudge across every owner, because it reads every owner's
+    folder at every start, unmeasured, and shows work project names in
+    personal sessions
+  - rejected: a front matter key marking the nudge, because an older `ele`
+    drops a note with an unknown key
+- `/ele:plan-audit candidates` is a new mode: due candidates only, each given
+  one disposition, with no plan reading or explorers beyond what a
+  disposition needs. A path literally named `candidates` is written
+  `./candidates`
+- Conversion is `ele reminder convert-candidates [--owner <name> | --all]
+  [--apply]`, the working directory's owner by default as recall scopes, dry
+  run unless `--apply`, on `ele owner`'s plan-then-apply shape. Each live
+  `question` candidate becomes a reminder that supersedes it and keeps its
+  `Date` and `Time`. Dues are staggered oldest-first, 5 per group a week, the
+  first batch due on the day of `--apply` and each later one 7 days after; a
+  group is a project, an owner's project-less candidates, or `_all`; a rerun
+  after a partial failure continues each group's stagger after its last
+  scheduled batch. `--apply` prints each id written; `ele forget <id>` on one
+  brings its question back until a later note supersedes it, so
+  `run-conversion` takes an `ele backup` first
+- Release order: `oldest-line` ships alone first; `candidate-chain` through
+  `candidate-skills` are built on one branch and merged together, since an
+  old-style candidate falls through any gap between them and skill text
+  reaches sessions on a push while the binary waits for a release; creating,
+  switching and merging the branch are the user's; `review-nudge` last
+- The user's own deferral rule in `~/.claude/CLAUDE.md` is outside the repo:
+  `candidate-skills` prints its new wording for the user to apply
+- Evals are written for the new behaviour and run only when the user asks for
+  `task eval`
+
+## Actions
+
+- [ ] oldest-line: change the start block's candidate line to
+      `<n> plan candidates, <m> older than 14 days, oldest <date>; /ele:plan-audit groups them, ele context lists them.`
+      from the `question` candidates there are today, in `cmd/ele`
+      `writeNotes`, which gains `now`
+  - done when `cmd/ele` tests over candidates of mixed ages print the older
+    count and the oldest date, the five existing literals quote the new
+    line, and design.md SessionStart injection and Session handoff and
+    `docs/notes-and-recall.md` What a session starts with describe it
+- [ ] candidate-chain: a helper walking a note's supersession chain to its
+      earliest date and its snooze count, per the Decision
+  - blocked: oldest-line; its line is rewritten by candidate-display
+  - done when tests over a merge of several notes, two snoozes (count 2), a
+    converted candidate (count 0), a merge of reminder candidates, a cycle
+    and a forgotten member give the expected age and count
+- [ ] candidate-writes: `ele remember` refuses a candidate per the Decision;
+      `ele reminder close` refuses one before `applyChange`, naming the three
+      dispositions; `cmd/ele` help text for close says it does not take a
+      candidate
+  - blocked: oldest-line; its refusals need only `isPlanCandidate`
+  - done when `cmd/ele` tests show the remember refusal for `Plan candidate:`
+    and a variant form such as `plan candidate (x):`, with its message, and
+    the close refusal with its message; `ele remember --help`, `ele reminder
+    --help`, docs/commands.md, `docs/handoffs-and-reminders.md` Reminders and
+    design.md Notes and Reminders say the same
+- [ ] candidate-display: a candidate collector in `cmd/ele` gathers live
+      question and reminder candidates, skipping closed and superseded ones;
+      `dueReminders` leaves candidates out; `ele reminder list` marks a
+      candidate after the colon its highlight rule matches up to, and its
+      trailer names the dispositions when a candidate is listed; a `Plan
+      candidates due` section shows per the Decision; the count line goes
+      due-based; `ele context` lists every candidate with its due date and
+      snooze count; `ele status` counts candidates per the Decision;
+      `internal/highlight` colours the new header
+  - blocked: candidate-chain, candidate-writes
+  - done when `cmd/ele` tests show a due candidate in the new section and
+    absent from the reminders section, an undated question candidate older
+    than 14 days in it and a younger one not, the cap with its `+N more due` line,
+    the section with `reminders` off and in the user's `systemMessage`, the
+    due-based count line, `ele reminder list`'s mark still coloured and its
+    trailer,
+    `ele context`'s listing and `ele status`'s count, and an
+    `internal/highlight` test the header; design.md SessionStart injection,
+    Session handoff, Reminders, Plans and Configuration, `internal/config`'s
+    `reminders` description, `docs/data-and-privacy.md`,
+    `docs/notes-and-recall.md` What a session starts with and
+    `docs/handoffs-and-reminders.md` Reminders say the same
+- [ ] reminder-snooze: `ele reminder snooze <id> <date>` writes a reminder
+      superseding the candidate with the new due, per the Decision
+  - blocked: candidate-display
+  - done when a test snoozes a candidate twice and `ele context` shows the new
+    due and a snooze count of 2, refuses a non-candidate and a fourth snooze
+    with its message, and the close refusal's message still names it;
+    `ele reminder --help`, `cmd/ele` `usage`, `internal/highlight`,
+    docs/commands.md, `docs/handoffs-and-reminders.md` Reminders and design.md
+    Reminders list it
+- [ ] convert-candidates: `ele reminder convert-candidates` as the Decision
+      describes
+  - blocked: candidate-display
+  - done when a test over two owners with project, project-less and `_all`
+    candidates shows the dry run writing nothing, `--apply` scoped to one
+    owner by default and to every owner with `--all`, reminders keeping each
+    `Date` and superseding each question, dues 5 a week oldest-first per
+    group from the apply day, a partial failure naming what is left, and
+    `ele forget` on one written id bringing its question back; `ele reminder
+    --help`, `cmd/ele` `usage`, `internal/highlight`, docs/commands.md,
+    `docs/handoffs-and-reminders.md` Reminders and design.md Reminders
+    describe it with its undo
+- [ ] candidate-skills: `/ele:remember` gains the candidate form (reason and
+      look-again date) and stops teaching close for one; wrap's Deferred work
+      and Due reminders, plan-audit's Inbox triage, Plan candidates and Open
+      questions write, merge and dispose of candidates per the Decisions;
+      plan-audit gains the `candidates` mode; docs/commands.md and README.md
+      rows, `docs/handoffs-and-reminders.md` Wrapping up, `docs/plans.md`
+      Auditing plans, `docs/dev.md` and `.documentation/specs/dev.md`
+      updated; a dated inbox line added to
+      `.documentation/plans/self-audit.md` saying its candidate writes and
+      its Context line on matching changed; the new wording for the user's
+      deferral rule printed
+  - blocked: candidate-writes, candidate-display, reminder-snooze, convert-candidates
+  - done when every site in the Context's candidate-wording line is changed,
+    a case-insensitive grep for `plan candidate` under `plugin/`, `docs/`
+    and `.documentation/specs/` has each hit read and none describes a
+    candidate as a `question`, design.md Plans describes the `candidates`
+    mode, its dispositions, the snooze limit and the merge rule, `task check
+    FORCE=1` passes with the skill lint, and the deferral wording is shown to
+    the user
+- [ ] candidate-evals: eval cases for a candidate written with a reason and
+      no date named getting a due 14 days out, `/ele:plan-audit candidates`
+      giving each due candidate one disposition, and wrap's deferred work
+      becoming a dated candidate
+  - blocked: candidate-skills
+  - done when each case is under `plugin/evals/`, the user has been asked
+    whether to run `task eval` on them, and they pass, or the tick says the
+    user declined and the behaviour is unobserved
+- [ ] run-conversion: check `ele version` names a release holding
+      convert-candidates, stopping if not; take `ele backup`; show the user
+      the dry run for each owner holding candidates, and on approval run
+      `--apply` for each
+  - blocked: candidate-skills
+  - done when `ele version` showed the release, the backup was taken, each
+    owner's dry run was shown and approved, `--apply` ran for each, and
+    `ele context` counts per project are re-measured and written under this
+    item, dated, with no note id
+- [ ] trial-verdict: read the two-week trial against its candidate success
+      measure and its handoff measure, both in Context, noting which items of
+      this plan had shipped by then; decide whether `lone_handoff_pending`'s
+      default changes, and whether the candidate measure reopens automatic
+      expiry
+  - after: 2026-12-21
+  - done when the measures are re-taken and written under this item with the
+    shipped items named, both verdicts are in `## Decisions` with their
+    reasons, and any change either calls for is proposed as a plan candidate
+- [ ] review-nudge: the start block appends live due counts per project of
+      the owner to a `--global` reminder whose body starts `Candidate
+      review`, per the Decision; the docs say how to write one per owner; on
+      the user's approval the trial's two project nudges are superseded by
+      one per owner
+  - blocked: candidate-skills, trial-verdict
+  - done when a `cmd/ele` test shows the nudge line with counts for two
+    projects of one owner, a `global` and an `everywhere` count, none from
+    another owner, `/ele:plan-audit candidates` named, and the line with
+    `reminders` off; `docs/handoffs-and-reminders.md` Reminders and design.md
+    Reminders and SessionStart injection describe it; and `ele reminder list`
+    in each trial project shows its owner's new nudge and no trial nudge
+- [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/dated-candidates.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/dated-candidates.md`, and delete this plan
+
+## Inbox
+
+## Out of scope
+
+- Automatic expiry of untouched candidates: silently losing an idea is the
+  failure this plan fixes (ruled 2026-12-07, from the design grilling)
+- Candidates in a committed backlog file: work repositories cannot hold
+  personal backlog files, and they hold most candidates (ruled 2026-12-07,
+  from the design grilling)
+- Candidates surfaced when their files are touched: half name no file; a later
+  experiment for bug-shaped ones (ruled 2026-12-07, from the design grilling)
+- Handoffs that close on evidence: waits on the trial's verdict (ruled
+  2026-12-07, from the design grilling)
