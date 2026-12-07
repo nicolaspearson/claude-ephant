@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -19,10 +21,13 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/nicolaspearson/claude-ephant/internal/archive"
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
+	"github.com/nicolaspearson/claude-ephant/internal/profile"
+	"github.com/nicolaspearson/claude-ephant/internal/transcript"
 )
 
 // About 2k tokens at four bytes each: the most one recall or show adds to a session's context, every line counted, but show --all.
@@ -33,6 +38,7 @@ const (
 	regionLimit  = 3
 	snippetLimit = 220
 	textLimit    = 600
+	titleLimit   = 80
 	trailerRoom  = 200
 )
 
@@ -45,6 +51,11 @@ type discussionRegion struct {
 	anchor int
 	high   int
 	low    int
+}
+
+type sessionHeading struct {
+	resume string
+	title  string
 }
 
 // A prefix, such as 2026-10-15T10:00, or a stamp that is not RFC 3339, such as a note's date, compares as text.
@@ -79,6 +90,69 @@ func currentOwner(ownerMap ownermap.OwnerMap) (string, error) {
 		return "", fmt.Errorf("no owner in owner-map.json covers %s (project %s); add a path rule or project entry naming a listed owner, or pass --owner <name> or --all", directory, project)
 	}
 	return owner, nil
+}
+
+// Titles are not indexed: each is read when its heading prints.
+func describeSessions(ctx context.Context, searchIndex *index.Index, dataDirectory string, results []index.Result, stderr io.Writer) func(string) sessionHeading {
+	var sessions []string
+	for _, result := range results {
+		if result.Session != "" && !slices.Contains(sessions, result.Session) {
+			sessions = append(sessions, result.Session)
+		}
+	}
+	sources, err := searchIndex.SessionSources(ctx, sessions)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return nil
+	}
+	roots, _, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return nil
+	}
+	return func(session string) sessionHeading {
+		source := sources[session]
+		if source == "" {
+			return sessionHeading{}
+		}
+		profileName, path, _ := strings.Cut(archive.Key(source), "/")
+		var live, profileDirectory string
+		if at := slices.IndexFunc(roots, func(root profile.Root) bool { return root.Name == profileName }); at >= 0 {
+			profileDirectory = roots[at].Directory
+			live = filepath.Join(profileDirectory, "projects", filepath.FromSlash(path))
+		}
+		_, statErr := os.Stat(live)
+		resumable := live != "" && statErr == nil
+		var title, directory string
+		if resumable {
+			title, directory, err = readTranscriptHeading(live, false)
+		} else {
+			title, directory, err = readTranscriptHeading(filepath.Join(dataDirectory, "archive", "transcripts", filepath.FromSlash(source)), true)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", err)
+		}
+		heading := sessionHeading{title: title}
+		if !resumable {
+			heading.resume = fmt.Sprintf("Claude Code no longer keeps this transcript; ele show %s reads it", session[:min(len(session), sessionPrefix)])
+			return heading
+		}
+		var command []string
+		if directory != "" {
+			command = append(command, "cd "+shellQuote(directory), "&&")
+		}
+		// Pasted into a fresh shell, not run in recall's environment: a profile other than the default always names its own.
+		if profileName != "claude" {
+			command = append(command, "CLAUDE_CONFIG_DIR="+shellQuote(profileDirectory))
+		}
+		heading.resume = strings.Join(append(command, "claude --resume "+strings.TrimSuffix(filepath.Base(path), ".jsonl")), " ")
+		return heading
+	}
 }
 
 // Note words weigh by rarity among entries up to the note, so a term the whole session repeats counts for little. Up to
@@ -263,6 +337,46 @@ func present(parts ...string) string {
 	return strings.Join(kept, " · ")
 }
 
+// The directory is the session's first: Claude Code files a transcript under where it started.
+func readTranscriptHeading(path string, archived bool) (title string, directory string, err error) {
+	var reader io.ReadCloser
+	if archived {
+		reader, err = archive.Open(path)
+	} else {
+		reader, err = os.Open(path)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	defer reader.Close()
+	var custom, generated, prompt string
+	buffered := bufio.NewReaderSize(reader, 1<<20)
+	for {
+		raw, readErr := buffered.ReadBytes('\n')
+		var lineGenerated, lineCustom string
+		if bytes.Contains(raw, []byte(`-title"`)) {
+			lineGenerated, lineCustom = transcript.Title(raw)
+			generated, custom = cmp.Or(lineGenerated, generated), cmp.Or(lineCustom, custom)
+		}
+		if lineGenerated == "" && lineCustom == "" && prompt == "" && len(bytes.TrimSpace(raw)) > 0 {
+			entries, _, _ := transcript.Parse(raw)
+			for _, entry := range entries {
+				directory = cmp.Or(directory, entry.WorkingDirectory)
+				if prompt == "" && entry.Kind == transcript.KindPrompt {
+					prompt = entry.Text
+				}
+			}
+		}
+		if errors.Is(readErr, io.EOF) {
+			break
+		}
+		if readErr != nil {
+			return "", "", fmt.Errorf("read %s: %w", path, readErr)
+		}
+	}
+	return cmp.Or(custom, generated, prompt), directory, nil
+}
+
 func recall(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("recall", stderr)
 	all := flags.Bool("all", false, "search every owner")
@@ -357,8 +471,12 @@ func recall(ctx context.Context, args []string, stdout io.Writer, stderr io.Writ
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
-	writeResults(stdout, text, query, results)
+	writeResults(stdout, text, query, results, describeSessions(ctx, searchIndex, dataDirectory, results, stderr))
 	return 0
+}
+
+func shellQuote(text string) string {
+	return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'"
 }
 
 func show(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
@@ -581,7 +699,7 @@ func writeDiscussion(stdout io.Writer, entries []index.Result, note notes.Note, 
 	fmt.Fprint(stdout, out.String())
 }
 
-func writeResults(stdout io.Writer, text string, query index.Query, results []index.Result) {
+func writeResults(stdout io.Writer, text string, query index.Query, results []index.Result, describe func(string) sessionHeading) {
 	scope := "all owners"
 	if query.Owner != "" {
 		scope = "owner " + query.Owner
@@ -616,7 +734,14 @@ sessions:
 	for _, session := range order {
 		group := groups[session]
 		first := group[0]
-		heading := "\n" + present(first.Session, first.Timestamp[:min(len(first.Timestamp), 10)], first.Owner, first.Project) + "\n"
+		var described sessionHeading
+		if describe != nil && first.Session != "" {
+			described = describe(first.Session)
+		}
+		heading := "\n" + present(first.Session, first.Timestamp[:min(len(first.Timestamp), 10)], first.Owner, first.Project, clip(described.title, titleLimit)) + "\n"
+		if described.resume != "" {
+			heading += fmt.Sprintf("  %-22s %s\n", "resume", described.resume)
+		}
 		line := matchLine(group[0])
 		if written+len(heading)+len(line) > outputBudget-trailerRoom {
 			break

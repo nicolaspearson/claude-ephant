@@ -61,12 +61,14 @@ type usage struct {
 }
 
 type line struct {
+	AITitle    string `json:"aiTitle"`
 	Attachment *struct {
 		Content   json.RawMessage `json:"content"`
 		HookEvent string          `json:"hookEvent"`
 		HookName  string          `json:"hookName"`
 		Type      string          `json:"type"`
 	} `json:"attachment"`
+	CustomTitle      string `json:"customTitle"`
 	Entrypoint       string `json:"entrypoint"`
 	IsCompactSummary bool   `json:"isCompactSummary"`
 	IsMeta           bool   `json:"isMeta"`
@@ -176,6 +178,21 @@ func Prompted(kind string) bool {
 
 func StartsCommand(command string, prefix string) bool {
 	return strings.HasPrefix(cdPrefix.ReplaceAllString(strings.TrimSpace(command), ""), prefix)
+}
+
+// Title reads one title line. Claude Code re-appends them through a session, so the last of each kind is current.
+func Title(raw []byte) (generated string, custom string) {
+	var parsed line
+	if json.Unmarshal(raw, &parsed) != nil {
+		return "", ""
+	}
+	switch parsed.Type {
+	case "ai-title":
+		return redact.Redact(strings.TrimSpace(parsed.AITitle)), ""
+	case "custom-title":
+		return "", redact.Redact(strings.TrimSpace(parsed.CustomTitle))
+	}
+	return "", ""
 }
 
 func ToolLine(name string, input map[string]any) string {

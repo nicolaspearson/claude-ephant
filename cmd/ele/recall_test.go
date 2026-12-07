@@ -263,6 +263,47 @@ func TestRunRecallTakesTheOwnerFromANamedProject(t *testing.T) {
 	require.Contains(t, output, `project "nowhere" has no listed owner in owner-map.json or the index; pass --owner <name>`)
 }
 
+func TestRunRecallTitlesEachSessionWithItsResumeCommand(t *testing.T) {
+	home := recallFixture(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	gateway := filepath.Join(home, "w", "corp", "gateway")
+	transcriptPath := filepath.Join(home, ".claude", "projects", "-gateway", "abc1.jsonl")
+	file, err := os.OpenFile(transcriptPath, os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString(`{"type":"ai-title","aiTitle":"Old","sessionId":"abc1"}` + "\n" +
+		`{"type":"custom-title","customTitle":"Pydantic pin","sessionId":"abc1"}` + "\n" +
+		`{"type":"ai-title","aiTitle":"Newer","sessionId":"abc1"}` + "\n")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+	work := filepath.Join(home, ".claude-work")
+	writeFile(t, filepath.Join(work, "projects", "-gateway", "wrk3.jsonl"),
+		`{"type":"user","cwd":"`+gateway+`","gitBranch":"feat/session-title","sessionId":"wrk3","timestamp":"2026-10-16T10:00:00Z","uuid":"`+lineID("wrk3")+`","message":{"content":"bump pydantic"}}`+"\n"+
+			`{"type":"ai-title","aiTitle":"Bump","sessionId":"wrk3"}`+"\n"+
+			`{"type":"ai-title","aiTitle":"Pydantic bump","sessionId":"wrk3"}`+"\n")
+	output, code := runCommand(t, "sync")
+	require.Equal(t, 0, code, output)
+
+	output, code = runCommand(t, "recall", "--no-sync", "--all", "pydantic")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "abc1 · 2026-10-15 · corp · gateway · Pydantic pin\n", "the user's name over a later generated title")
+	require.Contains(t, output, "cd '"+gateway+"' && claude --resume abc1\n")
+	require.Contains(t, output, "def2 · 2026-10-15 · personal · notes · read up on pydantic\n", "the first prompt without a title")
+	require.Contains(t, output, "wrk3 · 2026-10-16 · corp · gateway · Pydantic bump\n", "the latest generated title")
+	require.Contains(t, output, "cd '"+gateway+"' && CLAUDE_CONFIG_DIR='"+work+"' claude --resume wrk3\n", "a branch named like a title line still yields the directory")
+
+	t.Setenv("CLAUDE_CONFIG_DIR", work)
+	inWork, code := runCommand(t, "recall", "--no-sync", "--all", "pydantic")
+	require.Equal(t, 0, code, inWork)
+	require.Equal(t, output, inWork, "the line runs in a fresh shell, whatever profile recall ran under")
+
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	require.NoError(t, os.Remove(transcriptPath))
+	output, code = runCommand(t, "recall", "--no-sync", "--all", "pydantic")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "abc1 · 2026-10-15 · corp · gateway · Pydantic pin\n", "the title read from the archive")
+	require.Contains(t, output, "Claude Code no longer keeps this transcript; ele show abc1 reads it\n")
+}
+
 func TestRunShowCentresOnAMatch(t *testing.T) {
 	home := recallFixture(t)
 
@@ -562,7 +603,7 @@ func TestRunShowPagesFromAnEntryOrPrintsThemAll(t *testing.T) {
 
 func TestWriteResultsOffersShowOnlyForSessions(t *testing.T) {
 	var output bytes.Buffer
-	writeResults(&output, "pydantic", index.Query{}, []index.Result{{Kind: "note", NoteKind: "decision", Owner: "corp", Text: "Pin pydantic.", Timestamp: "2026-10-15"}})
+	writeResults(&output, "pydantic", index.Query{}, []index.Result{{Kind: "note", NoteKind: "decision", Owner: "corp", Text: "Pin pydantic.", Timestamp: "2026-10-15"}}, nil)
 	require.NotContains(t, output.String(), "Expand a session")
 }
 
@@ -579,7 +620,10 @@ func TestWriteResultsStaysWithinTheBudget(t *testing.T) {
 			}
 		}
 		var output bytes.Buffer
-		writeResults(&output, strings.Repeat("query ", 50), index.Query{Limit: len(results), Owner: "corp"}, results)
+		describe := func(string) sessionHeading {
+			return sessionHeading{resume: "cd '" + strings.Repeat("d/", 60) + "' && claude --resume " + strings.Repeat("e", 36), title: strings.Repeat("t", 200)}
+		}
+		writeResults(&output, strings.Repeat("query ", 50), index.Query{Limit: len(results), Owner: "corp"}, results, describe)
 
 		require.LessOrEqual(t, output.Len(), outputBudget, "%d words per match", words)
 		next, cut := 0, false

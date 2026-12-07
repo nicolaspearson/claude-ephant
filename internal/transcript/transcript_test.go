@@ -181,3 +181,26 @@ func TestStartsCommand(t *testing.T) {
 		})
 	}
 }
+
+func TestTitle(t *testing.T) {
+	tests := []struct {
+		custom    string
+		generated string
+		line      string
+		name      string
+	}{
+		{line: `{"type":"agent-name","agentName":"Pin pydantic","sessionId":"s"}`, name: "agent name"},
+		{generated: "Pin pydantic", line: `{"type":"ai-title","aiTitle":" Pin pydantic ","sessionId":"s"}`, name: "ai title"},
+		{custom: "pydantic-pin", line: `{"type":"custom-title","customTitle":"pydantic-pin","sessionId":"s"}`, name: "custom title"},
+		{line: `{"type":`, name: "malformed"},
+		{generated: "key [redacted:anthropic]", line: `{"type":"ai-title","aiTitle":"key sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123","sessionId":"s"}`, name: "secret"},
+		{line: `{"type":"user","message":{"content":"custom-title\""}}`, name: "user line"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			generated, custom := Title([]byte(test.line))
+			require.Equal(t, test.generated, generated)
+			require.Equal(t, test.custom, custom)
+		})
+	}
+}

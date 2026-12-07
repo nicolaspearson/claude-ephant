@@ -44,6 +44,11 @@ type Summary struct {
 	Skipped     []string
 }
 
+// Key maps any generation's archived name back to its transcript's name.
+func Key(path string) string {
+	return generationSuffix.ReplaceAllString(path, ".jsonl")
+}
+
 // Lock is advisory and blocks until released.
 func Lock(directory string) (func(), error) {
 	return atomicfile.Lock(filepath.Join(directory, ".lock"))

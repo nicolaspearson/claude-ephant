@@ -131,6 +131,13 @@ ele recall --since 30d --kind note,prompt migration
 - Results are grouped by session, best match first: notes, then what you typed,
   then conversation and sent heads-ups, then tool calls, each with a short
   snippet
+- A session's heading ends with its title: the name you gave it with
+  `/rename`, else the title Claude Code generated, else its first prompt. The
+  `resume` line under it is the command to pick it up again from a new
+  terminal, such as `cd '<directory>' && claude --resume <id>`, with
+  `CLAUDE_CONFIG_DIR` set when the session belongs to a profile other than
+  `~/.claude`. Once Claude Code has deleted a session's transcript, the line
+  says so, and `ele show` still reads it from ele's archive
 - It searches the current directory's owner. `--project <name>` narrows to one
   project, `--owner <name>` searches another owner, `--all` every owner
 - `--kind` takes `note`, `prompt`, `heads-up`, `conversation` and `tool`;

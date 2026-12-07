@@ -148,7 +148,9 @@ owner unless `--owner` or `--all` is given. `--kind` takes `note`, `prompt`,
 `heads-up`, `conversation` and `tool`, comma-separated. `--since` takes a local
 day or a number of days back, as `7d`. `--limit` caps the matches, 20 by
 default, and takes a positive number. `--no-sync` searches without syncing
-first.
+first. Each session's heading ends with its title, and a `resume` line under
+it gives the command that resumes it, or says Claude Code no longer keeps its
+transcript.
 
 ```text
 ele show [--around <text> | --at <time>] [--context <n>] <session>

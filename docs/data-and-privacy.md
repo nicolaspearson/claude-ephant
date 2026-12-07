@@ -191,8 +191,9 @@ with its `-wal` and `-shm`, holds conversation text too and is `0600` whatever
 the data directory's mode, an `ELE_HOME` you made `0755` included. A file ele
 cannot change the mode of, such as one another user owns, is left as it is.
 
-Text is redacted before it is indexed or printed, so neither recall nor the
-start block shows a secret:
+Text is redacted before it is indexed or printed, and that covers a session
+title recall reads from its transcript, so neither recall nor the start block
+shows a secret:
 
 - Known token formats become `[redacted:<kind>]`: Anthropic and OpenAI keys,
   GitHub tokens, GitLab tokens (`glpat-`, `glrt-`, `gldt-`, `glptt-`,

@@ -47,3 +47,18 @@ func TestMainTranscriptsListsThoseWithALineInTheWindowByFirstLine(t *testing.T) 
 		{First: "2026-10-20T09:00:00.000Z", Owner: "corp", Project: "gateway", Session: "copy", Source: "claude/-gateway/copy.jsonl.gz"},
 	}, transcripts, "an owned line inside the window, not a subagent's or a note's; the window excludes until; one row a transcript, named by its first line")
 }
+
+func TestSessionSourcesTakesEachSessionsLatestMainTranscript(t *testing.T) {
+	index := open(t, filepath.Join(t.TempDir(), "ele.db"))
+	_, err := index.db.Exec(`INSERT INTO entries (kind, owner, profile, project, session, source, subagent, text, timestamp, uuid) VALUES
+		('prompt', 'corp', 'claude', 'gateway', 'abc', 'claude/-gateway/abc.g2.jsonl.gz', 0, 'later', '2026-10-20T10:00:00.000Z', 'a2'),
+		('prompt', 'corp', 'claude', 'gateway', 'abc', 'claude/-gateway/abc.jsonl.gz', 0, 'first', '2026-10-20T09:00:00.000Z', 'a1'),
+		('tool', 'corp', 'claude', 'gateway', 'abc', 'claude/-gateway/abc/subagents/agent-a.jsonl.gz', 1, 'Edit: x', '2026-10-20T11:00:00.000Z', 'a3'),
+		('note', 'corp', 'claude', 'gateway', 'abc', 'notes/corp/20261020-aaaaaa.md', 0, 'a note', '2026-10-20T12:00:00.000Z', 'a4'),
+		('prompt', 'corp', 'claude', 'gateway', 'other', 'claude/-gateway/other.jsonl.gz', 0, 'unasked', '2026-10-20T12:00:00.000Z', 'o1')`)
+	require.NoError(t, err)
+
+	sources, err := index.SessionSources(context.Background(), []string{"abc", "gone"})
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"abc": "claude/-gateway/abc.g2.jsonl.gz"}, sources, "the latest main transcript, not a subagent's or a note's")
+}
