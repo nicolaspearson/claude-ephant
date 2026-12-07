@@ -1,0 +1,200 @@
+---
+kind: plan
+created: 2026-12-07
+spec: .documentation/specs/design.md
+---
+
+# Subagent models
+
+## Why
+
+ele fixes each subagent's model in the plugin. The only override is Claude
+Code's alias environment variables, which move every agent naming that alias,
+the session's own alias with it, and every account sharing one settings file.
+A user with a personal and a team account wants to choose the model per ele
+subagent, per account, without editing the plugin: Fable for design and plan
+review on one account, the plugin's models on the other.
+
+## Requirements
+
+1. A user chooses the model per ele subagent, per Claude Code account, without
+   editing the plugin
+2. Per account means per Claude Code profile, not per ele owner
+3. Choosable: architect, plan reviewer, explorer, checkpoint reviewer, report
+   reviewer, and review's conventions and spec reviewers, together. Launches
+   that follow the session's model keep following it
+4. With nothing set, every launch runs on the model it runs on today
+5. Values are Claude Code's aliases (`sonnet`, `opus`, `haiku`, `fable`),
+   never a full model ID
+
+## Context
+
+- As of 2026-12-07: each agent file under `plugin/agents/` names its model in
+  front matter: `architect` and `plan-reviewer` `opus`; `checkpoint-reviewer`,
+  `explorer` and `report-reviewer` `sonnet`; `review-reader` `inherit`
+- As of 2026-12-07: the reviewer table in `plugin/skills/review/SKILL.md` is
+  the only per-launch model wording under `plugin/`: Bugs the session's,
+  Conventions and Spec `sonnet`, all three launched as `ele:review-reader`
+- As of 2026-12-07: launches with no ele agent type run on the session's
+  model: checkpoint's Bugs and small-mode reviewers and its `general-purpose`
+  fallback, the mine classifiers, and the plan-audit and ticket-audit method
+  runs
+- As of 2026-12-07: the Agent tool's `model` parameter accepts `sonnet`,
+  `opus`, `haiku` and `fable` only, and its description says it takes
+  precedence over the agent definition's model
+- As of 2026-12-07: internal/config resolves an option through `Value` as the
+  owner's override, then the global value, then the default; `Config` holds
+  `Global` and `Owners` and no profile, `owners` being a reserved key of
+  `config.json`. Option kinds are `KindBoolean`, `KindFolder`, `KindInteger`
+  and `KindPath`
+- As of 2026-12-07: cmd/ele `offDefaults` lists each option off its default
+  for the start block and `ele status`; `ele config set` refuses inside a
+  Claude Code session, and refuses an `--owner` the owner map does not hold
+- As of 2026-12-07: internal/profile `Current` names the session's profile
+  from `CLAUDE_CONFIG_DIR`, `claude` when it is unset, and `Discover` lists
+  the profiles ele has found; cmd/ele `noteProfile` calls `Current`. A profile
+  is recorded on notes and events and scopes nothing
+- As of 2026-12-07: over the 30 days before, sessions of one owner ran under
+  two profiles, 57 under one and 29 under the other, counted from
+  `ele events --kind skill`
+- As of 2026-12-07: one user's two profiles share one `settings.json` and one
+  plugins directory through symlinks, so neither a settings `env` block nor a
+  plugin file differs per profile
+- As of 2026-12-07: `plugin/hooks/hooks.json` has no PreToolUse entry; its
+  Stop and UserPromptSubmit commands end `|| exit 1`
+- As of 2026-12-07: a `tokens` event from `ele events` is named for the model
+  and marks a subagent's message, and carries no agent type
+- As of 2026-12-07: cmd/ele `TestCommandsDocHoldsEveryUsageLine` fails a
+  command whose synopsis `docs/commands.md` lacks
+- As of 2026-12-07: no lint, Go test or eval asserts an agent's model or the
+  Models table in `docs/data-and-privacy.md`; that table has no row for
+  `/ele:pr`, whose skill launches `ele:report-reviewer`
+- Not checked: everything probe-launch-hook records
+
+## Decisions
+
+- The choice is stored in ele config under a new profile scope, one option per
+  choosable subagent, each option varying by profile and not by owner. The
+  user asked for per-account settings to be possible in future, and a later
+  one reuses the scope
+  - rejected: one option holding `<profile>:<agent>=<alias>` entries in a
+    string, because changing one entry retypes them all
+  - rejected: per-owner options, because one owner's sessions run under both
+    profiles
+  - rejected: environment variables set per account, because the alias
+    variables move every agent on an alias and the two profiles share one
+    settings file
+  - rejected: the plugin's `userConfig`, which the spec says Claude Code
+    stores per profile and exports to hook processes, because profiles sharing
+    one `settings.json` share its values, and the fallback delivery reads
+    options through the Bash tool, which it does not reach
+- `ele config set --profile <name>` refuses a name that is no profile ele has
+  found, as `--owner` refuses one the owner map does not hold, so a misspelt
+  profile is never stored
+- A PreToolUse hook on subagent launches sets the model, so the choice applies
+  whether or not the session follows a skill's sentence, and no skill is
+  edited
+  - rejected: each skill runs `ele config get` and passes the model on launch,
+    because it is only as reliable as the session following the sentence. It
+    is the fallback named in probe-launch-hook
+- The hook returns no `permissionDecision`, so a launch is asked for or
+  allowed exactly as today
+- Each model option defaults to empty, meaning the agent file's model, so no
+  default is written in two places and an unset option changes nothing
+- For every ele agent but `review-reader`, the hook sets a model only on a
+  launch naming none, so a model a session passes on purpose wins. No ele
+  skill passes one to those agents
+- One option, `model_review_reader`, covers review's Conventions and Spec
+  reviewers. The hook tells them from the Bugs reviewer by the launch already
+  naming a model, since all three launch as `ele:review-reader`
+- The hook acts only on `ele:` agent types, so another plugin's launches are
+  never changed. A `general-purpose` launch a skill falls back to where its
+  ele agent type is not listed follows the session's model, as it does today:
+  nothing in its input says which ele agent it stands in for
+
+## Actions
+
+- [ ] probe-launch-hook: find, on the installed Claude Code, what a PreToolUse
+      hook can do to an Agent launch
+  - a throwaway session whose hook returns `updatedInput` with another `model`
+    for an agent whose file names one; read the model the launch ran on
+  - record, each with the Claude Code version: whether the launch ran on the
+    hook's model with no `permissionDecision` returned; the tool's name in the
+    hook's input; the form of a plugin agent's `subagent_type`; whether a
+    Conventions launch of `/ele:review` carries a `model` in its input and a
+    Bugs launch none; what a hook exiting 1, and one exiting 2, does to the
+    launch; whether the hook's environment, and the Bash tool's, carries
+    `CLAUDE_CONFIG_DIR` when the session started with it set; and whether
+    `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` overrides a model the hook set
+  - done when each answer is a dated line in `## Context`, and, where the hook
+    cannot set the model without a `permissionDecision` or its environment
+    lacks `CLAUDE_CONFIG_DIR`, the delivery Decision and launch-hook are
+    rewritten to the fallback; where the Bash tool's lacks it too, the plan
+    stops for the user; where a Conventions launch carries no `model`, the
+    `model_review_reader` Decision is put to the user; and where `FORCE`
+    overrides the hook's model, model-options' and launch-hook's docs rows
+    say so
+- [ ] config-profile-scope: add a profile scope to ele config
+  - an option declares whether it varies by owner or by profile; a profile
+    option resolves as the session's profile override, then global, then
+    default, under a reserved `config.json` key beside `owners`
+  - `ele config get`, `list`, `set` and `unset` take `--profile <name>`; `get`
+    and `list` default to the session's profile
+  - the start block and `ele status` list a profile option off its default
+    for the session's profile
+  - the spec's Configuration section drops "one value covers every profile"
+    for the two scopes and reserves the new key, its Owners section says
+    config may vary by profile beside "Owner, not profile, scopes isolation",
+    and `docs/` says so in the same change, each flag checked against
+    `ele config --help`
+  - done when Go tests over an option varying by profile show its value read
+    under that profile's `CLAUDE_CONFIG_DIR` and the global value under
+    another's, `unset --profile` returning it to the global value, the start
+    block's config line and `ele status`'s naming it under that profile and
+    not under another, `--owner` on it refused, `--profile` on an option
+    varying by owner refused, and `--profile` with an unfound name refused,
+    and `ele config --help` lists `--profile`
+- [ ] model-options: add a fixed-choice option kind and the six model options
+  - `model_architect`, `model_checkpoint_reviewer`, `model_explorer`,
+    `model_plan_reviewer`, `model_report_reviewer` and `model_review_reader`,
+    each varying by profile and taking `fable`, `haiku`, `opus` or `sonnet`,
+    default empty; a value outside the four in `config.json` is a known
+    option of the wrong kind, which the spec reads as all defaults
+  - the spec's Options bullet, the Options table in
+    `docs/data-and-privacy.md` and `README.md`'s options list gain the kind
+    and the six options, each saying an alias the account cannot use fails
+    that agent's launches and `ele config unset` reverts it
+  - blocked: config-profile-scope; the options vary by profile
+  - done when `ele config set --profile <name> model_architect fable` is
+    accepted and `ele config get model_architect` prints `fable` under that
+    profile and nothing under another, a full model ID and an unknown alias
+    are refused with the allowed values named, a full model ID written into
+    `config.json` by hand reads as all defaults, and `ele config list` shows
+    all six
+- [ ] launch-hook: apply the chosen model to each ele subagent launch
+  - an `ele` hook command on PreToolUse for subagent launches, in
+    `plugin/hooks/hooks.json` ending `|| exit 1`: it returns the launch's
+    input with `model` replaced where the Decisions say a launch changes, and
+    prints nothing otherwise
+  - the Models section of `docs/data-and-privacy.md` names each option beside
+    its row and gains the `/ele:pr` row; `docs/commands.md` gains the
+    command's synopsis and hooks-table row; the spec's Integration section
+    gains the hook, its Agents bullet calls each agent's model the default,
+    and it and `CONTRIBUTING.md`'s Agent models say how a new agent joins
+  - a Go test fails an agent file under `plugin/agents/` that maps to no
+    model option, and an option no agent file maps to
+  - blocked: probe-launch-hook, model-options; the hook reads the options and
+    rests on what the probe finds
+  - done when, each model read from the `tokens` events of a session making
+    only that launch: with `model_architect` set to `fable` for one profile,
+    an `ele:architect` launch under that profile runs on Fable and one under
+    another profile on Opus; with `model_review_reader` set to an alias that is
+    neither `sonnet` nor the session's model, one `/ele:review`'s subagent
+    messages run on exactly two models, that alias and the session's; with no option set the hook prints nothing; with an `ele`
+    lacking the command first on `PATH`, a launch goes ahead; and the Go test
+    above passes over today's six agent files
+- [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/subagent-models.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/subagent-models.md`, and delete this plan
+
+## Inbox
+
+## Out of scope
