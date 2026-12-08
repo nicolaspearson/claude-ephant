@@ -22,10 +22,10 @@ before it is called done.
   `cleanupPeriodDays` deleted the transcript, since ele copies each one as it
   grows
 - **Every account, one memory.** Run Claude Code under several accounts or
-  profiles (`~/.claude`, `~/.claude-work`, `CLAUDE_CONFIG_DIR`) and ele
-  archives them all into one store. A note, handoff or plan made under one is
-  there when you open the same project under another, and recall searches
-  them together
+  profiles (`~/.claude`, `~/.claude-work`, `CLAUDE_CONFIG_DIR`), or omp under
+  its own (`~/.omp`, its profiles, `PI_CONFIG_DIR`), and ele archives them all
+  into one store. A note, handoff or plan made under one is there when you
+  open the same project under another, and recall searches them together
 - **`/clear` without losing your place.** A handoff carries where the work
   stands into the next session: type `continue` and it picks up. With several
   streams of work, none is dropped

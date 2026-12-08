@@ -175,8 +175,12 @@ and ends, and in the foreground before each recall.
 omp sessions are archived the same way, each omp sessions folder a profile of
 its own: `~/.omp/agent/sessions` as `omp`, a profile under `~/.omp/profiles/`
 as `omp-<name>`, and omp's XDG data folder, when it has sessions, as `omp-xdg`.
-ele reads omp's lines as it reads Claude Code's, so recall, `ele show`, the
-stop hooks and the stats cover both.
+ele follows omp's own variables: `PI_CONFIG_DIR` replaces `.omp` in those
+paths, always under your home folder, since omp 19.4.9 joins it there even
+when absolute as of 2026-12-08, and a `PI_CODING_AGENT_DIR` folder's
+`sessions` is archived as `omp-<its folder name>`. ele reads omp's lines as it
+reads Claude Code's, so recall, `ele show`, the stop hooks and the stats cover
+both.
 
 A profile elsewhere, such as a temporary `CLAUDE_CONFIG_DIR`, is archived by
 the syncs that run under it: its own sessions' hooks, or a shell exporting the
