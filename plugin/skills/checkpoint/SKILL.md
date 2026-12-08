@@ -189,8 +189,8 @@ absolute, and Attack surfaces names at least one specific input, state or path.
 **Mode.** The freeze prints the mode each root alone implies. A second
 repository, a capped freeze or a file outside git (`references/OUTSIDE-GIT.md`)
 makes the change full, whatever each freeze printed. Small runs one fresh
-`general-purpose` reviewer that reads the reviewer files and reports under each
-of their labels; full runs one reviewer per file.
+`general-purpose` reviewer, passing `effort: high`, that reads the reviewer
+files and reports under each of their labels; full runs one reviewer per file.
 
 **Spec.** The spec reviewer runs only when the brief quotes a plan item, a
 fetched ticket, a confirmed done-when or `/ele:dev`'s mini plan: in full mode as a third reviewer,
@@ -199,17 +199,17 @@ joins the single reviewer's, which then also reports under §10's Spec reviewer
 label.
 
 **Launch.** Full mode: launch them all in one message so they run in parallel,
-each as the subagent type below. Each prompt is the brief plus one line: read
-the reviewer file below, by absolute path, first and follow it. The reviewer
-files are under `reviewers/` beside this file.
+each as the subagent type below, passing an effort only where its row names one.
+Each prompt is the brief plus one line: read the reviewer file below, by
+absolute path, first and follow it; the files are under `reviewers/` here.
 
-| Reviewer              | Subagent type             | Instructions                     |
-| --------------------- | ------------------------- | -------------------------------- |
-| Bugs                  | `general-purpose`         | `reviewers/bugs.md`              |
-| Conventions and prose | `ele:checkpoint-reviewer` | `reviewers/conventions-prose.md` |
-| Spec                  | `ele:checkpoint-reviewer` | `reviewers/spec.md`              |
+| Reviewer              | Subagent type             | Effort      | Instructions                     |
+| --------------------- | ------------------------- | ----------- | -------------------------------- |
+| Bugs                  | `general-purpose`         | `high`      | `reviewers/bugs.md`              |
+| Conventions and prose | `ele:checkpoint-reviewer` | the agent's | `reviewers/conventions-prose.md` |
+| Spec                  | `ele:checkpoint-reviewer` | the agent's | `reviewers/spec.md`              |
 
-Where `ele:checkpoint-reviewer` is not listed, use `general-purpose`.
+Where `ele:checkpoint-reviewer` is not listed, use `general-purpose`, still passing `effort: high`.
 
 Without an Agent tool — when this skill itself runs in a subagent, for instance —
 run every review in this file inline, one after another, each from its reviewer
@@ -344,7 +344,7 @@ diff the fixes alone without a stash or commit. Create the directory first. Name
 the change list plus every file a fix created, less any path a fix returned to
 HEAD and any untracked file it deleted — the freeze refuses a path with nothing
 to diff. Launch one fresh `ele:checkpoint-reviewer`, Bugs included on purpose,
-or `general-purpose` where that type is not listed, with:
+or, where that type is not listed, `general-purpose` passing `effort: high`, with:
 
 - Both frozen diffs, the files the fixes touched and the findings they fixed
 - The brief's Settled, Report only and Errors fields
@@ -472,7 +472,7 @@ error here: §5, §6 and Stopping early handle it.
 | Error contains | Class | One fix |
 | --- | --- | --- |
 | `<path> is a directory`, `is inside the repository at` or `is neither tracked nor a file` from `freeze` | A directory, or an untracked path missing | Replace a directory with its files from §1's status, checkpointing a submodule or clone as its own repository; drop a missing one |
-| `Agent type '…checkpoint-reviewer' not found` | Plugin agent not loaded | Launch `general-purpose` with the same prompt |
+| `Agent type '…checkpoint-reviewer' not found` | Plugin agent not loaded | Launch `general-purpose` with the same prompt and `effort: high` |
 | `command not found: <tool>` in a §2 check | The check cannot run here | Report it unverified; no retry |
 | `have the change re-reviewed` from `record` | An edit after the last freeze, or a run with no saved fingerprint, unreviewed | Re-review it per §8, then freeze and record; never freeze and record alone |
 | `holds the checkpoint files of` from `freeze` | Two repositories share a basename | Freeze this one into its own subdirectory of the scratchpad, and use that directory for its §8 hash |

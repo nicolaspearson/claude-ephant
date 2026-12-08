@@ -180,14 +180,17 @@ Name it even at `medium`: as of
 2026-12-08 a subagent on a model other than the session's does not take the
 session's level, so such an agent with none runs at a level ele does not
 choose. A test in `cmd/ele` holds each agent's level and fails a file that
-names another or none.
+names another or none. A `general-purpose` launch has no agent file, so
+`/ele:checkpoint` passes `effort: high` on launch to its bugs and small-mode
+reviewers and to any stand-in for its reviewer agent.
 
 Changing a model or an effort is a change to cost and to what the agent
 catches. Change the `model:` or `effort:` line or the skill's reviewer table,
 every sentence in the specs and skills that names the agent with its model
 (`grep -rn '<agent>' .documentation plugin docs`), for a model the option's
-description, for an effort the level in that test, this section and the
-Agents bullet in `.documentation/specs/design.md`, and the table under
+description, for an effort the level in that test or the `effort: high` a
+skill passes on launch, this section and the Agents bullet in
+`.documentation/specs/design.md`, and the table under
 [Models](docs/data-and-privacy.md#models), in one commit.
 
 ## Commits

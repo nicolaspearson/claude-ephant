@@ -36,7 +36,7 @@ review on the model your session uses.
 
 | Skill               | Subagent                                                 | Model          | Effort         | Option                      |
 | ------------------- | -------------------------------------------------------- | -------------- | -------------- | --------------------------- |
-| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's | your session's |                             |
+| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's | High           |                             |
 | `/ele:checkpoint`   | Conventions and prose, spec, and the re-review           | Sonnet         | High           | `model_checkpoint_reviewer` |
 | `/ele:dev`          | Architects, two per real design choice                   | Opus           | High           | `model_architect`           |
 | `/ele:dev`          | Explorers                                                | Sonnet         | Medium         | `model_explorer`            |
@@ -51,11 +51,12 @@ review on the model your session uses.
 | `/ele:ticket-audit` | Method runs, when the audit splits or after a compaction | your session's | your session's |                             |
 | `/ele:write-report` | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
 
-Effort is fixed in each agent's file: high where your session acts on the
-subagent's output as a gate, the design it builds, the plan it approves or the
-change it calls done; medium where your session reads the output in full and
-judges it itself. An option changes a subagent's model, not its effort, and
-`CLAUDE_CODE_EFFORT_LEVEL` overrides every level above.
+Effort is fixed in each agent's file, or for `/ele:checkpoint`'s
+`general-purpose` reviewers passed on launch: high where your session acts on
+the subagent's output as a gate, the design it builds, the plan it approves or
+the change it calls done; medium where your session reads the output in full
+and judges it itself. An option changes a subagent's model, not its effort,
+and `CLAUDE_CODE_EFFORT_LEVEL` overrides every level above.
 
 Every other skill runs in your session, on its model. Sonnet and Opus are
 Claude Code's `sonnet` and `opus` aliases, so a Claude Code update that moves

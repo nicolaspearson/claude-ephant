@@ -147,8 +147,8 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 
 ## Prerequisites
 
-- Claude Code 2.1.163 or later, the first to read the context the Stop hooks
-  keep a turn going with
+- Claude Code 2.1.292 or later, the first to take a subagent's effort on
+  launch, which `/ele:checkpoint` passes to its reviewers
 - `gh` or `glab`, for `/ele:ticket-audit` and `/ele:review`;
   `/ele:ticket-claims` needs `gh`.
   Log in with `gh auth login` or `glab auth login` first
