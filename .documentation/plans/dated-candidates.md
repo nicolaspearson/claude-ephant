@@ -516,7 +516,7 @@ capture.
     an undated question and a past-due reminder, none for one due in 2099,
     and wrote nothing. The write half of a disposition is unobserved:
     AskUserQuestion does not load in the eval sandbox
-- [ ] run-conversion: check `ele version` names a release holding
+- [x] run-conversion: check `ele version` names a release holding
       convert-candidates, stopping if not; take `ele backup`; show the user
       the dry run for each owner holding candidates, and on approval run
       `--apply` for each
@@ -524,6 +524,45 @@ capture.
     owner's dry run was shown and approved, `--apply` ran for each, and
     `ele context` counts per project are re-measured and written under this
     item, dated, with no note id
+  - as of 2026-12-08: premise check, before the run. No tag held
+    convert-candidates (cc75db2); v1.5.0 was the newest and the installed ele
+    a clone build. Release PR #24 (1.6.0) listed it; the user approved
+    pushing main and merging it
+  - as of 2026-12-08: `ele reminder convert-candidates [--all | --owner
+    <name>] [--apply]` (`cmd/ele` `convertCandidates`, `conversionOwners`)
+    is a dry run without `--apply`; the first owner's run also converts the
+    everywhere candidates; no command lists owners holding question
+    candidates, so the `--all` dry run, grouped by owner, finds them
+  - as of 2026-12-08: `ele backup` takes a new or empty directory outside
+    the data directory and any git checkout (`cmd/ele` `backupTarget`)
+  - as of 2026-12-08: `ele context` prints no candidate total: its `Plan
+    candidates` section (`cmd/ele` `projectContext`, `candidateEntry`) is
+    counted by line, and holds the owner's project-less and everywhere
+    candidates beside the project's
+  - as of 2026-12-08: v1.6.0 released (PR #24) and installed by `task
+    upgrade`; `ele version` printed v1.6.0. `ele backup
+    ~/ele-backup-2026-12-08` taken. The `--all` dry run listed 113 question
+    candidates (bitgorilla 31, hyve 61, personal 20, everywhere 1; evenkeel
+    none), shown to the user as a per-owner table, whose hyve total read 62
+    by a slip, and approved per owner; `--owner <name> --apply` for
+    bitgorilla, hyve and personal converted 32, 61 and 20, the everywhere one
+    with bitgorilla's; a second `--all` dry run found none left
+  - as of 2026-12-08: `ele context --owner <o> --project <p>` Plan candidates
+    lines in each project that held question candidates, each list holding
+    the project's own with its owner's project-less and the everywhere ones,
+    none a question or undated (listed, due today): bitgorilla events-manager
+    3, 3; horizon 30, 6; hyve he-sink-service 3, 3;
+    hyve-acquisition-gateway-api 40, 7; hyve-analytics-platform 4, 4;
+    hyve-email-api 3, 3; hyve-marketing-api 7, 7; hyve-marketing-console 6,
+    4; sms-campaign-manager-v2 5, 5; xpay-auth 10, 7; personal claude-ephant
+    23, 6; qikcv-api 2, 2
+  - asserted in the run-conversion commit: `ele version` printed v1.6.0,
+    whose tag holds convert-candidates (cc75db2); after `ele backup` was
+    taken and the dry run of each owner holding candidates approved,
+    `--apply` converted all 113 question candidates of bitgorilla, hyve,
+    personal and everywhere, a second `--all` dry run found none left, and
+    the `ele context` list of each of the 12 projects that held question
+    candidates held no question or undated candidate
 - [ ] trial-verdict: read the two-week trial against its candidate success
       measure and its handoff measure, both in Context, noting which items of
       this plan had shipped by then; decide whether `lone_handoff_pending`'s
