@@ -68,7 +68,8 @@ capture.
   closes any open reminder through `applyChange`, whose refusal for an
   ineligible id names no alternative; `ele reminder list` ends with a close
   hint; `cmd/ele` help text calls close "mark reminders done or dropped"
-- As of 2026-12-07: `ele status` prints one notes line per owner, `_all`
+- As of 2026-12-08: `ele stats` (`cmd/ele` `writeStats`), not `ele status`,
+  prints one notes line per owner, `_all`
   included, counting every note by kind, superseded and closed ones too;
   design.md SessionStart injection says it counts candidates as open questions
 - As of 2026-12-07: `internal/highlight` colours a fixed list of start-block
@@ -158,21 +159,21 @@ capture.
   decision inside getting its own disposition: splitting takes judgement a
   conversion has not got
 - Due candidates get their own start-block section, `Plan candidates due`,
-  after reminders: at most 3 shown in full, oldest first, each with its
-  snooze count, then `+N more due; /ele:plan-audit candidates`. Its
-  instruction names the three dispositions, not close. It and the review
-  nudge show whatever the `reminders` option says: a candidate written and
-  never seen is the failure
+  after reminders and on the same session starts: at most 3 shown in full,
+  oldest by chain age first, each with its snooze count, then
+  `+N more due; /ele:plan-audit candidates`. Its instruction names the three
+  dispositions, not close. It and the review nudge show whatever the
+  `reminders` option says: a candidate written and never seen is the failure
   - rejected: listing them in the reminders section, because its instruction
     teaches close, which drops a candidate without a reason
 - The count line becomes
   `<n> plan candidates, <m> due, oldest <date>; /ele:plan-audit groups them, ele context lists them.`,
   the oldest by chain age; before conversion an undated `question` candidate
   older than 14 days counts as due and fills the section, so the overdue
-  signal holds until conversion. `ele status` adds a live candidate count,
-  chain heads only, to each owner's notes line, beside its kind counts,
-  which stay as they are; it and the review nudge use an owner-wide form of
-  the collector
+  signal holds until conversion; `ele context` prints such a candidate's due
+  as `undated`. `ele stats` adds a live candidate count, chain heads only, to
+  each owner's notes line, beside its kind counts, which stay as they are;
+  it and the review nudge use an owner-wide form of the collector
 - One weekly review nudge per owner, `--global --every 7d`, body starting
   `Candidate review`, recognised by that prefix as `isPlanCandidate` recognises
   its own; the start block appends live due counts per project of that owner,
@@ -298,7 +299,7 @@ capture.
       trailer names the dispositions when a candidate is listed; a `Plan
       candidates due` section shows per the Decision; the count line goes
       due-based; `ele context` lists every candidate with its due date and
-      snooze count; `ele status` counts candidates per the Decision;
+      snooze count; `ele stats` counts candidates per the Decision;
       `internal/highlight` colours the new header
   - as of 2026-12-08: `cmd/ele` `walkChain` gives `""` for a head id missing
     from its map, which sorts before every date; build the map from every
@@ -310,12 +311,29 @@ capture.
     the section with `reminders` off and in the user's `systemMessage`, the
     due-based count line, `ele reminder list`'s mark still coloured and its
     trailer,
-    `ele context`'s listing and `ele status`'s count, and an
+    `ele context`'s listing and `ele stats`'s count, and an
     `internal/highlight` test the header; design.md SessionStart injection,
     Session handoff, Reminders, Plans and Configuration, `internal/config`'s
     `reminders` description, `docs/data-and-privacy.md`,
     `docs/notes-and-recall.md` What a session starts with and
     `docs/handoffs-and-reminders.md` Reminders say the same
+  - as of 2026-12-08: `cmd/ele` `writeSessionStart` writes handoffs, plans,
+    reminders (gated by `remindersOn`, on every source, resume included),
+    then `writeNotes`; each section also goes to `shown`, the user's
+    `systemMessage`, and a section printed before `writeNotes` takes its
+    room through `unitCounter`. `liveNotes` drops every reminder, so a
+    reminder candidate today shows under Reminders' close instruction and is
+    missing from the count line and `ele context`; `writeNotes` takes the
+    oldest by the note's own `Date`, not chain age. `dueReminders` (via
+    `openReminders`, `withNextDue`) has one caller. No collector exists;
+    `notesByID(all)` over the owner plus `_all` covers every chain, since
+    supersession never crosses owners. `writeNotes`' "no notes" header must
+    count reminder candidates once they count
+  - as of 2026-12-08: `internal/highlight`'s header rule is one alternation
+    a `Plan candidates due` joins; the reminder-list rule matches up to the
+    colon after `(scope…)`, the start-block reminder rule up to the colon
+    after the id, so a mark or snooze count goes after those colons. The
+    `ele reminder list` trailer picks its wording by a `nudges` flag
 - [ ] reminder-snooze: `ele reminder snooze <id> <date>` writes a reminder
       superseding the candidate with the new due, per the Decision
   - blocked: candidate-display
