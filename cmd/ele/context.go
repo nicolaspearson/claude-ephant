@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
@@ -89,14 +90,22 @@ func projectContext(ctx context.Context, args []string, stdout io.Writer, stderr
 		return 1
 	}
 	questions, others := liveNotes(all, project)
+	questions = slices.DeleteFunc(questions, isPlanCandidate)
+	candidates := planCandidates(all, inProject(project))
 	var out strings.Builder
-	if len(questions)+len(others) == 0 {
+	if len(questions)+len(others)+len(candidates) == 0 {
 		fmt.Fprintf(&out, "ele has no live notes for %s.\n", present(resolved, project))
 	} else {
 		fmt.Fprintf(&out, "Live notes from ele for %s:\n", present(resolved, project))
 	}
 	for _, note := range append(questions, others...) {
 		out.WriteString(noteLine(note))
+	}
+	if len(candidates) > 0 {
+		out.WriteString("Plan candidates, oldest by chain age first:\n")
+		for _, candidate := range candidates {
+			out.WriteString(candidateEntry(candidate))
+		}
 	}
 	if pending := pendingHandoffs(all, project); len(pending) > 0 {
 		header := "Handoff for the next startup or /clear:\n"

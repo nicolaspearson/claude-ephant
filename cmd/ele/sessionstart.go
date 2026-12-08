@@ -313,27 +313,14 @@ func writeHookOutput(stdout io.Writer, block string, shown string) error {
 
 func writeNotes(stdout io.Writer, owner string, project string, all []notes.Note, invalid int, sessions int, room int, now time.Time) (candidateLine string) {
 	live, others := liveNotes(all, project)
-	var candidates, questions []notes.Note
-	for _, note := range live {
-		if isPlanCandidate(note) {
-			candidates = append(candidates, note)
-		} else {
-			questions = append(questions, note)
-		}
-	}
+	questions := slices.DeleteFunc(live, isPlanCandidate)
+	candidates := planCandidates(all, inProject(project))
 	header := fmt.Sprintf("Notes from ele for %s:\n", present(owner, project))
-	if len(live)+len(others) == 0 {
+	if len(questions)+len(others)+len(candidates) == 0 {
 		header = fmt.Sprintf("ele has no notes for %s.\n", present(owner, project))
 	}
 	if len(candidates) > 0 {
-		cutoff := now.AddDate(0, 0, -candidateAgeDays).Format(time.DateOnly)
-		older := 0
-		for _, candidate := range candidates {
-			if candidate.Date < cutoff {
-				older++
-			}
-		}
-		candidateLine = fmt.Sprintf("%s, %d older than %d days, oldest %s; /ele:plan-audit groups them, ele context lists them.\n", plural(len(candidates), "plan candidate", "plan candidates"), older, candidateAgeDays, candidates[len(candidates)-1].Date)
+		candidateLine = fmt.Sprintf("%s, %d due, oldest %s; /ele:plan-audit groups them, ele context lists them.\n", plural(len(candidates), "plan candidate", "plan candidates"), len(dueCandidates(candidates, now)), candidates[0].earliest)
 		header += candidateLine
 	}
 	reserve := trailerRoom + len(sessionHint)
@@ -480,6 +467,12 @@ func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory stri
 			instruction += "Closing one shown with an interval re-arms it for that interval; ele forget <id> drops it for good.\n"
 		}
 		fmt.Fprint(stdout, section+instruction+"\n")
+	}
+	// Ungated by the reminders option: a candidate never seen is the failure.
+	if due := dueCandidates(planCandidates(all, inProject(project)), now); len(due) > 0 {
+		section := candidateSection(due)
+		shown = append(shown, section)
+		fmt.Fprint(stdout, section+"Tell the user each is due. Each stays until promoted to a plan's inbox or a new plan, snoozed with ele reminder snooze <id> <date>, or dropped with a superseding decision giving why; /ele:plan-audit candidates walks them, and ele reminder close refuses one.\n\n")
 	}
 	// The count is decoration; a busy or broken index must not cost the session its notes.
 	var sessions int

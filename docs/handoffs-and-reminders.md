@@ -99,6 +99,12 @@ a reminder with `--due` and no `--every`, naming the date 14 days from today;
 `ele reminder close` refuses to close one: it is promoted, snoozed or dropped
 instead, so it never goes without a reason.
 
+Due candidates show at session start in a section of their own after the
+reminders, `Plan candidates due`, the oldest three in full and a count of the
+rest, whatever the `reminders` option says. `ele reminder list` marks each
+candidate with the date it was first written and how often it was snoozed,
+and says how to dispose of one.
+
 ### Nudges
 
 A nudge is a reminder that comes back. `--every <interval>` makes one, as
@@ -119,4 +125,5 @@ early. A nudge never closes for
 good; `ele forget <id>` removes it.
 
 The `reminders` option, on by default, turns every reminder off when set to
-`false`. They can still be saved, listed and closed.
+`false`. They can still be saved, listed and closed. Due plan candidates still
+show.

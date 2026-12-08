@@ -32,7 +32,7 @@ func dueAfter(every time.Duration, from time.Time) string {
 
 func dueReminders(all []notes.Note, project string, now time.Time) []notes.Note {
 	minute := now.Format(notes.DueMinute)
-	return slices.DeleteFunc(withNextDue(openReminders(all, project), now), func(note notes.Note) bool { return note.Due > minute })
+	return slices.DeleteFunc(withNextDue(openReminders(all, project), now), func(note notes.Note) bool { return note.Due > minute || isPlanCandidate(note) })
 }
 
 func interval(note notes.Note) string {
@@ -67,10 +67,11 @@ func listReminders(ctx context.Context, args []string, stdout io.Writer, stderr 
 		return code
 	}
 	superseded := supersededBy(scope.all)
+	byID := notesByID(scope.all)
 	now := time.Now()
 	minute := now.Format(notes.DueMinute)
 	var lines []string
-	nudges := false
+	candidates, nudges := false, false
 	for _, note := range withNextDue(remindersHere(scope.all, scope.project), now) {
 		state, open := "due", true
 		switch {
@@ -85,7 +86,13 @@ func listReminders(ctx context.Context, args []string, stdout io.Writer, stderr 
 			continue
 		}
 		nudges = nudges || note.Every > 0
-		lines = append(lines, fmt.Sprintf("- %s  %sdue %s, reminder %s (%s%s): %s\n", state, nudgeMarker(note), note.Due, note.ID, note.Scope, interval(note), strings.Join(strings.Fields(redact.Redact(note.Body)), " ")))
+		mark := ""
+		if isPlanCandidate(note) {
+			earliest, snoozes := walkChain(byID, note.ID)
+			mark = "plan candidate " + candidateMark(earliest, snoozes)
+			candidates = true
+		}
+		lines = append(lines, fmt.Sprintf("- %s  %sdue %s, reminder %s (%s%s): %s%s\n", state, nudgeMarker(note), note.Due, note.ID, note.Scope, interval(note), mark, strings.Join(strings.Fields(redact.Redact(note.Body)), " ")))
 	}
 	where := present(scope.owner, scope.project)
 	var listing strings.Builder
@@ -94,6 +101,9 @@ func listReminders(ctx context.Context, args []string, stdout io.Writer, stderr 
 		trailer := "ele reminder close <id>... or ele reminder reopen <id>... to change one.\n"
 		if nudges {
 			trailer = "ele reminder close <id>... or ele reminder reopen <id>... to change one; closing one with an interval re-arms it, ele forget <id> drops it.\n"
+		}
+		if candidates {
+			trailer += "A plan candidate takes no close: promote it, snooze it with ele reminder snooze <id> <date>, or drop it with a superseding decision giving why; /ele:plan-audit candidates walks all three.\n"
 		}
 		fmt.Fprintf(&listing, "Reminders for %s, soonest due first:\n%s%s", where, strings.Join(lines, ""), trailer)
 	case *listAll:

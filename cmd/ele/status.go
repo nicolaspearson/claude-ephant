@@ -342,7 +342,7 @@ func writeStats(ctx context.Context, stdout io.Writer) error {
 		if invalid > 0 {
 			kinds["invalid"] = invalid
 		}
-		fmt.Fprintf(table, "Notes, %s\t%s\n", owner, listCounts(kinds))
+		fmt.Fprintf(table, "Notes, %s\t%s; live plan candidates %d\n", owner, listCounts(kinds), len(planCandidates(all, everyNote)))
 	}
 
 	archiveSize, err := dirSize(filepath.Join(dataDirectory, "archive", "transcripts"))

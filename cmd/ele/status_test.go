@@ -79,13 +79,34 @@ func TestRunStatsCountsWhatTheIndexAndNotesHold(t *testing.T) {
 		`  by kind +note 5, prompt 2, conversation 1\n`,
 		`  by owner +corp 6, _all 1, personal 1\n`,
 		`Sessions +claude 2\n`,
-		`Notes, corp +answered question 1, decision 1, fact 1, invalid 1, open question 1\n`,
-		`Notes, personal +none\n`,
-		`Notes, _all +reminder 1\n`,
+		`Notes, corp +answered question 1, decision 1, fact 1, invalid 1, open question 1; live plan candidates 0\n`,
+		`Notes, personal +none; live plan candidates 0\n`,
+		`Notes, _all +reminder 1; live plan candidates 0\n`,
 		`On disk +archive [0-9.]+ [KMG]?i?B, index [0-9.]+ [KMG]?i?B, notes [0-9.]+ [KMG]?i?B\n`,
 	} {
 		require.Regexp(t, regexp.MustCompile(line), output)
 	}
+}
+
+func TestRunStatsCountsLivePlanCandidatesPerOwner(t *testing.T) {
+	home := recallFixture(t)
+	noteDirectory := filepath.Join(home, "data", "notes")
+	for _, note := range []notes.Note{
+		{Body: "Plan candidate: gateway's.", Date: "2026-10-14", ID: "20261014-aaaaaa", Kind: notes.KindQuestion, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject},
+		{Body: "Plan candidate: billing's, converted.", Date: "2026-10-13", ID: "20261013-bbbbbb", Kind: notes.KindQuestion, Owner: "corp", Project: "billing", Scope: notes.ScopeProject},
+		{Body: "Plan candidate: billing's, converted.", Date: "2026-10-14", Due: "2026-10-28", ID: "20261014-cccccc", Kind: notes.KindReminder, Owner: "corp", Project: "billing", Scope: notes.ScopeProject, Supersedes: []string{"20261013-bbbbbb"}},
+		{Body: "Plan candidate: closed.", Closed: "2026-10-15T09:00:00Z", Date: "2026-10-14", Due: "2026-10-14", ID: "20261014-dddddd", Kind: notes.KindReminder, Owner: "corp", Scope: notes.ScopeGlobal},
+		{Body: "Plan candidate: everywhere.", Date: "2026-10-14", ID: "20261014-eeeeee", Kind: notes.KindQuestion, Owner: notes.OwnerEverywhere, Scope: notes.ScopeEverywhere},
+	} {
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+	}
+
+	output, code := runCommand(t, "stats")
+	require.Equal(t, 0, code, output)
+	require.Regexp(t, `Notes, corp +reminder 2, answered question 1, open question 1; live plan candidates 2\n`, output)
+	require.Regexp(t, `Notes, personal +none; live plan candidates 0\n`, output)
+	require.Regexp(t, `Notes, _all +open question 1; live plan candidates 1\n`, output)
 }
 
 func TestRunStatsLeavesOutAnEmptyEverywhereRow(t *testing.T) {

@@ -51,6 +51,35 @@ func TestRunContextListsOnlyLiveNotes(t *testing.T) {
 	require.Equal(t, "ele has no live notes for personal · nowhere.\n", output)
 }
 
+func TestRunContextListsEveryPlanCandidateWithItsDue(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	noteDirectory := filepath.Join(home, "data", "notes")
+	for _, note := range []notes.Note{
+		{Body: "Plan candidate: undated.", Date: "2026-10-25", ID: "20261025-aaaaaa", Kind: notes.KindQuestion},
+		{Body: "Plan candidate: snoozed.", Date: "2026-10-20", Due: "2026-11-03", ID: "20261020-bbbbbb", Kind: notes.KindReminder},
+		{Body: "Plan candidate: snoozed.", Date: "2026-11-03", Due: "2099-01-01", ID: "20261103-bbbbbb", Kind: notes.KindReminder, Supersedes: []string{"20261020-bbbbbb"}},
+		{Body: "Should the prefix change?", Date: "2026-11-01", ID: "20261101-cccccc", Kind: notes.KindQuestion},
+	} {
+		note.Owner, note.Scope = "corp", notes.ScopeGlobal
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+	}
+
+	output, code := runCommand(t, "context")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Live notes from ele for corp · gateway:\n"+
+		"- 2026-11-01 question 20261101-cccccc: Should the prefix change?\n"+
+		"Plan candidates, oldest by chain age first:\n"+
+		"- due 2099-01-01, reminder 20261103-bbbbbb: since 2026-10-20, 1 snooze: Plan candidate: snoozed.\n"+
+		"- due undated, question 20261025-aaaaaa: since 2026-10-25, 0 snoozes: Plan candidate: undated.\n", output)
+
+	require.NoError(t, os.Remove(filepath.Join(noteDirectory, "corp", "20261101-cccccc.md")))
+	output, code = runCommand(t, "context")
+	require.Equal(t, 0, code, output)
+	require.True(t, strings.HasPrefix(output, "Live notes from ele for corp · gateway:\nPlan candidates"), "candidates alone are live notes: "+output)
+}
+
 func TestRunContextNamesAPendingHandoff(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))

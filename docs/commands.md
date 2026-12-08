@@ -69,7 +69,8 @@ ele context [--owner <name>] [--project <name>]
 ele context --size
 ```
 
-Every live note and pending handoff for the project, with no budget. `--size`
+Every live note and pending handoff for the project, with no budget, plan
+candidates listed apart with their due dates and snooze counts. `--size`
 prints the running session's context in tokens instead.
 
 ```text

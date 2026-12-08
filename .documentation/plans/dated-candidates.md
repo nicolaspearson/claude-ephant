@@ -292,7 +292,7 @@ capture.
     reminder and reminder close, docs/commands.md,
     `docs/handoffs-and-reminders.md` Reminders and design.md Notes and
     Reminders state the same
-- [ ] candidate-display: a candidate collector in `cmd/ele` gathers live
+- [x] candidate-display: a candidate collector in `cmd/ele` gathers live
       question and reminder candidates, skipping closed and superseded ones;
       `dueReminders` leaves candidates out; `ele reminder list` marks a
       candidate after the colon its highlight rule matches up to, and its
@@ -334,9 +334,22 @@ capture.
     colon after `(scope…)`, the start-block reminder rule up to the colon
     after the id, so a mark or snooze count goes after those colons. The
     `ele reminder list` trailer picks its wording by a `nudges` flag
+  - asserted in the candidate-display commit: `cmd/ele` tests show the
+    collector skipping closed, superseded and non-candidate notes and dating
+    a chain by a member in another project; a due reminder candidate in
+    `Plan candidates due from ele` and absent from Reminders; an undated
+    question candidate 21 days old in it and one 10 days old not; three
+    shown then `+2 more due`; the section shown with `reminders` off and in
+    the user's `systemMessage`; the count line
+    `7 plan candidates, 5 due, oldest 2026-10-20`; `ele reminder list`'s mark
+    still coloured and its disposition trailer only while a candidate is
+    listed; `ele context` listing each candidate with its due, `undated` for
+    a question, and snooze count; `ele stats` counting live candidates per
+    owner; and an `internal/highlight` test of the bold header. Each went red
+    under a mutation in the checkpoint. design.md, `internal/config` and the
+    four docs pages say the same
 - [ ] reminder-snooze: `ele reminder snooze <id> <date>` writes a reminder
       superseding the candidate with the new due, per the Decision
-  - blocked: candidate-display
   - done when a test snoozes a candidate twice and `ele context` shows the new
     due and a snooze count of 2, refuses a non-candidate and a fourth snooze
     with its message, and the close refusal's message still names it;
@@ -345,7 +358,6 @@ capture.
     Reminders list it
 - [ ] convert-candidates: `ele reminder convert-candidates` as the Decision
       describes
-  - blocked: candidate-display
   - done when a test over two owners with project, project-less and `_all`
     candidates shows the dry run writing nothing, `--apply` scoped to one
     owner by default and to every owner with `--all`, reminders keeping each
@@ -366,7 +378,7 @@ capture.
       `.documentation/plans/self-audit.md` saying its candidate writes and
       its Context line on matching changed; the new wording for the user's
       deferral rule printed
-  - blocked: candidate-display, reminder-snooze, convert-candidates
+  - blocked: reminder-snooze, convert-candidates
   - as of 2026-12-08: `ele remember` refuses a note whose body starts as a
     candidate does unless it is a reminder with `--due` and no `--every`, so
     a promote or drop `decision` must not open with `Plan candidate`

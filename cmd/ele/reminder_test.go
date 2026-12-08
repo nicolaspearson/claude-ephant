@@ -228,6 +228,42 @@ func TestRunReminderListDropsControlCharacters(t *testing.T) {
 	require.Contains(t, output, "reminder 20261022-aaaaaa (project): Renew [31mthe certificate.\n")
 }
 
+func TestRunReminderListMarksAPlanCandidate(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	t.Setenv("NO_COLOR", "")
+	noteDirectory := filepath.Join(home, "data", "notes")
+	for _, note := range []notes.Note{
+		{Body: "Plan candidate: pin TLS.", Date: "2026-10-20", Due: "2026-11-03", ID: "20261020-aaaaaa", Kind: notes.KindReminder},
+		{Body: "Plan candidate: pin TLS.", Date: "2026-11-03", Due: "2026-11-10", ID: "20261103-aaaaaa", Kind: notes.KindReminder, Supersedes: []string{"20261020-aaaaaa"}},
+	} {
+		note.Owner, note.Scope = "corp", notes.ScopeGlobal
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+	}
+	disposition := "A plan candidate takes no close: promote it, snooze it with ele reminder snooze <id> <date>, or drop it with a superseding decision giving why; /ele:plan-audit candidates walks all three.\n"
+
+	output, code := runCommand(t, "reminder", "list")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Reminders for corp · gateway, soonest due first:\n"+
+		"- due  due 2026-11-10, reminder 20261103-aaaaaa (global): plan candidate since 2026-10-20, 1 snooze: Plan candidate: pin TLS.\n"+
+		"ele reminder close <id>... or ele reminder reopen <id>... to change one.\n"+disposition, output)
+
+	output, code = runCommand(t, "reminder", "list", "--colour")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "- \033[33mdue\033[39m  due \033[33m2026-11-10\033[39m, reminder \033[2m20261103-aaaaaa\033[22m (global): plan candidate since")
+
+	output, code = runCommand(t, "remember", "--kind", "reminder", "--due", "2026-01-01", "--session", "", "Renew the certificate.")
+	require.Equal(t, 0, code, output)
+	plain := readRemembered(t, output)
+	_, err := notes.Write(noteDirectory, notes.Note{Body: "Plan candidate: pin TLS, decided.", Date: "2026-11-12", ID: "20261112-bbbbbb", Kind: notes.KindDecision, Owner: "corp", Scope: notes.ScopeGlobal, Supersedes: []string{"20261103-aaaaaa"}})
+	require.NoError(t, err)
+	output, code = runCommand(t, "reminder", "list")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, plain.ID)
+	require.NotContains(t, output, disposition, "no live candidate is listed")
+}
+
 func TestRunReminderListsClosesAndReopens(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))

@@ -205,14 +205,16 @@ func TestRunSessionStartSeparatesTheUsersSectionsOnly(t *testing.T) {
 	handoffSection := "Handoff from ele, note " + handoff.ID + " of " + written.UTC().Format("2006-01-02 15:04") + "Z, session abcdef01, shown once:\nNext: wire the reviewer agent type.\n"
 	planSection := "Active plan from ele:\nPlan build.md: 1 open, 0 blocked, 1 done, 0 in the inbox.\n1 warning; ele plan check build.md lists it.\nNext, line 8:\n- [ ] Start block\n"
 	reminderSection := "Reminders from ele, due:\n- due " + today + ", reminder 20261001-rrrrrr: Run the measurement.\n"
-	candidateLine := "1 plan candidate, 1 older than 14 days, oldest " + candidateDate + "; /ele:plan-audit groups them, ele context lists them.\n"
-	require.Equal(t, "ele moved its data directory from /old to /new.\n----\n"+handoffSection+"----\n"+planSection+"----\n"+reminderSection+"----\nNotes from ele:\n"+candidateLine[:len(candidateLine)-1], message)
+	candidateSection := "Plan candidates due from ele, oldest by chain age first:\n- due undated, question 20261114-cccccc: since " + candidateDate + ", 0 snoozes: Plan candidate: start-block layout.\n"
+	candidateLine := "1 plan candidate, 1 due, oldest " + candidateDate + "; /ele:plan-audit groups them, ele context lists them.\n"
+	require.Equal(t, "ele moved its data directory from /old to /new.\n----\n"+handoffSection+"----\n"+planSection+"----\n"+reminderSection+"----\n"+candidateSection+"----\nNotes from ele:\n"+candidateLine[:len(candidateLine)-1], message)
 
 	require.NotContains(t, block, "----")
 	require.Contains(t, block, "ele moved its data directory from /old to /new.\n")
 	require.Contains(t, block, handoffSection+"\n")
 	require.Contains(t, block, planSection)
 	require.Contains(t, block, reminderSection)
+	require.Contains(t, block, candidateSection)
 	require.Contains(t, block, "Notes from ele for corp · gateway:\n"+candidateLine, "the session's copy keeps its own notes header")
 
 	t.Setenv("NO_COLOR", "")
@@ -633,7 +635,7 @@ func TestWriteNotesCountsPlanCandidates(t *testing.T) {
 		{Body: "  plan Candidate  : spaced.", Date: "2026-10-19", ID: "c5", Kind: notes.KindQuestion, Scope: notes.ScopeGlobal},
 	}, 0, 0, blockBudget, notesNow)
 	require.Equal(t, "Notes from ele for corp · gateway:\n"+
-		"5 plan candidates, 2 older than 14 days, oldest 2026-10-19; /ele:plan-audit groups them, ele context lists them.\n"+
+		"5 plan candidates, 2 due, oldest 2026-10-19; /ele:plan-audit groups them, ele context lists them.\n"+
 		"- 2026-11-11 question q1: Should the plan candidate prefix change?\n"+
 		"- 2026-11-09 question q2: Plan candidates are many; group them?\n"+
 		"search with /ele:recall.\n", output.String())
@@ -645,7 +647,19 @@ func TestWriteNotesCountsPlanCandidatesAlone(t *testing.T) {
 		{Body: "Plan candidate: the only note.", Date: "2026-11-12", ID: "c1", Kind: notes.KindQuestion, Scope: notes.ScopeGlobal},
 	}, 0, 0, blockBudget, notesNow)
 	require.Equal(t, "Notes from ele for corp · gateway:\n"+
-		"1 plan candidate, 0 older than 14 days, oldest 2026-11-12; /ele:plan-audit groups them, ele context lists them.\n"+
+		"1 plan candidate, 0 due, oldest 2026-11-12; /ele:plan-audit groups them, ele context lists them.\n"+
+		"search with /ele:recall.\n", output.String())
+}
+
+func TestWriteNotesCountsReminderCandidatesByChainAge(t *testing.T) {
+	var output bytes.Buffer
+	writeNotes(&output, "corp", "gateway", []notes.Note{
+		{Body: "Plan candidate: first wording.", Date: "2026-09-30", ID: "q1", Kind: notes.KindQuestion, Scope: notes.ScopeGlobal},
+		{Body: "Plan candidate: converted.", Date: "2026-11-10", Due: "2026-11-24", ID: "r1", Kind: notes.KindReminder, Scope: notes.ScopeGlobal, Supersedes: []string{"q1"}},
+		{Body: "Plan candidate: due.", Date: "2026-11-12", Due: "2026-11-14", ID: "r2", Kind: notes.KindReminder, Scope: notes.ScopeGlobal},
+	}, 0, 0, blockBudget, notesNow)
+	require.Equal(t, "Notes from ele for corp · gateway:\n"+
+		"2 plan candidates, 1 due, oldest 2026-09-30; /ele:plan-audit groups them, ele context lists them.\n"+
 		"search with /ele:recall.\n", output.String())
 }
 
@@ -817,6 +831,61 @@ func TestWriteSessionStartKeepsNotesWhenTheIndexFails(t *testing.T) {
 	require.True(t, strings.HasSuffix(output.String(), "\n- 2026-10-14 decision 20261014-dddddd: Pin pydantic.\nsearch with /ele:recall.\n"), output.String())
 }
 
+func TestWriteSessionStartShowsDueCandidatesInTheirOwnSection(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	dataDirectory := filepath.Join(home, "data")
+	noteDirectory := filepath.Join(dataDirectory, "notes")
+	write := func(note notes.Note) notes.Note {
+		note.Owner, note.Scope = "corp", notes.ScopeGlobal
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+		return note
+	}
+	candidate := func(id string, date string, due string, body string) notes.Note {
+		return write(notes.Note{Body: "Plan candidate: " + body, Date: date, Due: due, ID: id, Kind: notes.KindReminder})
+	}
+	oldest := candidate("20261020-aaaaaa", "2026-10-20", "2026-11-03", "oldest.")
+	snoozedFrom := candidate("20261021-bbbbbb", "2026-10-21", "2026-11-04", "snoozed.")
+	snoozed := write(notes.Note{Body: "Plan candidate: snoozed.", Date: "2026-11-04", Due: "2026-11-11", ID: "20261104-bbbbbb", Kind: notes.KindReminder, Supersedes: []string{snoozedFrom.ID}})
+	undated := write(notes.Note{Body: "Plan candidate: undated and old.", Date: "2026-10-25", ID: "20261025-cccccc", Kind: notes.KindQuestion})
+	fourth := candidate("20261026-dddddd", "2026-10-26", "2026-11-09", "fourth.")
+	fifth := candidate("20261027-eeeeee", "2026-10-27", "2026-11-15", "fifth.")
+	notYet := candidate("20261028-ffffff", "2026-10-28", "2026-11-16", "not yet.")
+	young := write(notes.Note{Body: "Plan candidate: undated and young.", Date: "2026-11-05", ID: "20261105-111111", Kind: notes.KindQuestion})
+	plain := write(notes.Note{Body: "Run the measurement.", Date: "2026-11-01", Due: "2026-11-01", ID: "20261101-222222", Kind: notes.KindReminder})
+
+	start := func() (string, string) {
+		var output bytes.Buffer
+		shown, _, err := writeSessionStart(context.Background(), &output, dataDirectory, notesNow, "resume")
+		require.NoError(t, err)
+		return output.String(), shown
+	}
+	section := "Plan candidates due from ele, oldest by chain age first:\n" +
+		"- due 2026-11-03, reminder " + oldest.ID + ": since 2026-10-20, 0 snoozes: Plan candidate: oldest.\n" +
+		"- due 2026-11-11, reminder " + snoozed.ID + ": since 2026-10-21, 1 snooze: Plan candidate: snoozed.\n" +
+		"- due undated, question " + undated.ID + ": since 2026-10-25, 0 snoozes: Plan candidate: undated and old.\n" +
+		"+2 more due; /ele:plan-audit candidates.\n"
+	instruction := "Tell the user each is due. Each stays until promoted to a plan's inbox or a new plan, snoozed with ele reminder snooze <id> <date>, or dropped with a superseding decision giving why; /ele:plan-audit candidates walks them, and ele reminder close refuses one.\n"
+	countLine := "7 plan candidates, 5 due, oldest 2026-10-20; /ele:plan-audit groups them, ele context lists them.\n"
+
+	block, shown := start()
+	require.Contains(t, block, "Reminders from ele, due:\n- due 2026-11-01, reminder "+plain.ID+": Run the measurement.\nTell the user")
+	require.Contains(t, block, section+instruction+"\nNotes from ele for corp · gateway:\n"+countLine)
+	for _, hidden := range []notes.Note{fourth, fifth, notYet, young, snoozedFrom} {
+		require.NotContains(t, block, hidden.ID, hidden.Body)
+	}
+	require.Equal(t, 1, strings.Count(block, oldest.ID), "a candidate is not also a reminder")
+	require.Contains(t, shown, strings.TrimSuffix(section, "\n"))
+	require.Contains(t, shown, "Notes from ele:\n"+strings.TrimSuffix(countLine, "\n"))
+
+	writeFile(t, filepath.Join(dataDirectory, "config.json"), `{"owners": {"corp": {"reminders": false}}}`)
+	block, shown = start()
+	require.NotContains(t, block, "Reminders from ele")
+	require.Contains(t, block, section+instruction)
+	require.Contains(t, shown, strings.TrimSuffix(section, "\n"), "the reminders option does not hide a candidate")
+}
+
 func TestWriteSessionStartShowsPlanCandidatesToTheUser(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
@@ -835,8 +904,8 @@ func TestWriteSessionStartShowsPlanCandidatesToTheUser(t *testing.T) {
 	output.Reset()
 	shown, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "resume")
 	require.NoError(t, err)
-	candidateMessage := "Notes from ele:\n1 plan candidate, 1 older than 14 days, oldest " + candidateDate + "; /ele:plan-audit groups them, ele context lists them."
-	require.Equal(t, candidateMessage, shown)
+	candidateMessage := "Notes from ele:\n1 plan candidate, 1 due, oldest " + candidateDate + "; /ele:plan-audit groups them, ele context lists them."
+	require.Equal(t, "Plan candidates due from ele, oldest by chain age first:\n- due undated, question 20261114-cccccc: since "+candidateDate+", 0 snoozes: Plan candidate: start-block layout.\n----\n"+candidateMessage, shown)
 
 	_, err = notes.Write(noteDirectory, notes.Note{Body: "Run the measurement.", Date: "2026-10-01", Due: "2026-10-01", ID: "20261001-rrrrrr", Kind: notes.KindReminder, Owner: "corp", Scope: notes.ScopeGlobal})
 	require.NoError(t, err)
