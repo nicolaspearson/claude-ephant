@@ -390,7 +390,7 @@ capture.
     refusal naming the command. `ele reminder --help`, `cmd/ele`
     `usage`, docs/commands.md, `docs/handoffs-and-reminders.md` Reminders,
     design.md Reminders and stop-check.md list it
-- [ ] convert-candidates: `ele reminder convert-candidates` as the Decision
+- [x] convert-candidates: `ele reminder convert-candidates` as the Decision
       describes
   - done when a test over two owners with project, project-less and `_all`
     candidates shows the dry run writing nothing, `--apply` scoped to one
@@ -401,6 +401,41 @@ capture.
     --help`, `cmd/ele` `usage`, `internal/highlight`, docs/commands.md,
     `docs/handoffs-and-reminders.md` Reminders and design.md Reminders
     describe it with its undo
+  - as of 2026-12-08: premise check. `ele owner` applies at once; no
+    command has a dry run, so "plan-then-apply" is the shape, not a flag
+    to copy. `notes.ReadFor` adds `_all` to one owner, so `--all` reads
+    each owner with `notes.ReadOwner` and `_all` once. Recall's default
+    owner is `cmd/ele` `currentOwner`, which errors in a directory no owner
+    covers. `cmd/ele` `planCandidates` over every note gives the live
+    question candidates oldest by chain age. Writing through `notes.Write`,
+    as snooze does, avoids `ele remember`'s same-words refusal. A write
+    failure is testable by a read-only owner folder, as `cmd/ele`
+    `TestOwnerSavesTheMapForTheNotesMovedWhenAMoveFails` does
+  - as of 2026-12-08: taken at build, not asked: a `global` candidate
+    written inside a project falls in its owner's project-less group, as it
+    shows owner-wide; the conversion copies the question whole, profile and
+    session included; a rerun's group starts a week after the latest due of
+    the group's earlier conversions, or today if later, a conversion told
+    from a snooze of a question by its copied date and time, since a snooze
+    over a question would otherwise push a group's first run to its own due;
+    the Stop hook counts the command as ele bookkeeping, as
+    snooze is
+  - asserted in the convert-candidates commit: `cmd/ele` tests show the dry
+    run over corp's project, project-less and `_all` candidates writing no
+    file, with 7 in one project due 5 today and 2 a week on and a merged
+    question dated by its chain; `--apply` writing 10 reminders that copy
+    each question and supersede it, `ele context` showing one at 0 snoozes;
+    `ele forget` on one bringing its question back, a rerun with `--all`
+    scheduling it 14 days on and adding the other owner's; `--owner`
+    converting only that owner, then `--all --apply` converting the rest;
+    a question candidate snoozed far out leaving its group's others due
+    today; a read-only owner folder under `--all
+    --apply` converting the other owner's, then naming both left and exiting
+    1; `--all` with `--owner`, an unknown owner and a stray argument
+    refused; the Stop hook counting it as bookkeeping; `internal/highlight`
+    colouring it. `ele reminder --help`, `cmd/ele` `usage`,
+    docs/commands.md, `docs/handoffs-and-reminders.md` Reminders, design.md
+    Reminders and stop-check.md describe it
 - [ ] candidate-skills: `/ele:remember` gains the candidate form (reason and
       look-again date) and stops teaching close for one; wrap's Deferred work
       and Due reminders, plan-audit's Inbox triage, Plan candidates and Open
@@ -412,7 +447,6 @@ capture.
       `.documentation/plans/self-audit.md` saying its candidate writes and
       its Context line on matching changed; the new wording for the user's
       deferral rule printed
-  - blocked: convert-candidates
   - as of 2026-12-08: `ele remember` refuses a note whose body starts as a
     candidate does unless it is a reminder with `--due` and no `--every`, so
     a promote or drop `decision` must not open with `Plan candidate`

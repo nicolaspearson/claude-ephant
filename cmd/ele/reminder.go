@@ -188,6 +188,8 @@ func reminderCommand(ctx context.Context, args []string, stdout io.Writer, stder
 		return misuse("reminder", args, stdout, stderr)
 	}
 	switch args[0] {
+	case "convert-candidates":
+		return convertCandidates(args[1:], stdout, stderr)
 	case "list":
 		return listReminders(ctx, args[1:], stdout, stderr)
 	case "snooze":

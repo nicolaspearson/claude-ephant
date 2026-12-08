@@ -107,6 +107,7 @@ ele reminder list [--all] [--colour] [--owner <name>] [--project <name>]
 ele reminder close [--owner <name>] [--project <name>] <id>...
 ele reminder reopen [--owner <name>] [--project <name>] <id>...
 ele reminder snooze [--owner <name>] [--project <name>] <id> <date>
+ele reminder convert-candidates [--all | --owner <name>] [--apply]
 ```
 
 Open reminders for the project, the owner's global ones and the everywhere ones,
@@ -119,6 +120,14 @@ start block shows them from their due date. `snooze` writes a reminder that
 supersedes a live plan candidate, a question one included, due on `<date>`,
 `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM` after today; it refuses a candidate
 snoozed 3 times, which is promoted or dropped instead.
+`convert-candidates` shows each plan candidate still saved as a question, of
+the current directory's owner and the everywhere notes, or of `--owner` or
+every owner with `--all`, with the due it would get: oldest first, 5 a week in
+each project, each owner's project-less candidates and the everywhere ones,
+from today, or a week after the latest due of the group's earlier conversions
+if later. `--apply` writes each as a reminder superseding its question,
+keeping its words and date; `ele forget <id>` on a written reminder brings its
+question back.
 
 ## Plans
 

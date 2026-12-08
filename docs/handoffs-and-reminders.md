@@ -112,6 +112,17 @@ candidate still saved as a question can be snoozed too, which makes it a
 dated reminder without counting as a snooze. After 3 snoozes it is refused,
 and the candidate must be promoted or dropped.
 
+Candidates written before they were reminders are still questions.
+`ele reminder convert-candidates` shows what converting them would do, and
+`--apply` does it: each becomes a reminder with the same words and date,
+superseding the question, due oldest first, 5 a week in each project, each
+owner's project-less candidates and the everywhere ones, so the backlog comes
+due a batch at a time. It covers the current directory's owner and the
+everywhere notes; `--owner <name>` or `--all` covers others. A run cut short
+names the candidates left, and running it again starts each group's next batch
+a week after the latest due it already gave, or today if that is later. To
+undo one, `ele forget <id>` on the reminder brings its question back.
+
 ### Nudges
 
 A nudge is a reminder that comes back. `--every <interval>` makes one, as
