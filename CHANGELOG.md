@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.6.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.5.0...v1.6.0) (2026-12-08)
+
+
+### Features
+
+* **agents:** fixed effort per ele agent, high where the session acts on its output as a gate ([53bdf2d](https://github.com/nicolaspearson/claude-ephant/commit/53bdf2d02150e6828c9cb296b1a083b4e26096f8))
+* **candidates:** ele reminder convert-candidates dates question candidates, staggered 5 a week per group ([cc75db2](https://github.com/nicolaspearson/claude-ephant/commit/cc75db2cf6e9874f308ecc999f2679e662a26814))
+* **candidates:** ele reminder snooze defers a plan candidate at most three times ([382feb4](https://github.com/nicolaspearson/claude-ephant/commit/382feb490fbdea910f4e3b634f77708cb9ec184a))
+* **candidates:** eval cases for dated plan candidates; an answer already given settles a candidate's ask ([b40621f](https://github.com/nicolaspearson/claude-ephant/commit/b40621fd51e97ff135f2b022ce15662695055a01))
+* **candidates:** remember and reminder close refuse a plan candidate outside its dated form ([74d3d4a](https://github.com/nicolaspearson/claude-ephant/commit/74d3d4af360fd6e6f6da23a16df541bf7e34a2f1))
+* **candidates:** show due plan candidates in their own start-block section ([fffb1a9](https://github.com/nicolaspearson/claude-ephant/commit/fffb1a903efe2218e0d970155a9f9f947e8a4492))
+* **candidates:** skills write, review and dispose of dated plan candidates ([d941ffb](https://github.com/nicolaspearson/claude-ephant/commit/d941ffb8ff470f1a5fba18de938ed6ebc8986e8e))
+* **candidates:** walkChain gives a candidate's chain age and snooze count ([e09d15a](https://github.com/nicolaspearson/claude-ephant/commit/e09d15a566a7595c7e128bca6126f058dc328007))
+* **checkpoint:** launch general-purpose reviewers at high effort ([f697ef2](https://github.com/nicolaspearson/claude-ephant/commit/f697ef247ccb01e36bf04d795ce009717c06e9f5))
+* **config:** per-profile model options for ele subagents, applied by a PreToolUse hook ([ceb1260](https://github.com/nicolaspearson/claude-ephant/commit/ceb1260682bbf8de1f1706be6ac51d42f3c6cdff))
+* **config:** vary an option by Claude Code profile, set with --profile ([09870fd](https://github.com/nicolaspearson/claude-ephant/commit/09870fdefc20da31c05b8f561b32ea99a5d49a77))
+* **omp:** ele runs under omp: hooks, archive, recall and skills ([2ff2551](https://github.com/nicolaspearson/claude-ephant/commit/2ff25518177c5a1f021db88c1c31bfb9700fa391))
+* **recall:** head each session with its title and resume command ([d38e08d](https://github.com/nicolaspearson/claude-ephant/commit/d38e08dab9d5871e5e1c3a1e6e79d6714ee997fc))
+* **session-start:** candidate line counts those older than 14 days and names the oldest ([b7eaefd](https://github.com/nicolaspearson/claude-ephant/commit/b7eaefd9e5e542b309b87f9919aa2e8b0a6b293d))
+
+
+### Bug Fixes
+
+* **omp:** colour ele's start and stop messages in omp ([cdcb22d](https://github.com/nicolaspearson/claude-ephant/commit/cdcb22d0d7211eaeadf6d10b95e028b2c09b2000))
+* **omp:** keep rewinds and tool-call ids, and tidy the omp support ([a3ee7db](https://github.com/nicolaspearson/claude-ephant/commit/a3ee7db645d2dd8568c2a3426feb69fc37a32cc5))
+* **omp:** translate rewinds, tool-call ids and async launches; tidy the omp code ([e57a209](https://github.com/nicolaspearson/claude-ephant/commit/e57a209029f592353c9c1a9f350198d2467975d0))
+
 ## [1.5.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.4.0...v1.5.0) (2026-11-25)
 
 
