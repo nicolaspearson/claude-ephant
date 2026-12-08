@@ -138,11 +138,15 @@ capture.
 - No automatic expiry: silently losing an idea is the failure being fixed.
   Revisit only if dated review does not shrink the backlog
 - A candidate's age is the earliest date in its supersession chain, and its
-  snooze count the reminders in that chain less one, both derived: no note
-  field, so merges and snoozes keep the age. A merge of reminder candidates
-  takes the highest count among them. The walk tolerates a cycle or a missing
-  id. Past 3 snoozes, `ele reminder snooze` refuses, naming promote and drop,
-  and `/ele:plan-audit candidates` offers only those
+  snooze count the reminders on the chain's path holding the most, a merge
+  not counting itself, less one and at least 0, both derived: no note field,
+  so merges and snoozes keep the age. A merge takes the highest count among
+  the notes it supersedes and adds no reminder of its own, so merging never
+  brings a candidate nearer the snooze cap; a reminder merging chains that
+  hold no reminder counts as their conversion. A question in the chain
+  neither adds to the count nor resets it. The walk tolerates a cycle or a
+  missing id. Past 3 snoozes, `ele reminder snooze` refuses, naming promote
+  and drop, and `/ele:plan-audit candidates` offers only those
 - `ele reminder snooze` exists for the snooze count and for a verb that
   accepts only candidates; whether `ele remember --supersedes` would refuse
   the same body is left to pickup's premise check, and the command writes
@@ -244,12 +248,6 @@ capture.
     id. `internal/notes` `problem` refuses only a self-supersession, so a
     longer cycle reaches the walk. `Date` is `YYYY-MM-DD`, compared as a
     string. Built on `main` at the user's word, not a branch
-  - as of 2026-12-08: "reminders less one" counts the reminders on the
-    deepest branch: a note superseding several takes their highest count and,
-    being a merge, adds none of its own unless none of them holds a
-    reminder, when the merge is the conversion; the head's count less one, floored
-    at 0, so a chain of questions counts 0 and a question head inherits the
-    count of the chain it supersedes
   - asserted in the candidate-chain commit: `cmd/ele` `walkChain` tests over a
     merge of three questions (earliest member's date, count 0), two snoozes
     (count 2), a converted candidate (count 0), a merge of reminder chains
