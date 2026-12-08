@@ -21,6 +21,7 @@ Notes
   reminder list    open reminders; --all adds closed and superseded, --colour highlights them
   reminder close   mark reminders done or dropped; a nudge comes back after its interval
   reminder reopen  make closed reminders open again
+  reminder snooze  look at a plan candidate again on a later date, at most 3 times
   flag good|bad    stamp a session moment for later study, kept out of the start block
   flag list        the project's flags, newest first
   forget           move mistaken notes out of the index; --restore brings them back
@@ -124,10 +125,11 @@ var purposes = map[string]string{
 	"recall":               "Search past sessions and notes.",
 	"reindex":              "Rebuild the index from the archive and notes.",
 	"remember":             "Save a note that later sessions start with; a reminder, from its --due date or time; with --every, a nudge, again that long after each close; a plan candidate only as a reminder with --due and no --every.",
-	"reminder":             "List, close or reopen reminders; save one with ele remember --kind reminder --due <YYYY-MM-DD[THH:MM]>, or --every <interval> for a nudge; close takes no plan candidate.",
+	"reminder":             "List, close or reopen reminders, or snooze a plan candidate; save one with ele remember --kind reminder --due <YYYY-MM-DD[THH:MM]>, or --every <interval> for a nudge; close takes no plan candidate.",
 	"reminder close":       "Mark open reminders done or dropped, so the start block stops showing them; a nudge is re-armed for its interval instead; a plan candidate is refused: promote, snooze or drop it.",
 	"reminder list":        "Open reminders for the project, the owner's global ones and the everywhere ones, soonest due first.",
 	"reminder reopen":      "Make closed reminders open, so the start block shows them again from their due date.",
+	"reminder snooze":      "Write a reminder superseding a live plan candidate, a question one included, due on a date after today; a candidate snoozed 3 times is refused: promote or drop it.",
 	"session-start":        "Print the SessionStart block and start a background sync.",
 	"show":                 "A session's entries, or the discussion a note came from.",
 	"stats":                "Index counts and disk use.",

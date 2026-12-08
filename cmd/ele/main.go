@@ -68,6 +68,7 @@ const usage = `usage:
   ele reminder close [--owner <name>] [--project <name>] <id>...
   ele reminder list [--all] [--colour] [--owner <name>] [--project <name>]
   ele reminder reopen [--owner <name>] [--project <name>] <id>...
+  ele reminder snooze [--owner <name>] [--project <name>] <id> <date>
   ele session-start [--no-sync]
   ele show [--around <text> | --at <time>] [--context <n>] <session>
   ele show [--all] [--from <n>] <session>

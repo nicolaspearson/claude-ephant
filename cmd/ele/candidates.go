@@ -11,7 +11,10 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/redact"
 )
 
-const candidatesShown = 3
+const (
+	candidatesShown = 3
+	maxSnoozes      = 3
+)
 
 type planCandidate struct {
 	due      string

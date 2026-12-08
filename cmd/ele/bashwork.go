@@ -20,7 +20,7 @@ var (
 		"handoff":    {"close", "list", "reopen"},
 		"plan":       {"check", "list", "show"},
 		"recall":     nil,
-		"reminder":   {"close", "list", "reopen"},
+		"reminder":   {"close", "list", "reopen", "snooze"},
 		"show":       nil,
 		"stats":      nil,
 		"status":     nil,

@@ -187,8 +187,11 @@ func reminderCommand(ctx context.Context, args []string, stdout io.Writer, stder
 	if len(args) == 0 {
 		return misuse("reminder", args, stdout, stderr)
 	}
-	if args[0] == "list" {
+	switch args[0] {
+	case "list":
 		return listReminders(ctx, args[1:], stdout, stderr)
+	case "snooze":
+		return snoozeCandidate(ctx, args[1:], stdout, stderr)
 	}
 	change, ok := changes[args[0]]
 	if !ok {
@@ -208,6 +211,73 @@ func remindersHere(all []notes.Note, project string) []notes.Note {
 		return cmp.Or(cmp.Compare(a.Due, b.Due), cmp.Compare(a.Time, b.Time), cmp.Compare(a.ID, b.ID))
 	})
 	return matched
+}
+
+// Not through remember: it refuses a reminder repeating an unsuperseded reminder's words, the target's own.
+func snoozeCandidate(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("reminder snooze", stderr)
+	owner := flags.String("owner", "", "snooze this owner's candidate instead of the resolved one's")
+	projectName := flags.String("project", "", "snooze this project's candidate instead of the working directory's")
+	positional, err := parseInterspersed(flags, args)
+	if err != nil || len(positional) != 2 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	id, due := positional[0], positional[1]
+	now := time.Now()
+	if !notes.ValidDue(due) {
+		fmt.Fprintf(stderr, "ele: %q is not YYYY-MM-DD or YYYY-MM-DDTHH:MM\n", due)
+		return 2
+	}
+	if due[:len(time.DateOnly)] <= now.Format(time.DateOnly) {
+		fmt.Fprintf(stderr, "ele: snooze to a date after today, not %s: one to today or earlier leaves the candidate due today and still spends a snooze\n", due)
+		return 2
+	}
+	session := os.Getenv("CLAUDE_CODE_SESSION_ID")
+	if !notes.ValidSession(session) {
+		session = ""
+	}
+	scope, code, err := projectOrEverywhereNotes(ctx, *owner, *projectName)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return code
+	}
+	candidates := planCandidates(scope.all, inProject(scope.project))
+	at := slices.IndexFunc(candidates, func(candidate planCandidate) bool { return candidate.note.ID == id })
+	if at < 0 {
+		fmt.Fprintf(stderr, "ele: %s is not a live plan candidate of %s. ele context lists them, and --project <name> looks in another project.\n", id, present(scope.owner, scope.project))
+		return 1
+	}
+	target := candidates[at]
+	if target.snoozes >= maxSnoozes {
+		fmt.Fprintf(stderr, "ele: %s has been snoozed %d times, the most it takes; promote it, or drop it with a superseding decision giving why: /ele:plan-audit candidates walks both\n", id, target.snoozes)
+		return 1
+	}
+	newID, err := notes.NewID(now)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	note := notes.Note{
+		Body:       target.note.Body,
+		Date:       now.Format(time.DateOnly),
+		Due:        due,
+		ID:         newID,
+		Kind:       notes.KindReminder,
+		Owner:      target.note.Owner,
+		Profile:    noteProfile(),
+		Project:    target.note.Project,
+		Scope:      target.note.Scope,
+		Session:    session,
+		Supersedes: []string{id},
+		Time:       now.UTC().Format(time.RFC3339),
+	}
+	if _, err = notes.Write(scope.noteDirectory, note); err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	_, snoozes := walkChain(notesByID(append(scope.all, note)), newID)
+	fmt.Fprintf(stdout, "Snoozed %s until %s as reminder %s; %d of %d snoozes used.\n", id, due, newID, snoozes, maxSnoozes)
+	return 0
 }
 
 // Sorts by Due in place; a done file moves Due to its interval after the file changed, or today while it is unreadable.

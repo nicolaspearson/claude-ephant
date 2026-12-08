@@ -104,6 +104,7 @@ func TestCommandIsWork(t *testing.T) {
 		{command: "ele recall colour 2>&1 | head -40", name: "an ele read with stderr joined"},
 		{command: "ele remember --help", name: "an ele help lookup"},
 		{command: "ele reminder close 20261023-ba83b6", name: "ele bookkeeping"},
+		{command: "ele reminder snooze 20261023-ba83b6 2099-01-01", name: "ele bookkeeping on a plan candidate"},
 		{command: "ele stats", name: "an ele stats"},
 		{command: "ele usage --since 7d", name: "an ele usage"},
 		{command: "find . -name '*.go'", name: "find listing"},

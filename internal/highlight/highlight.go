@@ -73,7 +73,7 @@ var rules = []rule{
 	{expression: regexp.MustCompile(`note \d{8}-[0-9a-f]{6} of [^,\n]+(?:, session [0-9a-f]+)?`), styles: []func(string) style{always(dim)}},
 	{expression: regexp.MustCompile(`\b\d{8}-[0-9a-f]{6}\b`), styles: []func(string) style{always(dim)}},
 	{expression: regexp.MustCompile(`\((?:[0-9a-f]{7,40}, \d{4}-\d{2}-\d{2}|uncommitted)\)`), styles: []func(string) style{always(dim)}},
-	{expression: regexp.MustCompile(`\bele (?:plan (?:check|done|list|show|start)|handoff (?:close|list|reopen)|reminder (?:close|list|reopen)|forget|show|recall|remember|context)(?: [\w./<>-]*[./<>-][\w./<>-]*[\w>])*`), styles: []func(string) style{always(cyan)}},
+	{expression: regexp.MustCompile(`\bele (?:plan (?:check|done|list|show|start)|handoff (?:close|list|reopen)|reminder (?:close|list|reopen|snooze)|forget|show|recall|remember|context)(?: [\w./<>-]*[./<>-][\w./<>-]*[\w>])*`), styles: []func(string) style{always(cyan)}},
 	{expression: regexp.MustCompile(`(?m)(?:^|[\s(])([\w.-]*(?:/[\w.-]+)+\.md)\b`), styles: []func(string) style{always(cyan)}},
 	{accept: commandEnds, expression: regexp.MustCompile(`(?m)(?:^|[\s(])(/[a-z][a-z-]*(?::[a-z][a-z-]*)?)`), styles: []func(string) style{always(cyan)}},
 }

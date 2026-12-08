@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 	"time"
 
@@ -316,4 +317,75 @@ func TestRunReminderListsClosesAndReopens(t *testing.T) {
 	output, code = runCommand(t, "reminder", "list")
 	require.Equal(t, 0, code, output)
 	require.Contains(t, output, "- due  due "+today+", reminder "+now.ID)
+}
+
+func TestRunReminderSnoozeDefersACandidateAtMostThreeTimes(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "")
+	output, code := runCommand(t, "remember", "--kind", "reminder", "--due", "2026-01-01", "--global", "Plan candidate: pin the gateway's TLS version.")
+	require.Equal(t, 0, code, output)
+	candidate := readRemembered(t, output)
+	snoozed := regexp.MustCompile(`^Snoozed (\S+) until (\S+) as reminder (\S+); (\d) of 3 snoozes used\.\n$`)
+	snooze := func(from notes.Note, due string, used string) notes.Note {
+		t.Helper()
+		written, status := runCommand(t, "reminder", "snooze", from.ID, due)
+		require.Equal(t, 0, status, written)
+		match := snoozed.FindStringSubmatch(written)
+		require.NotNil(t, match, written)
+		require.Equal(t, []string{from.ID, due, used}, []string{match[1], match[2], match[4]})
+		path := filepath.Join(home, "data", "notes", "corp", match[3]+".md")
+		content, err := os.ReadFile(path)
+		require.NoError(t, err)
+		note, err := notes.Parse(path, content)
+		require.NoError(t, err)
+		require.Equal(t, notes.Note{Body: from.Body, Date: note.Date, Due: due, ID: match[3], Kind: notes.KindReminder, Owner: "corp", Profile: note.Profile, Project: from.Project, Scope: from.Scope, Supersedes: []string{from.ID}, Time: note.Time}, note)
+		return note
+	}
+
+	first := snooze(candidate, "2099-01-01", "1")
+	second := snooze(first, "2099-02-01T09:30", "2")
+	output, code = runCommand(t, "context")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "- due 2099-02-01T09:30, reminder "+second.ID+": since "+candidate.Date+", 2 snoozes: Plan candidate: pin the gateway's TLS version.\n")
+	require.NotContains(t, output, first.ID)
+
+	output, code = runCommand(t, "reminder", "snooze", first.ID, "2099-03-01")
+	require.Equal(t, 1, code, output)
+	require.Equal(t, "ele: "+first.ID+" is not a live plan candidate of corp · gateway. ele context lists them, and --project <name> looks in another project.\n", output)
+
+	third := snooze(second, "2099-03-01", "3")
+	output, code = runCommand(t, "reminder", "snooze", third.ID, "2099-04-01")
+	require.Equal(t, 1, code, output)
+	require.Equal(t, "ele: "+third.ID+" has been snoozed 3 times, the most it takes; promote it, or drop it with a superseding decision giving why: /ele:plan-audit candidates walks both\n", output)
+
+	today := time.Now().Format(time.DateOnly)
+	for _, due := range []string{today, today + "T23:59", "2026-01-01"} {
+		output, code = runCommand(t, "reminder", "snooze", third.ID, due)
+		require.Equal(t, 2, code, output)
+		require.Equal(t, "ele: snooze to a date after today, not "+due+": one to today or earlier leaves the candidate due today and still spends a snooze\n", output)
+	}
+	output, code = runCommand(t, "reminder", "snooze", third.ID, "next week")
+	require.Equal(t, 2, code, output)
+	require.Equal(t, "ele: \"next week\" is not YYYY-MM-DD or YYYY-MM-DDTHH:MM\n", output)
+
+	output, code = runCommand(t, "remember", "--kind", "reminder", "--due", "2026-01-01", "Renew the certificate.")
+	require.Equal(t, 0, code, output)
+	plain := readRemembered(t, output)
+	output, code = runCommand(t, "reminder", "snooze", plain.ID, "2099-01-01")
+	require.Equal(t, 1, code, output)
+	require.Equal(t, "ele: "+plain.ID+" is not a live plan candidate of corp · gateway. ele context lists them, and --project <name> looks in another project.\n", output)
+
+	question := notes.Note{Body: "Plan candidate: an old question.", Date: "2026-10-01", ID: "20261001-qqqqqq", Kind: notes.KindQuestion, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject}
+	_, err := notes.Write(filepath.Join(home, "data", "notes"), question)
+	require.NoError(t, err)
+	converted := snooze(question, "2099-01-01", "0")
+	output, code = runCommand(t, "context")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "- due 2099-01-01, reminder "+converted.ID+": since 2026-10-01, 0 snoozes: Plan candidate: an old question.\n")
+
+	billing := notes.Note{Body: "Plan candidate: written in billing.", Date: "2026-10-02", Due: "2026-10-16", ID: "20261002-bbbbbb", Kind: notes.KindReminder, Owner: "corp", Project: "billing", Scope: notes.ScopeGlobal}
+	_, err = notes.Write(filepath.Join(home, "data", "notes"), billing)
+	require.NoError(t, err)
+	snooze(billing, "2099-01-01", "1")
 }

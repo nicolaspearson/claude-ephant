@@ -348,7 +348,7 @@ capture.
     owner; and an `internal/highlight` test of the bold header. Each went red
     under a mutation in the checkpoint. design.md, `internal/config` and the
     four docs pages say the same
-- [ ] reminder-snooze: `ele reminder snooze <id> <date>` writes a reminder
+- [x] reminder-snooze: `ele reminder snooze <id> <date>` writes a reminder
       superseding the candidate with the new due, per the Decision
   - done when a test snoozes a candidate twice and `ele context` shows the new
     due and a snooze count of 2, refuses a non-candidate and a fourth snooze
@@ -356,6 +356,40 @@ capture.
     `ele reminder --help`, `cmd/ele` `usage`, `internal/highlight`,
     docs/commands.md, `docs/handoffs-and-reminders.md` Reminders and design.md
     Reminders list it
+  - as of 2026-12-08: premise check. `ele remember --kind reminder --due
+    <date> --supersedes <id>` with the candidate's own words is refused by
+    `cmd/ele` `sayingTheSame` ("already says this"), whose existing notes
+    still hold the target, so snooze writes through `notes.Write` itself,
+    copying owner, scope, project and body from the target. It does not fit
+    `cmd/ele` `applyChange`, which reads every argument as an id and whose
+    `refusal` cannot see the loaded notes for `walkChain`; it gets its own
+    branch in `reminderCommand`, as `list` has. After three snoozes
+    `walkChain` gives 3, so a fourth is refused at 3 or more, over
+    `notesByID` of every loaded note. `<date>` takes `notes.ValidDue`, which
+    allows a past date. The usage text is `cmd/ele` `usage` in main.go, and
+    `ele reminder --help` also prints help.go's `purposes`; `help_test.go`
+    ties every usage line to a docs/commands.md code fence. `internal/highlight`'s
+    command alternation lacks `snooze`, so the close refusal, list trailer
+    and start-block instruction show the command uncoloured today. The close
+    refusal already names the command
+  - as of 2026-12-08: the user ruled that snooze takes any live candidate, a
+    question one included, whose snooze is then its conversion at 0
+    snoozes, and refuses a date of today or earlier, since that leaves the
+    candidate due at once and still spends a snooze
+  - asserted in the reminder-snooze commit: `cmd/ele` tests snooze a
+    candidate twice and `ele context` shows the new due and 2 snoozes;
+    refuse a superseded id and a plain reminder as not a live candidate, a
+    fourth snooze naming promote and drop, a date of today, later today or in
+    the past, and a malformed date, each with its message; snooze a question
+    candidate, project-scoped, as its conversion at 0 snoozes keeping its
+    scope, and a global candidate written in another project keeping that
+    project; the Stop hook counts a snooze as ele bookkeeping;
+    `internal/highlight` colours the command. Each of these went red under a
+    mutation in the checkpoint. The existing
+    `TestRunReminderCloseRefusesAPlanCandidate` still asserts the close
+    refusal naming the command. `ele reminder --help`, `cmd/ele`
+    `usage`, docs/commands.md, `docs/handoffs-and-reminders.md` Reminders,
+    design.md Reminders and stop-check.md list it
 - [ ] convert-candidates: `ele reminder convert-candidates` as the Decision
       describes
   - done when a test over two owners with project, project-less and `_all`
@@ -378,7 +412,7 @@ capture.
       `.documentation/plans/self-audit.md` saying its candidate writes and
       its Context line on matching changed; the new wording for the user's
       deferral rule printed
-  - blocked: reminder-snooze, convert-candidates
+  - blocked: convert-candidates
   - as of 2026-12-08: `ele remember` refuses a note whose body starts as a
     candidate does unless it is a reminder with `--due` and no `--every`, so
     a promote or drop `decision` must not open with `Plan candidate`

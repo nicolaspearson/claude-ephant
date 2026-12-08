@@ -83,9 +83,10 @@ session start, `/clear` or compaction, so one due at 15:30 appears at the first
 of those after it, not at 15:30 in a session already open.
 
 ```sh
-ele reminder list           # open reminders, due or not, soonest due first
-ele reminder close <id>     # done or dropped
-ele reminder reopen <id>    # open it again
+ele reminder list                # open reminders, due or not, soonest due first
+ele reminder close <id>          # done or dropped
+ele reminder reopen <id>         # open it again
+ele reminder snooze <id> <date>  # look at a plan candidate again on that date
 ```
 
 A reminder saved with `--global` shows in every project of the owner; one saved
@@ -104,6 +105,12 @@ reminders, `Plan candidates due`, the oldest three in full and a count of the
 rest, whatever the `reminders` option says. `ele reminder list` marks each
 candidate with the date it was first written and how often it was snoozed,
 and says how to dispose of one.
+
+`ele reminder snooze <id> <date>` defers a candidate: it writes a reminder
+that supersedes it, with the same words, due on a date after today. A
+candidate still saved as a question can be snoozed too, which makes it a
+dated reminder without counting as a snooze. After 3 snoozes it is refused,
+and the candidate must be promoted or dropped.
 
 ### Nudges
 

@@ -106,6 +106,7 @@ startup or `/clear` shows them.
 ele reminder list [--all] [--colour] [--owner <name>] [--project <name>]
 ele reminder close [--owner <name>] [--project <name>] <id>...
 ele reminder reopen [--owner <name>] [--project <name>] <id>...
+ele reminder snooze [--owner <name>] [--project <name>] <id> <date>
 ```
 
 Open reminders for the project, the owner's global ones and the everywhere ones,
@@ -114,7 +115,10 @@ highlights the list, for `! ele reminder list --colour`, unless the colour
 option is off or `NO_COLOR` is set. `close` marks reminders done, or re-arms a
 nudge; it refuses a plan candidate, which is promoted, snoozed or dropped
 instead, so it never goes without a reason. `reopen` opens them again, so the
-start block shows them from their due date.
+start block shows them from their due date. `snooze` writes a reminder that
+supersedes a live plan candidate, a question one included, due on `<date>`,
+`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM` after today; it refuses a candidate
+snoozed 3 times, which is promoted or dropped instead.
 
 ## Plans
 

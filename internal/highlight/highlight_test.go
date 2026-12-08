@@ -51,6 +51,7 @@ func TestMessage(t *testing.T) {
 		{name: "section break dimmed only alone on its line", highlighted: "a\n[d]----[/d]\nb\n-----\nc ----", text: "a\n----\nb\n-----\nc ----"},
 		{name: "slash command before a curly apostrophe", highlighted: "run [c]/clear[/c]’s twin", text: "run /clear’s twin"},
 		{name: "slash command glued to a letter or digit stays plain", highlighted: "run /clearÉ and /clear2", text: "run /clearÉ and /clear2"},
+		{name: "snooze command with its placeholders", highlighted: "snooze it with [c]ele reminder snooze <id> <date>[/c], or drop it", text: "snooze it with ele reminder snooze <id> <date>, or drop it"},
 		{name: "stop-check hint", highlighted: "[b]Context 162k.[/b] Wrap up ([c]/ele:wrap[/c]), then [c]/clear[/c]", text: "Context 162k. Wrap up (/ele:wrap), then /clear"},
 		{name: "sub-day nudge's due time yellow and interval magenta", highlighted: "- [m]↻[/m] due [y]2026-10-22T15:05[/y], reminder [d]20261022-3abb91[/d], [m]every 5 minutes[/m]: Check.\n- [y]due[/y]  due [y]2026-10-22T09:30[/y], reminder [d]20261022-dddddd[/d] (project, [m]every 1 hour[/m]): Later.", text: "- ↻ due 2026-10-22T15:05, reminder 20261022-3abb91, every 5 minutes: Check.\n- due  due 2026-10-22T09:30, reminder 20261022-dddddd (project, every 1 hour): Later."},
 		{name: "uncommitted previous", highlighted: "[b]Previous:[/b] Item [d](uncommitted)[/d]", text: "Previous: Item (uncommitted)"},
