@@ -19,6 +19,7 @@ type noteChange struct {
 	eligible     func(all []notes.Note, project string) []notes.Note
 	lister       string
 	load         func(ctx context.Context, owner string, projectName string) (projectScope, int, error)
+	refusal      func(note notes.Note) string
 	wanted       string
 }
 
@@ -75,10 +76,18 @@ func applyChange(ctx context.Context, group string, args []string, change noteCh
 	for _, note := range change.eligible(scope.all, scope.project) {
 		candidates[note.ID] = note
 	}
-	// Checked before any is changed, so a mistyped id changes nothing.
+	// Checked before any is changed, so a mistyped or refused id changes nothing.
 	for _, identifier := range identifiers {
-		if _, ok := candidates[identifier]; !ok {
+		note, ok := candidates[identifier]
+		if !ok {
 			fmt.Fprintf(stderr, "ele: %s is not %s of %s. %s lists them, and --project <name> looks in another project.\n", identifier, change.wanted, present(scope.owner, scope.project), change.lister)
+			return 1
+		}
+		if change.refusal == nil {
+			continue
+		}
+		if refusal := change.refusal(note); refusal != "" {
+			fmt.Fprintf(stderr, "ele: %s\n", refusal)
 			return 1
 		}
 	}

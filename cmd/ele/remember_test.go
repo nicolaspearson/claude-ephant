@@ -211,6 +211,38 @@ func TestRunRememberRefusesALiveNoteSayingTheSame(t *testing.T) {
 	require.Equal(t, 0, code, "a superseded note is not live: %s", output)
 }
 
+func TestRunRememberRefusesAPlanCandidateUnlessADatedReminder(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	refusal := func(at time.Time) string {
+		return "ele: a plan candidate is a reminder due when it is next looked at; use --kind reminder --due " +
+			at.AddDate(0, 0, candidateAgeDays).Format(time.DateOnly) + ", 14 days from today, or the date its reason gives, and no --every\n"
+	}
+	tests := []struct {
+		args []string
+		name string
+	}{
+		{args: []string{"--kind", "decision", "Plan candidate, pin the gateway's TLS version."}, name: "a decision"},
+		{args: []string{"--kind", "reminder", "--due", "2099-01-01", "--every", "7d", "Plan candidate: pin the gateway's TLS version."}, name: "a nudge"},
+		{args: []string{"--kind", "question", "Plan candidate: pin the gateway's TLS version."}, name: "a question"},
+		{args: []string{"--kind", "question", "--due", "2099-01-01", "Plan candidate: pin the gateway's TLS version."}, name: "a question with a date"},
+		{args: []string{"--kind", "reminder", "Plan candidate: pin the gateway's TLS version."}, name: "a reminder without a date"},
+		{args: []string{"--kind", "question", "plan candidate (gateway): pin its TLS version."}, name: "a variant form"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			before := time.Now()
+			output, code := runCommand(t, append([]string{"remember"}, test.args...)...)
+			require.Equal(t, 2, code, output)
+			require.Contains(t, []string{refusal(before), refusal(time.Now())}, output, "a run across midnight may name either day")
+		})
+	}
+
+	output, code := runCommand(t, "remember", "--kind", "reminder", "--due", "2099-01-01", "--session", "", "Plan candidate: pin the gateway's TLS version.")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "2099-01-01", readRemembered(t, output).Due)
+}
+
 func TestRunRememberRefusesAReminderWithoutADate(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))

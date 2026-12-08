@@ -115,7 +115,6 @@ func nextDue(note notes.Note, now time.Time) string {
 	}
 	info, err := os.Stat(note.DoneFile)
 	if err != nil {
-		// Unreadable done file: due at once.
 		return min(note.Due, now.Format(time.DateOnly))
 	}
 	return max(note.Due, dueAfter(note.Every, info.ModTime().In(now.Location())))
@@ -158,7 +157,13 @@ func reminderCommand(ctx context.Context, args []string, stdout io.Writer, stder
 			eligible: openReminders,
 			lister:   "ele reminder list",
 			load:     projectOrEverywhereNotes,
-			wanted:   "an open reminder",
+			refusal: func(note notes.Note) string {
+				if !isPlanCandidate(note) {
+					return ""
+				}
+				return note.ID + " is a plan candidate, and close would drop it without a reason; promote it, snooze it with ele reminder snooze " + note.ID + " <date>, or drop it with a superseding decision giving why: /ele:plan-audit candidates walks all three"
+			},
+			wanted: "an open reminder",
 		},
 		"reopen": {
 			apply:        notes.ClearClosed,

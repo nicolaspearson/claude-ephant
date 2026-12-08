@@ -166,6 +166,28 @@ func TestRunReminderCloseReArmsASubDayNudgeToTheMinute(t *testing.T) {
 	require.Contains(t, start(due), "- ↻ due "+rearmed.Due+", reminder "+nudge.ID+", every 5 minutes: Check the nudge.\n")
 }
 
+func TestRunReminderCloseRefusesAPlanCandidate(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	output, code := runCommand(t, "remember", "--kind", "reminder", "--due", "2026-01-01", "--session", "", "Renew the gateway certificate.")
+	require.Equal(t, 0, code, output)
+	plain := readRemembered(t, output)
+	output, code = runCommand(t, "remember", "--kind", "reminder", "--due", "2026-01-01", "--session", "", "Plan candidate: pin the gateway's TLS version.")
+	require.Equal(t, 0, code, output)
+	candidate := readRemembered(t, output)
+
+	output, code = runCommand(t, "reminder", "close", plain.ID, candidate.ID)
+	require.Equal(t, 1, code, output)
+	require.Equal(t, "ele: "+candidate.ID+" is a plan candidate, and close would drop it without a reason; promote it, snooze it with ele reminder snooze "+candidate.ID+" <date>, or drop it with a superseding decision giving why: /ele:plan-audit candidates walks all three\n", output)
+	output, code = runCommand(t, "reminder", "list")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, plain.ID, "a refused candidate closes nothing")
+	require.Contains(t, output, candidate.ID)
+
+	output, code = runCommand(t, "reminder", "close", plain.ID)
+	require.Equal(t, 0, code, output)
+}
+
 func TestRunReminderListColoursOnlyWithColour(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))

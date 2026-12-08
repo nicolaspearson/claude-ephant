@@ -92,6 +92,13 @@ A reminder saved with `--global` shows in every project of the owner; one saved
 with `--everywhere` shows in every session, whatever its owner, and closing it
 from any directory closes it for all.
 
+A plan candidate, work put off that may be worth a plan, is a reminder starting
+`Plan candidate:`, due on the date to look at it again. `ele remember` refuses a
+note starting `Plan candidate` in any case, then `:`, `(` or `,`, unless it is
+a reminder with `--due` and no `--every`, naming the date 14 days from today;
+`ele reminder close` refuses to close one: it is promoted, snoozed or dropped
+instead, so it never goes without a reason.
+
 ### Nudges
 
 A nudge is a reminder that comes back. `--every <interval>` makes one, as

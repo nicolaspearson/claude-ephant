@@ -59,7 +59,10 @@ later included. `--supersedes` replaces an earlier note; repeat it for several.
 For a reminder, `--due` is the local date, or date and time, it first shows
 from, today by default with `--every`; `--every <interval>` makes it a nudge,
 hidden that long after each close: `5m`, `2h`, `7d`, or a bare number of days.
-`--done-file`, which needs `--every`, ties the nudge to a file's last change.
+`--done-file`, which needs `--every`, ties the nudge to a file's last change. A
+plan candidate, a note starting `Plan candidate` in any case, then `:`, `(` or
+`,`, is saved only as a reminder with `--due` and no `--every`; any other form
+is refused, naming the date 14 days from today.
 
 ```text
 ele context [--owner <name>] [--project <name>]
@@ -108,8 +111,9 @@ Open reminders for the project, the owner's global ones and the everywhere ones,
 soonest due first; `--all` adds closed and superseded ones, and `--colour`
 highlights the list, for `! ele reminder list --colour`, unless the colour
 option is off or `NO_COLOR` is set. `close` marks reminders done, or re-arms a
-nudge; `reopen` opens them again, so the start block shows them from their due
-date.
+nudge; it refuses a plan candidate, which is promoted, snoozed or dropped
+instead, so it never goes without a reason. `reopen` opens them again, so the
+start block shows them from their due date.
 
 ## Plans
 

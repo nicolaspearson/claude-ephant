@@ -122,6 +122,11 @@ func remember(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		fmt.Fprintln(stderr, "ele: --everywhere spans every owner and project; drop --global, --owner and --project")
 		return 2
 	}
+	if isPlanCandidate(notes.Note{Body: body}) && (*kind != notes.KindReminder || *due == "" || everyGiven) {
+		lookAgain := time.Now().AddDate(0, 0, candidateAgeDays).Format(time.DateOnly)
+		fmt.Fprintf(stderr, "ele: a plan candidate is a reminder due when it is next looked at; use --kind reminder --due %s, %d days from today, or the date its reason gives, and no --every\n", lookAgain, candidateAgeDays)
+		return 2
+	}
 	switch {
 	case *kind != notes.KindReminder && (*doneFile != "" || *due != "" || everyGiven):
 		fmt.Fprintln(stderr, "ele: only a reminder takes --done-file, --due or --every; use --kind reminder")

@@ -120,10 +120,11 @@ capture.
   everything past 14 days
 - `ele remember` refuses a candidate, matched as `isPlanCandidate` matches,
   unless it is a reminder with an explicit `--due` and no `--every`, its
-  message naming `--kind reminder --due <date>`, 14 days out by default, so a
-  session on an old skill or deferral rule recovers in one step: a refusal
-  fails loudly where skill text drifts across four writers. The
-  reason-worth-a-plan half stays in skill text; the binary cannot judge it
+  message naming `--kind reminder --due <date>` with the date printed as 14
+  days from today, so a session on an old skill or deferral rule recovers in
+  one step: a refusal fails loudly where skill text drifts across four
+  writers. The reason-worth-a-plan half stays in skill text; the binary
+  cannot judge it
 - Dispositions are exactly three: promote (inbox item of the active plan it
   serves, asking which when several, else `/ele:plan new`, then a superseding
   `decision` naming where it went, so it leaves the due list and recall can
@@ -258,15 +259,38 @@ capture.
     mutation of the reminder step, the merge rule, the kind check, the floor,
     max, min, the walked check and the head date, and the cycle guard's
     removal overflowed the stack
-- [ ] candidate-writes: `ele remember` refuses a candidate per the Decision;
-      `ele reminder close` refuses one before `applyChange`, naming the three
-      dispositions; `cmd/ele` help text for close says it does not take a
-      candidate
+- [x] candidate-writes: `ele remember` refuses a candidate per the Decision;
+      `ele reminder close` refuses one in `applyChange`'s pre-change loop,
+      naming the three dispositions; `cmd/ele` help text for close says it
+      does not take a candidate
   - done when `cmd/ele` tests show the remember refusal for `Plan candidate:`
     and a variant form such as `plan candidate (x):`, with its message, and
     the close refusal with its message; `ele remember --help`, `ele reminder
     --help`, docs/commands.md, `docs/handoffs-and-reminders.md` Reminders and
     design.md Notes and Reminders say the same
+  - as of 2026-12-08: `cmd/ele` `remember` refuses with `ele: …` on stderr
+    and exit 2; the candidate check goes after the kind checks and before the
+    `--due`/`--every` switch, so a question or undated reminder gets the
+    candidate message, not the generic one, and a `--supersedes` write passes
+    through it. `applyChange` (`cmd/ele` handoff) serves handoff and reminder
+    close and reopen; its pre-change loop gains a check only reminder close
+    sets. `isPlanCandidate` takes a `notes.Note` and ignores kind. The close
+    message names `ele reminder snooze` before reminder-snooze builds it, at
+    the user's word; no release until candidate-skills. The wrap and
+    plan-audit skills still teach a `question` candidate, which this refuses
+    until candidate-skills
+  - asserted in the candidate-writes commit: `cmd/ele` tests run
+    `ele remember` on a `Plan candidate:` question, a dated question, a
+    decision, a nudge, an undated reminder and the variant
+    `plan candidate (gateway):`, each refused with exit 2 and the message
+    naming `--due` 14 days out, and save a dated reminder candidate;
+    `ele reminder close` on a plain reminder and a candidate exits 1 with the
+    message naming promote, `ele reminder snooze`, a drop decision and
+    `/ele:plan-audit candidates`, closing neither; each went red under a mutation of the kind, due, every
+    and day-count terms, the close check and the loop; `--help` for remember,
+    reminder and reminder close, docs/commands.md,
+    `docs/handoffs-and-reminders.md` Reminders and design.md Notes and
+    Reminders state the same
 - [ ] candidate-display: a candidate collector in `cmd/ele` gathers live
       question and reminder candidates, skipping closed and superseded ones;
       `dueReminders` leaves candidates out; `ele reminder list` marks a
@@ -276,7 +300,6 @@ capture.
       due-based; `ele context` lists every candidate with its due date and
       snooze count; `ele status` counts candidates per the Decision;
       `internal/highlight` colours the new header
-  - blocked: candidate-writes
   - as of 2026-12-08: `cmd/ele` `walkChain` gives `""` for a head id missing
     from its map, which sorts before every date; build the map from every
     loaded note, superseded ones included, so a member in another scope does
@@ -325,7 +348,10 @@ capture.
       `.documentation/plans/self-audit.md` saying its candidate writes and
       its Context line on matching changed; the new wording for the user's
       deferral rule printed
-  - blocked: candidate-writes, candidate-display, reminder-snooze, convert-candidates
+  - blocked: candidate-display, reminder-snooze, convert-candidates
+  - as of 2026-12-08: `ele remember` refuses a note whose body starts as a
+    candidate does unless it is a reminder with `--due` and no `--every`, so
+    a promote or drop `decision` must not open with `Plan candidate`
   - done when every site in the Context's candidate-wording line is changed,
     a case-insensitive grep for `plan candidate` under `plugin/`, `docs/`
     and `.documentation/specs/` has each hit read and none describes a
