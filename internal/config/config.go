@@ -24,12 +24,17 @@ const (
 	SourceDefault = "default"
 	SourceGlobal  = "global"
 	SourceOwner   = "owner"
+	SourceProfile = "profile"
 )
 
-// Top-level key holding the per-owner overrides; no option may take it.
-const ownersKey = "owners"
+// Top-level keys holding the per-owner and per-profile overrides; no option may take either.
+const (
+	ownersKey   = "owners"
+	profilesKey = "profiles"
+)
 
 type Option struct {
+	ByProfile   bool
 	Default     any
 	Description string
 	Kind        string
@@ -38,15 +43,22 @@ type Option struct {
 
 // Config keeps unknown keys, so a file written by a newer ele survives a set from an older one.
 type Config struct {
-	Global map[string]json.RawMessage
-	Owners map[string]map[string]json.RawMessage
+	Global   map[string]json.RawMessage
+	Owners   map[string]map[string]json.RawMessage
+	Profiles map[string]map[string]json.RawMessage
+}
+
+type Scope struct {
+	Owner   string
+	Profile string
 }
 
 type Value struct {
-	Name   string
-	Owner  string // set when Source is SourceOwner
-	Source string
-	Value  any
+	Name    string
+	Owner   string // set when Source is SourceOwner
+	Profile string // set when Source is SourceProfile
+	Source  string
+	Value   any
 }
 
 var Options = []Option{
@@ -118,8 +130,26 @@ var Options = []Option{
 	},
 }
 
+func CheckScope(name string, scope Scope) error {
+	option, known := Lookup(name)
+	if !known {
+		return unknownOption(name)
+	}
+	if option.ByProfile && scope.Owner != "" {
+		return fmt.Errorf("%s varies by profile, not by owner; use --profile", name)
+	}
+	if !option.ByProfile && scope.Profile != "" {
+		return fmt.Errorf("%s varies by owner, not by profile; use --owner", name)
+	}
+	return nil
+}
+
 func Defaults() Config {
-	return Config{Global: map[string]json.RawMessage{}, Owners: map[string]map[string]json.RawMessage{}}
+	return Config{
+		Global:   map[string]json.RawMessage{},
+		Owners:   map[string]map[string]json.RawMessage{},
+		Profiles: map[string]map[string]json.RawMessage{},
+	}
 }
 
 func Load(path string) (Config, error) {
@@ -135,29 +165,38 @@ func Load(path string) (Config, error) {
 	if err = json.Unmarshal(content, &top); err != nil {
 		return config, fmt.Errorf("parse %s: %w", path, err)
 	}
-	if owners, ok := top[ownersKey]; ok {
-		delete(top, ownersKey)
-		if err = json.Unmarshal(owners, &config.Owners); err != nil {
-			return config, fmt.Errorf("parse %s: %s: %w", path, ownersKey, err)
+	// A slice, not a map: the error names the same key every time.
+	for _, scoped := range []struct {
+		key    string
+		target *map[string]map[string]json.RawMessage
+	}{{key: ownersKey, target: &config.Owners}, {key: profilesKey, target: &config.Profiles}} {
+		key, target := scoped.key, scoped.target
+		raw, ok := top[key]
+		if !ok {
+			continue
+		}
+		delete(top, key)
+		if err = json.Unmarshal(raw, target); err != nil {
+			return config, fmt.Errorf("parse %s: %s: %w", path, key, err)
+		}
+		// A null value unmarshals to a nil map, which Set would write to.
+		if *target == nil {
+			*target = map[string]map[string]json.RawMessage{}
+		}
+		for name, values := range *target {
+			if values == nil {
+				(*target)[name] = map[string]json.RawMessage{}
+			}
 		}
 	}
 	if top != nil {
 		config.Global = top
 	}
-	// "owners": null unmarshals to a nil map, which Set would write to.
-	if config.Owners == nil {
-		config.Owners = map[string]map[string]json.RawMessage{}
-	}
-	for owner, values := range config.Owners {
-		if values == nil {
-			config.Owners[owner] = map[string]json.RawMessage{}
-		}
-	}
 	scopes := config.scopes()
 	for _, scope := range slices.Sorted(maps.Keys(scopes)) {
 		for _, name := range slices.Sorted(maps.Keys(scopes[scope])) {
 			option, known := Lookup(name)
-			if !known {
+			if !known || misplaced(option, scope) {
 				continue
 			}
 			if _, err = decode(option, scopes[scope][name]); err != nil {
@@ -181,18 +220,21 @@ func Save(path string, config Config) error {
 	if top == nil {
 		top = map[string]json.RawMessage{}
 	}
-	owners := map[string]map[string]json.RawMessage{}
-	for owner, values := range config.Owners {
-		if len(values) > 0 {
-			owners[owner] = values
+	for key, scoped := range map[string]map[string]map[string]json.RawMessage{ownersKey: config.Owners, profilesKey: config.Profiles} {
+		kept := map[string]map[string]json.RawMessage{}
+		for name, values := range scoped {
+			if len(values) > 0 {
+				kept[name] = values
+			}
 		}
-	}
-	if len(owners) > 0 {
-		encoded, err := json.Marshal(owners)
+		if len(kept) == 0 {
+			continue
+		}
+		encoded, err := json.Marshal(kept)
 		if err != nil {
 			return fmt.Errorf("encode config: %w", err)
 		}
-		top[ownersKey] = encoded
+		top[key] = encoded
 	}
 	content, err := json.MarshalIndent(top, "", "  ")
 	if err != nil {
@@ -204,11 +246,24 @@ func Save(path string, config Config) error {
 	return nil
 }
 
-func (c *Config) Set(name string, owner string, text string) error {
-	option, known := Lookup(name)
-	if !known {
-		return unknownOption(name)
+func (c Config) Misplaced() []string {
+	var misplacedKeys []string
+	for scope, values := range c.scopes() {
+		for name := range values {
+			if option, known := Lookup(name); known && misplaced(option, scope) {
+				misplacedKeys = append(misplacedKeys, scope+name)
+			}
+		}
 	}
+	slices.Sort(misplacedKeys)
+	return misplacedKeys
+}
+
+func (c *Config) Set(name string, scope Scope, text string) error {
+	if err := CheckScope(name, scope); err != nil {
+		return err
+	}
+	option, _ := Lookup(name)
 	parsed, err := parse(option, text)
 	if err != nil {
 		return err
@@ -217,20 +272,21 @@ func (c *Config) Set(name string, owner string, text string) error {
 	if err != nil {
 		return err
 	}
-	if owner == "" {
+	scoped, key := c.scoped(option, scope)
+	if key == "" {
 		if c.Global == nil {
 			c.Global = map[string]json.RawMessage{}
 		}
 		c.Global[name] = encoded
 		return nil
 	}
-	if c.Owners == nil {
-		c.Owners = map[string]map[string]json.RawMessage{}
+	if *scoped == nil {
+		*scoped = map[string]map[string]json.RawMessage{}
 	}
-	if c.Owners[owner] == nil {
-		c.Owners[owner] = map[string]json.RawMessage{}
+	if (*scoped)[key] == nil {
+		(*scoped)[key] = map[string]json.RawMessage{}
 	}
-	c.Owners[owner][name] = encoded
+	(*scoped)[key][name] = encoded
 	return nil
 }
 
@@ -247,13 +303,14 @@ func (c Config) Unknown() []string {
 	return unknown
 }
 
-func (c *Config) Unset(name string, owner string) (bool, error) {
-	if _, known := Lookup(name); !known {
-		return false, unknownOption(name)
+func (c *Config) Unset(name string, scope Scope) (bool, error) {
+	if err := CheckScope(name, scope); err != nil {
+		return false, err
 	}
+	option, _ := Lookup(name)
 	values := c.Global
-	if owner != "" {
-		values = c.Owners[owner]
+	if scoped, key := c.scoped(option, scope); key != "" {
+		values = (*scoped)[key]
 	}
 	if _, stored := values[name]; !stored {
 		return false, nil
@@ -262,14 +319,19 @@ func (c *Config) Unset(name string, owner string) (bool, error) {
 	return true, nil
 }
 
-func (c Config) Value(name string, owner string) (Value, error) {
+func (c Config) Value(name string, scope Scope) (Value, error) {
 	option, known := Lookup(name)
 	if !known {
 		return Value{}, unknownOption(name)
 	}
-	if raw, stored := c.Owners[owner][name]; owner != "" && stored {
+	if option.ByProfile {
+		if raw, stored := c.Profiles[scope.Profile][name]; scope.Profile != "" && stored {
+			value, err := decode(option, raw)
+			return Value{Name: name, Profile: scope.Profile, Source: SourceProfile, Value: value}, err
+		}
+	} else if raw, stored := c.Owners[scope.Owner][name]; scope.Owner != "" && stored {
 		value, err := decode(option, raw)
-		return Value{Name: name, Owner: owner, Source: SourceOwner, Value: value}, err
+		return Value{Name: name, Owner: scope.Owner, Source: SourceOwner, Value: value}, err
 	}
 	if raw, stored := c.Global[name]; stored {
 		value, err := decode(option, raw)
@@ -278,12 +340,30 @@ func (c Config) Value(name string, owner string) (Value, error) {
 	return Value{Name: name, Source: SourceDefault, Value: option.Default}, nil
 }
 
+// An empty key means the global value.
+func (c *Config) scoped(option Option, scope Scope) (*map[string]map[string]json.RawMessage, string) {
+	if option.ByProfile {
+		return &c.Profiles, scope.Profile
+	}
+	return &c.Owners, scope.Owner
+}
+
 func (c Config) scopes() map[string]map[string]json.RawMessage {
 	scopes := map[string]map[string]json.RawMessage{"": c.Global}
 	for owner, values := range c.Owners {
 		scopes[ownersKey+"."+owner+"."] = values
 	}
+	for profile, values := range c.Profiles {
+		scopes[profilesKey+"."+profile+"."] = values
+	}
 	return scopes
+}
+
+func misplaced(option Option, scope string) bool {
+	if option.ByProfile {
+		return strings.HasPrefix(scope, ownersKey+".")
+	}
+	return strings.HasPrefix(scope, profilesKey+".")
 }
 
 func decode(option Option, raw json.RawMessage) (any, error) {

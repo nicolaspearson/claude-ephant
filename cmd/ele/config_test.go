@@ -5,12 +5,15 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicolaspearson/claude-ephant/internal/atomicfile"
+	"github.com/nicolaspearson/claude-ephant/internal/config"
 )
 
 func TestConfigGetReadsABrokenFileAsDefaults(t *testing.T) {
@@ -48,6 +51,17 @@ func TestConfigListFlagsKeysNoOptionTakes(t *testing.T) {
 	require.Contains(t, output, "Ignored, no such option: later_option, owners.corp.other\n")
 }
 
+func TestConfigListNamesAnEntryOnTheOtherAxis(t *testing.T) {
+	home := recallFixture(t)
+	withProfileOption(t, home)
+	writeFile(t, filepath.Join(home, "data", "config.json"), `{"owners": {"corp": {"trial_by_profile": "x"}}, "profiles": {"hyve": {"checkpoint_gate": false}}}`)
+
+	output, code := runCommand(t, "config", "list")
+	require.Equal(t, 0, code, output)
+	require.NotContains(t, output, "every option reads as its default")
+	require.Contains(t, output, "Ignored, set for an axis the option does not vary by: owners.corp.trial_by_profile, profiles.hyve.checkpoint_gate\n")
+}
+
 func TestConfigOwnerOverrideAppliesInThatOwnersProjects(t *testing.T) {
 	home := recallFixture(t)
 	t.Setenv("CLAUDECODE", "")
@@ -75,6 +89,69 @@ func TestConfigOwnerOverrideAppliesInThatOwnersProjects(t *testing.T) {
 	output, code = runCommand(t, "config", "get", "--owner", "corp", "checkpoint_gate")
 	require.Equal(t, 0, code, output)
 	require.Equal(t, "true\n", output)
+}
+
+func TestConfigProfileOverrideAppliesUnderThatProfile(t *testing.T) {
+	home := recallFixture(t)
+	hyve := withProfileOption(t, home)
+	t.Setenv("CLAUDECODE", "")
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+
+	output, code := runCommand(t, "config", "set", "trial_by_profile", "true")
+	require.Equal(t, 0, code, output)
+	output, code = runCommand(t, "config", "set", "--profile", "hyve", "trial_by_profile", "false")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Set trial_by_profile to false for profile hyve.\n", output)
+
+	t.Setenv("CLAUDE_CONFIG_DIR", hyve)
+	output, code = runCommand(t, "config", "get", "trial_by_profile")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "false\n", output)
+	output, code = runCommand(t, "config", "list")
+	require.Equal(t, 0, code, output)
+	require.True(t, strings.HasPrefix(output, "For owner corp, profile hyve:\n"), output)
+	require.Contains(t, output, "trial_by_profile  false  (profile hyve; global true)\n")
+
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	output, code = runCommand(t, "config", "get", "trial_by_profile")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "true\n", output)
+	output, code = runCommand(t, "config", "get", "--profile", "hyve", "trial_by_profile")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "false\n", output)
+
+	output, code = runCommand(t, "config", "unset", "--profile", "hyve", "trial_by_profile")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Unset trial_by_profile for profile hyve.\n", output)
+	t.Setenv("CLAUDE_CONFIG_DIR", hyve)
+	output, code = runCommand(t, "config", "get", "trial_by_profile")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "true\n", output)
+}
+
+func TestConfigRefusesTheFlagOfTheOtherAxis(t *testing.T) {
+	home := recallFixture(t)
+	withProfileOption(t, home)
+	t.Setenv("CLAUDECODE", "")
+
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{args: []string{"get", "--owner", "corp", "trial_by_profile"}, want: "trial_by_profile varies by profile, not by owner; use --profile"},
+		{args: []string{"set", "--owner", "corp", "trial_by_profile", "true"}, want: "trial_by_profile varies by profile, not by owner; use --profile"},
+		{args: []string{"set", "--profile", "hyve", "checkpoint_gate", "false"}, want: "checkpoint_gate varies by owner, not by profile; use --owner"},
+		{args: []string{"unset", "--profile", "hyve", "checkpoint_gate"}, want: "checkpoint_gate varies by owner, not by profile; use --owner"},
+	}
+	for _, test := range tests {
+		output, code := runCommand(t, append([]string{"config"}, test.args...)...)
+		require.Equal(t, 1, code, output)
+		require.Contains(t, output, test.want, test.args)
+	}
+	output, code := runCommand(t, "config", "list", "--owner", "corp", "--profile", "hyve")
+	require.Equal(t, 0, code, output)
+	_, err := os.Stat(filepath.Join(home, "data", "config.json"))
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
 func TestConfigReportVoiceRoundTripsPerOwner(t *testing.T) {
@@ -188,6 +265,16 @@ func TestConfigSetRefusesABrokenFile(t *testing.T) {
 	require.Equal(t, `{"checkpoint_gate": fals`, string(content))
 }
 
+func TestConfigSetRefusesAnUnfoundProfile(t *testing.T) {
+	home := recallFixture(t)
+	withProfileOption(t, home)
+	t.Setenv("CLAUDECODE", "")
+
+	output, code := runCommand(t, "config", "set", "--profile", "acme", "trial_by_profile", "true")
+	require.Equal(t, 1, code, output)
+	require.Contains(t, output, `no profile "acme" found; profiles: claude, hyve`)
+}
+
 func TestConfigSetRefusesAnUnlistedOwner(t *testing.T) {
 	recallFixture(t)
 	t.Setenv("CLAUDECODE", "")
@@ -219,4 +306,15 @@ func TestConfigUnsetSaysWhenNoValueIsSet(t *testing.T) {
 	require.Equal(t, "checkpoint_gate has no value set globally.\n", output)
 	_, err := os.Stat(filepath.Join(home, "data", "config.json"))
 	require.ErrorIs(t, err, os.ErrNotExist)
+}
+
+// No shipped option varies by profile yet; returns the found hyve profile's directory.
+func withProfileOption(t *testing.T, home string) string {
+	t.Helper()
+	saved := config.Options
+	t.Cleanup(func() { config.Options = saved })
+	config.Options = append(slices.Clone(saved), config.Option{ByProfile: true, Default: false, Description: "A test option varying by profile.", Kind: config.KindBoolean, Name: "trial_by_profile"})
+	hyve := filepath.Join(home, ".claude-hyve")
+	require.NoError(t, os.MkdirAll(filepath.Join(hyve, "projects"), 0o700))
+	return hyve
 }

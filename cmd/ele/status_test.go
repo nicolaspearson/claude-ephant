@@ -158,6 +158,23 @@ func TestRunStatusReportsSyncOwnerAndPlugin(t *testing.T) {
 	require.Regexp(t, `Sync running +yes\n`, output)
 }
 
+func TestStatusConfigRowNamesAProfileOverrideUnderThatProfileOnly(t *testing.T) {
+	home := recallFixture(t)
+	hyve := withProfileOption(t, home)
+	writeFile(t, filepath.Join(home, "data", "config.json"), `{"profiles": {"hyve": {"trial_by_profile": true}}}`)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+
+	t.Setenv("CLAUDE_CONFIG_DIR", hyve)
+	output, code := runCommand(t, "status")
+	require.Equal(t, 0, code, output)
+	require.Regexp(t, `(?m)^Config +trial_by_profile true \(profile hyve; default false\) \(profile hyve\)$`, output)
+
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	output, code = runCommand(t, "status")
+	require.Equal(t, 0, code, output)
+	require.Regexp(t, `(?m)^Config +defaults \(profile claude\)$`, output)
+}
+
 func TestStatusConfigRowNamesOptionsOffTheirDefaults(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))

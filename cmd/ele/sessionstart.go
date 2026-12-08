@@ -424,14 +424,14 @@ func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory stri
 	if err != nil {
 		fmt.Fprintf(stdout, "ele: %v; every option reads as its default.\n", err)
 	} else {
-		if changed := offDefaults(settings, owner); len(changed) > 0 {
+		if changed := offDefaults(settings, config.Scope{Owner: owner, Profile: noteProfile()}); len(changed) > 0 {
 			fmt.Fprintf(stdout, "Config from ele, off its defaults: %s.\n", strings.Join(changed, ", "))
 		}
 		coloured = colourOn(settings, owner)
-		if value, valueErr := settings.Value("lone_handoff_pending", owner); valueErr == nil {
+		if value, valueErr := settings.Value("lone_handoff_pending", config.Scope{Owner: owner}); valueErr == nil {
 			lonePending = value.Value == true
 		}
-		if value, valueErr := settings.Value("reminders", owner); valueErr == nil {
+		if value, valueErr := settings.Value("reminders", config.Scope{Owner: owner}); valueErr == nil {
 			remindersOn = value.Value == true
 		}
 	}

@@ -53,15 +53,19 @@ func configState(dataDirectory string) string {
 	if err != nil {
 		return err.Error() + "; every option reads as its default"
 	}
-	scope, err := resolveConfigScope("", true)
+	scope, err := resolveConfigScope("", "", true)
 	if err != nil {
 		return err.Error()
 	}
-	changed := offDefaults(settings, scope.owner)
-	if len(changed) == 0 {
-		return "defaults"
+	row := "defaults"
+	if changed := offDefaults(settings, scope.Scope); len(changed) > 0 {
+		row = strings.Join(changed, ", ")
 	}
-	return strings.Join(changed, ", ")
+	// Run from a terminal, the shell's profile may not be the one the user works in.
+	if slices.ContainsFunc(config.Options, func(option config.Option) bool { return option.ByProfile }) {
+		row += " (profile " + scope.Profile + ")"
+	}
+	return row
 }
 
 func dirSize(directory string) (int64, error) {

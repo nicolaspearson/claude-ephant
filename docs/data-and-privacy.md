@@ -265,14 +265,23 @@ inside a git checkout. The index copy is `0600`, as the index is.
 
 ```sh
 ele config list                       # each option, its value here and where it comes from
-ele config set <key> <value>          # for every project
+ele config set <key> <value>          # for every project and profile
 ele config set --owner <name> <key> <value>
-ele config unset [--owner <name>] <key>
+ele config set --profile <name> <key> <value>
+ele config unset [--owner <name> | --profile <name>] <key>
 ```
 
 `set` and `unset` refuse inside a Claude Code session, `!` commands included, so
 type them in a terminal. Open sessions read a change at their next hook. The
 block a session starts with names any option set away from its default.
+
+Each option varies by owner, set per owner with `--owner`, or by Claude Code
+profile, set per profile with `--profile`, for a choice tied to the account
+rather than the work. `--profile` takes a name `ele status` lists, such as
+`claude` for `~/.claude` or `hyve` for `~/.claude-hyve`; a profile whose name
+another holds cannot be set apart. A terminal reads the profile from
+`CLAUDE_CONFIG_DIR`, so `ele config list` names the profile it reports on: pass
+`--profile` to see another's values.
 
 | Option             | Default | What it does                                                                                                                |
 | ------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------- |

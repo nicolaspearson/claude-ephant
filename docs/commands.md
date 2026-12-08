@@ -251,19 +251,24 @@ cover. `--no-sync` writes the map without starting a background sync.
 ## Config
 
 ```text
-ele config list [--owner <name>]
-ele config get [--owner <name>] <key>
-ele config set [--owner <name>] <key> <value>
-ele config unset [--owner <name>] <key>
+ele config list [--owner <name>] [--profile <name>]
+ele config get [--owner <name> | --profile <name>] <key>
+ele config set [--owner <name> | --profile <name>] <key> <value>
+ele config unset [--owner <name> | --profile <name>] <key>
 ```
 
-`list` and `get` show values for the owner here: the owner's override, else the
-global value, else the default, and `list` also shows any stored key no option
-takes. A `config.json` that does not parse, or holds a known option of the
-wrong kind, reads as defaults, said on stderr.
-`set` and `unset` change the global value unless `--owner` names one, and refuse
-inside a Claude Code session; `unset` lets the next level down apply. See
-[Options](data-and-privacy.md#options).
+`list` and `get` show values for the owner here and the profile in
+`CLAUDE_CONFIG_DIR`, or those `--owner` and `--profile` name: the override for
+the owner, or for the profile where the option varies by profile, else the
+global value, else the default. `list` first names the owner and profile it
+reports on, and also shows any stored key no option takes or set for the axis
+its option does not vary by. A `config.json` that does not parse, or holds a
+known option of the wrong kind, reads as defaults, said on stderr.
+`set` and `unset` change the global value unless `--owner` names one or
+`--profile` names a profile ele has found, and refuse inside a Claude Code
+session; `unset` lets the next level down apply. `get`, `set` and `unset`
+refuse `--owner` on an option varying by profile and `--profile` on one
+varying by owner. See [Options](data-and-privacy.md#options).
 
 ## Used by the skills and hooks
 

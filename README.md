@@ -245,8 +245,8 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 
 `ele config list` shows each option, its value here and where that value comes
 from; `ele config set <key> <value>` sets one, typed in a terminal. See
-[Options](docs/data-and-privacy.md#options) for `--owner` overrides and what
-each does.
+[Options](docs/data-and-privacy.md#options) for `--owner` and `--profile`
+overrides and what each does.
 
 - **`auto_note_writes`**, off: writes the notes ele proposes without asking
 - **`checkpoint_gate`**, on: stops a turn that changed files and claims done

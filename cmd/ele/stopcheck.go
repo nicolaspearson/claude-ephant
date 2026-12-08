@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/atomicfile"
+	"github.com/nicolaspearson/claude-ephant/internal/config"
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
 	"github.com/nicolaspearson/claude-ephant/internal/highlight"
@@ -471,7 +472,7 @@ func stopCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 	// Behind, a proposal not yet read may have cleared the pending work.
 	if block, state = rememberBlock(state, hook.StopHookActive || behind, now); block {
 		output.HookSpecificOutput = continueWith(rememberReason)
-		if value, valueErr := settings.Value("auto_note_writes", owner); valueErr == nil && value.Value == true {
+		if value, valueErr := settings.Value("auto_note_writes", config.Scope{Owner: owner}); valueErr == nil && value.Value == true {
 			output.HookSpecificOutput = continueWith(rememberWriteReason)
 		}
 	}

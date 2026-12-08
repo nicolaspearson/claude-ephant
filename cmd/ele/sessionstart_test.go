@@ -586,6 +586,23 @@ func TestRunSessionStartShowsRemindersFromTheirDueDateUntilClosed(t *testing.T) 
 	require.Contains(t, shown, "Config from ele, off its defaults: reminders false")
 }
 
+func TestSessionStartNamesAProfileOverrideUnderThatProfileOnly(t *testing.T) {
+	home := recallFixture(t)
+	hyve := withProfileOption(t, home)
+	writeFile(t, filepath.Join(home, "data", "config.json"), `{"profiles": {"hyve": {"trial_by_profile": true}}}`)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+
+	t.Setenv("CLAUDE_CONFIG_DIR", hyve)
+	output, code := runCommand(t, "session-start", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "Config from ele, off its defaults: trial_by_profile true (profile hyve; default false).\n")
+
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	output, code = runCommand(t, "session-start", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.NotContains(t, output, "Config from ele")
+}
+
 func TestSessionStartNamesOptionsOffTheirDefaults(t *testing.T) {
 	home := recallFixture(t)
 	writeFile(t, filepath.Join(home, "data", "config.json"), `{"checkpoint_gate": false}`)

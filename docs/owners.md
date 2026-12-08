@@ -119,5 +119,6 @@ Nothing crosses owners unless you ask:
   item's state: done, open, never done in a closed plan, missing, or out of
   reach. Out of reach comes with its reason, which can name a checkout's path
   or the owners a plan is started under
-- `ele config set --owner <name>` overrides an option for one owner's projects;
+- `ele config set --owner <name>` overrides an option for one owner's projects,
+  and `--profile <name>` one varying by profile for one Claude Code profile;
   see [Data and privacy](data-and-privacy.md#options)

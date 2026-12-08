@@ -15,14 +15,15 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
+	"github.com/nicolaspearson/claude-ephant/internal/profile"
 )
 
 // As of 2026-10-22 set by Claude Code in every process it starts, `!` commands included.
 const sessionVariable = "CLAUDECODE"
 
 type configScope struct {
+	config.Scope
 	dataDirectory string
-	owner         string
 }
 
 var configCommands = map[string]struct {
@@ -36,13 +37,33 @@ var configCommands = map[string]struct {
 	"unset": {arguments: 1, run: configUnset, writes: true},
 }
 
+// A profile whose name another holds has no name to key on, so it reads the global value.
+func checkProfile(name string) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	roots, _, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(roots))
+	for _, root := range roots {
+		names = append(names, root.Name)
+	}
+	if !slices.Contains(names, name) {
+		return fmt.Errorf("no profile %q found; profiles: %s", name, strings.Join(names, ", "))
+	}
+	return nil
+}
+
 func colourOn(settings config.Config, owner string) bool {
-	value, err := settings.Value("colour", owner)
+	value, err := settings.Value("colour", config.Scope{Owner: owner})
 	return err != nil || value.Value == true
 }
 
 func compactHintAt(settings config.Config, owner string) int {
-	value, err := settings.Value("compact_hint_at", owner)
+	value, err := settings.Value("compact_hint_at", config.Scope{Owner: owner})
 	if threshold, ok := value.Value.(int); err == nil && ok {
 		return threshold
 	}
@@ -60,16 +81,24 @@ func configCommand(_ context.Context, args []string, stdout io.Writer, stderr io
 	}
 	flags := newFlagSet("config "+args[0], stderr)
 	owner := flags.String("owner", "", "a listed owner; get and list default to the owner here, set and unset to the global value")
+	profileName := flags.String("profile", "", "a Claude Code profile ele has found; get and list default to the session's profile, set and unset to the global value")
 	arguments, err := parseInterspersed(flags, args[1:])
 	if err != nil || len(arguments) != command.arguments {
 		return rejectCall(flags, err, stdout, stderr)
+	}
+	// list takes both: each option reads its own axis.
+	if command.arguments > 0 {
+		if err = config.CheckScope(arguments[0], config.Scope{Owner: *owner, Profile: *profileName}); err != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", err)
+			return 1
+		}
 	}
 	// A deterrent, not a lock: Claude can still write config.json. A changed option shows in the start block.
 	if command.writes && os.Getenv(sessionVariable) != "" {
 		fmt.Fprintf(stderr, "ele: config %s changes ele for every session, so it refuses to run inside one; the user runs it outside the session: ele config %s\n", args[0], strings.Join(args, " "))
 		return 1
 	}
-	scope, err := resolveConfigScope(*owner, !command.writes)
+	scope, err := resolveConfigScope(*owner, *profileName, !command.writes)
 	if err == nil {
 		err = command.run(scope, arguments, stdout, stderr)
 	}
@@ -81,7 +110,7 @@ func configCommand(_ context.Context, args []string, stdout io.Writer, stderr io
 }
 
 func configGet(scope configScope, arguments []string, stdout io.Writer, stderr io.Writer) error {
-	value, err := loadConfig(scope.dataDirectory, stderr).Value(arguments[0], scope.owner)
+	value, err := loadConfig(scope.dataDirectory, stderr).Value(arguments[0], scope.Scope)
 	if err != nil {
 		return err
 	}
@@ -91,9 +120,14 @@ func configGet(scope configScope, arguments []string, stdout io.Writer, stderr i
 
 func configList(scope configScope, _ []string, stdout io.Writer, stderr io.Writer) error {
 	settings := loadConfig(scope.dataDirectory, stderr)
+	if scope.Owner == "" {
+		fmt.Fprintf(stdout, "For profile %s:\n", scope.Profile)
+	} else {
+		fmt.Fprintf(stdout, "For owner %s, profile %s:\n", scope.Owner, scope.Profile)
+	}
 	table := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
 	for _, option := range config.Options {
-		value, err := settings.Value(option.Name, scope.owner)
+		value, err := settings.Value(option.Name, scope.Scope)
 		if err != nil {
 			return err
 		}
@@ -105,6 +139,9 @@ func configList(scope configScope, _ []string, stdout io.Writer, stderr io.Write
 	}
 	if unknown := settings.Unknown(); len(unknown) > 0 {
 		fmt.Fprintf(stdout, "Ignored, no such option: %s\n", strings.Join(unknown, ", "))
+	}
+	if misplaced := settings.Misplaced(); len(misplaced) > 0 {
+		fmt.Fprintf(stdout, "Ignored, set for an axis the option does not vary by: %s\n", strings.Join(misplaced, ", "))
 	}
 	return nil
 }
@@ -124,17 +161,17 @@ func configSet(scope configScope, arguments []string, stdout io.Writer, _ io.Wri
 	if err != nil {
 		return fmt.Errorf("%w; fix or remove it before setting an option", err)
 	}
-	if err = settings.Set(arguments[0], scope.owner, arguments[1]); err != nil {
+	if err = settings.Set(arguments[0], scope.Scope, arguments[1]); err != nil {
 		return err
 	}
 	if err = config.Save(path, settings); err != nil {
 		return err
 	}
-	value, err := settings.Value(arguments[0], scope.owner)
+	value, err := settings.Value(arguments[0], scope.Scope)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Set %s to %v %s.\n", arguments[0], value.Value, scopeName(scope.owner))
+	fmt.Fprintf(stdout, "Set %s to %v %s.\n", arguments[0], value.Value, scopeName(scope.Scope))
 	return nil
 }
 
@@ -149,30 +186,36 @@ func configUnset(scope configScope, arguments []string, stdout io.Writer, _ io.W
 	if err != nil {
 		return fmt.Errorf("%w; fix or remove it before unsetting an option", err)
 	}
-	removed, err := settings.Unset(arguments[0], scope.owner)
+	removed, err := settings.Unset(arguments[0], scope.Scope)
 	if err != nil {
 		return err
 	}
 	if !removed {
-		fmt.Fprintf(stdout, "%s has no value set %s.\n", arguments[0], scopeName(scope.owner))
+		fmt.Fprintf(stdout, "%s has no value set %s.\n", arguments[0], scopeName(scope.Scope))
 		return nil
 	}
 	if err = config.Save(path, settings); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "Unset %s %s.\n", arguments[0], scopeName(scope.owner))
+	fmt.Fprintf(stdout, "Unset %s %s.\n", arguments[0], scopeName(scope.Scope))
 	return nil
 }
 
 func describeSource(settings config.Config, value config.Value) string {
-	if value.Source != config.SourceOwner {
+	var override string
+	switch value.Source {
+	case config.SourceOwner:
+		override = "owner " + value.Owner
+	case config.SourceProfile:
+		override = "profile " + value.Profile
+	default:
 		return value.Source
 	}
-	global, err := settings.Value(value.Name, "")
+	global, err := settings.Value(value.Name, config.Scope{})
 	if err != nil {
-		return "owner " + value.Owner
+		return override
 	}
-	return fmt.Sprintf("owner %s; %s %s", value.Owner, global.Source, displayValue(global.Value))
+	return fmt.Sprintf("%s; %s %s", override, global.Source, displayValue(global.Value))
 }
 
 // Quoted so an empty value does not read as missing.
@@ -194,14 +237,14 @@ func loadConfig(dataDirectory string, stderr io.Writer) config.Config {
 }
 
 func notesAskOn(settings config.Config, owner string) bool {
-	value, err := settings.Value("notes_ask", owner)
+	value, err := settings.Value("notes_ask", config.Scope{Owner: owner})
 	return err != nil || value.Value == true
 }
 
-func offDefaults(settings config.Config, owner string) []string {
+func offDefaults(settings config.Config, scope config.Scope) []string {
 	var lines []string
 	for _, option := range config.Options {
-		value, err := settings.Value(option.Name, owner)
+		value, err := settings.Value(option.Name, scope)
 		if err != nil || value.Value == option.Default {
 			continue
 		}
@@ -210,7 +253,7 @@ func offDefaults(settings config.Config, owner string) []string {
 	return lines
 }
 
-func resolveConfigScope(owner string, here bool) (configScope, error) {
+func resolveConfigScope(owner string, profileName string, here bool) (configScope, error) {
 	dataDirectory, err := datadir.Path()
 	if err != nil {
 		return configScope{}, err
@@ -219,26 +262,37 @@ func resolveConfigScope(owner string, here bool) (configScope, error) {
 	if err != nil {
 		return configScope{}, err
 	}
-	if owner != "" {
-		if !slices.Contains(ownerMap.Owners, owner) {
-			return configScope{}, fmt.Errorf("owner-map.json does not list owner %q; ele owner add %s lists it", owner, owner)
+	if owner != "" && !slices.Contains(ownerMap.Owners, owner) {
+		return configScope{}, fmt.Errorf("owner-map.json does not list owner %q; ele owner add %s lists it", owner, owner)
+	}
+	if profileName != "" {
+		if err = checkProfile(profileName); err != nil {
+			return configScope{}, err
 		}
-		return configScope{dataDirectory: dataDirectory, owner: owner}, nil
 	}
+	scope := configScope{Scope: config.Scope{Owner: owner, Profile: profileName}, dataDirectory: dataDirectory}
 	if !here {
-		return configScope{dataDirectory: dataDirectory}, nil
+		return scope, nil
 	}
-	directory, err := os.Getwd()
-	if err != nil {
-		return configScope{}, err
+	if scope.Owner == "" {
+		directory, err := os.Getwd()
+		if err != nil {
+			return configScope{}, err
+		}
+		_, scope.Owner = index.NewProjects(ownerMap).Resolve(directory)
 	}
-	_, owner = index.NewProjects(ownerMap).Resolve(directory)
-	return configScope{dataDirectory: dataDirectory, owner: owner}, nil
+	if scope.Profile == "" {
+		scope.Profile = noteProfile()
+	}
+	return scope, nil
 }
 
-func scopeName(owner string) string {
-	if owner == "" {
-		return "globally"
+func scopeName(scope config.Scope) string {
+	switch {
+	case scope.Owner != "":
+		return "for owner " + scope.Owner
+	case scope.Profile != "":
+		return "for profile " + scope.Profile
 	}
-	return "for owner " + owner
+	return "globally"
 }

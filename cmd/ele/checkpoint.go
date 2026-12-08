@@ -193,11 +193,11 @@ func checkpointGate(ctx context.Context, args []string, stdin io.Reader, stdout 
 
 // checkpointGateOff leaves the gate on where config cannot be read, as a config.json that does not parse.
 func checkpointGateOff() bool {
-	scope, err := resolveConfigScope("", true)
+	scope, err := resolveConfigScope("", "", true)
 	if err != nil {
 		return false
 	}
-	value, err := loadConfig(scope.dataDirectory, io.Discard).Value("checkpoint_gate", scope.owner)
+	value, err := loadConfig(scope.dataDirectory, io.Discard).Value("checkpoint_gate", scope.Scope)
 	return err == nil && value.Value == false
 }
 

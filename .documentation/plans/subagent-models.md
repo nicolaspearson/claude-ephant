@@ -113,6 +113,23 @@ review on one account, the plugin's models on the other.
 - `ele config set --profile <name>` refuses a name that is no profile ele has
   found, as `--owner` refuses one the owner map does not hold, so a misspelt
   profile is never stored
+- `--profile` takes only a name `Discover` lists, so a profile whose name
+  another holds, which `Current` names by its path, reads the global value and
+  cannot be set apart
+  - rejected: also accepting the directory path, because the case is rare and
+    a path key ties `config.json` to one machine's layout
+- An entry stored on the other scope's axis, a profile option under `owners`
+  or an owner option under the profile key, is never read, and `ele config
+  list` names it among the ignored keys; `list` resolves each option on its
+  own axis and takes `--owner` and `--profile` together, while `get`, `set`
+  and `unset` refuse the other axis's flag
+  - rejected: reading it as a broken file, because one misplaced entry would
+    reset every option to its default
+- config-profile-scope's tests swap the options table for one holding an
+  option that varies by profile, since no shipped option does before
+  model-options
+  - rejected: building it with model-options as one change, because the scope
+    stands on its own and the change would be twice the size
 - A PreToolUse hook on subagent launches sets the model, so the choice applies
   whether or not the session follows a skill's sentence, and no skill is
   edited
@@ -174,7 +191,16 @@ review on one account, the plugin's models on the other.
     (internal/transcript `tokenEvent`), and its subagent mark comes from the
     transcript's `subagents/` path at index time (internal/index), not from
     the line
-- [ ] config-profile-scope: add a profile scope to ele config
+- [x] config-profile-scope: add a profile scope to ele config
+  - asserted in the config-profile-scope commit: Go tests in cmd/ele and
+    internal/config, each seen red under a mutation, over a test option
+    varying by profile: its value read under that profile's
+    `CLAUDE_CONFIG_DIR` and the global value under another's, `unset
+    --profile` returning the global value, the start block's config line and
+    `ele status`'s Config row naming it under that profile only, `--owner` on
+    it, `--profile` on an option varying by owner, and an unfound `--profile`
+    refused; `ele config --help` printed `--profile` on all four synopses;
+    `task check FORCE=1` and `task audit` green
   - an option declares whether it varies by owner or by profile; a profile
     option resolves as the session's profile override, then global, then
     default, under a reserved `config.json` key beside `owners`
@@ -194,6 +220,25 @@ review on one account, the plugin's models on the other.
     not under another, `--owner` on it refused, `--profile` on an option
     varying by owner refused, and `--profile` with an unfound name refused,
     and `ele config --help` lists `--profile`
+  - as of 2026-12-08: premise check confirms the Context lines on
+    internal/config (`Value(name, owner)`, `Config{Global, Owners}`, the four
+    kinds), cmd/ele `offDefaults` (callers: the start block and `ele status`'s
+    `configState`), the `CLAUDECODE` refusal of `set` and `unset`, and
+    internal/profile `Current` and `Discover`. Nothing enforces `owners` as
+    reserved beyond `Load` stripping it; a `profiles` key today reads as an
+    unknown global option
+  - as of 2026-12-08: `Value` has 12 production call sites, all in cmd/ele: 8
+    in `config.go` and 4 outside it, and `describeSource` re-reads the global
+    value through `Value(name, "")`
+  - as of 2026-12-08: `Discover` lists a profile only when its directory holds
+    `projects/`, and `Current` returns the full path, not a name, for a profile
+    whose name another discovered profile holds
+  - as of 2026-12-08: no option varies by profile until model-options, so this
+    item's tests need an option it declares for them
+  - as of 2026-12-08: by the user's ruling, also in this item: `ele config
+    list` first names the owner and profile it reports on, and `ele status`'s
+    Config row the profile once an option varies by profile, since a
+    terminal's `CLAUDE_CONFIG_DIR` may not name the profile the user works in
 - [ ] model-options: add a fixed-choice option kind and the six model options
   - `model_architect`, `model_checkpoint_reviewer`, `model_explorer`,
     `model_plan_reviewer`, `model_report_reviewer` and `model_review_reader`,
@@ -206,7 +251,6 @@ review on one account, the plugin's models on the other.
     that agent's launches and `ele config unset` reverts it, and that
     `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`
     overrides it
-  - blocked: config-profile-scope; the options vary by profile
   - done when `ele config set --profile <name> model_architect fable` is
     accepted and `ele config get model_architect` prints `fable` under that
     profile and nothing under another, a full model ID and an unknown alias
