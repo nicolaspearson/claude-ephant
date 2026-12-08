@@ -36,13 +36,14 @@ const (
 	// UTF-16 units, assumed from the docs' "characters". As of 2026-10-23 Claude
 	// Code shows the model only a preview of hook output past 10,000; the margin
 	// holds lines written outside writeSessionStart.
-	blockBudget    = 9500
-	hookInputLimit = 1 << 20
-	planBodyBudget = 2000
-	sectionBreak   = "----\n"
-	sessionHint    = "A note's discussion: ele show --note <id>.\n"
-	sessionPrefix  = 8
-	staleAfter     = 24 * time.Hour
+	blockBudget      = 9500
+	candidateAgeDays = 14
+	hookInputLimit   = 1 << 20
+	planBodyBudget   = 2000
+	sectionBreak     = "----\n"
+	sessionHint      = "A note's discussion: ele show --note <id>.\n"
+	sessionPrefix    = 8
+	staleAfter       = 24 * time.Hour
 )
 
 func handoffSection(dataDirectory string, pending []notes.Note, now time.Time, asked bool) string {
@@ -310,7 +311,7 @@ func writeHookOutput(stdout io.Writer, block string, shown string) error {
 	return encoder.Encode(output)
 }
 
-func writeNotes(stdout io.Writer, owner string, project string, all []notes.Note, invalid int, sessions int, room int) (candidateLine string) {
+func writeNotes(stdout io.Writer, owner string, project string, all []notes.Note, invalid int, sessions int, room int, now time.Time) (candidateLine string) {
 	live, others := liveNotes(all, project)
 	var candidates, questions []notes.Note
 	for _, note := range live {
@@ -325,7 +326,14 @@ func writeNotes(stdout io.Writer, owner string, project string, all []notes.Note
 		header = fmt.Sprintf("ele has no notes for %s.\n", present(owner, project))
 	}
 	if len(candidates) > 0 {
-		candidateLine = fmt.Sprintf("%s, newest %s; /ele:plan-audit groups them, ele context lists them.\n", plural(len(candidates), "plan candidate", "plan candidates"), candidates[0].Date)
+		cutoff := now.AddDate(0, 0, -candidateAgeDays).Format(time.DateOnly)
+		older := 0
+		for _, candidate := range candidates {
+			if candidate.Date < cutoff {
+				older++
+			}
+		}
+		candidateLine = fmt.Sprintf("%s, %d older than %d days, oldest %s; /ele:plan-audit groups them, ele context lists them.\n", plural(len(candidates), "plan candidate", "plan candidates"), older, candidateAgeDays, candidates[len(candidates)-1].Date)
 		header += candidateLine
 	}
 	reserve := trailerRoom + len(sessionHint)
@@ -480,7 +488,7 @@ func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory stri
 			fmt.Fprintf(stdout, "ele could not count past sessions: %v\n", err)
 		}
 	}
-	if candidateLine := writeNotes(stdout, owner, project, all, invalid, sessions, blockBudget-written.units); candidateLine != "" {
+	if candidateLine := writeNotes(stdout, owner, project, all, invalid, sessions, blockBudget-written.units, now); candidateLine != "" {
 		shown = append(shown, "Notes from ele:\n"+candidateLine)
 	}
 	return highlight.Message(strings.TrimSuffix(strings.Join(shown, sectionBreak), "\n"), coloured), coloured, nil

@@ -205,17 +205,36 @@ capture.
 
 ## Actions
 
-- [ ] oldest-line: change the start block's candidate line to
+- [x] oldest-line: change the start block's candidate line to
       `<n> plan candidates, <m> older than 14 days, oldest <date>; /ele:plan-audit groups them, ele context lists them.`
       from the `question` candidates there are today, in `cmd/ele`
       `writeNotes`, which gains `now`
   - done when `cmd/ele` tests over candidates of mixed ages print the older
     count and the oldest date, the five existing literals quote the new
-    line, and design.md SessionStart injection and Session handoff and
+    line, and design.md SessionStart injection and
     `docs/notes-and-recall.md` What a session starts with describe it
+  - as of 2026-12-08: older means a `Date` before `now`'s date less 14
+    days, by calendar day; tests printing the line pin `now`, or date
+    candidates relative to it where they go through `sessionStart`
+  - as of 2026-12-08: premise check. `cmd/ele` `writeNotes` builds the line
+    from `candidates[0].Date` and takes no time; its one caller,
+    `writeSessionStart`, already holds `now`. `liveNotes` sorts newest first,
+    so the oldest is the last candidate. The five literals are all in
+    `cmd/ele` sessionstart_test.go: `TestRunSessionStartSeparatesTheUsersSectionsOnly`,
+    `TestWriteNotesCountsPlanCandidates`, `TestWriteNotesCountsPlanCandidatesAlone`
+    and two in `TestWriteSessionStartShowsPlanCandidatesToTheUser`; three of
+    them run on the real clock through `sessionStart` or `time.Now()`. 13 test
+    calls of `writeNotes` gain the argument. No 14-day constant exists to
+    reuse: `internal/plan` `claimAge` is unexported. design.md Session handoff
+    names the candidate line by position only, not its wording
+  - asserted in the oldest-line commit: `cmd/ele` `writeNotes` tests over
+    candidates dated 2026-10-19 to 2026-11-12 at a pinned `now` print
+    `5 plan candidates, 2 older than 14 days, oldest 2026-10-19`, a candidate
+    exactly 14 days old not counted, and both `sessionStart` paths print the
+    line for a candidate 20 days old; each went red under a mutation of the
+    cutoff, the boundary, the oldest pick and the `now` passed in
 - [ ] candidate-chain: a helper walking a note's supersession chain to its
       earliest date and its snooze count, per the Decision
-  - blocked: oldest-line; its line is rewritten by candidate-display
   - done when tests over a merge of several notes, two snoozes (count 2), a
     converted candidate (count 0), a merge of reminder candidates, a cycle
     and a forgotten member give the expected age and count
@@ -223,7 +242,6 @@ capture.
       `ele reminder close` refuses one before `applyChange`, naming the three
       dispositions; `cmd/ele` help text for close says it does not take a
       candidate
-  - blocked: oldest-line; its refusals need only `isPlanCandidate`
   - done when `cmd/ele` tests show the remember refusal for `Plan candidate:`
     and a variant form such as `plan candidate (x):`, with its message, and
     the close refusal with its message; `ele remember --help`, `ele reminder

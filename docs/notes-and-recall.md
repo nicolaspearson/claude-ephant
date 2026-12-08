@@ -99,8 +99,8 @@ block ele prints for its project and owner:
 3. Reminders that have come due: from their date's local midnight, or from
    their date and time
 4. One line counting the plan candidates, open questions starting `Plan
-   candidate` then `:`, `(` or `,` in any case, with the newest one's date;
-   `/ele:plan-audit` groups them
+   candidate` then `:`, `(` or `,` in any case, how many are older than 14
+   days, and the oldest one's date; `/ele:plan-audit` groups them
 5. Every other open question, then decisions and facts, newest first.
    Decisions and facts are held to about 1,500 tokens, oldest cut first;
    questions are cut only when the whole block grows too long for Claude Code
