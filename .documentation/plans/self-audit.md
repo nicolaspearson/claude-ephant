@@ -112,6 +112,18 @@ what it finds into plan candidates.
     same way before it is deleted; the throwaway `_test.go` is gone from
     `git status` afterwards; neither recipe path exists; and `task format`,
     `task check FORCE=1` and `task audit` pass
+  - as of 2026-12-08: the recipe over 2026-12-01 to 2026-12-08 found 43
+    checkpoint blocks, 23 followed by a checkpoint and 20 not, 9 of those
+    disputed. 13 real: a `git commit` command printed for the turn's own
+    edits, 12 of them plan-file edits whose next reply declined or deferred
+    checkpointing them, 1 a do-not-merge staging patch. 7 false: 3 where
+    internal/checkpoint `doneClaim` matched text claiming nothing ("isn't
+    ready to commit", "which is now done" about another item, "when a
+    booking is complete" describing the page); 4 where another session's
+    file stayed among the blocked paths, because a read counted as Bash work
+    (`git merge-base` in one), Bash-only edits named no path, or a long turn
+    likely lost its start to the 400-line transcript tail, three of them
+    after the session had recorded a checkpoint
 - [ ] contributor-docs: say in CONTRIBUTING.md what the self-audit skill reads
       and proposes and when to run it
   - done when CONTRIBUTING.md names the skill, its window and its output, and
