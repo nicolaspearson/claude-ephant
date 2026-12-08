@@ -11,8 +11,8 @@ Report only; edit nothing.
 
 From the first tool call on:
 
-- Read a file with Read, never `cat`, `head`, `tail` or `sed` in Bash
-- Search with Grep and Glob; where they are missing, `grep -rn`, `find` and
+- Read a file with the read tool, never `cat`, `head`, `tail` or `sed` in Bash
+- Search with the search tools; where they are missing, `grep -rn`, `find` and
   `ls` in Bash, for searching only
 - Give every Bash command absolute paths; never `cd`
 - After reading the reference file, the first Bash command is `ele recall`,

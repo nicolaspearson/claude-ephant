@@ -3,7 +3,8 @@ description: Audit a tracker's ticket map against the code for stale premises an
 name: ticket-audit
 ---
 
-Tracker writes are the user's to run; §9 says how.
+Tracker writes are the user's to run; §9 says how. Tool and path names follow
+`reference/harness.md` in the plugin root.
 
 ## 0. What is already known
 
@@ -35,7 +36,7 @@ mktemp -d
 ```
 
 It prints the corpus directory, `<audit>` below. Write that path into every
-later command: Claude Code's Bash tool keeps no variable between calls.
+later command: a shell call may keep no variable for the next.
 
 ```sh
 ele ticket corpus --map <id> --out <audit>

@@ -5,7 +5,7 @@
       {
         "hooks": [
           {
-            "command": "ele subagent-model || exit 1",
+            "command": "ELE_HARNESS=claude ele subagent-model || exit 1",
             "timeout": 5,
             "type": "command"
           }
@@ -17,7 +17,7 @@
       {
         "hooks": [
           {
-            "command": "ele sync --background",
+            "command": "ELE_HARNESS=claude ele sync --background",
             "timeout": 10,
             "type": "command"
           }
@@ -28,7 +28,7 @@
       {
         "hooks": [
           {
-            "command": "ele session-start",
+            "command": "ELE_HARNESS=claude ele session-start",
             "timeout": 30,
             "type": "command"
           }
@@ -40,12 +40,12 @@
       {
         "hooks": [
           {
-            "command": "ele checkpoint gate || exit 1",
+            "command": "ELE_HARNESS=claude ele checkpoint gate || exit 1",
             "timeout": 10,
             "type": "command"
           },
           {
-            "command": "ele stop-check || exit 1",
+            "command": "ELE_HARNESS=claude ele stop-check || exit 1",
             "timeout": 30,
             "type": "command"
           }
@@ -56,7 +56,7 @@
       {
         "hooks": [
           {
-            "command": "ele checkpoint snapshot || exit 1",
+            "command": "ELE_HARNESS=claude ele checkpoint snapshot || exit 1",
             "timeout": 5,
             "type": "command"
           }

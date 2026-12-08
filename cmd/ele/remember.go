@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
@@ -25,7 +26,7 @@ const bodyLineLimit = 3
 func noteProfile() string {
 	// No home: Current skips discovery and names the folder.
 	home, _ := os.UserHomeDir()
-	return profile.Current(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	return profile.Current(home, os.Getenv)
 }
 
 // The index's owners were resolved under the map it was synced with, and notes keep their folder's owner whether listed or not.
@@ -83,7 +84,7 @@ func remember(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	kind := flags.String("kind", "", "decision, fact, handoff, question or reminder")
 	owner := flags.String("owner", "", "file under this owner instead of the resolved one")
 	projectName := flags.String("project", "", "file under this project instead of the working directory's")
-	session := flags.String("session", os.Getenv("CLAUDE_CODE_SESSION_ID"), "id of the session the note came from")
+	session := flags.String("session", harness.SessionID(os.Getenv), "id of the session the note came from")
 	var supersedes repeatedFlag
 	flags.Var(&supersedes, "supersedes", "id of a note this one replaces; repeat for several")
 	positional, err := parseInterspersed(flags, args)

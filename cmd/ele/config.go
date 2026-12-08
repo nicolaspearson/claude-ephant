@@ -43,7 +43,7 @@ func checkProfile(name string) error {
 	if err != nil {
 		return err
 	}
-	roots, _, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	roots, _, err := profile.Discover(home, os.Getenv)
 	if err != nil {
 		return err
 	}

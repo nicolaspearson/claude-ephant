@@ -377,3 +377,46 @@ func write(t *testing.T, path string, content string) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 }
+
+func TestUpdateIndexesOmpSessionsUnderTheirMainSession(t *testing.T) {
+	root := t.TempDir()
+	sessions := filepath.Join(root, "sessions")
+	archiveDirectory := filepath.Join(root, "archive")
+	directory := filepath.Join(root, "w", "repo")
+	require.NoError(t, os.MkdirAll(directory, 0o700))
+	const main, sub = "01a2558b-377c-72e5-86d4-d4037dbab236", "01a255a9-d301-73c3-8d1b-e041d585f8e4"
+	stem := filepath.Join(sessions, "-w-repo", "2026-12-08T12-05-16-796Z_"+main)
+	header := func(id string, parent string) string {
+		return `{"type":"title","v":1,"title":"","pad":"  "}` + "\n" + `{"type":"session","version":3,"id":"` + id + `","timestamp":"2026-12-08T12:05:16.796Z","cwd":"` + directory + `"` + parent + "}\n"
+	}
+	write(t, stem+".jsonl", header(main, "")+
+		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"index the omp prompt"}],"attribution":"user"}}`+"\n"+
+		`{"type":"custom","customType":"tool_execution_start","id":"a2","parentId":"a1","timestamp":"2026-12-08T12:06:01.000Z"}`+"\n")
+	write(t, filepath.Join(stem, "Scout.jsonl"), header(sub, `,"parentSession":"`+stem+`.jsonl","forkTrigger":"task"`)+
+		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:02.000Z","message":{"role":"user","content":[{"type":"text","text":"scout brief"}],"attribution":"agent"}}`+"\n")
+	write(t, filepath.Join(stem, "Scout.md"), "output\n")
+	index := open(t, filepath.Join(root, "ele.db"))
+	sync := func() Summary {
+		unlock, err := archive.Lock(archiveDirectory)
+		require.NoError(t, err)
+		defer unlock()
+		_, err = archive.Sync([]archive.Source{{Directory: sessions, Profile: "omp"}}, archiveDirectory)
+		require.NoError(t, err)
+		summary, err := index.Update(context.Background(), archiveDirectory, NewProjects(ownermap.OwnerMap{Owners: []string{"personal"}, Paths: map[string]string{filepath.Join(root, "w"): "personal"}}), hookversion.Open(filepath.Join(root, hookversion.Directory)))
+		require.NoError(t, err)
+		return summary
+	}
+
+	summary := sync()
+	require.Zero(t, summary.Malformed)
+	source := "omp/-w-repo/2026-12-08T12-05-16-796Z_" + main
+	require.Equal(t, []row{
+		{Kind: "prompt", Owner: "personal", Profile: "omp", Project: "repo", Session: main, Source: source + ".jsonl.gz", Text: "index the omp prompt"},
+		{Kind: "conversation", Owner: "personal", Profile: "omp", Project: "repo", Session: main, Source: source + "/Scout.jsonl.gz", Subagent: true, Text: "scout brief"},
+	}, rows(t, index))
+
+	appendTo(t, stem+".jsonl", `{"type":"message","id":"a3","parentId":"a2","timestamp":"2026-12-08T12:06:03.000Z","message":{"role":"assistant","content":[{"type":"text","text":"answered"}]}}`+"\n")
+	summary = sync()
+	require.Equal(t, 1, summary.Entries, "only the new line")
+	require.Len(t, rows(t, index), 3)
+}

@@ -7,6 +7,8 @@ name: remember
 
 In every directory an owner covers, the SessionStart block shows the project's due reminders and open questions, then its newest decisions and facts, plus the owner's global notes and the everywhere notes, which also show where no owner covers. Write a note only when the user asks or approves, or when `auto_note_writes` is on and the note is proposed per Propose below.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 ## What a note holds
 
 - A decision with its reason, an open question, or a dated fact. What the code does stays in the code, where it cannot go stale
@@ -55,7 +57,7 @@ When a skill or ele's Stop hook asks for notes, propose the note it names, or el
 
 A note true in every owner's work, such as one about the machine or the user's tooling, takes `--everywhere`; one true in every project of this owner, `--global`.
 
-Nothing worth keeping, say so in one line. Otherwise run `ele config get auto_note_writes`. When it prints `true`, write each note yourself without asking, then report each id with the note's words, so a wrong one can be undone with `ele forget <id>`. Otherwise ask with AskUserQuestion, loading it through ToolSearch if it is deferred, and write each approved note yourself; never print the commands for the user to run. Ask in the same turn, one question per note: at most four per call, the tool's limit, and as many calls as it takes, so no note is dropped. Each question holds:
+Nothing worth keeping, say so in one line. Otherwise run `ele config get auto_note_writes`. When it prints `true`, write each note yourself without asking, then report each id with the note's words, so a wrong one can be undone with `ele forget <id>`. Otherwise ask with the question tool, and write each approved note yourself; never print the commands for the user to run. Ask in the same turn, one question per note: at most four per call, the tool's limit, and as many calls as it takes, so no note is dropped. Each question holds:
 
 - `question`: the note's exact words, and the ids it supersedes, if any
 - `header`: its kind

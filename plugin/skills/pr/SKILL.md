@@ -12,6 +12,8 @@ that would open the request, for the user to run. The body carries no
 "Generated with Claude Code" line, whatever an attribution rule elsewhere
 asks: the user's own text goes to the reviewer.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 One draft at a time, shared with `/ele:write-report`. An earlier `/ele:pr` or
 report is in progress while its turn still runs or its own review still runs
 in the background; one that stopped, at a checkpoint offer, an error or the
@@ -30,12 +32,12 @@ held does no work of its own:
 `<root>` is `git rev-parse --show-toplevel` of the working directory.
 `<scratch>` is a new directory in the session scratchpad:
 `mkdir <scratchpad>/pr-<time>`, `<time>` from `date +%Y%m%d-%H%M%S`, its path
-written out in each later command, since Claude Code's Bash tool keeps no
-variable between calls. `mkdir` without `-p` fails on an existing directory
+written out in each later command, since a shell call may keep no variable
+for the next: carry values in files. `mkdir` without `-p` fails on an existing directory
 rather than reuse its evidence. Then `mkdir <scratch>/evidence`.
 
-Everything shown to the user before the closing reply goes **inside an
-AskUserQuestion call**, loaded through ToolSearch if it is deferred. As of
+Everything shown to the user before the closing reply goes **inside a
+question-tool call**. As of
 2026-10-26, text meant to print before a further call in the same turn does not
 reliably reach the user, while a call's text does.
 
@@ -60,7 +62,7 @@ Done when the base is a commit and the range holds a commit or a change.
 - `git -C <root> status --porcelain` lists nothing: committed work is
   described by its commits, and there is nothing to gate
 - It lists changes: `ele checkpoint check <root>`. Exit 0, the changes are
-  reviewed. Exit 1, offer `/ele:checkpoint` first, in an AskUserQuestion call.
+  reviewed. Exit 1, offer `/ele:checkpoint` first, in a question-tool call.
   Accepted, stop here; the user runs `/ele:pr` again once it is done.
   Declined, every such change is written in Evidence as "changed, not yet
   reviewed", never as done or fixed
@@ -236,7 +238,7 @@ Then:
   a finding that review leaves is shown beside the draft, in step 6, and the
   body is not edited again
 
-Claude Code may run the reviewer in the background, its report waking the
+The reviewer may run in the background, its report waking the
 session in a later turn. A turn that ends while a review runs ends with one
 line: the review is running, the draft follows when it returns, and a second
 draft waits until then. The turn the review's report wakes goes on with this
@@ -298,5 +300,5 @@ rows added; stop and report in the running conversation.
 | --- | --- | --- |
 | `report-reviewer' not found` | Plugin agent not loaded | Stop: a reviewer with Bash could be steered by a commit message or a changed file; say the plugin needs reloading |
 | `not a git repository` | Not in a repository | Stop: say a PR body needs a branch to describe |
-| `name the base` | No base to measure from | Ask for a `<base>` ref in an AskUserQuestion call |
-| `unknown revision` from a read of the `<base>` argument | A `<base>` that names no commit | Ask for another in an AskUserQuestion call |
+| `name the base` | No base to measure from | Ask for a `<base>` ref in a question-tool call |
+| `unknown revision` from a read of the `<base>` argument | A `<base>` that names no commit | Ask for another in a question-tool call |

@@ -29,13 +29,14 @@ tasks:
   ##################################################
 
   check:
-    desc: "Run lint, docs lint, dead code, module tidiness and tests. audit needs the network, so it runs on its own."
+    desc: "Run lint, docs lint, dead code, module tidiness, the tests and the omp extension's tests. audit needs the network, so it runs on its own."
     cmds:
       - task: lint
       - task: lint-docs
       - task: unused
       - task: tidy-check
       - task: test
+      - task: test-omp
   precommit:
     desc: "Rewrite with go fix, format, then run check."
     cmds:
@@ -78,6 +79,16 @@ tasks:
     cmds:
       - task: install
       - claude --plugin-dir ./plugin {{.CLI_ARGS}}
+
+  dev:omp:
+    desc: "Install the clone's ele, then start omp with the clone's plugin added, for that session only. Usage: task dev:omp [-- <omp flags>]"
+    interactive: true
+    preconditions:
+      - sh: command -v omp
+        msg: "omp is not installed"
+    cmds:
+      - task: install
+      - omp --plugin-dir ./plugin {{.CLI_ARGS}}
 
   install:
     desc: "Build ele from the clone into ELE_INSTALL_DIR (default ~/.local/bin), where release:script and upgrade install, and check PATH finds it. upgrade puts the release back."
@@ -296,6 +307,14 @@ tasks:
       FORCE: '{{if and .FORCE (ne .FORCE "0")}}-count=1{{end}}'
     cmds:
       - go test {{.FORCE}} -race ./...
+
+  test-omp:
+    desc: "Run the omp extension's tests."
+    preconditions:
+      - sh: command -v bun
+        msg: "bun is not installed; it runs the omp extension's tests"
+    cmds:
+      - bun test plugin/omp
 
   tidy-check:
     desc: "Fail when go.mod or go.sum is not tidy."

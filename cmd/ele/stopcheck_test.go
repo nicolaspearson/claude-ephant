@@ -282,7 +282,7 @@ func TestRunStopCheckAsksForNotesOncePerStretch(t *testing.T) {
 	require.Empty(t, raw, "suppressed while a Stop hook is already continuing the turn")
 	raw, output := run.stop(run.gateway, false)
 	require.Equal(t, block, output, "the suppressed block waits for the next stop")
-	require.Equal(t, `{"hookSpecificOutput":{"additionalContext":"This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per AskUserQuestion call and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so.","hookEventName":"Stop"}}`+"\n", raw)
+	require.Equal(t, `{"hookSpecificOutput":{"additionalContext":"This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per question-tool call and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so.","hookEventName":"Stop"}}`+"\n", raw)
 	raw, _ = run.stop(run.gateway, false)
 	require.Empty(t, raw, "no new work since the block")
 
@@ -1016,26 +1016,26 @@ func TestScanSubagentsCountsFileChangesOnly(t *testing.T) {
 
 	edit := line(stopCheckEdit)
 	writeFile(t, path, edit)
-	state, err := scanSubagents(directory, stopState{})
+	state, err := scanSubagents(directory, claudeSubagent, stopState{})
 	require.NoError(t, err)
 	require.Equal(t, stopState{MidTask: true, Pending: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(edit))}}, state, "with no saved state, every file is read from its start")
 
-	state, err = scanSubagents(filepath.Join(t.TempDir(), "subagents"), stopState{})
+	state, err = scanSubagents(filepath.Join(t.TempDir(), "subagents"), claudeSubagent, stopState{})
 	require.NoError(t, err)
 	require.Equal(t, stopState{Subagents: map[string]int64{}}, state, "no subagents directory")
 
 	writeFile(t, path, reads)
 	writeFile(t, filepath.Join(directory, "agent-a1.meta.json"), `{"agentType":"Explore"}`)
-	state, err = scanSubagents(directory, state)
+	state, err = scanSubagents(directory, claudeSubagent, state)
 	require.NoError(t, err)
 	require.Equal(t, stopState{Subagents: map[string]int64{"agent-a1.jsonl": int64(len(reads))}}, state, "a subagent's Bash and reads are not work")
 
 	writeFile(t, path, reads+edit+`{"type":"assistant","isSidechain":true,"message":{"id":"half`)
-	state, err = scanSubagents(directory, state)
+	state, err = scanSubagents(directory, claudeSubagent, state)
 	require.NoError(t, err)
 	require.Equal(t, stopState{MidTask: true, Pending: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(reads + edit))}}, state, "an edit is work, and the unterminated line waits")
 
-	state, err = scanSubagents(directory, stopState{InCheckpoint: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(reads))}})
+	state, err = scanSubagents(directory, claudeSubagent, stopState{InCheckpoint: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(reads))}})
 	require.NoError(t, err)
 	require.Equal(t, stopState{InCheckpoint: true, Pending: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(reads + edit))}}, state, "an unstamped edit while a checkpoint runs is work, not mid-task")
 
@@ -1048,19 +1048,19 @@ func TestScanSubagentsCountsFileChangesOnly(t *testing.T) {
 	}
 	after := stamped("2026-10-20T10:00:01.000Z")
 	writeFile(t, path, after)
-	state, err = scanSubagents(directory, checkpoint())
+	state, err = scanSubagents(directory, claudeSubagent, checkpoint())
 	require.NoError(t, err)
 	require.False(t, state.Pending, "an edit made after the checkpoint started is a reviewer's")
 
 	before := stamped("2026-10-20T09:59:59.000Z")
 	writeFile(t, path, after+before)
-	state, err = scanSubagents(directory, state)
+	state, err = scanSubagents(directory, claudeSubagent, state)
 	require.NoError(t, err)
 	require.Equal(t, stopState{CheckpointStarted: "2026-10-20T10:00:00.000Z", InCheckpoint: true, Pending: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(after + before))}}, state, "an edit made before the checkpoint started is work, not mid-task")
 
 	exactly := stamped("2026-10-20T10:00:00.000Z")
 	writeFile(t, path, exactly)
-	state, err = scanSubagents(directory, checkpoint())
+	state, err = scanSubagents(directory, claudeSubagent, checkpoint())
 	require.NoError(t, err)
 	require.True(t, state.Pending, "an edit stamped at the checkpoint's start is work")
 
@@ -1068,24 +1068,24 @@ func TestScanSubagentsCountsFileChangesOnly(t *testing.T) {
 		return stopState{NotesProposed: "2026-10-20T10:00:00.000Z", Proposing: true, Subagents: map[string]int64{"agent-a1.jsonl": 0}}
 	}
 	writeFile(t, path, before)
-	state, err = scanSubagents(directory, proposed())
+	state, err = scanSubagents(directory, claudeSubagent, proposed())
 	require.NoError(t, err)
 	require.Equal(t, stopState{MidTask: true, NotesProposed: "2026-10-20T10:00:00.000Z", Proposing: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(before))}}, state, "an edit made before a proposal is mid-task, not work")
 
 	checkpointProposed := stopState{CheckpointStarted: "2026-10-20T09:59:00.000Z", InCheckpoint: true, NotesProposed: "2026-10-20T10:00:00.000Z", Subagents: map[string]int64{"agent-a1.jsonl": 0}}
-	state, err = scanSubagents(directory, checkpointProposed)
+	state, err = scanSubagents(directory, claudeSubagent, checkpointProposed)
 	require.NoError(t, err)
 	require.Equal(t, stopState{CheckpointStarted: "2026-10-20T09:59:00.000Z", InCheckpoint: true, NotesProposed: "2026-10-20T10:00:00.000Z", Subagents: map[string]int64{"agent-a1.jsonl": int64(len(before))}}, state, "an edit made before a proposal while a checkpoint runs is neither work nor mid-task")
 
 	for name, content := range map[string]string{"made after": after, "stamped at": exactly, "unstamped after": edit} {
 		writeFile(t, path, content)
-		state, err = scanSubagents(directory, proposed())
+		state, err = scanSubagents(directory, claudeSubagent, proposed())
 		require.NoError(t, err)
 		require.True(t, state.Pending, "an edit %s a proposal, before the next prompt, is work", name)
 	}
 
 	writeFile(t, path, edit)
-	state, err = scanSubagents(directory, stopState{Subagents: map[string]int64{"agent-a1.jsonl": 5000}})
+	state, err = scanSubagents(directory, claudeSubagent, stopState{Subagents: map[string]int64{"agent-a1.jsonl": 5000}})
 	require.NoError(t, err)
 	require.Equal(t, stopState{MidTask: true, Pending: true, Subagents: map[string]int64{"agent-a1.jsonl": int64(len(edit))}}, state, "a shorter file is read again from the start")
 }
@@ -1134,4 +1134,50 @@ func TestSizeHint(t *testing.T) {
 			require.Equal(t, test.band, band)
 		})
 	}
+}
+
+// Claude Code's subagent folder and file names, as the hook finds them beside a Claude Code transcript.
+var _, claudeSubagent = subagentTranscripts("", transcript.Format{})
+
+func subagentDirectory(transcriptPath string) string {
+	directory, _ := subagentTranscripts(transcriptPath, transcript.Format{})
+	return directory
+}
+
+func ompStopCheckLines(t *testing.T, run *stopCheckRun, parent string, lines ...string) string {
+	t.Helper()
+	header := `{"type":"session","version":3,"id":"` + run.session + `","timestamp":"2026-12-08T12:05:16.796Z","cwd":"` + run.gateway + `"`
+	if parent != "" {
+		header += `,"parentSession":"` + parent + `"`
+	}
+	return strings.Join(append([]string{`{"type":"title","v":1,"title":"","pad":"  "}`, header + "}"}, lines...), "\n") + "\n"
+}
+
+func TestRunStopCheckReadsAnOmpTranscript(t *testing.T) {
+	run := newStopCheckRun(t)
+	writeFile(t, run.transcriptPath, ompStopCheckLines(t, run, "",
+		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Fix it"}],"attribution":"user"}}`,
+		`{"type":"custom","customType":"tool_execution_start","id":"a2","parentId":"a1","timestamp":"2026-12-08T12:06:01.000Z"}`,
+		`{"type":"message","id":"a3","parentId":"a2","timestamp":"2026-12-08T12:06:02.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"t1","name":"edit","arguments":{"input":"[a.go#1A2B]\nPUT 1.=1:\n+x"}}],"usage":{"input":1,"output":1,"cacheRead":1000,"cacheWrite":0}}}`,
+	))
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput)
+}
+
+func TestRunStopCheckReadsAnOmpSubagentsEdits(t *testing.T) {
+	run := newStopCheckRun(t)
+	writeFile(t, run.transcriptPath, ompStopCheckLines(t, run, "",
+		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Build it"}],"attribution":"user"}}`,
+		`{"type":"message","id":"a2","parentId":"a1","timestamp":"2026-12-08T12:06:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}`,
+	))
+	raw, _ := run.stop(run.gateway, false)
+	require.Empty(t, raw, "a prompt and a reply are not work")
+
+	subagent := filepath.Join(strings.TrimSuffix(run.transcriptPath, ".jsonl"), "Worker.jsonl")
+	writeFile(t, subagent, ompStopCheckLines(t, run, run.transcriptPath,
+		`{"type":"message","id":"b1","parentId":null,"timestamp":"2026-12-08T12:06:01.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"t1","name":"write","arguments":{"path":"a.go","content":"x"}}]}}`,
+	))
+	writeFile(t, filepath.Join(filepath.Dir(subagent), "Worker.md"), "the subagent's output, not a transcript")
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput)
 }

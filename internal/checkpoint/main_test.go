@@ -17,6 +17,12 @@ func TestMain(m *testing.M) {
 	if err = os.Setenv("ELE_HOME", filepath.Join(home, "data")); err != nil {
 		panic(err)
 	}
+	// An omp shell's session would stand in for the CLAUDE_CODE_SESSION_ID a test leaves unset.
+	for _, variable := range []string{"ELE_HARNESS", "PI_SESSION_FILE", "PI_SESSION_ID"} {
+		if err = os.Unsetenv(variable); err != nil {
+			panic(err)
+		}
+	}
 	code := m.Run()
 	_ = os.RemoveAll(home)
 	os.Exit(code)

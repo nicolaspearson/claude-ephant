@@ -686,3 +686,26 @@ func writeFile(t *testing.T, path string, content string) {
 	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 }
+
+func TestRunRecallResumesAnOmpSessionByItsFile(t *testing.T) {
+	home := recallFixture(t)
+	gateway := filepath.Join(home, "w", "corp", "gateway")
+	const session = "01a2558b-377c-72e5-86d4-d4037dbab236"
+	live := filepath.Join(home, ".omp", "agent", "sessions", "-gateway", "2026-12-08T12-05-16-796Z_"+session+".jsonl")
+	writeFile(t, live, `{"type":"title","v":1,"title":"Zeppelin plan","source":"auto","pad":"  "}`+"\n"+
+		`{"type":"session","version":3,"id":"`+session+`","timestamp":"2026-12-08T12:05:16.796Z","cwd":"`+gateway+`"}`+"\n"+
+		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"sketch the zeppelin"}],"attribution":"user"}}`+"\n")
+	output, code := runCommand(t, "sync")
+	require.Equal(t, 0, code, output)
+
+	output, code = runCommand(t, "recall", "--no-sync", "--all", "zeppelin")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "Zeppelin plan\n")
+	require.Contains(t, output, "cd '"+gateway+"' && omp --resume '"+live+"'\n")
+
+	require.NoError(t, os.Remove(live))
+	output, code = runCommand(t, "recall", "--no-sync", "--all", "zeppelin")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "Zeppelin plan\n", "the title read from the archive")
+	require.Contains(t, output, "omp no longer keeps this transcript; ele show "+session[:sessionPrefix]+" reads it\n")
+}

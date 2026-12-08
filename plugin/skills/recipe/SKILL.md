@@ -8,6 +8,8 @@ name: recipe
 
 Turn a procedure the user will run again into a skill a later session lists, so it is not re-derived. Always ask before writing one, whatever `auto_note_writes` says, unless the user handed its exact words, per Ask: a skill loads into every session of every profile, heavier than a note.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 With `audit` as the argument, alone or followed by `SKILL.md` paths, read `references/AUDIT.md` and follow it instead of steps 1 to 4. A procedure that starts with the word, such as `audit log rotation`, is a recipe for step 1.
 
 ## 1. Find
@@ -25,10 +27,10 @@ Done when one procedure is chosen, or the one line says none is worth keeping.
 
 ## 2. Draft
 
-A recipe goes to every profile, so each lists it. The targets are the `skills` folder of the running profile, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, and of each other `$HOME/.claude` or `$HOME/.claude-*` directory holding a `projects` folder, one per real folder, as a profile or its `skills` may be a link to another's:
+A recipe goes to every profile, so each lists it. The targets are the `skills` folder of the running profile, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, of each other `$HOME/.claude` or `$HOME/.claude-*` directory holding a `projects` folder, and omp's, `$HOME/.omp/agent/skills`, where `$HOME/.omp/agent` exists, one per real folder, as a profile or its `skills` may be a link to another's:
 
 ```sh
-{ (cd "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" 2>/dev/null && pwd -P); find "$HOME" -maxdepth 1 \( -name .claude -o -name '.claude-*' \) | while read -r profile; do [ -d "$profile/projects" ] && (cd "$profile" && pwd -P); done; } | sort -u | while read -r profile; do if [ -d "$profile/skills" ]; then (cd "$profile/skills" && pwd -P); else echo "$profile/skills"; fi; done | sort -u
+{ (cd "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" 2>/dev/null && pwd -P); find "$HOME" -maxdepth 1 \( -name .claude -o -name '.claude-*' \) | while read -r profile; do [ -d "$profile/projects" ] && (cd "$profile" && pwd -P); done; [ -d "$HOME/.omp/agent" ] && (cd "$HOME/.omp/agent" && pwd -P); } | sort -u | while read -r profile; do if [ -d "$profile/skills" ]; then (cd "$profile/skills" && pwd -P); else echo "$profile/skills"; fi; done | sort -u
 ```
 
 Run `ele config get recipe_dir`. When it prints a path, that folder holds the recipe once and each target links to it; take it by its real path, `(cd "<path>" && pwd -P)`, as the targets are listed by theirs; a path `cd` cannot enter stops the recipe, reported with the path. When it prints an empty line, or nothing on stdout, as an `ele` older than the option does, each target holds its own copy, and step 4's report says so.
@@ -46,7 +48,7 @@ Done when the file's exact words are drafted.
 
 ## 3. Ask
 
-Ask with AskUserQuestion, loading it through ToolSearch if it is deferred: `question` the target paths and the drafted file, `header` `recipe`, options `Write` and `Skip`. An `Other` that edits the draft is written as edited; any other `Other` is settled with the user first. Only a user who handed the whole file's exact words and asked for it to be saved has approved it: then skip the question. Asking for a recipe, as `/ele:recipe` or "keep this", is not approval of a draft not yet seen.
+Ask with the question tool: `question` the target paths and the drafted file, `header` `recipe`, options `Write` and `Skip`. An `Other` that edits the draft is written as edited; any other `Other` is settled with the user first. Only a user who handed the whole file's exact words and asked for it to be saved has approved it: then skip the question. Asking for a recipe, as `/ele:recipe` or "keep this", is not approval of a draft not yet seen.
 
 Done when the recipe is answered `Write` or `Skip`.
 

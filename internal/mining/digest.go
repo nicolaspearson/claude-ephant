@@ -421,11 +421,13 @@ func readTranscript(path string) (transcriptFile, error) {
 	defer reader.Close()
 	file := transcriptFile{agents: map[string]string{}, failures: map[string]string{}, path: path}
 	buffered := bufio.NewReaderSize(reader, 1<<20)
+	head, _ := buffered.Peek(transcript.HeadBytes)
+	format := transcript.Detect(head)
 	for {
 		raw, readErr := buffered.ReadBytes('\n')
-		if len(raw) > 0 {
+		if translated := format.Line(raw); len(translated) > 0 {
 			var line digestLine
-			if json.Unmarshal(raw, &line) == nil {
+			if json.Unmarshal(translated, &line) == nil {
 				line.parse(file)
 				line.readHandbacks()
 				file.lines = append(file.lines, line)

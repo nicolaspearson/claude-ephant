@@ -110,7 +110,7 @@ func describeSessions(ctx context.Context, searchIndex *index.Index, dataDirecto
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return nil
 	}
-	roots, _, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	roots, _, err := profile.Discover(home, os.Getenv)
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return nil
@@ -124,27 +124,37 @@ func describeSessions(ctx context.Context, searchIndex *index.Index, dataDirecto
 		var live, profileDirectory string
 		if at := slices.IndexFunc(roots, func(root profile.Root) bool { return root.Name == profileName }); at >= 0 {
 			profileDirectory = roots[at].Directory
-			live = filepath.Join(profileDirectory, "projects", filepath.FromSlash(path))
+			live = filepath.Join(roots[at].Transcripts, filepath.FromSlash(path))
 		}
 		_, statErr := os.Stat(live)
 		resumable := live != "" && statErr == nil
 		var title, directory string
+		var omp bool
 		if resumable {
-			title, directory, err = readTranscriptHeading(live, false)
+			title, directory, omp, err = readTranscriptHeading(live, false)
 		} else {
-			title, directory, err = readTranscriptHeading(filepath.Join(dataDirectory, "archive", "transcripts", filepath.FromSlash(source)), true)
+			title, directory, omp, err = readTranscriptHeading(filepath.Join(dataDirectory, "archive", "transcripts", filepath.FromSlash(source)), true)
 		}
 		if err != nil {
 			fmt.Fprintf(stderr, "ele: %v\n", err)
 		}
 		heading := sessionHeading{title: title}
+		harnessName := "Claude Code"
+		if omp {
+			harnessName = "omp"
+		}
 		if !resumable {
-			heading.resume = fmt.Sprintf("Claude Code no longer keeps this transcript; ele show %s reads it", session[:min(len(session), sessionPrefix)])
+			heading.resume = fmt.Sprintf("%s no longer keeps this transcript; ele show %s reads it", harnessName, session[:min(len(session), sessionPrefix)])
 			return heading
 		}
 		var command []string
 		if directory != "" {
 			command = append(command, "cd "+shellQuote(directory), "&&")
+		}
+		// omp resumes by the file's absolute path, which names its profile.
+		if omp {
+			heading.resume = strings.Join(append(command, "omp --resume "+shellQuote(live)), " ")
+			return heading
 		}
 		// Pasted into a fresh shell, not run in recall's environment: a profile other than the default always names its own.
 		if profileName != "claude" {
@@ -338,7 +348,7 @@ func present(parts ...string) string {
 }
 
 // The directory is the session's first: Claude Code files a transcript under where it started.
-func readTranscriptHeading(path string, archived bool) (title string, directory string, err error) {
+func readTranscriptHeading(path string, archived bool) (title string, directory string, omp bool, err error) {
 	var reader io.ReadCloser
 	if archived {
 		reader, err = archive.Open(path)
@@ -346,13 +356,16 @@ func readTranscriptHeading(path string, archived bool) (title string, directory 
 		reader, err = os.Open(path)
 	}
 	if err != nil {
-		return "", "", err
+		return "", "", false, err
 	}
 	defer reader.Close()
 	var custom, generated, prompt string
 	buffered := bufio.NewReaderSize(reader, 1<<20)
+	head, _ := buffered.Peek(transcript.HeadBytes)
+	format := transcript.Detect(head)
 	for {
 		raw, readErr := buffered.ReadBytes('\n')
+		raw = format.Line(raw)
 		var lineGenerated, lineCustom string
 		if bytes.Contains(raw, []byte(`-title"`)) {
 			lineGenerated, lineCustom = transcript.Title(raw)
@@ -371,10 +384,10 @@ func readTranscriptHeading(path string, archived bool) (title string, directory 
 			break
 		}
 		if readErr != nil {
-			return "", "", fmt.Errorf("read %s: %w", path, readErr)
+			return "", "", false, fmt.Errorf("read %s: %w", path, readErr)
 		}
 	}
-	return cmp.Or(custom, generated, prompt), directory, nil
+	return cmp.Or(custom, generated, prompt), directory, format.Omp(), nil
 }
 
 func recall(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {

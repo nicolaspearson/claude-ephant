@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
@@ -124,12 +125,19 @@ func transcribed(session string) bool {
 	if err != nil {
 		return true
 	}
-	roots, _, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	roots, _, err := profile.Discover(home, os.Getenv)
 	if err != nil {
 		return true
 	}
 	for _, root := range roots {
-		projects, err := os.ReadDir(filepath.Join(root.Directory, "projects"))
+		if root.Harness == harness.Omp {
+			// An omp file is named <timestamp>_<session>.jsonl in its project's folder.
+			if matches, err := filepath.Glob(filepath.Join(root.Transcripts, "*", "*_"+session+".jsonl")); err != nil || len(matches) > 0 {
+				return true
+			}
+			continue
+		}
+		projects, err := os.ReadDir(root.Transcripts)
 		if err != nil {
 			return true
 		}
@@ -137,7 +145,7 @@ func transcribed(session string) bool {
 			if !project.IsDir() {
 				continue
 			}
-			if _, err = os.Stat(filepath.Join(root.Directory, "projects", project.Name(), session+".jsonl")); !errors.Is(err, fs.ErrNotExist) {
+			if _, err = os.Stat(filepath.Join(root.Transcripts, project.Name(), session+".jsonl")); !errors.Is(err, fs.ErrNotExist) {
 				return true
 			}
 		}

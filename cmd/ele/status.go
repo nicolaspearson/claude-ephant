@@ -19,6 +19,7 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/config"
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
@@ -112,7 +113,31 @@ func listCounts(counts map[string]int) string {
 	return strings.Join(parts, ", ")
 }
 
+// ompPluginState reads omp's plugin registry, which keys each installed plugin name@marketplace under plugins.
+func ompPluginState(root profile.Root) string {
+	content, err := os.ReadFile(filepath.Join(root.Directory, "plugins", "installed_plugins.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "not installed"
+	}
+	if err != nil {
+		return "installed_plugins.json unreadable"
+	}
+	var registry struct {
+		Plugins map[string]json.RawMessage `json:"plugins"`
+	}
+	if json.Unmarshal(content, &registry) != nil || registry.Plugins == nil {
+		return "installed_plugins.json does not parse"
+	}
+	if _, installed := registry.Plugins[pluginName]; installed {
+		return "installed"
+	}
+	return "not installed"
+}
+
 func pluginState(root profile.Root) string {
+	if root.Harness == harness.Omp {
+		return ompPluginState(root)
+	}
 	content, err := os.ReadFile(filepath.Join(root.Directory, "settings.json"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "no settings.json"
@@ -137,7 +162,7 @@ func pluginState(root profile.Root) string {
 }
 
 func plugins(home string) string {
-	roots, _, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	roots, _, err := profile.Discover(home, os.Getenv)
 	if err != nil {
 		return err.Error()
 	}

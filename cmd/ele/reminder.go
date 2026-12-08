@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/highlight"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/redact"
@@ -234,7 +235,7 @@ func snoozeCandidate(ctx context.Context, args []string, stdout io.Writer, stder
 		fmt.Fprintf(stderr, "ele: snooze to a date after today, not %s: one to today or earlier leaves the candidate due today and still spends a snooze\n", due)
 		return 2
 	}
-	session := os.Getenv("CLAUDE_CODE_SESSION_ID")
+	session := harness.SessionID(os.Getenv)
 	if !notes.ValidSession(session) {
 		session = ""
 	}

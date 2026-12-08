@@ -225,7 +225,10 @@ func (x *Index) updateFile(ctx context.Context, path string, relative string, pr
 		return Summary{}, err
 	}
 	defer reader.Close()
-	if _, err = io.CopyN(io.Discard, reader, indexed); err != nil {
+	lines := bufio.NewReaderSize(reader, 1<<20)
+	head, _ := lines.Peek(transcript.HeadBytes)
+	format := transcript.Detect(head)
+	if _, err = io.CopyN(io.Discard, lines, indexed); err != nil {
 		return Summary{}, fmt.Errorf("shorter than the %d bytes already indexed, as a copy from an older backup is; ele reindex rebuilds from the archive: %w", indexed, err)
 	}
 
@@ -241,9 +244,8 @@ func (x *Index) updateFile(ctx context.Context, path string, relative string, pr
 	defer writer.close()
 
 	profile, _, _ := strings.Cut(relative, "/")
-	subagent := strings.Contains(relative, "/subagents/")
+	subagent := strings.Contains(relative, "/subagents/") || format.Subagent()
 	summary := Summary{Files: 1}
-	lines := bufio.NewReaderSize(reader, 1<<20)
 	for {
 		line, readErr := lines.ReadBytes('\n')
 		if errors.Is(readErr, io.EOF) {
@@ -253,7 +255,11 @@ func (x *Index) updateFile(ctx context.Context, path string, relative string, pr
 			return Summary{}, readErr
 		}
 		indexed += int64(len(line))
-		entries, events, parseErr := transcript.Parse(line)
+		translated := format.Line(line)
+		if translated == nil {
+			continue
+		}
+		entries, events, parseErr := transcript.Parse(translated)
 		if parseErr != nil {
 			summary.Malformed++
 			continue

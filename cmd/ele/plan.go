@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/plan"
@@ -490,7 +491,7 @@ func startPlan(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 		Profile: noteProfile(),
 		Project: scope.project,
 		Scope:   notes.ScopeProject,
-		Session: os.Getenv("CLAUDE_CODE_SESSION_ID"),
+		Session: harness.SessionID(os.Getenv),
 		Time:    now.UTC().Format(time.RFC3339),
 	}
 	if _, err = notes.Write(scope.noteDirectory, note); err != nil {

@@ -22,7 +22,8 @@ remove a Homebrew rumdl, which would shadow pipx's on `PATH`. `task format` and
 `task lint` refuse any other version, naming the pinned one, since another
 rumdl's rules can fail a commit CI passes. `shellcheck` is installed by hand,
 with Homebrew or your package manager; CI pins shellcheck 0.11.0 and Task
-3.54.0.
+3.54.0. [Bun](https://bun.sh) runs the omp extension's tests, `task test-omp`,
+which `task check` includes; CI pins Bun 1.4.5, the version that runs omp here.
 
 `task` with no target lists them all.
 
@@ -43,6 +44,10 @@ as new as the plugin.
   clone's plugin as `ele@inline` in place of the installed
   `ele@claude-ephant`, for that session only, its SessionStart, Stop and
   UserPromptSubmit hooks each running once; SessionEnd was not observed
+- `task dev:omp` runs `task install`, then starts
+  `omp --plugin-dir ./plugin`, which adds the clone's plugin, its skills and
+  its extension `hooks/pre/ele.ts`, to that session; flags after `--` go to
+  `omp`
 - `task install:local` runs `task install`, then updates the installed plugin
   to the last commit pushed to `main`
 - `task upgrade` puts the release back: it runs `task release:script`, then
@@ -57,7 +62,8 @@ as new as the plugin.
 
 ## Checks
 
-- `task check` runs `lint`, `lint-docs`, `unused`, `tidy-check` and `test`.
+- `task check` runs `lint`, `lint-docs`, `unused`, `tidy-check`, `test` and
+  `test-omp`, which runs the omp extension's tests with `bun test plugin/omp`.
   `task test FORCE=1` and `task check FORCE=1` bypass the test cache
 - `task audit` runs `govulncheck`. It needs the network, so `check` leaves it
   out
@@ -138,6 +144,8 @@ threshold hides a real failure along with a flaky one.
 | `cmd/ele/`           | the `ele` command and its subcommands                                                                                             |
 | `internal/`          | the packages behind it                                                                                                            |
 | `plugin/`            | the `ele` plugin: `skills/`, `commands/`, `agents/`, `hooks/hooks.json`, `evals/`, and `reference/` for files several skills read |
+| `plugin/hooks/pre/ele.ts` | ele's hooks for omp, an extension omp loads from the plugin; Claude Code reads only `hooks.json` |
+| `plugin/omp/`        | the omp extension's tests, kept out of `hooks/pre/`, where omp loads every file as an extension |
 | `.claude-plugin/`    | the marketplace that serves `plugin/`                                                                                             |
 | `docs/`              | user guides, linked from the README                                                                                               |
 | `.documentation/`    | `specs/` and `plans/`                                                                                                             |

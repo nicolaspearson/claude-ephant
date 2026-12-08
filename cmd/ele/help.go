@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const overview = `ele: memory across Claude Code sessions.
+const overview = `ele: memory across Claude Code and omp sessions.
 
 Notes
   remember                     save a decision, fact, question, handoff, dated reminder or nudge

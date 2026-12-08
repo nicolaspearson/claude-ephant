@@ -56,7 +56,9 @@ Effort is fixed in each agent's file, or for `/ele:checkpoint`'s
 the subagent's output as a gate, the design it builds, the plan it approves or
 the change it calls done; medium where your session reads the output in full
 and judges it itself. An option changes a subagent's model, not its effort,
-and `CLAUDE_CODE_EFFORT_LEVEL` overrides every level above.
+and `CLAUDE_CODE_EFFORT_LEVEL` overrides every level above. omp ignores a
+Claude Code plugin's agent models and efforts, so ele's omp extension sets
+each ele agent's model and effort as it spawns, from its option or its file.
 
 Every other skill runs in your session, on its model. Sonnet and Opus are
 Claude Code's `sonnet` and `opus` aliases, so a Claude Code update that moves
@@ -168,6 +170,12 @@ copies every profile's transcripts, under `~/.claude`, `~/.claude-*` and
 `CLAUDE_CONFIG_DIR`, into `archive/` as they grow, so it keeps what Claude Code
 deletes. It syncs in the background when a session starts, clears, compacts
 and ends, and in the foreground before each recall.
+
+omp sessions are archived the same way, each omp sessions folder a profile of
+its own: `~/.omp/agent/sessions` as `omp`, a profile under `~/.omp/profiles/`
+as `omp-<name>`, and omp's XDG data folder, when it has sessions, as `omp-xdg`.
+ele reads omp's lines as it reads Claude Code's, so recall, `ele show`, the
+stop hooks and the stats cover both.
 
 A profile elsewhere, such as a temporary `CLAUDE_CONFIG_DIR`, is archived by
 the syncs that run under it: its own sessions' hooks, or a shell exporting the
@@ -286,16 +294,17 @@ ele config set --profile <name> <key> <value>
 ele config unset [--owner <name> | --profile <name>] <key>
 ```
 
-`set` and `unset` refuse inside a Claude Code session, `!` commands included, so
+`set` and `unset` refuse inside a Claude Code or omp session, `!` commands included, so
 type them in a terminal. Open sessions read a change at their next hook. The
 block a session starts with names any option set away from its default.
 
-Each option varies by owner, set per owner with `--owner`, or by Claude Code
-profile, set per profile with `--profile`, for a choice tied to the account
-rather than the work. `--profile` takes a name `ele status` lists, such as
-`claude` for `~/.claude` or `hyve` for `~/.claude-hyve`; a profile whose name
-another holds cannot be set apart. A terminal reads the profile from
-`CLAUDE_CONFIG_DIR`, so `ele config list` names the profile it reports on: pass
+Each option varies by owner, set per owner with `--owner`, or by profile, set
+per profile with `--profile`, for a choice tied to the account rather than the
+work. `--profile` takes a name `ele status` lists, such as `claude` for
+`~/.claude`, `hyve` for `~/.claude-hyve` or `omp` for omp's; a profile whose
+name another holds cannot be set apart. A terminal reads the profile from
+`CLAUDE_CONFIG_DIR`, or under omp from the session's file, so `ele config list`
+names the profile it reports on: pass
 `--profile` to see another's values.
 
 | Option             | Default | What it does                                                                                                                |

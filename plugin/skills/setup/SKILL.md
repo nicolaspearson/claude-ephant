@@ -7,6 +7,8 @@ name: setup
 
 Every session ele indexes and every note it keeps belongs to an owner: the person or organisation whose work it is. A directory no owner covers gets no notes, and recall there needs `--owner` or `--all`. Setup maps the working directory to an owner through `ele owner`, which writes `owner-map.json`. The user approves each mapping: never write one unasked.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 ## Find what is missing
 
 ```sh
@@ -25,7 +27,7 @@ Done when the `Here` line is read and the listed owners are known, or the direct
 
 ## Propose
 
-With AskUserQuestion, loading it through ToolSearch if it is deferred, ask in one call:
+With the question tool, ask in one call:
 
 - Which owner: each listed owner, and a new one. A new owner's name is letters, digits, `-` and `_`, starting with a letter or digit; take it from the user's `Other`, never invent one
 - What to map, absolute paths written out, each option with the command it runs:

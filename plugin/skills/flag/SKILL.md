@@ -8,9 +8,11 @@ name: flag
 
 A flag stamps a session at a moment with a verdict and the reason, for a later study of what went well or badly. The start block never shows one. The user asking is the approval: save it without proposing first. With `list` alone as the argument, follow List; otherwise Save.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 ## Save
 
-The verdict is the argument's first word, `good` or `bad`. With neither, ask the user which with AskUserQuestion, loading it through ToolSearch if it is deferred; never guess.
+The verdict is the argument's first word, `good` or `bad`. With neither, ask the user which with the question tool; never guess.
 
 The why is the rest of the argument, in the user's words. With none, write one line on what just happened: the action, and what made it good or bad. At most three lines, specific enough for a reader who sees only the transcript around the flag: name the command, file or reply it is about.
 

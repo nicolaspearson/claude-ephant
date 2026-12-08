@@ -71,7 +71,8 @@ ele context --size
 
 Every live note and pending handoff for the project, with no budget, plan
 candidates listed apart with their due dates and snooze counts. `--size`
-prints the running session's context in tokens instead.
+prints the running session's context in tokens instead, read from the
+transcript `PI_SESSION_FILE` names under omp.
 
 ```text
 ele flag bad [--owner <name>] [--project <name>] [--session <id> [--at <time>]] <why>
@@ -275,16 +276,18 @@ ele config set [--owner <name> | --profile <name>] <key> <value>
 ele config unset [--owner <name> | --profile <name>] <key>
 ```
 
-`list` and `get` show values for the owner here and the profile in
-`CLAUDE_CONFIG_DIR`, or those `--owner` and `--profile` name: the override for
+`list` and `get` show values for the owner here and the running profile,
+`CLAUDE_CONFIG_DIR`'s or, under omp, the omp profile holding the session, or
+those `--owner` and `--profile` name: the override for
 the owner, or for the profile where the option varies by profile, else the
 global value, else the default. `list` first names the owner and profile it
 reports on, and also shows any stored key no option takes or set for the axis
 its option does not vary by. A `config.json` that does not parse, or holds a
 known option of the wrong kind, reads as defaults, said on stderr.
 `set` and `unset` change the global value unless `--owner` names one or
-`--profile` names a profile ele has found, and refuse inside a Claude Code
-session; `unset` lets the next level down apply. `get`, `set` and `unset`
+`--profile` names a profile ele has found, `omp` and `omp-<name>` included,
+and refuse inside a Claude Code or omp session, both of which set `CLAUDECODE`
+in the shells they run; `unset` lets the next level down apply. `get`, `set` and `unset`
 refuse `--owner` on an option varying by profile and `--profile` on one
 varying by owner. See [Options](data-and-privacy.md#options).
 

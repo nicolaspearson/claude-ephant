@@ -12,6 +12,8 @@ note, since only the user knows whether a report went out. Slack and WhatsApp
 text is the closing reply, ready to paste; a file is written where the user
 confirms.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 One report at a time, an `/ele:pr` draft counting as one. An earlier report
 is in progress while its turn is still running or its own review still runs
 in the background; one that stopped, at step 2's checkpoint offer, an error
@@ -35,15 +37,15 @@ report held does no work of its own:
 
 `<scratch>` below is a new directory in the session scratchpad, outside every
 repository in scope: `mkdir <scratchpad>/write-report-<time>`, `<time>` from
-`date +%Y%m%d-%H%M%S`, its path written out in each later command, since Claude
-Code's Bash tool keeps no variable between calls. `mkdir` without `-p` fails on
+`date +%Y%m%d-%H%M%S`, its path written out in each later command, since a
+shell call may keep no variable for the next: carry values in files. `mkdir` without `-p` fails on
 an existing directory rather than reuse its evidence. Then
 `mkdir <scratch>/evidence <scratch>/raw`, since curl creates no directory. It
 holds the core, the evidence and the renders, for the reviewer, which sees no
 conversation and runs no command.
 
-Everything shown to the user before the closing reply goes **inside an
-AskUserQuestion call**, loaded through ToolSearch if it is deferred. As of
+Everything shown to the user before the closing reply goes **inside a
+question-tool call**. As of
 2026-10-26, text meant to print before a further call in the same turn does not
 reliably reach the user, while a call's text does.
 
@@ -68,7 +70,7 @@ repository in scope:
 - `git -C <root> status --porcelain` lists nothing: committed work is reported
   by its commit, and there is nothing to gate
 - It lists changes: `ele checkpoint check <root>`. Exit 0, the changes are
-  reviewed. Exit 1, offer `/ele:checkpoint` first, in an AskUserQuestion call.
+  reviewed. Exit 1, offer `/ele:checkpoint` first, in a question-tool call.
   Accepted, stop here; the user runs the report again once it is done.
   Declined, every such change is written in the report as "changed, not yet
   reviewed", never as done or fixed
@@ -83,7 +85,7 @@ reviewed.
 
 ## 3. The ask
 
-One AskUserQuestion call asks only what the invocation has not already said:
+One question-tool call asks only what the invocation has not already said:
 
 - **Medium**: Slack, WhatsApp, Markdown file, HTML file, PDF
 - **What the reader must do**: decide, approve, act or know. It sets the
@@ -217,7 +219,7 @@ Then:
 - A finding still open after the second review is shown to the user beside the
   draft, in step 8
 
-Claude Code may run the reviewer in the background, its report waking the
+The reviewer may run in the background, its report waking the
 session in a later turn. A turn that ends while a review runs ends with one
 line: the review is running, the block follows when it returns, and a second
 report waits until then. The turn the review's report wakes goes on with this
@@ -234,7 +236,7 @@ Done when the second review has reported, or the first found nothing.
   text before the block is one line. A WhatsApp render still over its cap goes
   as a Markdown file instead: back to step 6 with the Markdown profile, then
   step 7's reviews afresh, then the file bullet below
-- **A file**: ask in an AskUserQuestion call where to write it, the default
+- **A file**: ask in a question-tool call where to write it, the default
   `~/Downloads/<slug>-<date>.<ext>`, `<slug>` a few words of the bottom line in
   lowercase ASCII letters, digits and `-` only, `<date>` today as `YYYY-MM-DD`,
   and `<ext>` the medium's, `.html` for a PDF that fell back to HTML. Any

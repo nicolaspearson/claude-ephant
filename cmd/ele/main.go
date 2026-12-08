@@ -210,13 +210,13 @@ func syncAll(ctx context.Context, stdout io.Writer, wait bool, rebuild bool) err
 	if err != nil {
 		return err
 	}
-	roots, profilesSkipped, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
+	roots, profilesSkipped, err := profile.Discover(home, os.Getenv)
 	if err != nil {
 		return err
 	}
 	sources := make([]archive.Source, 0, len(roots))
 	for _, root := range roots {
-		sources = append(sources, archive.Source{Directory: filepath.Join(root.Directory, "projects"), Profile: root.Name})
+		sources = append(sources, archive.Source{Directory: root.Transcripts, Profile: root.Name})
 	}
 	ownerMap, owners, err := ownermap.Read(filepath.Join(dataDirectory, "owner-map.json"))
 	if err != nil {

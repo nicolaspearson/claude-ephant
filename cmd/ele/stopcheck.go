@@ -32,7 +32,7 @@ const (
 	hintBand = 100000
 	noBand   = -1
 	// Facts, not orders: context worded as a system command can read as a prompt injection.
-	rememberReason      = "This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per AskUserQuestion call and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so."
+	rememberReason      = "This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per question-tool call and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so."
 	rememberWriteReason = "This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: auto_note_writes is on, so each note is written with ele remember without asking and reported by id with its words, the command never printed for the user to run. With nothing worth keeping, one line says so."
 	reviewReader        = "ele:review-reader"
 	stopStateMaxAge     = 7 * 24 * time.Hour
@@ -158,6 +158,10 @@ func consumeLines(file *os.File, offset int64, deadline time.Time, consume func(
 // Read from the end: the hook runs every turn, on a transcript that can pass 100 MB. A line cut by the window fails
 // to parse and is read whole by the next.
 func lastContextTokens(path string) (int, error) {
+	format, err := transcript.DetectFile(path)
+	if err != nil {
+		return 0, err
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return 0, err
@@ -175,7 +179,11 @@ func lastContextTokens(path string) (int, error) {
 			return 0, fmt.Errorf("read %s: %w", path, err)
 		}
 		for _, line := range slices.Backward(bytes.Split(chunk, []byte("\n"))) {
-			if tokens, ok := transcript.ContextTokens(line); ok {
+			translated := format.Line(line)
+			if translated == nil {
+				continue
+			}
+			if tokens, ok := transcript.ContextTokens(translated); ok {
 				return tokens, nil
 			}
 		}
@@ -277,7 +285,7 @@ func removeStaleStopState(dataDirectory string, now time.Time) error {
 }
 
 // Read after the transcript.
-func scanSubagents(directory string, state stopState) (stopState, error) {
+func scanSubagents(directory string, match func(name string) bool, state stopState) (stopState, error) {
 	if state.Subagents == nil {
 		state.Subagents = map[string]int64{}
 	}
@@ -290,7 +298,7 @@ func scanSubagents(directory string, state stopState) (stopState, error) {
 	}
 	for _, listed := range listing {
 		name := listed.Name()
-		if !strings.HasPrefix(name, "agent-") || !strings.HasSuffix(name, ".jsonl") {
+		if !match(name) {
 			continue
 		}
 		path := filepath.Join(directory, name)
@@ -309,6 +317,13 @@ func scanSubagents(directory string, state stopState) (stopState, error) {
 		if info.Size() < offset {
 			offset = 0
 		}
+		format, detectErr := transcript.DetectFile(path)
+		if errors.Is(detectErr, fs.ErrNotExist) {
+			continue
+		}
+		if detectErr != nil {
+			return state, detectErr
+		}
 		file, openErr := os.Open(path)
 		if errors.Is(openErr, fs.ErrNotExist) {
 			continue
@@ -317,7 +332,7 @@ func scanSubagents(directory string, state stopState) (stopState, error) {
 			return state, openErr
 		}
 		offset, _, err = consumeLines(file, offset, time.Time{}, func(line []byte) {
-			entries, _, parseErr := transcript.Parse(line)
+			entries, _, parseErr := transcript.Parse(format.Line(line))
 			if parseErr != nil {
 				return
 			}
@@ -338,6 +353,10 @@ func scanSubagents(directory string, state stopState) (stopState, error) {
 
 // A transcript shorter than the offset was replaced, so it is read again from the start.
 func scanTranscript(path string, state stopState, deadline time.Time) (stopState, bool, error) {
+	format, err := transcript.DetectFile(path)
+	if err != nil {
+		return state, false, err
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return state, false, err
@@ -351,7 +370,7 @@ func scanTranscript(path string, state stopState, deadline time.Time) (stopState
 		state = stopState{Band: state.Band}
 	}
 	offset, behind, err := consumeLines(file, state.Offset, deadline, func(line []byte) {
-		if entries, events, parseErr := transcript.Parse(line); parseErr == nil {
+		if entries, events, parseErr := transcript.Parse(format.Line(line)); parseErr == nil {
 			state = advance(state, entries, events)
 		}
 	})
@@ -442,7 +461,9 @@ func stopCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 	}
 	// Edits are placed against the parent's state, partial while behind.
 	if !behind {
-		if state, err = scanSubagents(subagentDirectory(hook.TranscriptPath), state); err != nil {
+		format, _ := transcript.DetectFile(hook.TranscriptPath)
+		directory, match := subagentTranscripts(hook.TranscriptPath, format)
+		if state, err = scanSubagents(directory, match, state); err != nil {
 			fmt.Fprintf(stderr, "ele: %v\n", err)
 			return 1
 		}
@@ -493,9 +514,14 @@ func stopCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 	return 0
 }
 
-// <session>/subagents, beside the session's transcript.
-func subagentDirectory(transcriptPath string) string {
-	return filepath.Join(strings.TrimSuffix(transcriptPath, filepath.Ext(transcriptPath)), "subagents")
+// subagentTranscripts is where a session's subagent transcripts sit beside its own, and which names there are one:
+// Claude Code's <session>/subagents/agent-*.jsonl; omp's <session>/<Name>.jsonl.
+func subagentTranscripts(transcriptPath string, format transcript.Format) (string, func(name string) bool) {
+	stem := strings.TrimSuffix(transcriptPath, filepath.Ext(transcriptPath))
+	if format.Omp() {
+		return stem, func(name string) bool { return strings.HasSuffix(name, ".jsonl") && !strings.HasPrefix(name, ".") }
+	}
+	return filepath.Join(stem, "subagents"), func(name string) bool { return strings.HasPrefix(name, "agent-") && strings.HasSuffix(name, ".jsonl") }
 }
 
 // An edit stamped before the last proposal or notes ask was cleared by it, and one stamped before the last checkpoint's

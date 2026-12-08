@@ -8,6 +8,8 @@ name: wrap
 
 Lose nothing the next session would re-derive, and record nothing it can already see. Write only what the user approves, except notes and the handoff when `auto_note_writes` is on, per step 3.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 ## 1. Unfinished work
 
 In each repository the session touched, run `git status --porcelain`; where it lists changes, run `ele checkpoint check <root>`, as it reports a clean tree `not covered`. Changes the last checkpoint does not cover are unfinished. Then list what the conversation left open.
@@ -40,7 +42,7 @@ Nothing left: say so in one line and skip to step 4. Done when every proposal is
 
 Run `ele config get auto_note_writes`. When it prints `true`, write the notes and the handoff without asking, the handoff once the asked proposals are answered. A recipe is always asked.
 
-Ask the rest with AskUserQuestion, loading it through ToolSearch if it is deferred: one call, one question per proposal, most costly to lose first, a second call in the same turn past the tool's four. Each `question` holds the proposal's exact words and any ids it supersedes; `header` its kind (`inbox`, `progress`, a note kind, `recipe`, `reminder`, `handoff`); options `Write` and `Skip`, or `Close` and `Keep` for a reminder. An `Other` that rewords one is written as reworded; for any other `Other`, ask again before writing or skipping that one.
+Ask the rest with the question tool: one call, one question per proposal, most costly to lose first, a second call in the same turn past the tool's four. Each `question` holds the proposal's exact words and any ids it supersedes; `header` its kind (`inbox`, `progress`, a note kind, `recipe`, `reminder`, `handoff`); options `Write` and `Skip`, or `Close` and `Keep` for a reminder. An `Other` that rewords one is written as reworded; for any other `Other`, ask again before writing or skipping that one.
 
 Write each approved one yourself, never printing the command for the user:
 

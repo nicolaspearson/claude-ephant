@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/redact"
@@ -81,7 +82,7 @@ func saveFlag(ctx context.Context, verdict string, args []string, stdout io.Writ
 		return 2
 	}
 	now := time.Now()
-	flagged, moment := os.Getenv("CLAUDE_CODE_SESSION_ID"), now.UTC().Format(time.RFC3339)
+	flagged, moment := harness.SessionID(os.Getenv), now.UTC().Format(time.RFC3339)
 	if *session != "" {
 		code := 0
 		if flagged, moment, code, err = indexedMoment(ctx, *session, *at); err != nil {

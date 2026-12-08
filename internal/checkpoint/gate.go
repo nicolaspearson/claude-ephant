@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/nicolaspearson/claude-ephant/internal/transcript"
 )
 
 const (
@@ -181,10 +183,16 @@ func lastTurn(path string) string {
 	if err != nil {
 		return ""
 	}
-	lines := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
-	if len(lines) > transcriptTail {
-		lines = lines[len(lines)-transcriptTail:]
+	format := transcript.Detect(content)
+	raw := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
+	// The tail counts translated lines: omp writes lines ele does not read between those it does.
+	var lines [][]byte
+	for at := len(raw) - 1; at >= 0 && len(lines) < transcriptTail; at-- {
+		if line := format.Line([]byte(raw[at])); line != nil {
+			lines = append(lines, line)
+		}
 	}
+	slices.Reverse(lines)
 	var rendered []string
 	for _, line := range lines {
 		var entry struct {
@@ -194,7 +202,7 @@ func lastTurn(path string) string {
 			} `json:"message"`
 			Type string `json:"type"`
 		}
-		if json.Unmarshal([]byte(line), &entry) != nil {
+		if json.Unmarshal(line, &entry) != nil {
 			continue
 		}
 		switch entry.Type {

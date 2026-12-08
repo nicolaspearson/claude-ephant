@@ -1,6 +1,6 @@
 # claude-ephant
 
-Memory and a review workflow for Claude Code, kept on your own machine.
+Memory and a review workflow for Claude Code and omp, kept on your own machine.
 
 Every Claude Code session starts from nothing, and Claude Code deletes old
 transcripts. `ele` archives them, indexes them for search, and opens each
@@ -149,6 +149,8 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 
 - Claude Code 2.1.292 or later, the first to take a subagent's effort on
   launch, which `/ele:checkpoint` passes to its reviewers
+- Or omp (oh-my-pi), any release with the `session_stop` and
+  `before_subagent_spawn` extension events; 19.4.9 is the release tested
 - `gh` or `glab`, for `/ele:ticket-audit` and `/ele:review`;
   `/ele:ticket-claims` needs `gh`.
   Log in with `gh auth login` or `glab auth login` first
@@ -199,6 +201,14 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
    ```text
    /plugin marketplace add nicolaspearson/claude-ephant
    /plugin install ele@claude-ephant
+   ```
+
+   In omp, from a shell, then restart omp, which loads the plugin's hooks only
+   at start:
+
+   ```sh
+   omp plugin marketplace add nicolaspearson/claude-ephant
+   omp plugin install ele@claude-ephant
    ```
 
 ## Quick start
@@ -284,6 +294,13 @@ text, so update the binary first, the way it was installed:
 ```text
 /plugin marketplace update claude-ephant
 /reload-plugins
+```
+
+In omp, then restart omp:
+
+```sh
+omp plugin marketplace update claude-ephant
+omp plugin upgrade ele@claude-ephant
 ```
 
 `ele version` prints a released binary's tag, to check against the

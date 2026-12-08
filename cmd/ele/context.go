@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
 	"github.com/nicolaspearson/claude-ephant/internal/profile"
@@ -17,45 +18,65 @@ import (
 
 // The live transcript, not the index: a sync can be a session behind.
 func contextSize(stdout io.Writer, stderr io.Writer) int {
-	session := os.Getenv("CLAUDE_CODE_SESSION_ID")
-	if session == "" || !notes.ValidSession(session) {
-		fmt.Fprintf(stderr, "ele: --size needs CLAUDE_CODE_SESSION_ID to name the running session; it is %q\n", session)
-		return 1
+	path, code := runningTranscript(stderr)
+	if code != 0 {
+		return code
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		fmt.Fprintf(stderr, "ele: %v\n", err)
-		return 1
-	}
-	roots, _, err := profile.Discover(home, os.Getenv("CLAUDE_CONFIG_DIR"))
-	if err != nil {
-		fmt.Fprintf(stderr, "ele: %v\n", err)
-		return 1
-	}
-	var paths []string
-	for _, root := range roots {
-		matches, globErr := filepath.Glob(filepath.Join(root.Directory, "projects", "*", session+".jsonl"))
-		if globErr != nil {
-			fmt.Fprintf(stderr, "ele: %v\n", globErr)
-			return 1
-		}
-		paths = append(paths, matches...)
-	}
-	if len(paths) != 1 {
-		fmt.Fprintf(stderr, "ele: found %d transcripts for session %s, not one\n", len(paths), session)
-		return 1
-	}
-	tokens, err := lastContextTokens(paths[0])
+	tokens, err := lastContextTokens(path)
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
 	if tokens == 0 {
-		fmt.Fprintf(stderr, "ele: session %s has no response with token usage yet\n", session)
+		fmt.Fprintf(stderr, "ele: session %s has no response with token usage yet\n", harness.SessionID(os.Getenv))
 		return 1
 	}
 	fmt.Fprintln(stdout, tokens)
 	return 0
+}
+
+// runningTranscript is the running session's transcript: omp names it; Claude Code's is found by the session id.
+func runningTranscript(stderr io.Writer) (string, int) {
+	if harness.Current(os.Getenv) == harness.Omp {
+		path := os.Getenv("PI_SESSION_FILE")
+		if path == "" {
+			fmt.Fprintln(stderr, "ele: --size needs PI_SESSION_FILE to name the running session's transcript")
+			return "", 1
+		}
+		return path, 0
+	}
+	session := harness.SessionID(os.Getenv)
+	if session == "" || !notes.ValidSession(session) {
+		fmt.Fprintf(stderr, "ele: --size needs %s to name the running session; it is %q\n", harness.SessionVariable(os.Getenv), session)
+		return "", 1
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return "", 1
+	}
+	roots, _, err := profile.Discover(home, os.Getenv)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return "", 1
+	}
+	var paths []string
+	for _, root := range roots {
+		if root.Harness != harness.Claude {
+			continue
+		}
+		matches, globErr := filepath.Glob(filepath.Join(root.Transcripts, "*", session+".jsonl"))
+		if globErr != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", globErr)
+			return "", 1
+		}
+		paths = append(paths, matches...)
+	}
+	if len(paths) != 1 {
+		fmt.Fprintf(stderr, "ele: found %d transcripts for session %s, not one\n", len(paths), session)
+		return "", 1
+	}
+	return paths[0], 0
 }
 
 func projectContext(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {

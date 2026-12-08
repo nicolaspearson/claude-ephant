@@ -107,6 +107,7 @@ func replayTime(value string, empty time.Time, location *time.Location) (time.Ti
 func replayTranscript(content []byte, edits []string, seen map[string]bool) []replayStop {
 	r := replayer{edits: edits, recorded: bytes.Contains(content, []byte(`"`+stopSummaryType+`"`)), seen: seen, state: stopState{Band: noBand}}
 	var lastStamp, lastUUID string
+	format := transcript.Detect(content)
 	for line := range bytes.SplitSeq(content, []byte("\n")) {
 		if r.recorded && bytes.Contains(line, []byte(`"`+stopSummaryType+`"`)) {
 			var summary stopSummary
@@ -116,7 +117,7 @@ func replayTranscript(content []byte, edits []string, seen map[string]bool) []re
 				continue
 			}
 		}
-		entries, events, err := transcript.Parse(line)
+		entries, events, err := transcript.Parse(format.Line(line))
 		if err != nil {
 			continue
 		}

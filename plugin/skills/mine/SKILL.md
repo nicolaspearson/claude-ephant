@@ -8,6 +8,8 @@ name: mine
 
 Each analysis lists the units no pass has judged, past its watermark, unless a re-judge names its units. Subagents classify their digests with a fixed prompt in `references/`, and `ele` stores the judgments under that prompt's hash.
 
+Tool and path names follow `reference/harness.md` in the plugin root.
+
 | Analysis          | Prompt                                   |
 | ----------------- | ---------------------------------------- |
 | `checkpoint-runs` | `references/classify-checkpoint-runs.md` |
@@ -34,7 +36,7 @@ Done when each analysis's list and `.err` have been read, a refused units file i
 
 ## 2. Classify
 
-Split each analysis's units into batches of up to five. Launch one `general-purpose` subagent per batch, all in one message so they run in parallel, in the background. Each prompt is:
+Split each analysis's units into batches of up to five. Launch one general agent per batch, all in one message so they run in parallel, in the background. Each prompt is:
 
 ```text
 Read <prompt> first and follow it.

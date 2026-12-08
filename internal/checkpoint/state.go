@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 )
 
 const (
@@ -27,8 +28,7 @@ const (
 	deleted            = "-"
 	devNull            = "/dev/null"
 	// Every path is hashed, so the count bounds the hook's runtime.
-	pathCap         = 200
-	sessionVariable = "CLAUDE_CODE_SESSION_ID"
+	pathCap = 200
 	// Far past the run window; a session idle this long loses its opt-outs.
 	staleAfter = 7 * 24 * time.Hour
 )
@@ -194,7 +194,7 @@ func OptedOut(ctx context.Context, root string, session string, moved []string) 
 
 func Optout(ctx context.Context, root string, session string, globs []string) error {
 	if session == "" {
-		return fmt.Errorf("%s is unset", sessionVariable)
+		return fmt.Errorf("%s is unset", harness.SessionVariable(os.Getenv))
 	}
 	if err := ValidateOptout(ctx, root, globs...); err != nil {
 		return err
@@ -241,7 +241,7 @@ func Record(ctx context.Context, root string, session string) error {
 		return err
 	}
 	if !Open(ctx, root, session) {
-		return fmt.Errorf("no open run of this session in %s (none, expired, closed, or %s unset); freeze again, then record", root, sessionVariable)
+		return fmt.Errorf("no open run of this session in %s (none, expired, closed, or %s unset); freeze again, then record", root, harness.SessionVariable(os.Getenv))
 	}
 	run, err := RunFile(ctx, root, session)
 	if err != nil {
@@ -404,7 +404,7 @@ func Root(ctx context.Context, directory string) (string, error) {
 // RunFile is per session as well as per repository: two sessions checkpointing one repository each keep their own run open, frozen and timed.
 func RunFile(ctx context.Context, directory string, session string) (string, error) {
 	if session == "" {
-		return "", fmt.Errorf("%s is unset", sessionVariable)
+		return "", fmt.Errorf("%s is unset", harness.SessionVariable(os.Getenv))
 	}
 	file, err := ReviewedFile(ctx, directory)
 	if err != nil {
@@ -414,7 +414,7 @@ func RunFile(ctx context.Context, directory string, session string) (string, err
 }
 
 func Session() string {
-	return os.Getenv(sessionVariable)
+	return harness.SessionID(os.Getenv)
 }
 
 func StateFile(session string, root string) (string, error) {
