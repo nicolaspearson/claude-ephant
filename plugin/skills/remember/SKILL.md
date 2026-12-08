@@ -61,7 +61,7 @@ A note true in every owner's work, such as one about the machine or the user's t
 
 A plan candidate, and a decision superseding one, is always asked as below, whatever `auto_note_writes` says: it is work the user puts off or lets go.
 
-Nothing worth keeping, say so in one line. Otherwise run `ele config get auto_note_writes`. When it prints `true`, write each note yourself without asking, then report each id with the note's words, so a wrong one can be undone with `ele forget <id>`. Otherwise ask with the question tool, and write each approved note yourself; never print the commands for the user to run. Ask in the same turn, one question per note: at most four per call, the tool's limit, and as many calls as it takes, so no note is dropped. Each question holds:
+Nothing worth keeping, say so in one line. Otherwise run `ele config get auto_note_writes`. When it prints `true`, write each note yourself without asking, then report each id with the note's words, so a wrong one can be undone with `ele forget <id>`. Otherwise ask with the question tool, and write each approved note yourself; never print the commands for the user to run. Ask in the same turn, one question per note: at most four per call, AskUserQuestion's limit, which ele keeps under omp, and as many calls as it takes, so no note is dropped. Each question holds:
 
 - `question`: the note's exact words, and the ids it supersedes, if any
 - `header`: its kind

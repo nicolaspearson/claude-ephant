@@ -361,8 +361,7 @@ func readTranscriptHeading(path string, archived bool) (title string, directory 
 	defer reader.Close()
 	var custom, generated, prompt string
 	buffered := bufio.NewReaderSize(reader, 1<<20)
-	head, _ := buffered.Peek(transcript.HeadBytes)
-	format := transcript.Detect(head)
+	format := transcript.DetectReader(buffered)
 	for {
 		raw, readErr := buffered.ReadBytes('\n')
 		raw = format.Line(raw)

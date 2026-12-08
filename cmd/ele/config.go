@@ -18,7 +18,8 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/profile"
 )
 
-// As of 2026-10-22 set by Claude Code in every process it starts, `!` commands included.
+// As of 2026-10-22 set by Claude Code in every process it starts, `!` commands included, and as of 2026-12-08 by omp
+// 19.4.9 in every shell it runs.
 const sessionVariable = "CLAUDECODE"
 
 type configScope struct {
@@ -81,7 +82,7 @@ func configCommand(_ context.Context, args []string, stdout io.Writer, stderr io
 	}
 	flags := newFlagSet("config "+args[0], stderr)
 	owner := flags.String("owner", "", "a listed owner; get and list default to the owner here, set and unset to the global value")
-	profileName := flags.String("profile", "", "a Claude Code profile ele has found; get and list default to the session's profile, set and unset to the global value")
+	profileName := flags.String("profile", "", "a profile ele has found, Claude Code's or omp's; get and list default to the session's profile, set and unset to the global value")
 	arguments, err := parseInterspersed(flags, args[1:])
 	if err != nil || len(arguments) != command.arguments {
 		return rejectCall(flags, err, stdout, stderr)

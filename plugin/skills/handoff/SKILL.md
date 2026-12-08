@@ -24,7 +24,7 @@ Done when the reply shows both groups from that command's output and changed no 
 
 At most three lines. The first points at the next task: `Next: <plan path> <item name>` for a plan item, `Next: <url>` with the full URL of a GitHub or GitLab issue or merge request, or `Next:` and the task in words when it is neither; point, never restate the item or ticket. The rest: where the work stands, and the files and command to resume from. An argument, if given, is the next task; keep what bears on it. The next session reads the code, `git status` and the active plans' next items itself; spend the lines on what it cannot see there, such as an approach that failed and why.
 
-Write as fact only what this session verified; mark the rest as a guess. Name only paths that survive `/clear` and a reboot: a file in the scratchpad or `/tmp` gets left out, or moved first: into the repo if the project would keep it, under the agent's config folder, `~/.claude/` or `~/.omp/agent/`, if only the agent would run it.
+Write as fact only what this session verified; mark the rest as a guess. Name only paths that survive `/clear` and a reboot: a file in the scratchpad or `/tmp` gets left out, or moved first: into the repo if the project would keep it, under the agent folder if only the agent would run it.
 
 ```sh
 ele remember --kind handoff "<words>"

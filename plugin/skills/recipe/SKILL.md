@@ -27,10 +27,10 @@ Done when one procedure is chosen, or the one line says none is worth keeping.
 
 ## 2. Draft
 
-A recipe goes to every profile, so each lists it. The targets are the `skills` folder of the running profile, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, of each other `$HOME/.claude` or `$HOME/.claude-*` directory holding a `projects` folder, and omp's, `$HOME/.omp/agent/skills`, where `$HOME/.omp/agent` exists, one per real folder, as a profile or its `skills` may be a link to another's:
+A recipe goes to every profile, so each lists it. The targets are the `skills` folder of the running profile, `${CLAUDE_CONFIG_DIR:-$HOME/.claude}`, of each other `$HOME/.claude` or `$HOME/.claude-*` directory holding a `projects` folder, and of each omp agent folder that exists, `$HOME/${PI_CONFIG_DIR:-.omp}/agent` and each `profiles/*/agent` beside it, one per real folder, as a profile or its `skills` may be a link to another's:
 
 ```sh
-{ (cd "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" 2>/dev/null && pwd -P); find "$HOME" -maxdepth 1 \( -name .claude -o -name '.claude-*' \) | while read -r profile; do [ -d "$profile/projects" ] && (cd "$profile" && pwd -P); done; [ -d "$HOME/.omp/agent" ] && (cd "$HOME/.omp/agent" && pwd -P); } | sort -u | while read -r profile; do if [ -d "$profile/skills" ]; then (cd "$profile/skills" && pwd -P); else echo "$profile/skills"; fi; done | sort -u
+{ (cd "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" 2>/dev/null && pwd -P); find "$HOME" -maxdepth 1 \( -name .claude -o -name '.claude-*' \) | while read -r profile; do [ -d "$profile/projects" ] && (cd "$profile" && pwd -P); done; [ -d "$HOME/${PI_CONFIG_DIR:-.omp}/agent" ] && (cd "$HOME/${PI_CONFIG_DIR:-.omp}/agent" && pwd -P); find -L "$HOME/${PI_CONFIG_DIR:-.omp}/profiles" -mindepth 2 -maxdepth 2 -name agent -type d 2>/dev/null | while read -r agent; do (cd "$agent" && pwd -P); done; } | sort -u | while read -r profile; do if [ -d "$profile/skills" ]; then (cd "$profile/skills" && pwd -P); else echo "$profile/skills"; fi; done | sort -u
 ```
 
 Run `ele config get recipe_dir`. When it prints a path, that folder holds the recipe once and each target links to it; take it by its real path, `(cd "<path>" && pwd -P)`, as the targets are listed by theirs; a path `cd` cannot enter stops the recipe, reported with the path. When it prints an empty line, or nothing on stdout, as an `ele` older than the option does, each target holds its own copy, and step 4's report says so.

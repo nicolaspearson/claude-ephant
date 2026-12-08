@@ -25,6 +25,8 @@ const (
 	stopCheckText    = `{"type":"text","text":"Done."}`
 )
 
+var _, claudeSubagent = subagentTranscripts("", transcript.Format{})
+
 type stopCheckRun struct {
 	gateway        string
 	home           string
@@ -83,6 +85,20 @@ func fixStopClock(t *testing.T, start time.Time) func(minutes int) {
 	return func(minutes int) {
 		stopClock = func() time.Time { return start.Add(time.Duration(minutes) * time.Minute) }
 	}
+}
+
+func ompStopCheckLines(t *testing.T, run *stopCheckRun, parent string, lines ...string) string {
+	t.Helper()
+	header := `{"type":"session","version":3,"id":"` + run.session + `","timestamp":"2026-12-08T12:05:16.796Z","cwd":"` + run.gateway + `"`
+	if parent != "" {
+		header += `,"parentSession":"` + parent + `","forkTrigger":"task"`
+	}
+	return strings.Join(append([]string{`{"type":"title","v":1,"title":"","pad":"  "}`, header + "}"}, lines...), "\n") + "\n"
+}
+
+func subagentDirectory(transcriptPath string) string {
+	directory, _ := subagentTranscripts(transcriptPath, transcript.Format{})
+	return directory
 }
 
 func TestAdvance(t *testing.T) {
@@ -282,7 +298,7 @@ func TestRunStopCheckAsksForNotesOncePerStretch(t *testing.T) {
 	require.Empty(t, raw, "suppressed while a Stop hook is already continuing the turn")
 	raw, output := run.stop(run.gateway, false)
 	require.Equal(t, block, output, "the suppressed block waits for the next stop")
-	require.Equal(t, `{"hookSpecificOutput":{"additionalContext":"This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per question-tool call and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so.","hookEventName":"Stop"}}`+"\n", raw)
+	require.Equal(t, `{"hookSpecificOutput":{"additionalContext":"This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per question-tool call, AskUserQuestion's limit, which ele keeps under omp, and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so.","hookEventName":"Stop"}}`+"\n", raw)
 	raw, _ = run.stop(run.gateway, false)
 	require.Empty(t, raw, "no new work since the block")
 
@@ -842,6 +858,35 @@ func TestRunStopCheckOnARecordedTranscript(t *testing.T) {
 	require.Empty(t, stop(len(lines), true), "the stop the block continued, in the same band")
 }
 
+func TestRunStopCheckReadsAnOmpSubagentsEdits(t *testing.T) {
+	run := newStopCheckRun(t)
+	writeFile(t, run.transcriptPath, ompStopCheckLines(t, run, "",
+		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Build it"}],"attribution":"user"}}`,
+		`{"type":"message","id":"a2","parentId":"a1","timestamp":"2026-12-08T12:06:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}`,
+	))
+	raw, _ := run.stop(run.gateway, false)
+	require.Empty(t, raw, "a prompt and a reply are not work")
+
+	subagent := filepath.Join(strings.TrimSuffix(run.transcriptPath, ".jsonl"), "Worker.jsonl")
+	writeFile(t, subagent, ompStopCheckLines(t, run, run.transcriptPath,
+		`{"type":"message","id":"b1","parentId":null,"timestamp":"2026-12-08T12:06:01.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"t1","name":"write","arguments":{"path":"a.go","content":"x"}}]}}`,
+	))
+	writeFile(t, filepath.Join(filepath.Dir(subagent), "Worker.md"), "the subagent's output, not a transcript")
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput)
+}
+
+func TestRunStopCheckReadsAnOmpTranscript(t *testing.T) {
+	run := newStopCheckRun(t)
+	writeFile(t, run.transcriptPath, ompStopCheckLines(t, run, "",
+		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Fix it"}],"attribution":"user"}}`,
+		`{"type":"custom","customType":"tool_execution_start","id":"a2","parentId":"a1","timestamp":"2026-12-08T12:06:01.000Z"}`,
+		`{"type":"message","id":"a3","parentId":"a2","timestamp":"2026-12-08T12:06:02.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"t1","name":"edit","arguments":{"input":"[a.go#1A2B]\nPUT 1.=1:\n+x"}}],"usage":{"input":1,"output":1,"cacheRead":1000,"cacheWrite":0}}}`,
+	))
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput)
+}
+
 func TestRunStopCheckReasonFollowsAutoNoteWrites(t *testing.T) {
 	tests := []struct {
 		config string
@@ -1095,13 +1140,13 @@ func TestScanTranscriptConsumesWholeLinesOnly(t *testing.T) {
 	edit := `{"type":"assistant","message":{"id":"m1","content":[` + stopCheckEdit + `]}}` + "\n"
 	writeFile(t, path, edit+`{"type":"assistant","message":{"id":"m2","content":[{"type":"tool_use","name":"Skill","input":{"skill":"ele:remember"}}]}}`)
 
-	state, behind, err := scanTranscript(path, stopState{Band: noBand}, time.Time{})
+	state, _, behind, err := scanTranscript(path, stopState{Band: noBand}, time.Time{})
 	require.NoError(t, err)
 	require.False(t, behind)
 	require.Equal(t, stopState{Band: noBand, MidTask: true, Offset: int64(len(edit)), Pending: true}, state, "the unterminated line waits")
 
 	writeFile(t, path, "{}\n")
-	state, _, err = scanTranscript(path, stopState{Band: 2, Offset: 500, StretchBlocked: true}, time.Time{})
+	state, _, _, err = scanTranscript(path, stopState{Band: 2, Offset: 500, StretchBlocked: true}, time.Time{})
 	require.NoError(t, err)
 	require.Equal(t, stopState{Band: 2, Offset: 3}, state, "a shorter transcript is read again from the start, keeping the band")
 }
@@ -1134,50 +1179,4 @@ func TestSizeHint(t *testing.T) {
 			require.Equal(t, test.band, band)
 		})
 	}
-}
-
-// Claude Code's subagent folder and file names, as the hook finds them beside a Claude Code transcript.
-var _, claudeSubagent = subagentTranscripts("", transcript.Format{})
-
-func subagentDirectory(transcriptPath string) string {
-	directory, _ := subagentTranscripts(transcriptPath, transcript.Format{})
-	return directory
-}
-
-func ompStopCheckLines(t *testing.T, run *stopCheckRun, parent string, lines ...string) string {
-	t.Helper()
-	header := `{"type":"session","version":3,"id":"` + run.session + `","timestamp":"2026-12-08T12:05:16.796Z","cwd":"` + run.gateway + `"`
-	if parent != "" {
-		header += `,"parentSession":"` + parent + `"`
-	}
-	return strings.Join(append([]string{`{"type":"title","v":1,"title":"","pad":"  "}`, header + "}"}, lines...), "\n") + "\n"
-}
-
-func TestRunStopCheckReadsAnOmpTranscript(t *testing.T) {
-	run := newStopCheckRun(t)
-	writeFile(t, run.transcriptPath, ompStopCheckLines(t, run, "",
-		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Fix it"}],"attribution":"user"}}`,
-		`{"type":"custom","customType":"tool_execution_start","id":"a2","parentId":"a1","timestamp":"2026-12-08T12:06:01.000Z"}`,
-		`{"type":"message","id":"a3","parentId":"a2","timestamp":"2026-12-08T12:06:02.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"t1","name":"edit","arguments":{"input":"[a.go#1A2B]\nPUT 1.=1:\n+x"}}],"usage":{"input":1,"output":1,"cacheRead":1000,"cacheWrite":0}}}`,
-	))
-	_, output := run.stop(run.gateway, false)
-	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput)
-}
-
-func TestRunStopCheckReadsAnOmpSubagentsEdits(t *testing.T) {
-	run := newStopCheckRun(t)
-	writeFile(t, run.transcriptPath, ompStopCheckLines(t, run, "",
-		`{"type":"message","id":"a1","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z","message":{"role":"user","content":[{"type":"text","text":"Build it"}],"attribution":"user"}}`,
-		`{"type":"message","id":"a2","parentId":"a1","timestamp":"2026-12-08T12:06:02.000Z","message":{"role":"assistant","content":[{"type":"text","text":"Done."}]}}`,
-	))
-	raw, _ := run.stop(run.gateway, false)
-	require.Empty(t, raw, "a prompt and a reply are not work")
-
-	subagent := filepath.Join(strings.TrimSuffix(run.transcriptPath, ".jsonl"), "Worker.jsonl")
-	writeFile(t, subagent, ompStopCheckLines(t, run, run.transcriptPath,
-		`{"type":"message","id":"b1","parentId":null,"timestamp":"2026-12-08T12:06:01.000Z","message":{"role":"assistant","content":[{"type":"toolCall","id":"t1","name":"write","arguments":{"path":"a.go","content":"x"}}]}}`,
-	))
-	writeFile(t, filepath.Join(filepath.Dir(subagent), "Worker.md"), "the subagent's output, not a transcript")
-	_, output := run.stop(run.gateway, false)
-	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput)
 }

@@ -32,7 +32,7 @@ const (
 	hintBand = 100000
 	noBand   = -1
 	// Facts, not orders: context worded as a system command can read as a prompt injection.
-	rememberReason      = "This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per question-tool call and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so."
+	rememberReason      = "This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: one Write/Skip question per note, at most four per question-tool call, AskUserQuestion's limit, which ele keeps under omp, and as many calls as it takes, then each approved note written with ele remember, the command never printed for the user to run. With nothing worth keeping, one line says so."
 	rememberWriteReason = "This stretch's work has not been proposed as notes; /ele:remember's Propose section covers it: auto_note_writes is on, so each note is written with ele remember without asking and reported by id with its words, the command never printed for the user to run. With nothing worth keeping, one line says so."
 	reviewReader        = "ele:review-reader"
 	stopStateMaxAge     = 7 * 24 * time.Hour
@@ -158,11 +158,7 @@ func consumeLines(file *os.File, offset int64, deadline time.Time, consume func(
 // Read from the end: the hook runs every turn, on a transcript that can pass 100 MB. A line cut by the window fails
 // to parse and is read whole by the next.
 func lastContextTokens(path string) (int, error) {
-	format, err := transcript.DetectFile(path)
-	if err != nil {
-		return 0, err
-	}
-	file, err := os.Open(path)
+	file, format, err := openTranscript(path)
 	if err != nil {
 		return 0, err
 	}
@@ -219,6 +215,19 @@ func lonePlanFocus(ctx context.Context, dataDirectory string, directory string, 
 		return ""
 	}
 	return redact.Redact(next.Title)
+}
+
+func openTranscript(path string) (*os.File, transcript.Format, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, transcript.Format{}, err
+	}
+	format, err := transcript.DetectAt(file)
+	if err != nil {
+		file.Close()
+		return nil, transcript.Format{}, err
+	}
+	return file, format, nil
 }
 
 // A file that does not parse reads as a fresh session, so a write cut short by the timeout cannot fail every later stop.
@@ -317,14 +326,7 @@ func scanSubagents(directory string, match func(name string) bool, state stopSta
 		if info.Size() < offset {
 			offset = 0
 		}
-		format, detectErr := transcript.DetectFile(path)
-		if errors.Is(detectErr, fs.ErrNotExist) {
-			continue
-		}
-		if detectErr != nil {
-			return state, detectErr
-		}
-		file, openErr := os.Open(path)
+		file, format, openErr := openTranscript(path)
 		if errors.Is(openErr, fs.ErrNotExist) {
 			continue
 		}
@@ -352,19 +354,15 @@ func scanSubagents(directory string, match func(name string) bool, state stopSta
 }
 
 // A transcript shorter than the offset was replaced, so it is read again from the start.
-func scanTranscript(path string, state stopState, deadline time.Time) (stopState, bool, error) {
-	format, err := transcript.DetectFile(path)
+func scanTranscript(path string, state stopState, deadline time.Time) (stopState, transcript.Format, bool, error) {
+	file, format, err := openTranscript(path)
 	if err != nil {
-		return state, false, err
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return state, false, err
+		return state, format, false, err
 	}
 	defer file.Close()
 	info, err := file.Stat()
 	if err != nil {
-		return state, false, err
+		return state, format, false, err
 	}
 	if info.Size() < state.Offset {
 		state = stopState{Band: state.Band}
@@ -375,7 +373,7 @@ func scanTranscript(path string, state stopState, deadline time.Time) (stopState
 		}
 	})
 	state.Offset = offset
-	return state, behind, err
+	return state, format, behind, err
 }
 
 // Reset below the threshold: a compacted session that regrows is hinted again.
@@ -454,14 +452,13 @@ func stopCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
-	state, behind, err := scanTranscript(hook.TranscriptPath, state, time.Now().Add(scanBudget))
+	state, format, behind, err := scanTranscript(hook.TranscriptPath, state, time.Now().Add(scanBudget))
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
 	// Edits are placed against the parent's state, partial while behind.
 	if !behind {
-		format, _ := transcript.DetectFile(hook.TranscriptPath)
 		directory, match := subagentTranscripts(hook.TranscriptPath, format)
 		if state, err = scanSubagents(directory, match, state); err != nil {
 			fmt.Fprintf(stderr, "ele: %v\n", err)
@@ -514,8 +511,6 @@ func stopCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 	return 0
 }
 
-// subagentTranscripts is where a session's subagent transcripts sit beside its own, and which names there are one:
-// Claude Code's <session>/subagents/agent-*.jsonl; omp's <session>/<Name>.jsonl.
 func subagentTranscripts(transcriptPath string, format transcript.Format) (string, func(name string) bool) {
 	stem := strings.TrimSuffix(transcriptPath, filepath.Ext(transcriptPath))
 	if format.Omp() {

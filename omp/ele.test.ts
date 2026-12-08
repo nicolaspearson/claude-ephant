@@ -1,9 +1,10 @@
-// Tests for ele's omp extension, outside hooks/pre/: omp loads every file there as an extension.
+// Tests for ele's omp extension, outside plugin/: as of 2026-12-08, omp 19.4.9 loads every file in hooks/pre/ as an
+// extension, and every file under plugin/ is copied into each install.
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import ele from "../hooks/pre/ele.ts";
+import ele from "../plugin/hooks/pre/ele.ts";
 
 type Handler = (event: object, ctx: object) => Promise<unknown>;
 

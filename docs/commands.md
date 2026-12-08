@@ -287,7 +287,8 @@ known option of the wrong kind, reads as defaults, said on stderr.
 `set` and `unset` change the global value unless `--owner` names one or
 `--profile` names a profile ele has found, `omp` and `omp-<name>` included,
 and refuse inside a Claude Code or omp session, both of which set `CLAUDECODE`
-in the shells they run; `unset` lets the next level down apply. `get`, `set` and `unset`
+in the shells they run, Claude Code as of 2026-10-22 and omp 19.4.9 as of
+2026-12-08; `unset` lets the next level down apply. `get`, `set` and `unset`
 refuse `--owner` on an option varying by profile and `--profile` on one
 varying by owner. See [Options](data-and-privacy.md#options).
 

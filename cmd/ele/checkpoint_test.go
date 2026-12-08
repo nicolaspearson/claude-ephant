@@ -259,6 +259,52 @@ func TestRunCheckpointGatePassesTurnsThatAreNotCheckpoints(t *testing.T) {
 	})
 }
 
+func TestRunCheckpointGateReadsAnOmpTranscript(t *testing.T) {
+	const edit = `{"type":"toolCall","id":"t1","name":"edit","arguments":{"input":"[main.go#1A2B]\nPUT 1.=1:\n+x"}}`
+	line := func(id string, body string) string {
+		return `{"id":"` + id + `","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z",` + body + `}`
+	}
+	for name, test := range map[string]struct {
+		block bool
+		calls string
+		typed bool
+	}{
+		"checkpoint skill read":     {calls: `{"type":"toolCall","id":"t0","name":"read","arguments":{"path":"skill://checkpoint"}},` + edit},
+		"edit claimed done":         {block: true, calls: edit},
+		"edit through apply_patch":  {block: true, calls: `{"type":"toolCall","id":"t0","name":"apply_patch","arguments":{"input":"*** Update File: main.go"}}`},
+		"read of another skill too": {block: true, calls: `{"type":"toolCall","id":"t0","name":"read","arguments":{"path":"skill://recall"}},` + edit},
+		"typed /skill:checkpoint":   {calls: edit, typed: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := hookRepository(t)
+			snapshotHook(t)
+			dirty(t, root)
+			lines := []string{
+				`{"type":"title","v":1,"title":"","pad":"  "}`,
+				`{"type":"session","version":3,"id":"01a2558b-377c-72e5-86d4-d4037dbab236","timestamp":"2026-12-08T12:05:16.796Z","cwd":"` + root + `"}`,
+				line("a1", `"type":"message","message":{"role":"user","content":[{"type":"text","text":"go"}],"attribution":"user"}`),
+			}
+			if test.typed {
+				lines = append(lines, line("a2", `"type":"custom_message","customType":"skill-prompt","content":"# Checkpoint","display":true,"attribution":"user","details":{"name":"checkpoint"}`))
+			}
+			lines = append(lines,
+				line("a3", `"type":"message","message":{"role":"assistant","content":[`+test.calls+`]}`),
+				line("a4", `"type":"custom","customType":"tool_execution_start"`),
+				line("a5", `"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"All done."}]}`),
+			)
+			path := filepath.Join(t.TempDir(), "omp.jsonl")
+			require.NoError(t, os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+
+			output := gateHook(t, path, false)
+
+			require.Equal(t, test.block, strings.Contains(output, `"hookSpecificOutput"`), output)
+			if test.block {
+				require.Contains(t, output, `Changed: main.go`)
+			}
+		})
+	}
+}
+
 func TestRunCheckpointGateSeesAnEditPastThePathCap(t *testing.T) {
 	root := hookRepository(t)
 	for index := range 200 {
@@ -657,50 +703,4 @@ func writeTestFile(t *testing.T, root string, file string, content string) {
 	t.Helper()
 	require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(root, file)), 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(root, file), []byte(content), 0o600))
-}
-
-func TestRunCheckpointGateReadsAnOmpTranscript(t *testing.T) {
-	line := func(id string, body string) string {
-		return `{"id":"` + id + `","parentId":null,"timestamp":"2026-12-08T12:06:00.000Z",` + body + `}`
-	}
-	for name, test := range map[string]struct {
-		block bool
-		calls string
-	}{
-		"edit claimed done":         {block: true},
-		"checkpoint skill read":     {calls: `{"type":"toolCall","id":"t0","name":"read","arguments":{"path":"skill://checkpoint"}},`},
-		"typed /skill:checkpoint":   {calls: "typed"},
-		"edit through apply_patch":  {block: true, calls: `{"type":"toolCall","id":"t0","name":"apply_patch","arguments":{"input":"*** Update File: main.go"}},`},
-		"read of another skill too": {block: true, calls: `{"type":"toolCall","id":"t0","name":"read","arguments":{"path":"skill://recall"}},`},
-	} {
-		t.Run(name, func(t *testing.T) {
-			root := hookRepository(t)
-			snapshotHook(t)
-			dirty(t, root)
-			lines := []string{
-				`{"type":"title","v":1,"title":"","pad":"  "}`,
-				`{"type":"session","version":3,"id":"01a2558b-377c-72e5-86d4-d4037dbab236","timestamp":"2026-12-08T12:05:16.796Z","cwd":"` + root + `"}`,
-				line("a1", `"type":"message","message":{"role":"user","content":[{"type":"text","text":"go"}],"attribution":"user"}`),
-			}
-			calls := test.calls
-			if calls == "typed" {
-				lines = append(lines, line("a2", `"type":"custom_message","customType":"skill-prompt","content":"# Checkpoint","display":true,"attribution":"user","details":{"name":"checkpoint"}`))
-				calls = ""
-			}
-			lines = append(lines,
-				line("a3", `"type":"message","message":{"role":"assistant","content":[`+calls+`{"type":"toolCall","id":"t1","name":"edit","arguments":{"input":"[main.go#1A2B]\nPUT 1.=1:\n+x"}}]}`),
-				line("a4", `"type":"custom","customType":"tool_execution_start"`),
-				line("a5", `"type":"message","message":{"role":"assistant","content":[{"type":"text","text":"All done."}]}`),
-			)
-			path := filepath.Join(t.TempDir(), "omp.jsonl")
-			require.NoError(t, os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
-
-			output := gateHook(t, path, false)
-
-			require.Equal(t, test.block, strings.Contains(output, `"hookSpecificOutput"`), output)
-			if test.block {
-				require.Contains(t, output, `Changed: main.go`)
-			}
-		})
-	}
 }

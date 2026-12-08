@@ -131,7 +131,6 @@ func transcribed(session string) bool {
 	}
 	for _, root := range roots {
 		if root.Harness == harness.Omp {
-			// An omp file is named <timestamp>_<session>.jsonl in its project's folder.
 			if matches, err := filepath.Glob(filepath.Join(root.Transcripts, "*", "*_"+session+".jsonl")); err != nil || len(matches) > 0 {
 				return true
 			}

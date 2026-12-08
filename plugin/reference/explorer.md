@@ -6,17 +6,17 @@ it. It edits nothing.
 
 ## Commands
 
-Read a file with Read, never `cat`, `head`, `tail` or `sed` in Bash, with or
-without Grep and Glob. Search with Grep and Glob. Give every Bash command
-absolute paths; never `cd`. The first Bash command is `ele recall`, before any
-code is read. Bash runs only:
+Read a file with the read tool, never `cat`, `head`, `tail` or `sed` in Bash,
+with or without the search tools. Search with the search tools. Give every
+Bash command absolute paths; never `cd`. The first Bash command is
+`ele recall`, before any code is read. Bash runs only:
 
 - `ele recall`, `ele context` and `ele show`, for what earlier sessions decided
   or observed, and `ele show --note <id>` for the discussion a note came from;
   recall's sync writes ele's own data, not the repository
 - git's read commands: `status`, `diff`, `log`, `show`, `blame`, `grep`,
   `ls-files`, `branch --show-current`
-- where Grep or Glob is missing, `grep -rn`, `find` and `ls`, for searching
+- where the search tools are missing, `grep -rn`, `find` and `ls`, for searching
   only
 
 Any may capture its output to a file under `$TMPDIR`. Never a git write, a

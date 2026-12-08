@@ -1,5 +1,6 @@
-// ele's hooks for omp. omp loads every file here as an extension and never reads hooks.json, so this file runs the
-// commands hooks.json runs for Claude Code, with the same hook JSON on stdin. Claude Code reads only hooks.json.
+// ele's hooks for omp. As of 2026-12-08, omp 19.4.9 loads every file here as an extension and never reads hooks.json,
+// so this file runs the commands hooks.json runs for Claude Code, each with Claude Code-shaped hook JSON on stdin.
+// Claude Code reads only hooks.json.
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
@@ -23,7 +24,8 @@ type Result = { code: number; stderr: string; stdout: string };
 
 export const pluginRoot = path.resolve(import.meta.dir, "../..");
 
-// omp drops model and effort from a Claude Code plugin's agents, so spawns get them back from the front matter.
+// As of 2026-12-08, omp 19.4.9 drops model and effort from a Claude Code plugin's agents, so spawns get them back from
+// the front matter.
 export const agentFront = readAgentFront(path.join(pluginRoot, "agents"));
 
 const skills = new Set(
@@ -34,17 +36,6 @@ const skills = new Set(
 );
 
 let warnedMissing = false;
-
-function readAgentFront(directory: string): Map<string, { effort?: string; model?: string }> {
-	const front = new Map<string, { effort?: string; model?: string }>();
-	for (const name of fs.readdirSync(directory)) {
-		if (!name.endsWith(".md")) continue;
-		const block = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(path.join(directory, name), "utf8"))?.[1] ?? "";
-		const field = (key: string) => new RegExp(`^${key}:\\s*(.+?)\\s*$`, "m").exec(block)?.[1];
-		front.set(name.slice(0, -".md".length), { effort: field("effort"), model: field("model") });
-	}
-	return front;
-}
 
 // Claude Code reads `sonnet`, `opus` and `haiku` as that family's newest model; omp matches an alias against every
 // model it knows, an old one included, which an account may no longer serve. So an alias becomes the family's newest
@@ -89,15 +80,21 @@ export function parseOutput(stdout: string): { context: string; message: string 
 	return { context: text, message: "" };
 }
 
-// omp types a skill as /skill:<name>; a plugin command keeps its /ele:<name>.
-export function userLine(message: string): string {
-	return message.replace(/\/ele:([a-z0-9-]+)/g, (whole, name: string) => (skills.has(name) ? `/skill:${name}` : whole));
+function readAgentFront(directory: string): Map<string, { effort?: string; model?: string }> {
+	const front = new Map<string, { effort?: string; model?: string }>();
+	for (const name of fs.readdirSync(directory)) {
+		if (!name.endsWith(".md")) continue;
+		const block = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(path.join(directory, name), "utf8"))?.[1] ?? "";
+		const field = (key: string) => new RegExp(`^${key}:\\s*(.+?)\\s*$`, "m").exec(block)?.[1];
+		front.set(name.slice(0, -".md".length), { effort: field("effort"), model: field("model") });
+	}
+	return front;
 }
 
 async function run(args: string[], input: object | undefined, ctx: Context, timeoutMs: number): Promise<Result | null> {
-	let proc: Bun.Subprocess<"pipe" | "ignore", "pipe", "pipe">;
+	let subprocess: Bun.Subprocess<"pipe" | "ignore", "pipe", "pipe">;
 	try {
-		proc = Bun.spawn({
+		subprocess = Bun.spawn({
 			cmd: ["ele", ...args],
 			cwd: ctx.cwd,
 			env: {
@@ -118,12 +115,12 @@ async function run(args: string[], input: object | undefined, ctx: Context, time
 		}
 		return null;
 	}
-	const timer = setTimeout(() => proc.kill(), timeoutMs);
+	const timer = setTimeout(() => subprocess.kill(), timeoutMs);
 	try {
 		const [stdout, stderr, code] = await Promise.all([
-			new Response(proc.stdout).text(),
-			new Response(proc.stderr).text(),
-			proc.exited,
+			new Response(subprocess.stdout).text(),
+			new Response(subprocess.stderr).text(),
+			subprocess.exited,
 		]);
 		const firstError = stderr.trim().split("\n")[0];
 		if (code !== 0 && firstError) ctx.ui.notify(firstError, "warning");
@@ -133,8 +130,13 @@ async function run(args: string[], input: object | undefined, ctx: Context, time
 	}
 }
 
+// As of 2026-12-08, omp 19.4.9 types a skill as /skill:<name>; a plugin command keeps its /ele:<name>.
+export function userLine(message: string): string {
+	return message.replace(/\/ele:([a-z0-9-]+)/g, (whole, name: string) => (skills.has(name) ? `/skill:${name}` : whole));
+}
+
 export default function ele(pi: ExtensionAPI) {
-	// An uncaught throw ends the omp session, so every handler keeps its own.
+	// As of 2026-12-08, an uncaught throw ends the omp 19.4.9 session, so every handler keeps its own.
 	const guarded =
 		<E,>(handler: (event: E, ctx: Context) => Promise<unknown>) =>
 		async (event: E, ctx: Context) => {
@@ -215,7 +217,7 @@ export default function ele(pi: ExtensionAPI) {
 				if (context) contexts.push(context);
 				if (message) ctx.ui.notify(userLine(message), "info");
 			}
-			// Advisory, not a block: ele never forces a stop, and both commands stay quiet once stop_hook_active is set.
+			// Advisory, not a block: ele never forces a stop, and neither command adds context once stop_hook_active is set.
 			return contexts.length > 0 ? { additionalContext: contexts.join("\n\n"), continue: true } : undefined;
 		}),
 	);

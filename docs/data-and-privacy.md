@@ -56,9 +56,10 @@ Effort is fixed in each agent's file, or for `/ele:checkpoint`'s
 the subagent's output as a gate, the design it builds, the plan it approves or
 the change it calls done; medium where your session reads the output in full
 and judges it itself. An option changes a subagent's model, not its effort,
-and `CLAUDE_CODE_EFFORT_LEVEL` overrides every level above. omp ignores a
-Claude Code plugin's agent models and efforts, so ele's omp extension sets
-each ele agent's model and effort as it spawns, from its option or its file.
+and `CLAUDE_CODE_EFFORT_LEVEL` overrides every level above. As of 2026-12-08,
+omp 19.4.9 ignores a Claude Code plugin's agent models and efforts, so ele's
+omp extension sets each ele agent's model and effort as it spawns, from its
+option or its file.
 
 Every other skill runs in your session, on its model. Sonnet and Opus are
 Claude Code's `sonnet` and `opus` aliases, so a Claude Code update that moves
@@ -302,9 +303,10 @@ Each option varies by owner, set per owner with `--owner`, or by profile, set
 per profile with `--profile`, for a choice tied to the account rather than the
 work. `--profile` takes a name `ele status` lists, such as `claude` for
 `~/.claude`, `hyve` for `~/.claude-hyve` or `omp` for omp's; a profile whose
-name another holds cannot be set apart. A terminal reads the profile from
-`CLAUDE_CONFIG_DIR`, or under omp from the session's file, so `ele config list`
-names the profile it reports on: pass
+name another holds cannot be set apart. A terminal, or a Claude Code session,
+reads the profile from `CLAUDE_CONFIG_DIR`; an omp session, from
+`PI_SESSION_FILE`, which omp sets in every shell it runs as of 2026-12-08,
+omp 19.4.9. `ele config list` names the profile it reports on: pass
 `--profile` to see another's values.
 
 | Option             | Default | What it does                                                                                                                |

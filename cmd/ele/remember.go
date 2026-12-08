@@ -24,7 +24,7 @@ import (
 const bodyLineLimit = 3
 
 func noteProfile() string {
-	// No home: Current skips discovery and names the folder.
+	// No home: Current skips discovery and names the config folder, or omp under omp.
 	home, _ := os.UserHomeDir()
 	return profile.Current(home, os.Getenv)
 }

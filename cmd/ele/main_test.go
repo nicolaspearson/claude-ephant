@@ -76,7 +76,7 @@ func TestMain(m *testing.M) {
 	if err = os.Setenv("HOME", home); err == nil {
 		err = os.Setenv("ELE_HOME", filepath.Join(home, "data"))
 	}
-	// A profile or session the test's own shell runs under would join every discovery.
+	// A profile or session the test's own shell runs under would leak into every run.
 	for _, variable := range []string{"CLAUDE_CONFIG_DIR", "ELE_HARNESS", "PI_CODING_AGENT_DIR", "PI_CONFIG_DIR", "PI_SESSION_FILE", "PI_SESSION_ID", "XDG_DATA_HOME"} {
 		if err == nil {
 			err = os.Unsetenv(variable)

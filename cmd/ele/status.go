@@ -113,7 +113,6 @@ func listCounts(counts map[string]int) string {
 	return strings.Join(parts, ", ")
 }
 
-// ompPluginState reads omp's plugin registry, which keys each installed plugin name@marketplace under plugins.
 func ompPluginState(root profile.Root) string {
 	content, err := os.ReadFile(filepath.Join(root.Directory, "plugins", "installed_plugins.json"))
 	if errors.Is(err, fs.ErrNotExist) {

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -16,15 +15,15 @@ import (
 // HeadBytes is how much of a file's start Detect needs: omp's title slot and session header.
 const HeadBytes = 64 << 10
 
-// EleSkills and EleAgents are the plugin's skill directory and agent file names: omp drops the plugin prefix, so these
-// names get theirs back.
+// The plugin's skill directory and agent file names: omp 19.4.9 drops the plugin prefix as of 2026-12-08, so these names get theirs back.
 var (
-	EleAgents = []string{"architect", "checkpoint-reviewer", "explorer", "plan-reviewer", "report-reviewer", "review-reader"}
-	EleSkills = []string{"checkpoint", "dev", "flag", "handoff", "mine", "plan", "plan-audit", "pr", "recall", "recipe", "remember", "review", "setup", "ticket-audit", "wrap", "write-report"}
+	eleAgents = []string{"architect", "checkpoint-reviewer", "explorer", "plan-reviewer", "report-reviewer", "review-reader"}
+	eleSkills = []string{"checkpoint", "dev", "flag", "handoff", "mine", "plan", "plan-audit", "pr", "recall", "recipe", "remember", "review", "setup", "ticket-audit", "wrap", "write-report"}
 )
 
 var (
-	// omp's hashline edits head each file `[PATH#TAG]`; apply_patch and sloppy edits name theirs on `***` lines.
+	// omp's hashline edits head each file `[PATH#TAG]` and name a move's target on an `MV PATH` line; apply_patch and
+	// sloppy edits name theirs on `***` lines.
 	editPaths = []*regexp.Regexp{
 		regexp.MustCompile(`^\[(.+)#[0-9A-F]{4}\]$`),
 		regexp.MustCompile(`^MV\s+(.+)$`),
@@ -32,10 +31,10 @@ var (
 		regexp.MustCompile(`^\*\*\* Move to: (.+)$`),
 		regexp.MustCompile(`^\*\*\* Edit File: (.+)$`),
 	}
+	ompToolNames = map[string]string{"ask": "AskUserQuestion", "bash": "Bash", "glob": "Glob", "grep": "Grep", "todo": "TodoWrite", "web_search": "WebSearch"}
 	// A session file's name, which a subagent's parentSession path holds for its main session.
 	sessionFileName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z_([0-9a-f-]{36})(\.jsonl)?$`)
 	skillPath       = regexp.MustCompile(`^skill://(?:ele/)?([a-z0-9-]+)(?::.*)?$`)
-	ompToolNames    = map[string]string{"ask": "AskUserQuestion", "bash": "Bash", "glob": "Glob", "grep": "Grep", "todo": "TodoWrite", "web_search": "WebSearch"}
 )
 
 // Format says whose lines a transcript holds; the zero value is Claude Code's, whose lines Line returns unchanged.
@@ -47,8 +46,68 @@ type Format struct {
 	subagent  bool
 }
 
+type claudeAttachment struct {
+	Content   json.RawMessage `json:"content"`
+	HookEvent string          `json:"hookEvent"`
+	HookName  string          `json:"hookName"`
+	Type      string          `json:"type"`
+}
+
+type claudeBlock struct {
+	Content   json.RawMessage `json:"content,omitempty"`
+	ID        string          `json:"id,omitempty"`
+	Input     map[string]any  `json:"input,omitempty"`
+	IsError   bool            `json:"is_error,omitempty"`
+	Name      string          `json:"name,omitempty"`
+	Text      string          `json:"text,omitempty"`
+	ToolUseID string          `json:"tool_use_id,omitempty"`
+	Type      string          `json:"type"`
+}
+
+// The Claude Code line Parse and the other readers take, holding only what a translated line sets.
+type claudeLine struct {
+	AITitle          string            `json:"aiTitle,omitempty"`
+	Attachment       *claudeAttachment `json:"attachment,omitempty"`
+	CustomTitle      string            `json:"customTitle,omitempty"`
+	IsCompactSummary bool              `json:"isCompactSummary,omitempty"`
+	IsMeta           bool              `json:"isMeta,omitempty"`
+	IsSidechain      bool              `json:"isSidechain,omitempty"`
+	Message          *claudeMessage    `json:"message,omitempty"`
+	Origin           *claudeOrigin     `json:"origin,omitempty"`
+	SessionID        string            `json:"sessionId,omitempty"`
+	Timestamp        string            `json:"timestamp,omitempty"`
+	ToolUseResult    *claudeToolResult `json:"toolUseResult,omitempty"`
+	Type             string            `json:"type"`
+	UUID             string            `json:"uuid,omitempty"`
+	WorkingDirectory string            `json:"cwd,omitempty"`
+}
+
+type claudeMessage struct {
+	Content any    `json:"content"`
+	ID      string `json:"id,omitempty"`
+	Model   string `json:"model,omitempty"`
+	Usage   *usage `json:"usage,omitempty"`
+}
+
+type claudeOrigin struct {
+	Kind string `json:"kind"`
+}
+
+type claudeToolResult struct {
+	Status string `json:"status"`
+}
+
+type ompBlock struct {
+	Arguments map[string]any `json:"arguments"`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Text      string         `json:"text"`
+	Type      string         `json:"type"`
+}
+
 type ompHeader struct {
 	Directory     string `json:"cwd"`
+	ForkTrigger   string `json:"forkTrigger"`
 	ID            string `json:"id"`
 	ParentSession string `json:"parentSession"`
 	Type          string `json:"type"`
@@ -66,11 +125,15 @@ type ompLine struct {
 	Message *struct {
 		Attribution string          `json:"attribution"`
 		Content     json.RawMessage `json:"content"`
-		IsError     bool            `json:"isError"`
-		Model       string          `json:"model"`
-		Role        string          `json:"role"`
-		Synthetic   bool            `json:"synthetic"`
-		Usage       *struct {
+		Details     struct {
+			Async *struct{} `json:"async"`
+		} `json:"details"`
+		IsError    bool   `json:"isError"`
+		Model      string `json:"model"`
+		Role       string `json:"role"`
+		Synthetic  bool   `json:"synthetic"`
+		ToolCallID string `json:"toolCallId"`
+		Usage      *struct {
 			CacheRead  int `json:"cacheRead"`
 			CacheWrite int `json:"cacheWrite"`
 			Input      int `json:"input"`
@@ -82,57 +145,6 @@ type ompLine struct {
 	Timestamp string `json:"timestamp"`
 	Title     string `json:"title"`
 	Type      string `json:"type"`
-}
-
-type ompBlock struct {
-	Arguments map[string]any `json:"arguments"`
-	Name      string         `json:"name"`
-	Text      string         `json:"text"`
-	Type      string         `json:"type"`
-}
-
-// The Claude Code line Parse and the other readers take, holding only what a translated line sets.
-type claudeAttachment struct {
-	Content   json.RawMessage `json:"content"`
-	HookEvent string          `json:"hookEvent"`
-	HookName  string          `json:"hookName"`
-	Type      string          `json:"type"`
-}
-
-type claudeBlock struct {
-	Content json.RawMessage `json:"content,omitempty"`
-	Input   map[string]any  `json:"input,omitempty"`
-	IsError bool            `json:"is_error,omitempty"`
-	Name    string          `json:"name,omitempty"`
-	Text    string          `json:"text,omitempty"`
-	Type    string          `json:"type"`
-}
-
-type claudeMessage struct {
-	Content any    `json:"content"`
-	ID      string `json:"id,omitempty"`
-	Model   string `json:"model,omitempty"`
-	Usage   *usage `json:"usage,omitempty"`
-}
-
-type claudeOrigin struct {
-	Kind string `json:"kind"`
-}
-
-type claudeLine struct {
-	AITitle          string            `json:"aiTitle,omitempty"`
-	Attachment       *claudeAttachment `json:"attachment,omitempty"`
-	CustomTitle      string            `json:"customTitle,omitempty"`
-	IsCompactSummary bool              `json:"isCompactSummary,omitempty"`
-	IsMeta           bool              `json:"isMeta,omitempty"`
-	IsSidechain      bool              `json:"isSidechain,omitempty"`
-	Message          *claudeMessage    `json:"message,omitempty"`
-	Origin           *claudeOrigin     `json:"origin,omitempty"`
-	SessionID        string            `json:"sessionId,omitempty"`
-	Timestamp        string            `json:"timestamp,omitempty"`
-	Type             string            `json:"type"`
-	UUID             string            `json:"uuid,omitempty"`
-	WorkingDirectory string            `json:"cwd,omitempty"`
 }
 
 // Detect reads a file's first bytes. Omp when the first line is its session header, or the first is its title slot and
@@ -152,7 +164,13 @@ func Detect(head []byte) Format {
 			return Format{}
 		}
 	}
-	format := Format{directory: header.Directory, omp: true, rootID: header.ID, sessionID: header.ID, subagent: header.ParentSession != ""}
+	format := Format{directory: header.Directory, omp: true, rootID: header.ID, sessionID: header.ID}
+	// As of 2026-12-08, omp 19.4.9 also writes parentSession on a rewound, forked or continued main session; only a
+	// subagent's header says "task".
+	if header.ForkTrigger != "task" {
+		return format
+	}
+	format.subagent = true
 	for component := range strings.SplitSeq(filepath.ToSlash(header.ParentSession), "/") {
 		if match := sessionFileName.FindStringSubmatch(component); match != nil {
 			format.rootID = match[1]
@@ -162,27 +180,20 @@ func Detect(head []byte) Format {
 	return format
 }
 
-// DetectFile opens path and Detects its first HeadBytes.
-func DetectFile(path string) (Format, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return Format{}, err
-	}
-	defer file.Close()
-	head, err := bufio.NewReaderSize(file, HeadBytes).Peek(HeadBytes)
+// DetectAt leaves the file's offset alone, so the caller then reads it from the start.
+func DetectAt(reader io.ReaderAt) (Format, error) {
+	head := make([]byte, HeadBytes)
+	read, err := reader.ReadAt(head, 0)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return Format{}, err
 	}
-	return Detect(head), nil
+	return Detect(head[:read]), nil
 }
 
-func (f Format) Omp() bool {
-	return f.omp
-}
-
-// Subagent reports an omp subagent's transcript.
-func (f Format) Subagent() bool {
-	return f.subagent
+// DetectReader peeks at the head, so the reader still starts at the file's first byte.
+func DetectReader(reader *bufio.Reader) Format {
+	head, _ := reader.Peek(HeadBytes)
+	return Detect(head)
 }
 
 // Line returns raw for Claude Code; for omp, a Claude Code-shaped line, or nil when the line holds nothing ele reads.
@@ -227,6 +238,21 @@ func (f Format) Line(raw []byte) []byte {
 		return nil
 	}
 	return translated
+}
+
+func (f Format) Omp() bool {
+	return f.omp
+}
+
+func (f Format) Subagent() bool {
+	return f.subagent
+}
+
+func (f Format) absolute(path string) string {
+	if path == "" || strings.Contains(path, "://") || filepath.IsAbs(path) || f.directory == "" {
+		return path
+	}
+	return filepath.Join(f.directory, path)
 }
 
 func (f Format) customMessage(parsed ompLine, out *claudeLine) bool {
@@ -277,7 +303,7 @@ func (f Format) message(parsed ompLine, out *claudeLine) bool {
 			case "text":
 				content = append(content, claudeBlock{Text: block.Text, Type: "text"})
 			case "toolCall":
-				content = append(content, f.toolUses(block.Name, block.Arguments)...)
+				content = append(content, f.toolUses(block)...)
 			}
 		}
 		out.Type, out.Message = "assistant", &claudeMessage{Content: content, ID: out.UUID, Model: message.Model}
@@ -285,24 +311,28 @@ func (f Format) message(parsed ompLine, out *claudeLine) bool {
 			out.Message.Usage = &usage{CacheCreationInputTokens: counts.CacheWrite, CacheReadInputTokens: counts.CacheRead, InputTokens: counts.Input, OutputTokens: counts.Output}
 		}
 	case "toolResult":
-		out.Type, out.Message = "user", &claudeMessage{Content: []claudeBlock{{Content: message.Content, IsError: message.IsError, Type: "tool_result"}}}
+		result := claudeBlock{Content: message.Content, IsError: message.IsError, ToolUseID: message.ToolCallID, Type: "tool_result"}
+		out.Type, out.Message = "user", &claudeMessage{Content: []claudeBlock{result}}
+		// An async call's result, a task's or a background bash's, is only its launch: marked as Claude Code marks one, so mining does not read a task's as the agents' handback.
+		if message.Details.Async != nil {
+			out.ToolUseResult = &claudeToolResult{Status: "async_launched"}
+		}
 	default:
 		return false
 	}
 	return true
 }
 
-// toolUses maps one omp tool call onto the Claude Code tool_use blocks ele reads: an edit naming several files is one
-// Edit per file.
-func (f Format) toolUses(name string, arguments map[string]any) []claudeBlock {
+// An edit naming several files is one Edit per file; each block keeps the call's id, which its result names.
+func (f Format) toolUses(call ompBlock) []claudeBlock {
 	use := func(name string, input map[string]any) claudeBlock {
-		return claudeBlock{Input: input, Name: name, Type: "tool_use"}
+		return claudeBlock{ID: call.ID, Input: input, Name: name, Type: "tool_use"}
 	}
 	argument := func(key string) string {
-		value, _ := arguments[key].(string)
+		value, _ := call.Arguments[key].(string)
 		return value
 	}
-	switch name {
+	switch call.Name {
 	case "read":
 		if match := skillPath.FindStringSubmatch(argument("path")); match != nil {
 			return []claudeBlock{use("Skill", map[string]any{"skill": skillName(match[1])})}
@@ -323,7 +353,7 @@ func (f Format) toolUses(name string, arguments map[string]any) []claudeBlock {
 	case "ast_edit":
 		// It writes but names globs, so it counts as a writing command that names no path.
 		var globs []string
-		if listed, ok := arguments["paths"].([]any); ok {
+		if listed, ok := call.Arguments["paths"].([]any); ok {
 			for _, glob := range listed {
 				if text, ok := glob.(string); ok {
 					globs = append(globs, text)
@@ -333,7 +363,7 @@ func (f Format) toolUses(name string, arguments map[string]any) []claudeBlock {
 		return []claudeBlock{use("Bash", map[string]any{"command": strings.TrimSpace("ast_edit " + strings.Join(globs, " "))})}
 	case "task":
 		shared := argument("context")
-		tasks, _ := arguments["tasks"].([]any)
+		tasks, _ := call.Arguments["tasks"].([]any)
 		var uses []claudeBlock
 		for _, item := range tasks {
 			task, _ := item.(map[string]any)
@@ -347,22 +377,16 @@ func (f Format) toolUses(name string, arguments map[string]any) []claudeBlock {
 		}
 		return uses
 	}
+	name := call.Name
 	if claude, ok := ompToolNames[name]; ok {
 		name = claude
 	}
-	return []claudeBlock{use(name, arguments)}
-}
-
-func (f Format) absolute(path string) string {
-	if path == "" || strings.Contains(path, "://") || filepath.IsAbs(path) || f.directory == "" {
-		return path
-	}
-	return filepath.Join(f.directory, path)
+	return []claudeBlock{use(name, call.Arguments)}
 }
 
 func agentName(agent string) string {
 	switch {
-	case slices.Contains(EleAgents, agent):
+	case slices.Contains(eleAgents, agent):
 		return "ele:" + agent
 	case agent != "":
 		return agent
@@ -370,7 +394,6 @@ func agentName(agent string) string {
 	return "task"
 }
 
-// editedPaths is an edit's string path, else the paths its input text names, each once, in order.
 func editedPaths(path string, input string) []string {
 	if path != "" {
 		return []string{path}
@@ -401,7 +424,7 @@ func sessionHeader(raw []byte) (ompHeader, bool) {
 }
 
 func skillName(name string) string {
-	if slices.Contains(EleSkills, name) {
+	if slices.Contains(eleSkills, name) {
 		return "ele:" + name
 	}
 	return name

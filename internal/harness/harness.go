@@ -1,4 +1,3 @@
-// Package harness tells which coding agent runs ele: Claude Code or omp.
 package harness
 
 const (
@@ -8,8 +7,7 @@ const (
 	Variable = "ELE_HARNESS"
 )
 
-// Current is ELE_HARNESS when it names a harness; else Claude Code when CLAUDE_CODE_SESSION_ID is set; else omp when
-// PI_SESSION_ID is set; else Claude Code. Claude Code first: one started from an omp shell inherits PI_SESSION_ID.
+// Current puts Claude Code before omp: one started from an omp shell inherits PI_SESSION_ID.
 func Current(getenv func(string) string) string {
 	switch value := getenv(Variable); {
 	case value == Claude || value == Omp:
@@ -22,15 +20,13 @@ func Current(getenv func(string) string) string {
 	return Claude
 }
 
-// SessionVariable names the variable holding the running session's id.
+func SessionID(getenv func(string) string) string {
+	return getenv(SessionVariable(getenv))
+}
+
 func SessionVariable(getenv func(string) string) string {
 	if Current(getenv) == Omp {
 		return "PI_SESSION_ID"
 	}
 	return "CLAUDE_CODE_SESSION_ID"
-}
-
-// SessionID is the running session's id, empty outside a session.
-func SessionID(getenv func(string) string) string {
-	return getenv(SessionVariable(getenv))
 }

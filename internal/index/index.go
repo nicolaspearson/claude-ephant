@@ -226,8 +226,7 @@ func (x *Index) updateFile(ctx context.Context, path string, relative string, pr
 	}
 	defer reader.Close()
 	lines := bufio.NewReaderSize(reader, 1<<20)
-	head, _ := lines.Peek(transcript.HeadBytes)
-	format := transcript.Detect(head)
+	format := transcript.DetectReader(lines)
 	if _, err = io.CopyN(io.Discard, lines, indexed); err != nil {
 		return Summary{}, fmt.Errorf("shorter than the %d bytes already indexed, as a copy from an older backup is; ele reindex rebuilds from the archive: %w", indexed, err)
 	}

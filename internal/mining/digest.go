@@ -421,8 +421,7 @@ func readTranscript(path string) (transcriptFile, error) {
 	defer reader.Close()
 	file := transcriptFile{agents: map[string]string{}, failures: map[string]string{}, path: path}
 	buffered := bufio.NewReaderSize(reader, 1<<20)
-	head, _ := buffered.Peek(transcript.HeadBytes)
-	format := transcript.Detect(head)
+	format := transcript.DetectReader(buffered)
 	for {
 		raw, readErr := buffered.ReadBytes('\n')
 		if translated := format.Line(raw); len(translated) > 0 {
