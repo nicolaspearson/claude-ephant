@@ -23,7 +23,8 @@ remove a Homebrew rumdl, which would shadow pipx's on `PATH`. `task format` and
 rumdl's rules can fail a commit CI passes. `shellcheck` is installed by hand,
 with Homebrew or your package manager; CI pins shellcheck 0.11.0 and Task
 3.54.0. [Bun](https://bun.sh) runs the omp extension's tests, `task test-omp`,
-which `task check` includes; CI pins Bun 1.4.5, the version that runs omp here.
+which `task check` includes; CI pins Bun 1.4.5, the version omp 19.4.9 is built
+on, as of 2026-12-08.
 
 `task` with no target lists them all.
 
@@ -45,14 +46,19 @@ as new as the plugin.
   `ele@claude-ephant`, for that session only, its SessionStart, Stop and
   UserPromptSubmit hooks each running once; SessionEnd was not observed
 - `task dev:omp` runs `task install`, then starts
-  `omp --plugin-dir ./plugin`, which adds the clone's plugin, its skills and
-  its extension `hooks/pre/ele.ts`, to that session; flags after `--` go to
-  `omp`
+  `omp --plugin-dir ./plugin`, which, as of 2026-12-08 with omp 19.4.9, adds
+  the clone's plugin, its skills and its extension `hooks/pre/ele.ts`, to that
+  session; flags after `--` go to `omp`
 - `task install:local` runs `task install`, then updates the installed plugin
-  to the last commit pushed to `main`
+  to the last commit pushed to `main`, in Claude Code and, where omp has it
+  installed, in omp
 - `task upgrade` puts the release back: it runs `task release:script`, then
-  updates the marketplace and the plugin, with `gh` and `claude`. Sessions
-  already open load the plugin after `/reload-plugins`
+  updates the marketplace and the plugin, with `gh` and `claude`, and with
+  `omp` where omp has the plugin installed. Sessions already open load the
+  plugin after `/reload-plugins` in Claude Code, and after a restart in omp.
+  omp's plugin is upgraded by name, `omp plugin upgrade ele@claude-ephant`:
+  the catalog declares no version, and as of 2026-12-08 omp 19.4.9's upgrade
+  of every plugin skips one without
 - `task release:brew`, `task release:go` and `task release:script` each install
   the latest release one way: Homebrew, `go install …@<tag>`, or `install.sh`.
   Each fails unless that copy is first on `PATH` and `ele version` prints the
@@ -63,7 +69,7 @@ as new as the plugin.
 ## Checks
 
 - `task check` runs `lint`, `lint-docs`, `unused`, `tidy-check`, `test` and
-  `test-omp`, which runs the omp extension's tests with `bun test plugin/omp`.
+  `test-omp`, which runs the omp extension's tests with `bun test ./omp`.
   `task test FORCE=1` and `task check FORCE=1` bypass the test cache
 - `task audit` runs `govulncheck`. It needs the network, so `check` leaves it
   out
@@ -145,12 +151,17 @@ threshold hides a real failure along with a flaky one.
 | `internal/`          | the packages behind it                                                                                                            |
 | `plugin/`            | the `ele` plugin: `skills/`, `commands/`, `agents/`, `hooks/hooks.json`, `evals/`, and `reference/` for files several skills read |
 | `plugin/hooks/pre/ele.ts` | ele's hooks for omp, an extension omp loads from the plugin; Claude Code reads only `hooks.json` |
-| `plugin/omp/`        | the omp extension's tests, kept out of `hooks/pre/`, where omp loads every file as an extension |
+| `omp/`               | the omp extension's tests, kept out of `plugin/`: as of 2026-12-08, omp 19.4.9 loads every file in `hooks/pre/` as an extension, and every file under `plugin/` is copied into each install |
 | `.claude-plugin/`    | the marketplace that serves `plugin/`                                                                                             |
 | `docs/`              | user guides, linked from the README                                                                                               |
 | `.documentation/`    | `specs/` and `plans/`                                                                                                             |
 | `.github/workflows/` | `ci.yml`, `release.yml` and `tap.yml`                                                                                             |
 | `install.sh`         | the install script                                                                                                                |
+
+`plugin/hooks/pre/ele.ts` and `omp/ele.test.ts` are the repository's only
+TypeScript: as of 2026-12-08, omp 19.4.9 loads an extension only as TypeScript
+or JavaScript. TypeScript stays limited to the omp extension and its tests;
+everything else is Go or shell script.
 
 ## Specs and plans
 

@@ -149,8 +149,7 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 
 - Claude Code 2.1.292 or later, the first to take a subagent's effort on
   launch, which `/ele:checkpoint` passes to its reviewers
-- Or omp (oh-my-pi), any release with the `session_stop` and
-  `before_subagent_spawn` extension events; 19.4.9 is the release tested
+- Or omp (oh-my-pi) 19.4.9 or later, the release tested as of 2026-12-08
 - `gh` or `glab`, for `/ele:ticket-audit` and `/ele:review`;
   `/ele:ticket-claims` needs `gh`.
   Log in with `gh auth login` or `glab auth login` first
@@ -203,8 +202,8 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
    /plugin install ele@claude-ephant
    ```
 
-   In omp, from a shell, then restart omp, which loads the plugin's hooks only
-   at start:
+   In omp, from a shell, then restart omp, which as of 2026-12-08 (omp 19.4.9)
+   loads the plugin's hooks only at start:
 
    ```sh
    omp plugin marketplace add nicolaspearson/claude-ephant

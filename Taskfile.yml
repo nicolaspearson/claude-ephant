@@ -100,7 +100,7 @@ tasks:
           DIR: "{{.INSTALL_DIR}}"
 
   install:local:
-    desc: "Install the clone's ele, then update the plugin to the last commit pushed to main."
+    desc: "Install the clone's ele, then update the plugin, in Claude Code and in omp where it is installed, to the last commit pushed to main."
     preconditions:
       - sh: command -v claude
         msg: "claude is not installed; it updates the plugin"
@@ -109,6 +109,24 @@ tasks:
       - claude plugin marketplace update claude-ephant
       - claude plugin update ele@claude-ephant
       - echo "Sessions already open load the updated plugin after /reload-plugins, or a restart."
+      - task: plugin:omp
+
+  # Named, not a bare `omp plugin upgrade`: the catalog declares no version, which an upgrade of every plugin skips as of 2026-12-08, omp 19.4.9.
+  plugin:omp:
+    internal: true
+    silent: true
+    cmds:
+      - |
+        if ! command -v omp >/dev/null; then
+          exit 0
+        fi
+        if ! omp plugin list --json | grep -q '"id": "ele@claude-ephant"'; then
+          echo "omp has no ele plugin to update; omp plugin install ele@claude-ephant installs it."
+          exit 0
+        fi
+        omp plugin marketplace update claude-ephant
+        omp plugin upgrade ele@claude-ephant
+        echo "omp sessions already open load the updated plugin after a restart."
 
   release:brew:
     desc: "Install or upgrade the latest release through Homebrew, then check it is the ele on PATH and prints the release's tag."
@@ -200,7 +218,7 @@ tasks:
       - rm -f "{{.INSTALL_DIR}}/{{.BINARY}}"
 
   upgrade:
-    desc: "Install the latest release through release:script, then update the plugin. ELE_INSTALL_DIR overrides ~/.local/bin."
+    desc: "Install the latest release through release:script, then update the plugin, in Claude Code and in omp where it is installed. ELE_INSTALL_DIR overrides ~/.local/bin."
     preconditions:
       - sh: command -v claude
         msg: "claude is not installed; it updates the plugin"
@@ -209,6 +227,7 @@ tasks:
       - claude plugin marketplace update claude-ephant
       - claude plugin update ele@claude-ephant
       - echo "Sessions already open load the updated plugin after /reload-plugins, or a restart."
+      - task: plugin:omp
       - "{{.BINARY}} status"
 
   ##################################################
@@ -314,7 +333,7 @@ tasks:
       - sh: command -v bun
         msg: "bun is not installed; it runs the omp extension's tests"
     cmds:
-      - bun test plugin/omp
+      - bun test ./omp
 
   tidy-check:
     desc: "Fail when go.mod or go.sum is not tidy."
