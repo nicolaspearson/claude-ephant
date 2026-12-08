@@ -171,10 +171,23 @@ profile, a choice of the model aliases, default empty, and with the option
 named in its row under [Models](docs/data-and-privacy.md#models); a test in
 `cmd/ele` fails an agent file with no option and an option with no agent file.
 
-Changing a model is a change to cost and to what the agent catches. Change the
-`model:` line or the skill's reviewer table, every sentence in the specs and
-skills that names the agent's model (`grep -rn '<old model>' .documentation
-plugin`), the option's description, and the table under
+Each agent also names its `effort:`, with no option: `high` where the session
+acts on its output as a gate (the architect's design built, the plan
+reviewer's plan approved, the checkpoint reviewer's change called done);
+`medium` where the session reads the output in full and judges it itself (an
+explorer's findings, a report reviewer's, another author's change reviewed).
+Name it even at `medium`: as of
+2026-12-08 a subagent on a model other than the session's does not take the
+session's level, so such an agent with none runs at a level ele does not
+choose. A test in `cmd/ele` holds each agent's level and fails a file that
+names another or none.
+
+Changing a model or an effort is a change to cost and to what the agent
+catches. Change the `model:` or `effort:` line or the skill's reviewer table,
+every sentence in the specs and skills that names the agent with its model
+(`grep -rn '<agent>' .documentation plugin docs`), for a model the option's
+description, for an effort the level in that test, this section and the
+Agents bullet in `.documentation/specs/design.md`, and the table under
 [Models](docs/data-and-privacy.md#models), in one commit.
 
 ## Commits

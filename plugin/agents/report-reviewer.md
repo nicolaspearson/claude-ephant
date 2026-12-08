@@ -1,5 +1,6 @@
 ---
 description: Reviewer subagent for the ele:write-report and ele:pr skills, launched only by them, with a brief naming the reviewer file to follow, the draft under review and its evidence files.
+effort: medium
 model: sonnet
 name: report-reviewer
 tools: Glob, Grep, Read

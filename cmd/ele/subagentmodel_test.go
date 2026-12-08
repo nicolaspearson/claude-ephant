@@ -31,6 +31,38 @@ func TestEveryAgentFileMapsToAModelOptionAndBack(t *testing.T) {
 	}
 }
 
+func TestEveryAgentFileNamesItsEffort(t *testing.T) {
+	efforts := map[string]string{
+		"architect":           "high",
+		"checkpoint-reviewer": "high",
+		"explorer":            "medium",
+		"plan-reviewer":       "high",
+		"report-reviewer":     "medium",
+		"review-reader":       "medium",
+	}
+	files, err := filepath.Glob(filepath.Join("..", "..", "plugin", "agents", "*.md"))
+	require.NoError(t, err)
+	require.Len(t, files, len(efforts))
+
+	for _, file := range files {
+		agent := strings.TrimSuffix(filepath.Base(file), ".md")
+		want, known := efforts[agent]
+		require.True(t, known, "%s has no effort in this test", file)
+		content, err := os.ReadFile(file)
+		require.NoError(t, err)
+		body, opened := strings.CutPrefix(string(content), "---\n")
+		frontMatter, _, closed := strings.Cut(body, "\n---\n")
+		require.True(t, opened && closed, "%s has no front matter", file)
+		var got []string
+		for line := range strings.SplitSeq(frontMatter, "\n") {
+			if value, found := strings.CutPrefix(line, "effort: "); found {
+				got = append(got, value)
+			}
+		}
+		require.Equal(t, []string{want}, got, "%s effort", file)
+	}
+}
+
 func TestSubagentModelSetsTheProfilesModelWhereTheDecisionsSay(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

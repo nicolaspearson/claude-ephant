@@ -1,5 +1,6 @@
 ---
 description: Explorer subagent for ele skills, launched only by them, with a brief naming the reference file to follow and the question to answer.
+effort: medium
 model: sonnet
 name: explorer
 tools: Bash, Glob, Grep, Read

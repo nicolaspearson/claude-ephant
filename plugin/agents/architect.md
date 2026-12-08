@@ -1,5 +1,6 @@
 ---
 description: Architect subagent for ele skills, launched only by them, with a brief naming the reference file to follow, the task and the constraint to design under.
+effort: high
 model: opus
 name: architect
 tools: Glob, Grep, Read

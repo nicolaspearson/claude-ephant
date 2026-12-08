@@ -34,22 +34,28 @@ Skills that launch subagents run each on the model its job needs: reading and
 rule-checking on Sonnet, a design or a plan's review on Opus, and the bugs
 review on the model your session uses.
 
-| Skill               | Subagent                                                 | Model          | Option                      |
-| ------------------- | -------------------------------------------------------- | -------------- | --------------------------- |
-| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's |                             |
-| `/ele:checkpoint`   | Conventions and prose, spec, and the re-review           | Sonnet         | `model_checkpoint_reviewer` |
-| `/ele:dev`          | Architects, two per real design choice                   | Opus           | `model_architect`           |
-| `/ele:dev`          | Explorers                                                | Sonnet         | `model_explorer`            |
-| `/ele:mine`         | Classifiers                                              | your session's |                             |
-| `/ele:plan`         | Architects                                               | Opus           | `model_architect`           |
-| `/ele:plan`         | The draft's reviewer                                     | Opus           | `model_plan_reviewer`       |
-| `/ele:plan`         | Explorers                                                | Sonnet         | `model_explorer`            |
-| `/ele:plan-audit`   | Method runs, when the audit splits or after a compaction | your session's |                             |
-| `/ele:pr`           | Report reviewer                                          | Sonnet         | `model_report_reviewer`     |
-| `/ele:review`       | Bugs reviewer                                            | your session's |                             |
-| `/ele:review`       | Conventions and spec reviewers                           | Sonnet         | `model_review_reader`       |
-| `/ele:ticket-audit` | Method runs, when the audit splits or after a compaction | your session's |                             |
-| `/ele:write-report` | Report reviewer                                          | Sonnet         | `model_report_reviewer`     |
+| Skill               | Subagent                                                 | Model          | Effort         | Option                      |
+| ------------------- | -------------------------------------------------------- | -------------- | -------------- | --------------------------- |
+| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's | your session's |                             |
+| `/ele:checkpoint`   | Conventions and prose, spec, and the re-review           | Sonnet         | High           | `model_checkpoint_reviewer` |
+| `/ele:dev`          | Architects, two per real design choice                   | Opus           | High           | `model_architect`           |
+| `/ele:dev`          | Explorers                                                | Sonnet         | Medium         | `model_explorer`            |
+| `/ele:mine`         | Classifiers                                              | your session's | your session's |                             |
+| `/ele:plan`         | Architects                                               | Opus           | High           | `model_architect`           |
+| `/ele:plan`         | The draft's reviewer                                     | Opus           | High           | `model_plan_reviewer`       |
+| `/ele:plan`         | Explorers                                                | Sonnet         | Medium         | `model_explorer`            |
+| `/ele:plan-audit`   | Method runs, when the audit splits or after a compaction | your session's | your session's |                             |
+| `/ele:pr`           | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
+| `/ele:review`       | Bugs reviewer                                            | your session's | Medium         |                             |
+| `/ele:review`       | Conventions and spec reviewers                           | Sonnet         | Medium         | `model_review_reader`       |
+| `/ele:ticket-audit` | Method runs, when the audit splits or after a compaction | your session's | your session's |                             |
+| `/ele:write-report` | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
+
+Effort is fixed in each agent's file: high where your session acts on the
+subagent's output as a gate, the design it builds, the plan it approves or the
+change it calls done; medium where your session reads the output in full and
+judges it itself. An option changes a subagent's model, not its effort, and
+`CLAUDE_CODE_EFFORT_LEVEL` overrides every level above.
 
 Every other skill runs in your session, on its model. Sonnet and Opus are
 Claude Code's `sonnet` and `opus` aliases, so a Claude Code update that moves
@@ -69,8 +75,9 @@ To run them on other models without changing the plugin:
 - `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` runs
   every subagent on one model, ignoring the model an agent names or a skill
   passes. Without `FORCE`, it reaches only the subagents that name none, the
-  `your session's` rows above except `/ele:review`'s bugs reviewer, whose
-  agent names `inherit`. With `FORCE` it overrides every option above too
+  rows above whose Model is `your session's`, except `/ele:review`'s bugs
+  reviewer, whose agent names `inherit`. With `FORCE` it overrides every
+  option above too
 
 Set these variables in your shell or in the `env` block of Claude Code's
 `settings.json`. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` needs Claude Code 2.1.257
