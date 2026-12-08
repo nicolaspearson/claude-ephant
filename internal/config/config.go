@@ -69,7 +69,7 @@ type Value struct {
 var Options = []Option{
 	{
 		Default:     false,
-		Description: "Writes the notes ele:remember proposes without asking Write or Skip, then reports each.",
+		Description: "Writes the notes ele:remember proposes without asking Write or Skip, then reports each; a plan candidate, and a decision superseding one, is still asked.",
 		Kind:        KindBoolean,
 		Name:        "auto_note_writes",
 	},

@@ -40,17 +40,21 @@ the next one would have to work out again. Claude starts it only when you ask
 to wrap up. It gathers, then asks about each in one round of questions:
 
 - a progress line for a plan item the session worked
-- work put off, as an inbox item of the plan it serves, or a `question` note
-  starting `Plan candidate:` when it serves none
+- work put off, as an inbox item of the plan it serves, or a plan candidate
+  when it serves none, a reminder saying why it is worth a plan and due 14 days
+  out (see [Reminders](#reminders))
 - notes worth keeping, as `/ele:remember` words them
 - a recipe for a procedure the session ran, unless the `recipes` option is off
-- due reminders whose subject the session finished, to close
+- due reminders whose subject the session finished, to close; a plan candidate
+  the session finished is never closed but superseded by a decision saying
+  where it was done
 - a handoff, unless the start block alone sends the next session to the right
   place
 
 It writes only what you approve; with `auto_note_writes` on, notes and the
-handoff are written without asking, and a recipe is still asked. It ends with
-what to do next, such as `/clear, then continue`.
+handoff are written without asking, and a recipe, a plan candidate and a
+decision superseding one are still asked. It ends with what to do next, such
+as `/clear, then continue`.
 
 ### When to hand off
 

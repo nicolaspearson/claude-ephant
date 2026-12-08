@@ -115,7 +115,7 @@ As of 2026-11-14, on the author's own work across two Claude Code accounts:
 | ----------------- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `/ele:dev`        | Take a task too small for a plan from an agreed done-when to a checkpoint        | [Dev](docs/dev.md)                             |
 | `/ele:plan`       | Work a plan one item a session, or write a new one                               | [Plans](docs/plans.md)                         |
-| `/ele:plan-audit` | Find stale premises, contradictions and stuck waits across plans                 | [Auditing plans](docs/plans.md#auditing-plans) |
+| `/ele:plan-audit` | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
 | `/ele:recipe`     | Keep a procedure you will run again as a skill of your own, or audit your skills | [Recipes](docs/recipes.md)                     |
 
 ### Review
@@ -258,7 +258,8 @@ from; `ele config set <key> <value>` sets one, typed in a terminal. See
 [Options](docs/data-and-privacy.md#options) for `--owner` and `--profile`
 overrides and what each does.
 
-- **`auto_note_writes`**, off: writes the notes ele proposes without asking
+- **`auto_note_writes`**, off: writes the notes ele proposes without asking,
+  except a plan candidate and a decision superseding one
 - **`checkpoint_gate`**, on: stops a turn that changed files and claims done
   without a checkpoint, once per turn, to ask for `/ele:checkpoint`
 - **`colour`**, on: highlights the messages ele shows you; `NO_COLOR` turns it

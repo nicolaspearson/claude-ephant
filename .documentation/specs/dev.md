@@ -38,10 +38,10 @@ tools, since another plugin's names change between versions.
   other a claim about code that goes stale
 - Work found that the task does not take goes under `## Inbox`, never done
   unasked or only said; at wrap, or at a mid-task stop, each line is proposed
-  as deferred work, an active plan's inbox item or a `Plan candidate:` question
-  note, since the scratchpad ends with the session. Proposed together, not one
-  by one, so the build and review run uninterrupted; a session ended with
-  neither loses them
+  as deferred work, an active plan's inbox item or a plan candidate, the dated
+  reminder wrap writes, since the scratchpad ends with the session. Proposed
+  together, not one by one, so the build and review run uninterrupted; a
+  session ended with neither loses them
 - The checkpoint's brief quotes the mini plan less its inbox: an inbox line is
   work the task left out, and quoted as asked it would read as missing
 
@@ -103,10 +103,10 @@ tools, since another plugin's names change between versions.
   designs, each rejected with its reason, so a run with no real choice still
   leaves its design on record
 - Dev then runs `ele:wrap`. The user typing `/ele:dev` is the ask wrap's own
-  description requires; wrap still asks before a recipe and, unless
-  `auto_note_writes` is on, before each note and handoff it writes; asking
-  "wrap up now?" after the checkpoint would ask again what typing `/ele:dev`
-  already asked
+  description requires; wrap still asks before a recipe, a plan candidate and
+  a decision superseding one and, unless `auto_note_writes` is on, before
+  each other note and handoff it writes; asking "wrap up now?" after the
+  checkpoint would ask again what typing `/ele:dev` already asked
 - A session stopping before the checkpoint, by the user's word or because the
   task is blocked, proposes `/ele:handoff`, quoting the task, the done-when and
   the chosen design and saying the answers are to be confirmed again: the

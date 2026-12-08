@@ -34,7 +34,7 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | `/ele:handoff`          | Write the handoff the next session opens with, or `list` pending and closed ones; see [Handoffs](handoffs-and-reminders.md#handoffs) |
 | `/ele:mine`             | Judge past checkpoint runs and review cycles, for tuning the checkpoint skill; see [Mining](improving-ele.md#mining) |
 | `/ele:plan`             | Pick up the active plan, or `new <name>` or `convert <spec>`; see [Plans](plans.md)              |
-| `/ele:plan-audit`       | Audit active plans against the code and each other, `drafts` before a start, or `close` a plan's Decisions; see [Auditing plans](plans.md#auditing-plans) |
+| `/ele:plan-audit`       | Audit active plans against the code and each other, `drafts` before a start, `close` a plan's Decisions, or promote, snooze or drop due plan `candidates`; see [Auditing plans](plans.md#auditing-plans) |
 | `/ele:pr`               | Draft a PR or MR body for the branch from its diff, plan ticks and the session's test and gate runs, and print the create command, never run; see [Pull request bodies](pr.md) |
 | `/ele:recall`           | Search earlier sessions; see [Recall](notes-and-recall.md#recall)                                 |
 | `/ele:recipe`           | Keep a procedure the session ran as a skill of your own, or `audit` your skills for stale commands; see [Recipes](recipes.md) |

@@ -208,6 +208,17 @@ plan after time away, or when plans feel stuck.
 `/ele:plan-audit close <path>` runs no audit: it sorts a closing plan's
 Decisions, as [Closing one](#closing-one) says.
 
+`/ele:plan-audit candidates` runs no audit either: it takes each plan candidate
+that has come due, as `ele context` lists them, and asks you to promote it, to
+an active plan's inbox or a new plan; snooze it, with `ele reminder snooze`,
+which stops after three snoozes; or drop it, with a decision giving why. It
+splits a candidate that holds several ideas, merges candidates that are one
+decision, and recommends one disposition for each. A candidate promoted to a
+new plan stays due until you run `/ele:plan new <name>`, which supersedes it
+once the plan starts. Give a plan file named `candidates` as `./candidates`.
+The default audit also groups every live candidate by theme and proposes a
+disposition for each due one.
+
 `/ele:plan-audit drafts <path>...` audits plans not yet started, for a review
 before `ele plan start`, adding every active plan itself; the review loop runs
 it on each pass. It reports each finding with a level, blocker, major or minor,

@@ -309,7 +309,7 @@ names the profile it reports on: pass
 
 | Option             | Default | What it does                                                                                                                |
 | ------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `auto_note_writes` | `false` | On, notes ele proposes are written without asking, each reported with its id                                                 |
+| `auto_note_writes` | `false` | On, notes ele proposes are written without asking, each reported with its id; a plan candidate is still asked               |
 | `checkpoint_gate`  | `true`  | Off, a turn that changed files and claims done is not held for `/ele:checkpoint`                                          |
 | `colour`           | `true`  | Off, the messages ele shows you are plain text, for a client that does not render ANSI colour. `NO_COLOR` turns it off too |
 | `compact_hint_at`  | `150000` | Context tokens from which the Stop hook suggests `/compact` or `/ele:wrap`, again every 100k past it; `0` turns the suggestion off |

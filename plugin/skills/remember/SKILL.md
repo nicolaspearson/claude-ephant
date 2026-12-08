@@ -13,6 +13,7 @@ Tool and path names follow `reference/harness.md` in the plugin root.
 
 - A decision with its reason, an open question, or a dated fact. What the code does stays in the code, where it cannot go stale
 - Or a reminder: what to come back to and when. It shows from its due date at every start until `ele reminder close <id>`; one that recurs, such as "every week", is a nudge, which closing re-arms
+- Or a plan candidate: work worth a plan later that no active plan's why covers. A reminder whose words start `Plan candidate:` and say why the work is worth a plan, due on the date to look at it again: 14 days from today, unless its reason gives another date. `ele` refuses a note starting `Plan candidate` in any other form, so a decision that promotes or drops one starts otherwise, as `Promoted to …` or `Dropped plan candidate: …`. It is never closed: `/ele:plan-audit candidates` promotes, snoozes or drops it, and a candidate merges with another only when the two are one decision
 - Or a handoff: what `/ele:handoff` says it holds, proposed like any other note
 - At most three lines; one is better. The reason inline, not a pointer to a file, ticket or plan; a handoff's first line is the exception, per `/ele:handoff`
 - No secrets. A note is a plain file and is printed into sessions
@@ -23,6 +24,7 @@ Tool and path names follow `reference/harness.md` in the plugin root.
 ele remember --kind decision|fact|handoff|question <words>
 ele remember --kind reminder --due YYYY-MM-DD[THH:MM] <words>
 ele remember --kind reminder --every <interval> [--due YYYY-MM-DD[THH:MM]] <words>
+ele remember --kind reminder --due YYYY-MM-DD "Plan candidate: <work>; <why it is worth a plan>"
 ```
 
 - `--due`: the local date a reminder first shows, or date and time as `YYYY-MM-DDTHH:MM` when the user names a time; work out a spoken date such as "next Tuesday" from `date +%F`, and give the date in the report
@@ -56,6 +58,8 @@ When a skill or ele's Stop hook asks for notes, propose the note it names, or el
 - A dated fact about the environment that the code does not hold
 
 A note true in every owner's work, such as one about the machine or the user's tooling, takes `--everywhere`; one true in every project of this owner, `--global`.
+
+A plan candidate, and a decision superseding one, is always asked as below, whatever `auto_note_writes` says: it is work the user puts off or lets go.
 
 Nothing worth keeping, say so in one line. Otherwise run `ele config get auto_note_writes`. When it prints `true`, write each note yourself without asking, then report each id with the note's words, so a wrong one can be undone with `ele forget <id>`. Otherwise ask with the question tool, and write each approved note yourself; never print the commands for the user to run. Ask in the same turn, one question per note: at most four per call, the tool's limit, and as many calls as it takes, so no note is dropped. Each question holds:
 

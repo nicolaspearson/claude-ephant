@@ -95,16 +95,18 @@ capture.
 - As of 2026-12-07: `ele owner` (`plannedNoteMoves`, `moveNotes`) is the only
   plan-then-apply bulk rewrite; no command has a dry-run flag; recall scopes
   by `--owner` or `--all`, the working directory's owner by default
-- As of 2026-12-07: candidate wording, describing a candidate as a `question`
-  or matched as one, sits in `plugin/skills/wrap/SKILL.md` Deferred work;
+- As of 2026-12-08: candidate wording describing a candidate as a `question`,
+  or matching it as one, sits in `plugin/skills/wrap/SKILL.md` Deferred work;
   `plugin/skills/plan-audit/SKILL.md` Inbox triage, Plan candidates and Open
-  questions; `.documentation/specs/design.md` SessionStart injection, Session
-  handoff and Plans; `.documentation/specs/dev.md`;
-  `docs/notes-and-recall.md` What a session starts with;
-  `docs/handoffs-and-reminders.md` Wrapping up; `docs/dev.md`. Close is
-  taught for any reminder in `plugin/skills/remember/SKILL.md` What a note
-  holds and wrap's Due reminders. No eval case covers candidates; the Stop
-  hook reasons do not name them
+  questions; `.documentation/specs/design.md` Plans; `.documentation/specs/dev.md`;
+  `docs/handoffs-and-reminders.md` Wrapping up. design.md SessionStart
+  injection and Session handoff, `docs/notes-and-recall.md` What a session
+  starts with and `docs/dev.md` already describe the reminder form or name no
+  kind. plan-audit's `argument-hint` and opening, its `docs/commands.md` and
+  `README.md` rows and `docs/plans.md` Auditing plans name no `candidates`
+  mode. Close is taught for any reminder in `plugin/skills/remember/SKILL.md`
+  What a note holds and wrap's Due reminders. No eval case covers candidates;
+  the Stop hook reasons do not name them
 - As of 2026-12-07: `.documentation/plans/self-audit.md` writes candidates
   through `/ele:remember` and states in Context how plan-audit matches one
 
@@ -436,7 +438,7 @@ capture.
     colouring it. `ele reminder --help`, `cmd/ele` `usage`,
     docs/commands.md, `docs/handoffs-and-reminders.md` Reminders, design.md
     Reminders and stop-check.md describe it
-- [ ] candidate-skills: `/ele:remember` gains the candidate form (reason and
+- [x] candidate-skills: `/ele:remember` gains the candidate form (reason and
       look-again date) and stops teaching close for one; wrap's Deferred work
       and Due reminders, plan-audit's Inbox triage, Plan candidates and Open
       questions write, merge and dispose of candidates per the Decisions;
@@ -450,6 +452,23 @@ capture.
   - as of 2026-12-08: `ele remember` refuses a note whose body starts as a
     candidate does unless it is a reminder with `--due` and no `--every`, so
     a promote or drop `decision` must not open with `Plan candidate`
+  - as of 2026-12-08: premise check. The binary side holds: `cmd/ele`
+    `remember` refuses a candidate unless a reminder with `--due` and no
+    `--every`, `ele reminder close` refuses one, `snoozeCandidate` refuses a
+    fourth snooze, and `projectContext` lists candidates apart from the
+    questions under `Plan candidates, oldest by chain age first:`, so
+    plan-audit's Plan candidates section, reading questions, finds none.
+    `isPlanCandidate` passes `Dropped plan candidate: …` and `Promoted to …`.
+    `ele remember --supersedes` takes a note another already supersedes, so
+    each part of a split bucket can supersede it. The skill lint
+    (`internal/skilllint`) checks names, rows and `references/` links, never
+    `argument-hint`
+  - as of 2026-12-08: ruled by the user: a promote to a new plan writes
+    nothing and names `/ele:plan new`, whose step 4 writes the promote
+    decision once the plan starts; a merge is due on the earliest due it
+    supersedes; a bucket splits into notes each superseding it; wrap always
+    asks a candidate, `auto_note_writes` or not; wrap never offers a candidate
+    for close, superseding one the session finished with a `Done:` decision
   - done when every site in the Context's candidate-wording line is changed,
     a case-insensitive grep for `plan candidate` under `plugin/`, `docs/`
     and `.documentation/specs/` has each hit read and none describes a
@@ -457,11 +476,25 @@ capture.
     mode, its dispositions, the snooze limit and the merge rule, `task check
     FORCE=1` passes with the skill lint, and the deferral wording is shown to
     the user
+  - asserted in the candidate-skills commit: `/ele:remember`, `/ele:wrap`,
+    `/ele:plan-audit` (Inbox triage, Plan candidates, Open questions and the
+    new `candidates` mode in its `references/CANDIDATES.md`) and
+    `/ele:plan new` write, merge, split and dispose of candidates as dated
+    reminders, never closed, a candidate and a decision settling one always
+    asked; every site in the Context's candidate-wording line, `docs/dev.md`
+    and the self-audit inbox line are in the change; a case-insensitive grep
+    for `plan candidate` under `plugin/`, `docs/` and `.documentation/specs/`
+    leaves no hit describing a candidate as a question to write; design.md
+    Plans states the mode, the dispositions, the snooze limit and the merge
+    rule; `task check FORCE=1` and `task audit` passed, the skill lint
+    included, in a HEAD export carrying this change's files as they stand,
+    which also hold another session's uncommitted omp lines; the deferral
+    wording was shown to the user, who had it applied to their
+    `~/.claude/CLAUDE.md`
 - [ ] candidate-evals: eval cases for a candidate written with a reason and
       no date named getting a due 14 days out, `/ele:plan-audit candidates`
       giving each due candidate one disposition, and wrap's deferred work
       becoming a dated candidate
-  - blocked: candidate-skills
   - done when each case is under `plugin/evals/`, the user has been asked
     whether to run `task eval` on them, and they pass, or the tick says the
     user declined and the behaviour is unobserved
@@ -469,7 +502,6 @@ capture.
       convert-candidates, stopping if not; take `ele backup`; show the user
       the dry run for each owner holding candidates, and on approval run
       `--apply` for each
-  - blocked: candidate-skills
   - done when `ele version` showed the release, the backup was taken, each
     owner's dry run was shown and approved, `--apply` ran for each, and
     `ele context` counts per project are re-measured and written under this
@@ -488,7 +520,7 @@ capture.
       review`, per the Decision; the docs say how to write one per owner; on
       the user's approval the trial's two project nudges are superseded by
       one per owner
-  - blocked: candidate-skills, trial-verdict
+  - blocked: trial-verdict
   - done when a `cmd/ele` test shows the nudge line with counts for two
     projects of one owner, a `global` and an `everywhere` count, none from
     another owner, `/ele:plan-audit candidates` named, and the line with

@@ -6,7 +6,7 @@ name: wrap
 
 # Wrap
 
-Lose nothing the next session would re-derive, and record nothing it can already see. Write only what the user approves, except notes and the handoff when `auto_note_writes` is on, per step 3.
+Lose nothing the next session would re-derive, and record nothing it can already see. Write only what the user approves, except notes and the handoff when `auto_note_writes` is on, per step 3; a plan candidate, and a decision superseding one, is always asked.
 
 Tool and path names follow `reference/harness.md` in the plugin root.
 
@@ -23,10 +23,10 @@ Done when every open piece of work is finished, has a progress line proposed, or
 
 Leave out what the next session can already see: the code, commits, plan ticks and lines, live notes, and the active plans' next items, which the start block shows.
 
-- **Deferred work**: an inbox item of the active plan whose `## Why` it serves, `- <date>, from <source>: <words>`, naming the plan in the question when several could take it, and never a note id or session. Serving none, a `question` note starting `Plan candidate:`
+- **Deferred work**: an inbox item of the active plan whose `## Why` it serves, `- <date>, from <source>: <words>`, naming the plan in the question when several could take it, and never a note id or session. Serving none, a plan candidate, as `/ele:remember`'s What a note holds words one
 - **Notes**: what `/ele:remember`'s Propose section looks for
 - **Recipe**: when `ele config get recipes` prints `true`, a procedure `/ele:recipe`'s Find step keeps, drafted per its Draft step; where either step stops, drop the recipe and go on with the wrap. Otherwise leave recipes out of the wrap and its report, naming neither the option nor `/ele:recipe`: off means no offer
-- **Due reminders**: `ele reminder list`, not the start block, which a compaction may have dropped. Propose closing only one whose subject this session finished; say when it is a nudge, which closing re-arms
+- **Due reminders**: `ele reminder list`, not the start block, which a compaction may have dropped. Propose closing only one whose subject this session finished; say when it is a nudge, which closing re-arms. A plan candidate, which the list marks, is never closed: one whose subject this session finished gets a `decision` superseding it, `Done: <where>; <gist>`, in the candidate's scope as the Scope section of `/ele:plan-audit candidates` gives it; leave the rest to `/ele:plan-audit candidates`
 - **Handoff**: propose one unless the start block alone sends the next session to the right place, which takes all of:
   - The session has no next step, or it worked no issue or merge request and its next step is the next item of the only active plan
   - Nothing but a plan file is uncommitted in a repository the session touched
@@ -40,9 +40,9 @@ Nothing left: say so in one line and skip to step 4. Done when every proposal is
 
 ## 3. Ask
 
-Run `ele config get auto_note_writes`. When it prints `true`, write the notes and the handoff without asking, the handoff once the asked proposals are answered. A recipe is always asked.
+Run `ele config get auto_note_writes`. When it prints `true`, write the notes and the handoff without asking, the handoff once the asked proposals are answered. A recipe, a plan candidate and a decision superseding one are always asked.
 
-Ask the rest with the question tool: one call, one question per proposal, most costly to lose first, a second call in the same turn past the tool's four. Each `question` holds the proposal's exact words and any ids it supersedes; `header` its kind (`inbox`, `progress`, a note kind, `recipe`, `reminder`, `handoff`); options `Write` and `Skip`, or `Close` and `Keep` for a reminder. An `Other` that rewords one is written as reworded; for any other `Other`, ask again before writing or skipping that one.
+Ask the rest with the question tool: one call, one question per proposal, most costly to lose first, a second call in the same turn past four, AskUserQuestion's limit, which ele keeps under omp. Each `question` holds the proposal's exact words and any ids it supersedes; `header` its kind (`inbox`, `progress`, a note kind, `candidate`, `recipe`, `reminder`, `handoff`); options `Write` and `Skip`, or `Close` and `Keep` for a reminder. An `Other` that rewords one is written as reworded; for any other `Other`, ask again before writing or skipping that one.
 
 Write each approved one yourself, never printing the command for the user:
 

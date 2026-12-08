@@ -123,6 +123,13 @@ what it finds into plan candidates.
 
 ## Inbox
 
+- 2026-12-08, from dated-candidates' candidate-skills: a plan candidate is
+  now a reminder starting `Plan candidate:`, saying why it is worth a plan and
+  due 14 days out, written as `/ele:remember`'s What a note holds says, and
+  `ele context` lists candidates in their own `Plan candidates` list, not
+  among the questions; audit-skill's candidate writes and skip check, and the
+  Context line on how `/ele:plan-audit` matches one, change to match
+
 ## Out of scope
 
 - Shipping the self-audit as an `/ele:` skill: its plan candidates are about

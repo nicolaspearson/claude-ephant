@@ -1,12 +1,15 @@
 ---
-argument-hint: "[<path>... | drafts <path>... | close <path>]"
-description: Audit ele plans against the code and each other for stale premises, contradictions, waits nothing ends, inbox items to triage and plans ready to close. Use when about to pick up or close a plan, when plans feel stuck, or when asked for a plan audit; with close and a plan's path, when working its closing action.
+argument-hint: "[<path>... | candidates | drafts <path>... | close <path>]"
+description: Audit ele plans against the code and each other for stale premises, contradictions, waits nothing ends, inbox items to triage and plans ready to close; or, with candidates, give each due plan candidate a disposition. Use when about to pick up or close a plan, when plans feel stuck, or when asked for a plan audit; with close and a plan's path, when working its closing action; with candidates, when asked to review due plan candidates.
 name: plan-audit
 ---
 
 With `close` and a plan's path, read `references/CLOSE.md` and follow it
-alone. With `drafts` and paths, from `/ele:plan new` or `convert`, read
-`references/DRAFTS.md`, then go on below, running only the sections it names.
+alone. With `candidates` alone, read `references/CANDIDATES.md` and follow it
+alone; a plan file named `candidates` is given as `./candidates`, and
+`candidates` given with paths is asked about: which was meant. With `drafts`
+and paths, from `/ele:plan new` or `convert`, read `references/DRAFTS.md`, then
+go on below, running only the sections it names.
 
 A plan audit runs ticket-audit's engine over plans. `<ticket-audit>` is
 `ticket-audit/SKILL.md` in the skills directory holding this skill's base
@@ -106,9 +109,9 @@ propose one:
   decision
 - **Move to an action** in its plan, named, with a done-when
 - **Move to another plan's inbox**: it serves that plan's why
-- **Plan candidate**: it serves no active plan's why; a `question` note starting
-  `Plan candidate:` through the `ele:remember` skill's Propose section, then
-  delete the line
+- **Plan candidate**: it serves no active plan's why; a plan candidate, as the
+  `ele:remember` skill's What a note holds words one, through its Propose
+  section, then delete the line
 - **Out of scope**: `- <gist>: <why> (ruled <date>, from <source>)` under the
   plan's `## Out of scope`, adding it as the plan's last section if it has none
 - **Leave**: not sharp enough to be an action yet
@@ -119,22 +122,28 @@ Done when every inbox item has a proposal and each approved one is applied.
 
 ## Plan candidates
 
-From `ele context --project <name>`, every open `question` note that is a
-plan candidate, grouped by theme: its text starts `plan candidate` in any case,
-then optional spaces and `:`, `(` or `,`, the set the start block counts. For
-each group, propose: a new plan through
-`/ele:plan new`, an active plan's inbox, or waiting. A group becoming a plan
-or moving into an inbox supersedes its notes.
+From the `Plan candidates` list of `ele context --project <name>`, every live
+candidate, with its due date and snooze count, grouped by theme. Propose a
+merge only for candidates that are one decision: a group is a theme, not a
+merge. Each due one takes a disposition, promote, snooze or drop. Scope,
+merges, splits and the dispositions' commands are `references/CANDIDATES.md`'s
+Scope, Splits and merges and Dispositions sections; its Ask and Report are that
+mode's own. One not yet due is promoted or dropped early only where this audit
+shows the plan it serves, or that its reason no longer holds; otherwise it
+waits for its date.
 
-Done when every plan candidate note is in a group with a proposal.
+Done when every live plan candidate is in a group, and each due one, and each
+one the audit bears on, has a proposal.
 
 ## Open questions
 
-Every other open `question` note of the project: propose a home. A plan's inbox,
-when an active plan's why covers it; a plan candidate, reworded to start
-`Plan candidate:`; or staying a question, when it waits on a measurement or a
-person. A note that moves is superseded through `ele remember --supersedes`, on
-approval. Related questions become one candidate note, repeating `--supersedes`
+Every open `question` note of the project, the `question` lines among
+`ele context`'s live notes, plan candidates being listed apart:
+propose a home. A plan's inbox, when an active plan's why covers it; a plan
+candidate, as the `ele:remember` skill's What a note holds words one; or
+staying a question, when it waits on a measurement or a person. A note that
+moves is superseded through `ele remember --supersedes`, on approval. Questions
+become one candidate only when they are one decision, repeating `--supersedes`
 once per question.
 
 Done when every open question note has a proposed home.
