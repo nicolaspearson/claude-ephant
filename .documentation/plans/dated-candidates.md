@@ -491,13 +491,31 @@ capture.
     which also hold another session's uncommitted omp lines; the deferral
     wording was shown to the user, who had it applied to their
     `~/.claude/CLAUDE.md`
-- [ ] candidate-evals: eval cases for a candidate written with a reason and
+- [x] candidate-evals: eval cases for a candidate written with a reason and
       no date named getting a due 14 days out, `/ele:plan-audit candidates`
       giving each due candidate one disposition, and wrap's deferred work
       becoming a dated candidate
   - done when each case is under `plugin/evals/`, the user has been asked
     whether to run `task eval` on them, and they pass, or the tick says the
     user declined and the behaviour is unobserved
+  - as of 2026-12-08: ruled by the user: an answer the user already gave
+    in the session, such as "write every proposal", answers a plan
+    candidate and a decision superseding one without a second ask;
+    `/ele:remember` Propose, `/ele:wrap` step 3, design.md Notes,
+    `.documentation/specs/dev.md`, `docs/dev.md`,
+    `docs/handoffs-and-reminders.md` and `docs/notes-and-recall.md` say so.
+    Taken at build and shown to the user with this tick: a recipe is still
+    always asked, as `/ele:recipe` says
+  - asserted in the candidate-evals commit: `remember-candidate`,
+    `plan-audit-candidates` and `wrap-candidate` under `plugin/evals/`; the
+    user was asked and approved `task eval`. On claude 2.1.332 with the
+    clone's plugin, each passed 3 of 3 runs on every grader: the remember
+    and wrap runs wrote a `Plan candidate:` reminder whose `--due` a trace
+    judge found 14 days after the note id's date; the plan-audit runs, with
+    `auto_note_writes` on, recommended one disposition per due candidate,
+    an undated question and a past-due reminder, none for one due in 2099,
+    and wrote nothing. The write half of a disposition is unobserved:
+    AskUserQuestion does not load in the eval sandbox
 - [ ] run-conversion: check `ele version` names a release holding
       convert-candidates, stopping if not; take `ele backup`; show the user
       the dry run for each owner holding candidates, and on approval run

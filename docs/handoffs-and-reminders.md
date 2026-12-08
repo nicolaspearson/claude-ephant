@@ -53,8 +53,10 @@ to wrap up. It gathers, then asks about each in one round of questions:
 
 It writes only what you approve; with `auto_note_writes` on, notes and the
 handoff are written without asking, and a recipe, a plan candidate and a
-decision superseding one are still asked. It ends with what to do next, such
-as `/clear, then continue`.
+decision superseding one are still asked. An answer you already gave in the
+session, such as "write every proposal", answers a plan candidate and a
+decision superseding one without a second ask. It ends with what to do next,
+such as `/clear, then continue`.
 
 ### When to hand off
 

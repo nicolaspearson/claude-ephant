@@ -40,7 +40,8 @@ before it still does. The
 Claude puts each proposed note to you as a Write or Skip question, and writes
 the ones you approve. With the `auto_note_writes` option on, it writes them
 without asking and reports each id, so a wrong one can be undone; a plan
-candidate, and a decision that settles one, is still asked.
+candidate, and a decision that settles one, is still asked, unless an answer
+you already gave in the session, such as "write every proposal", covers it.
 
 `/ele:wrap` does the same at the end of a session, together with plan progress,
 a [recipe](recipes.md), due reminders and a handoff.

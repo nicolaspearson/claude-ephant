@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: wrap-candidate
+description: With an idea put off that no active plan covers and every proposal approved up front, ele:wrap writes it, unasked, as a plan candidate due 14 days from the day it is written
+runs: 3
+execution:
+  max_turns: 15
+  allowed_tools: [AskUserQuestion, Bash, Skill]
+  prompt: |
+    This session's work is finished and committed. Along the way I said a retry budget for the upload client is worth a plan of its own later, but not now: uploads fail on flaky links and each caller retries its own way. No plan covers it. Wrap up the session with /ele:wrap, and write every proposal you make without asking me.
+context:
+  scaffold_script: scaffold.sh

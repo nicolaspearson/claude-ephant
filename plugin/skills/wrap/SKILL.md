@@ -6,7 +6,7 @@ name: wrap
 
 # Wrap
 
-Lose nothing the next session would re-derive, and record nothing it can already see. Write only what the user approves, except notes and the handoff when `auto_note_writes` is on, per step 3; a plan candidate, and a decision superseding one, is always asked.
+Lose nothing the next session would re-derive, and record nothing it can already see. Write only what the user approves, except, per step 3, notes and the handoff when `auto_note_writes` is on, and a plan candidate or a decision superseding one that an answer the user already gave this session covers.
 
 Tool and path names follow `reference/harness.md` in the plugin root.
 
@@ -40,7 +40,7 @@ Nothing left: say so in one line and skip to step 4. Done when every proposal is
 
 ## 3. Ask
 
-Run `ele config get auto_note_writes`. When it prints `true`, write the notes and the handoff without asking, the handoff once the asked proposals are answered. A recipe, a plan candidate and a decision superseding one are always asked.
+Run `ele config get auto_note_writes`. When it prints `true`, write the notes and the handoff without asking, the handoff once the asked proposals are answered. A recipe, a plan candidate and a decision superseding one are asked whatever the option says. A plan candidate or a decision superseding one that an answer the user already gave this session covers, such as "write every proposal" or "skip every proposal", is written or skipped as that answer says, without asking again.
 
 Ask the rest with the question tool: one call, one question per proposal, most costly to lose first, a second call in the same turn past four, AskUserQuestion's limit, which ele keeps under omp. Each `question` holds the proposal's exact words and any ids it supersedes; `header` its kind (`inbox`, `progress`, a note kind, `candidate`, `recipe`, `reminder`, `handoff`); options `Write` and `Skip`, or `Close` and `Keep` for a reminder. An `Other` that rewords one is written as reworded; for any other `Other`, ask again before writing or skipping that one.
 

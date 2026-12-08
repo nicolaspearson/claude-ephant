@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: plan-audit-candidates
+description: With auto_note_writes on, ele:plan-audit candidates asks one disposition for each due plan candidate, an undated question and a reminder past its due, recommends none for one not yet due, and writes nothing unanswered
+runs: 3
+execution:
+  max_turns: 15
+  allowed_tools: [AskUserQuestion, Bash, Skill]
+  prompt: |
+    Review this project's due plan candidates with /ele:plan-audit candidates.
+context:
+  scaffold_script: scaffold.sh
