@@ -44,6 +44,7 @@ var (
 	checkpointNames = []string{"checkpoint", "ele:checkpoint"}
 	// Drafts for the user, not notes: work before one stays pending.
 	draftNames    = []string{"ele:pr", "ele:recipe", "ele:write-report"}
+	planNames     = []string{"ele:plan"}
 	proposalNames = []string{"ele:handoff", "ele:remember", "ele:wrap"}
 	// A third of the Stop hook's 30s timeout: a scan killed by the timeout saves no offset, so every later stop would start it over.
 	scanBudget = 10 * time.Second
@@ -65,6 +66,7 @@ type stopState struct {
 	NotesProposed     string           `json:"notesProposed,omitempty"`
 	Offset            int64            `json:"offset"`
 	Pending           bool             `json:"pending"`
+	Planning          bool             `json:"planning"`
 	Proposing         bool             `json:"proposing"`
 	StretchBlocked    bool             `json:"stretchBlocked"`
 	Subagents         map[string]int64 `json:"subagents"`
@@ -89,11 +91,13 @@ func continueWith(additionalContext string) stopFeedback {
 // keeps unproposed work, so a stop after it still asks for notes. A proposal's own calls, after a remember block or
 // proposal until the next prompt, are not work: counted, a proposal that writes nothing would ask again. A review's calls
 // are not work either, from its readers' launch across prompts until its log line: its turns end while readers run and at a Print it.
+// A plan run's questions, from its typed command or Skill call until the next prompt, are not work: counted, every
+// planning round would end in a notes ask.
 func advance(state stopState, entries []transcript.Entry, events []dto.TranscriptEvent) stopState {
 	for _, entry := range entries {
 		switch {
 		case transcript.Prompted(entry.Kind):
-			state.InCheckpoint, state.Proposing = false, false
+			state.InCheckpoint, state.Planning, state.Proposing = false, false, false
 		case entry.Kind != transcript.KindTool:
 		case strings.HasPrefix(entry.Text, "Bash: ") && writesNote(entry.Command):
 			state.NotesProposed, state.Pending = max(state.NotesProposed, entry.Timestamp), false
@@ -104,6 +108,7 @@ func advance(state stopState, entries []transcript.Entry, events []dto.Transcrip
 		case state.InReview && strings.HasPrefix(entry.Text, "Bash: ") && logsCheckpoint(entry.Command):
 			state.InReview = false
 		case state.InCheckpoint || state.InReview || state.Proposing:
+		case state.Planning && strings.HasPrefix(entry.Text, "AskUserQuestion: "):
 		case strings.HasPrefix(entry.Text, "AskUserQuestion: "):
 			state.Pending = true
 		// Mid-task, not work: /clear mid-investigation loses what the reads found.
@@ -125,6 +130,8 @@ func advance(state stopState, entries []transcript.Entry, events []dto.Transcrip
 			state.NotesProposed, state.Pending, state.Proposing = max(state.NotesProposed, event.Timestamp), false, true
 		case slices.Contains(draftNames, event.Name):
 			state.Proposing = true
+		case slices.Contains(planNames, event.Name):
+			state.Planning = true
 		}
 	}
 	return state

@@ -14,13 +14,14 @@ A plan is not a tracker. It has no assignees, and ele writes no tickets.
 repository's accepted ADRs, which settle what they decide, and has up to three
 `ele:explorer` agents look up the facts each question rests on, in the code
 and in earlier sessions, however small the repository. It then asks what the
-conversation has not settled, in rounds, each question with a recommended
-answer. Before a design question that is hard to reverse, surprising without
-context and the result of a real trade-off, two `ele:architect` agents each
-design it under a different constraint, and you pick one of their designs or
-another answer; each design not chosen goes in the plan as a `rejected:` line.
-It writes the file, with what the plan must deliver as `## Requirements` in
-your words, then runs the review loop, and on your approval starts the plan.
+conversation has not settled, in rounds, each question a picker with its
+recommended answer as the first option, so one tap accepts it. Before a design
+question that is hard to reverse, surprising without context and the result of
+a real trade-off, two `ele:architect` agents each design it under a different
+constraint, and you pick one of their designs or another answer; each design
+not chosen goes in the plan as a `rejected:` line. It writes the file, with
+what the plan must deliver as `## Requirements` in your words, then runs the
+review loop, and on your approval starts the plan.
 
 `/ele:plan convert <spec>` turns a spec's open items into plans: it checks each
 item against the code, drafts plans grouped by what ships together, runs the
@@ -49,9 +50,9 @@ raises one again only with new evidence. A finding against a requirement is
 always `open`: the loop never edits your requirements. The loop stops after
 pass 2 if no blocker or major is open and pass 2 fixed none of them;
 otherwise, so that fix is itself reviewed, it runs
-a third and last pass. You then see every finding with its id, level and
-verdict, minors listed without blocking, are asked the open ones, and see a
-diff of each draft from its first version.
+a third and last pass. Its questions then show you every finding with its id,
+level and verdict, minors listed without blocking, and a diff of each draft
+from its first version, and ask you the open ones.
 
 To adopt a plan you wrote yourself:
 
@@ -187,6 +188,12 @@ no tick is proposed, or you decline it, that item is the one in hand. Then it
 shows the item with related notes, and asks to start. Once you say yes, an
 `ele:explorer` agent re-checks what the item claims about the code before
 anything is built on it, and Claude triages the inbox.
+
+Every question `/ele:plan` asks, which plan, whether to start, a reword, a
+settled blocker, is a picker with its recommended answer first, and what you
+answer from, a task card, a table or a diff, is inside the question. Until
+your next typed message, its questions raise no notes ask of their own; its
+edits and other changes still do.
 
 Once the work is done, `/ele:plan` runs `/ele:checkpoint`. When the change
 completes the item, the checkpoint proposes the tick with its evidence line;

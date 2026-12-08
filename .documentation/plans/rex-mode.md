@@ -71,10 +71,11 @@ the user.
   `msg`), owned by the `claude` process. Whether Claude Code writes OSC 7501
   or Rex derives it: not checked
 - As of 2026-12-08: plan, plan-audit, ticket-audit and checkpoint never name
-  AskUserQuestion (grep over their skill directories); plan asks numbered
+  the question tool (`reference/harness.md`: AskUserQuestion in Claude Code,
+  `ask` in omp; grep over their skill directories); plan asks numbered
   prose rounds, the audits ask in prose, and checkpoint's
   `references/PLAN.md` writes a tick "on approval" with no tool named. dev,
-  review, remember, wrap, setup and flag already ask through AskUserQuestion
+  review, remember, wrap, setup and flag already ask through the question tool
 - As of 2026-12-08: of the other skills, recipe puts a whole drafted
   `SKILL.md` in its question and setup puts absolute-path commands in its
   options; both stay wide (Out of scope). recall asks one question in prose
@@ -85,7 +86,8 @@ the user.
   options a question, plus a typed Other
 - As of 2026-12-08: `.documentation/specs/stop-check.md` counts an
   AskUserQuestion call as work for the notes ask, except while a checkpoint or
-  a review runs
+  a review runs, after a remember block or a proposal, and in a `/ele:plan`
+  run, the last two until the next prompt
 - As of 2026-12-08: the spec's Recall section gives the resume line a
   `CLAUDE_CONFIG_DIR='<profile directory>'` prefix for a profile other than
   `claude`; checkpoint and ticket-audit are specified in
@@ -275,15 +277,64 @@ the user.
     picker reads fine
 - [ ] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
       pickup's which-plan, start, reword and blocked-reason questions ask
-      through AskUserQuestion, recommended option first, at most 4 questions
+      through the question tool, recommended option first, at most 4 questions
       per call, with any table or diff shown inside the call
   - done when a `/ele:plan new` run shows its rounds and its `open` findings,
     and a pickup run its questions, as pickers, each accepted in one tap on
     its recommended option; a stop-check test asserts a question asked
     during a plan run triggers no notes ask; and the spec's Plans section,
     `stop-check.md` and `docs/plans.md` say so
+  - as of 2026-12-08, premise check: plan's skill asks in prose everywhere
+    this item names: Asking in rounds (numbered, a recommended answer, no cap
+    per call), Designs, the Review loop's closing paragraph (its table and
+    `diff -u` shown outside the ask) and Pickup's which-plan (step 1), start
+    (step 3), blocked-reason and reword (step 4); it already takes tool names
+    from `reference/harness.md`, whose row is "the question tool". Wording to
+    reuse: dev's recommended answer as the first option, labelled
+    `(Recommended)`; remember's and wrap's "at most four per call,
+    AskUserQuestion's limit, which ele keeps under omp"; review's `## Asking`,
+    everything shown inside the call, in a question's text or a `preview`
+  - as of 2026-12-08, premise check: stop-check exempts a question only
+    during a checkpoint, a review or after a proposal (`cmd/ele` `advance`,
+    `rememberBlock`; `stopState` `InCheckpoint`, `InReview`, `Proposing`);
+    nothing marks a plan run: no plan name in `checkpointNames`,
+    `proposalNames` or `draftNames`. A typed `/ele:plan` yields `EventCommand`
+    `ele:plan` (`internal/transcript` `commandName`), and omp's `ask` maps to
+    `AskUserQuestion` (`internal/transcript` `ompToolNames`). Tests to follow:
+    `cmd/ele` `TestAdvance`, `TestRememberBlock` and
+    `TestRunStopCheckCountsAQuestionForNotesOnly` with `stopCheckRun.command`
+  - as of 2026-12-08, premise check: `.documentation/specs/stop-check.md`
+    (What it reads, Outputs, Replay), design.md's `## Plans` and
+    `docs/plans.md` name no question tool and no plan exemption
+  - as of 2026-12-08: the pickers can be seen only in a real interactive
+    session: the question tool does not load in the eval sandbox
+    (CONTRIBUTING.md's evals guidance, dated 2026-10-29, Claude Code
+    2.1.308), and `plugin/evals/plan-new-review` leaves it out of
+    `allowed_tools`; whether it loads in a headless `claude -p` today: not
+    checked
+  - as of 2026-12-08: the exemption runs from the typed `/ele:plan` or its
+    Skill call to the next prompt, as a proposal's does, and covers questions
+    only: a plan run's other calls count as anywhere else, so the ask after
+    work done in the run is kept; a picker answer is a tool result, not a
+    prompt, so rounds in one turn stay exempt. Kept at the next prompt on the
+    user's ruling: an end across prompts needs a marker pickup lacks
+  - as of 2026-12-08: built: plan's skill asks every question through the
+    question tool (its `## Asking`: recommended answer first, at most four a
+    call, what the user answers from inside the call), the review loop's
+    table and diffs inside the round's first call, and pickup's which-plan,
+    task card, blocked-reason and reword as questions; stop-check leaves a
+    plan run's questions out of the notes ask from its typed command or
+    Skill call until the next prompt (`cmd/ele` `advance`,
+    `stopState.Planning`), asserted by `TestAdvance` rows and
+    `TestRunStopCheckLeavesAPlanRunsQuestionsOutOfNotes`; design.md's Plans
+    section, `stop-check.md` and `docs/plans.md` say so. The premise-check
+    lines above describe the code before this change
+  - next: once released, a real interactive `/ele:plan new` showing its
+    rounds and an `open` finding, and a pickup its which-plan, start, reword
+    and blocked-reason questions, as pickers, each accepted in one tap on its
+    recommended option
 - [ ] rex-ask-audits: plan-audit's and ticket-audit's questions and inbox
-      triage ask through AskUserQuestion, recommended option first; triage's
+      triage ask through the question tool, recommended option first; triage's
       seven dispositions offer the recommended one and the three likeliest,
       the rest under Other
   - done when a plan-audit run triages an inbox item and a ticket-audit run
@@ -293,13 +344,13 @@ the user.
     `checkpoint-and-ticket-audit.md`'s Ticket-audit section,
     `docs/checkpoint-and-ticket-audit.md` and `docs/plans.md` say so
 - [ ] rex-ask-checkpoint: checkpoint asks for a tick or progress line through
-      AskUserQuestion
+      the question tool
   - done when a checkpoint that proposes a tick shows it as a picker, and
     `checkpoint-and-ticket-audit.md`'s Checkpoint section, the spec's Plans
     section and `docs/checkpoint-and-ticket-audit.md` say so
 - [ ] rex-ask-start: the start block's instructions to ask the user (which
       handoff or plan to pick up, which reminders are done) and recall's
-      question about other owners name AskUserQuestion
+      question about other owners name the question tool
   - done when a session start with a pending handoff and an active plan asks
     through a picker, a session-start test asserts the instruction text, and
     the spec's SessionStart injection and Recall sections say so
@@ -311,6 +362,10 @@ the user.
     option; whether `REX_*` reach an interactive session's hook is not
     checked, and decides whether a hook can read the owner (rex-probe,
     2026-12-08)
+  - as of 2026-12-08, from the inbox: weigh a per-pane `narrow_output`, the
+    Rex action setting it for the tapped pane keyed by `REX_BLOCK`, in place
+    of the machine-wide switch; it too needs `REX_*` to reach an interactive
+    session's hook
   - done when `ele config get narrow_output` prints `false` on an empty
     config, and the spec's Configuration section,
     `docs/data-and-privacy.md`'s Options and `README.md`'s Options each name
@@ -401,12 +456,6 @@ the user.
 - 2026-12-08, from planning: an `ele rex setup` installing key-bar and palette
   shortcuts for `/ele:wrap`, `/ele:checkpoint`, `/ele:flag bad`, `yes` and
   `/clear`
-- 2026-12-08, from planning: answering ele questions from the phone's palette
-  through `rex do -e` with `rex.ui.pick`, outside the pane
-- 2026-12-08, from the plan review: a per-pane `narrow_output`, the Rex
-  action setting it for the tapped pane keyed by `REX_BLOCK`, in place of the
-  machine-wide switch; only possible if rex-probe finds `REX_BLOCK` reaches
-  ele's hooks
 
 ## Out of scope
 
@@ -419,3 +468,6 @@ the user.
 - rex-status-hook, an ele hook reporting working, blocked and done to Rex:
   Rex already shows Claude Code's, and a done message has no known channel
   (ruled 2026-12-08, from rex-probe)
+- answering ele questions from the phone's palette through `rex do -e` with
+  `rex.ui.pick`, outside the pane: the in-pane picker is answered by a tap
+  and reads fine on the iPhone (ruled 2026-12-08, from rex-probe)

@@ -130,8 +130,11 @@ func TestAdvance(t *testing.T) {
 		{entries: tool("Bash: go test ./..."), from: stopState{InCheckpoint: true}, name: "a checkpoint's own runs are not work", want: stopState{InCheckpoint: true}},
 		{entries: tool("Bash: sed -i 's/ele remember //' plugin/a.md"), name: "a command naming ele remember is work", want: stopState{MidTask: true, Pending: true}},
 		{events: run(transcript.EventSkill, "ele:handoff"), from: stopState{MidTask: true, Pending: true}, name: "a handoff proposes, still mid-task", want: stopState{MidTask: true, Proposing: true}},
+		{entries: tool("Edit: .documentation/plans/p.md", "Bash: ele plan start .documentation/plans/p.md"), from: stopState{Planning: true}, name: "a plan run's edits and commands are work", want: stopState{MidTask: true, Pending: true, Planning: true}},
+		{entries: tool(`AskUserQuestion: {"questions":[]}`), from: stopState{Planning: true}, name: "a plan run's question is not work", want: stopState{Planning: true}},
 		{events: run(transcript.EventSkill, "ele:pr"), from: stopState{MidTask: true, Pending: true}, name: "a pr draft keeps earlier work pending", want: stopState{MidTask: true, Pending: true, Proposing: true}},
 		{entries: []transcript.Entry{{Kind: transcript.KindPrompt, Text: "next"}}, from: stopState{InReview: true}, name: "a prompt does not end a review", want: stopState{InReview: true}},
+		{entries: []transcript.Entry{{Kind: transcript.KindPrompt, Text: "go on"}}, from: stopState{Pending: true, Planning: true}, name: "a prompt ends a plan run", want: stopState{Pending: true}},
 		{entries: []transcript.Entry{{Kind: transcript.KindPrompt, Text: "go on"}}, from: stopState{Proposing: true}, name: "a prompt ends a proposal", want: stopState{}},
 		{entries: []transcript.Entry{{Kind: transcript.KindPrompt, Text: "go on"}}, from: stopState{InCheckpoint: true, StretchBlocked: true}, name: "a prompt ends the checkpoint, not the stretch", want: stopState{StretchBlocked: true}},
 		{entries: []transcript.Entry{{Kind: transcript.KindHeadsUp, Text: "✦ Heads up · x"}}, from: stopState{InCheckpoint: true, Proposing: true}, name: "a sent heads-up ends a checkpoint and a proposal as a prompt does", want: stopState{}},
@@ -151,6 +154,7 @@ func TestAdvance(t *testing.T) {
 		{events: run(transcript.EventAgent, "ele:review-reader"), from: stopState{MidTask: true, Pending: true}, name: "a review's reader launch starts one, keeping pending work", want: stopState{InReview: true, MidTask: true, Pending: true}},
 		{entries: tool("Agent: review"), name: "a subagent call is not work", want: stopState{}},
 		{events: run(transcript.EventCommand, "checkpoint"), from: stopState{MidTask: true, Pending: true, StretchBlocked: true}, name: "a typed checkpoint starts a stretch, keeping pending work", want: stopState{InCheckpoint: true, Pending: true}},
+		{events: run(transcript.EventCommand, "ele:plan"), from: stopState{MidTask: true, Pending: true}, name: "a typed plan starts a run, keeping pending work", want: stopState{MidTask: true, Pending: true, Planning: true}},
 		{events: run(transcript.EventCommand, "ele:pr"), from: stopState{Pending: true}, name: "a typed pr draft keeps earlier work pending", want: stopState{Pending: true, Proposing: true}},
 		{events: run(transcript.EventCommand, "ele:remember"), from: stopState{Pending: true}, name: "a typed remember proposes", want: stopState{Proposing: true}},
 		{events: run(transcript.EventCommand, "ele:write-report"), from: stopState{Pending: true}, name: "a typed report keeps earlier work pending", want: stopState{Pending: true, Proposing: true}},
@@ -724,6 +728,23 @@ func TestRunStopCheckKeepsASubagentsEditBeforeACheckpoint(t *testing.T) {
 	run.respond(1000, stopCheckText)
 	_, output := run.stop(run.gateway, false)
 	require.Equal(t, stopOutput{HookSpecificOutput: continueWith(rememberReason)}, output, "a delegated edit made before the checkpoint, read only once it began, is kept")
+}
+
+func TestRunStopCheckLeavesAPlanRunsQuestionsOutOfNotes(t *testing.T) {
+	run := newStopCheckRun(t)
+	question := `{"type":"tool_use","name":"AskUserQuestion","input":{"questions":[{"header":"Plan","question":"Which plan?"}]}}`
+
+	run.command("ele:plan")
+	run.respond(1000, question)
+	run.respond(1000, question)
+	run.respond(1000, stopCheckText)
+	raw, _ := run.stop(run.gateway, false)
+	require.Empty(t, raw, "a plan run's questions ask for no notes")
+
+	run.prompt()
+	run.respond(1000, question)
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput, "after the next prompt, a question is work again")
 }
 
 func TestRunStopCheckLetsACheckpointClearASubagentsEarlierEdit(t *testing.T) {
