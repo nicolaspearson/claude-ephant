@@ -33,8 +33,10 @@ review on one account, the plugin's models on the other.
   front matter: `architect` and `plan-reviewer` `opus`; `checkpoint-reviewer`,
   `explorer` and `report-reviewer` `sonnet`; `review-reader` `inherit`
 - As of 2026-12-07: the reviewer table in `plugin/skills/review/SKILL.md` is
-  the only per-launch model wording under `plugin/`: Bugs the session's,
-  Conventions and Spec `sonnet`, all three launched as `ele:review-reader`
+  the only per-launch model instruction under `plugin/`: Bugs the session's,
+  Conventions and Spec `sonnet`, all three launched as `ele:review-reader`.
+  The plan skill's Designs section and the dev skill also name the
+  architect's model, as "on opus for `ele:architect`", in a cost reason
 - As of 2026-12-07: launches with no ele agent type run on the session's
   model: checkpoint's Bugs and small-mode reviewers and its `general-purpose`
   fallback, the mine classifiers, and the plan-audit and ticket-audit method
@@ -69,7 +71,27 @@ review on one account, the plugin's models on the other.
 - As of 2026-12-07: no lint, Go test or eval asserts an agent's model or the
   Models table in `docs/data-and-privacy.md`; that table has no row for
   `/ele:pr`, whose skill launches `ele:report-reviewer`
-- Not checked: everything probe-launch-hook records
+- As of 2026-12-07 (Claude Code 2.1.332): a PreToolUse hook returning
+  `updatedInput` with `model` added, and no `permissionDecision`, sets the
+  launch's model: an agent whose file names `sonnet`, in an Opus session, ran
+  on Haiku when the hook set `haiku`
+- As of 2026-12-07 (Claude Code 2.1.332): the hook's input names the tool
+  `Agent`, and a plugin agent's `subagent_type` as `<plugin>:<agent>`; a
+  launch naming no model carries no `model` key
+- As of 2026-12-07 (Claude Code 2.1.332): a launch hook exiting 1 lets the
+  launch go ahead on the agent file's model; one exiting 2 blocks it, its
+  stderr returned as the tool's error
+- As of 2026-12-07 (Claude Code 2.1.332): a session started with
+  `CLAUDE_CONFIG_DIR` set carries it into both the hook's environment and the
+  Bash tool's
+- As of 2026-12-07 (Claude Code 2.1.332): a headless `/ele:review` launched
+  its Conventions reviewer as `ele:review-reader` with `model` `sonnet` and its
+  Bugs reviewer with no `model`; no Spec reviewer ran, as no spec was given
+- As of 2026-12-07 (Claude Code 2.1.332): with
+  `CLAUDE_CODE_SUBAGENT_MODEL=opus` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`,
+  a launch whose hook set `haiku` ran on Opus; with
+  `CLAUDE_CODE_SUBAGENT_MODEL=opus` alone it ran on Haiku. `FORCE` with that
+  variable overrides the hook
 
 ## Decisions
 
@@ -114,8 +136,16 @@ review on one account, the plugin's models on the other.
 
 ## Actions
 
-- [ ] probe-launch-hook: find, on the installed Claude Code, what a PreToolUse
+- [x] probe-launch-hook: find, on the installed Claude Code, what a PreToolUse
       hook can do to an Agent launch
+  - asserted in the probe-launch-hook commit: on Claude Code 2.1.332,
+    headless sessions with a logging PreToolUse hook showed `updatedInput`
+    setting a plugin agent's model with no `permissionDecision`, exit 1
+    letting the launch through and exit 2 blocking it, `CLAUDE_CONFIG_DIR` in
+    the hook's and Bash's environment, `/ele:review`'s Conventions launch
+    carrying `model` `sonnet` and Bugs none, and `FORCE` with
+    `CLAUDE_CODE_SUBAGENT_MODEL` overriding the hook where that variable alone
+    did not; each a dated Context line, no fallback rewrite triggered
   - a throwaway session whose hook returns `updatedInput` with another `model`
     for an agent whose file names one; read the model the launch ran on
   - record, each with the Claude Code version: whether the launch ran on the
@@ -134,6 +164,16 @@ review on one account, the plugin's models on the other.
     `model_review_reader` Decision is put to the user; and where `FORCE`
     overrides the hook's model, model-options' and launch-hook's docs rows
     say so
+  - as of 2026-12-07: premise check confirms the agent models in `## Context`
+    (plugin/agents front matter), no PreToolUse entry in
+    `plugin/hooks/hooks.json`, and the review skill's reviewer table naming
+    Conventions and Spec `sonnet`, Bugs the session's. The skill states the
+    model only as a table cell, never as "pass `model`", so whether a
+    Conventions launch carries one rests on the probe
+  - as of 2026-12-07: a `tokens` event takes its name from the message's model
+    (internal/transcript `tokenEvent`), and its subagent mark comes from the
+    transcript's `subagents/` path at index time (internal/index), not from
+    the line
 - [ ] config-profile-scope: add a profile scope to ele config
   - an option declares whether it varies by owner or by profile; a profile
     option resolves as the session's profile override, then global, then
@@ -163,7 +203,9 @@ review on one account, the plugin's models on the other.
   - the spec's Options bullet, the Options table in
     `docs/data-and-privacy.md` and `README.md`'s options list gain the kind
     and the six options, each saying an alias the account cannot use fails
-    that agent's launches and `ele config unset` reverts it
+    that agent's launches and `ele config unset` reverts it, and that
+    `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1`
+    overrides it
   - blocked: config-profile-scope; the options vary by profile
   - done when `ele config set --profile <name> model_architect fable` is
     accepted and `ele config get model_architect` prints `fable` under that
@@ -176,15 +218,20 @@ review on one account, the plugin's models on the other.
     `plugin/hooks/hooks.json` ending `|| exit 1`: it returns the launch's
     input with `model` replaced where the Decisions say a launch changes, and
     prints nothing otherwise
+  - its matcher is `Agent|Task`, the names internal/transcript reads for a
+    launch
   - the Models section of `docs/data-and-privacy.md` names each option beside
-    its row and gains the `/ele:pr` row; `docs/commands.md` gains the
+    its row, says `CLAUDE_CODE_SUBAGENT_MODEL` with
+    `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` overrides every option, and gains the
+    `/ele:pr` row; `docs/commands.md` gains the
     command's synopsis and hooks-table row; the spec's Integration section
     gains the hook, its Agents bullet calls each agent's model the default,
     and it and `CONTRIBUTING.md`'s Agent models say how a new agent joins
+  - the plan and dev skills' "on opus for `ele:architect`" says the
+    architect's configured model instead
   - a Go test fails an agent file under `plugin/agents/` that maps to no
     model option, and an option no agent file maps to
-  - blocked: probe-launch-hook, model-options; the hook reads the options and
-    rests on what the probe finds
+  - blocked: model-options; the hook reads the options
   - done when, each model read from the `tokens` events of a session making
     only that launch: with `model_architect` set to `fable` for one profile,
     an `ele:architect` launch under that profile runs on Fable and one under
