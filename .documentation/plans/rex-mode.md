@@ -33,8 +33,11 @@ the user.
 - As of 2026-12-08: the Rex docs (superlogical.com/rex/docs) say Rex sets
   `REX_BLOCK`, `REX_SERVER`, `REX_BIN_DIR`, `BROWSER=rex-open` and, where
   safe, `TERM=xterm-rex` in its terminals; `TERM_PROGRAM` is undocumented.
-  Whether these reach a Claude Code hook process or a Bash-tool command: not
-  checked
+  Observed 2026-12-08 in a Rex pane: `REX_BLOCK`, `REX_SERVER`, `REX_BIN_DIR`
+  and `TERM_PROGRAM=rex` reach a Bash-tool command, and a Stop hook of a
+  headless `claude -p` started from one; a hook of the interactive session:
+  not checked. `TERM` is `xterm-256color` where the `xterm-rex` entry is not
+  installed
 - As of 2026-12-08: the Rex docs' Program Status Protocol (OSC 7501,
   `ESC ] 7501 ; key=value:... ST`) reports `idle`, `working`, `done`,
   `blocked` (kind `permission`, `question` or `auth`) and `error`, with
@@ -42,20 +45,31 @@ the user.
   in the iOS Activity view. Push to the mobile app is documented as planned,
   not shipped
 - As of 2026-12-08: no Rex documentation says which client device is viewing
-  a session; the same session can be open on a Mac and a phone at once
+  a session; the same session can be open on a Mac and a phone at once.
+  Observed 2026-12-08: the viewing device takes ownership of the pane's block
+  and the terminal resizes to it (iPhone portrait 48 columns, the Mac 241),
+  seen in `rex events` as `block_owner_changed` and `size_changed`; the owner
+  is readable through `rex block inspect`, and the block lists a `size`
+  method, not called
 - As of 2026-12-08: the Rex docs list iOS key-bar shortcut groups, a Compose
   Input action, Insert Photo and Insert File, and Lua `rex.ui.input` and
   `rex.ui.pick` prompts shown in every connected app's palette. Dictation,
   phone column width, and how iOS renders AskUserQuestion, ANSI colour and
-  wide lines are undocumented
+  wide lines are undocumented; rex-probe observed all but dictation on the
+  iPhone
 - As of 2026-12-08: `rex open FILE` downloads a file to the Rex app's machine
   and opens it there (the agent guide printed by
-  `rex __internal skill`); whether it reaches the phone when the phone is the
-  viewing client: not checked
+  `rex __internal skill`). Observed 2026-12-08: it targets the block's owner,
+  the viewing device, and fails unless that Rex app has Remote Control on
+  (Settings, General)
 - As of 2026-12-08: `rex` is not on `PATH` on the user's Mac; the binary is
   inside `/Applications/Rex.app`, and `rex skill setup` installs a Claude Code
-  skill and a SessionStart hook in `~/.claude/settings.json`; whether that
-  hook or Rex itself already reports Claude Code's status: not checked
+  skill and a SessionStart hook in `~/.claude/settings.json`. Observed
+  2026-12-08: that hook only runs `rex __internal session-start`, calling a
+  bare `rex`, not on the session's `PATH`; with no ele hook, Rex shows
+  Claude Code 2.1.332 as `working`, `blocked` kind `question` and `done` (no
+  `msg`), owned by the `claude` process. Whether Claude Code writes OSC 7501
+  or Rex derives it: not checked
 - As of 2026-12-08: plan, plan-audit, ticket-audit and checkpoint never name
   AskUserQuestion (grep over their skill directories); plan asks numbered
   prose rounds, the audits ask in prose, and checkpoint's
@@ -66,8 +80,8 @@ the user.
   options; both stay wide (Out of scope). recall asks one question in prose
 - As of 2026-12-08: review, pr and write-report put everything they show
   inside the AskUserQuestion call, their skill text giving as the reason that
-  text printed before the call may not reach the user (re-observed by
-  rex-probe); AskUserQuestion takes at most 4 questions a call and 2 to 4
+  text printed before the call may not reach the user (observed on the
+  iPhone by rex-probe); AskUserQuestion takes at most 4 questions a call and 2 to 4
   options a question, plus a typed Other
 - As of 2026-12-08: `.documentation/specs/stop-check.md` counts an
   AskUserQuestion call as work for the notes ask, except while a checkpoint or
@@ -98,10 +112,9 @@ the user.
 ## Decisions
 
 - Mode-dependent behaviour is named behaviour options, never a check for Rex:
-  `narrow_output` (boolean, default false, set by the user) and
-  `status_signals` (boolean, default true, acting only when the hook sees
-  `REX_BLOCK`). Skills and hooks ask for a behaviour, so a narrow tmux pane or
-  another mobile terminal reuses them without touching a skill
+  `narrow_output` (boolean, default false, set by the user). Skills and hooks
+  ask for a behaviour, so a narrow tmux pane or another mobile terminal reuses
+  them without touching a skill
   - rejected: one `rex_mode` boolean, because every hook and skill would
     branch on a Rex-specific name and the next surface reworks each of them
   - rejected: a `Surfaces` table with a `surface` option (auto, none, rex)
@@ -109,16 +122,18 @@ the user.
     `ByProfile` options, stretching the spec's meaning of a profile, for one
     surface
   - rejected: detecting the phone from the environment, because Rex sets the
-    same variables on the Mac and the phone and nothing names the viewing
-    device
+    same variables on the Mac and the phone; the probe found the viewing
+    device does show in the block's owner and width, which reopens detection
+    as a question under rex-options
   - rejected: a separate Claude Code profile for the phone, because one
     session viewed from both devices runs under one profile
-- `narrow_output` is switched by hand, since nothing tells a phone from a Mac;
-  a Rex custom action or key-bar shortcut makes the switch one tap, because
+- `narrow_output` is switched by hand until rex-options settles detection;
+  a Rex custom action in the phone's command palette, its title saying what it
+  does and placed near the top of the list, makes the switch one palette
+  action, because
   `ele config set` refuses inside a session. The repository ships its steps in
   `docs/rex.md`, never a Lua file, since the repository holds no Lua.
-  `narrow_output` and `status_signals` vary by owner like `colour`; the
-  toggle sets the global
+  `narrow_output` varies by owner like `colour`; the toggle sets the global
   value, so it is machine-wide, narrowing every open session at its next hook
 - While narrow output is on, the start block and stop-check's user-shown line
   carry a short "narrow output on" marker, so a switch left on is seen on the
@@ -134,8 +149,14 @@ the user.
   on a desktop too and keeps one way of asking
 - Long output opens on the device with `rex open` when `narrow_output` is on
   and `REX_BLOCK` is set; otherwise the file's path is printed. No third option
-- The catch-up is a skill the user runs; the only unasked-for output is the
-  `done` status signal's one-line message at Stop
+- The catch-up is a skill the user runs; ele prints nothing unasked
+- Rex's working, waiting and done display comes from Claude Code and Rex,
+  not ele; ele adds no status hook
+  - rejected: an ele hook reporting status, because Rex already shows Claude
+    Code (as of 2.1.332) as `working`, `blocked` kind `question` and `done`;
+    the only gap, a one-line message on `done`, has no known channel: Rex's
+    API sets no status, and whether an interactive session's hook can open
+    `/dev/tty` is not checked
 - Each behaviour item updates the spec section and the `docs/rex.md` section
   describing it in its own change, as the repository's `CLAUDE.md` asks;
   `rex-docs` adds only the setup section and the `README.md` link
@@ -158,7 +179,7 @@ the user.
 
 ## Actions
 
-- [ ] rex-probe: observe each unchecked Rex fact on this Mac and an iPhone
+- [x] rex-probe: observe each unchecked Rex fact on this Mac and an iPhone
       running Rex for iOS: whether `REX_*` reach a hook process and a
       Bash-tool command; whether `rex` is callable from a Bash-tool command;
       whether a hook can deliver OSC 7501 to the pane (through `/dev/tty`, or
@@ -176,6 +197,82 @@ the user.
   - done when each question has a dated observed answer under this item, the
     `## Context` "not checked" lines it settles are rewritten, and each
     negative answer's fallback from the Decisions is approved or ruled out
+  - asserted in the rex-probe commit: each sub-question has a dated answer
+    under the item, observed on 2026-12-08 in a Rex pane on this Mac and Rex
+    for iOS 1.0.1: env and `rex` from a Bash-tool command, Rex's status
+    records and owner and size events through `rex events`, `rex open`
+    targeting the owner, a headless Stop hook's input and env, an `init.lua`
+    action's env, and the user's iPhone readings; interactive-hook env and
+    `/dev/tty` and the OSC mechanism marked not checked, the hook-event
+    questions moot; Context's not-checked Rex lines rewritten; each fallback
+    ruled
+  - as of 2026-12-08, premise check: ele hooks PreToolUse (`Agent|Task`),
+    SessionEnd, SessionStart, Stop and UserPromptSubmit
+    (`plugin/hooks/hooks.json`), none on Notification or AskUserQuestion, and
+    reads no `REX_*`, `TERM` or `TERM_PROGRAM`; its Stop hooks decode no
+    last-message field (`cmd/ele` `stopCheck`, `hookInput`), the gate taking
+    the turn's text from the transcript (`internal/checkpoint` `lastTurn`,
+    `finalText`); the plan's Context lines on options, `ele config set` and
+    `writeSessionStart` still hold
+  - as of 2026-12-08: `rex` exists at
+    `/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex`;
+    `~/.claude/settings.json` holds one Rex hook, SessionStart running
+    `rex __internal session-start --agent claude` with errors swallowed, and
+    none on another event; iTerm2's `cc-status` hooks most events
+  - as of 2026-12-08: a Bash-tool command in a Rex pane sees `REX_BLOCK`,
+    `REX_SERVER`, `REX_BIN_DIR`, `TERM_PROGRAM=rex` and
+    `TERM=xterm-256color`, not the documented `xterm-rex`
+    (`rex terminfo status`: the `xterm-rex` entry is not installed here)
+  - as of 2026-12-08, observed: `rex` is not on `PATH` in a Bash-tool
+    command, but `$REX_BIN_DIR/rex` runs; `/dev/tty` cannot be opened from a
+    Bash-tool command (no controlling terminal); Rex's API offers no method
+    that sets a program status, only `program_status` to read it, so OSC 7501
+    must reach the pane's terminal output
+  - as of 2026-12-08, observed (Claude Code 2.1.332): with no ele hook, Rex
+    shows Claude Code `working` with the current tool's description as
+    `msg`, `blocked` kind `question` while an AskUserQuestion waits, `working`
+    again once it is answered (`rex events` `program_status_changed`, owner
+    the `claude` process); whether Claude Code writes OSC 7501 or Rex derives
+    it, and whether Rex's SessionStart hook runs at all, not checked
+  - as of 2026-12-08, observed: the device viewing a pane takes ownership of
+    its block (`block_owner_changed`, reason `take`) and the terminal resizes
+    to it: iPhone portrait 48 columns by 44 rows, the Mac 241 by 70
+    (`size_changed`); the block's owner is readable through
+    `rex block inspect`
+  - as of 2026-12-08, observed: `rex open` targets the block's owner, the
+    viewing device, and fails with "not accepting actions" unless that Rex
+    app has Remote Control on (Settings, General), on iOS and the Mac alike
+  - as of 2026-12-08, observed on the iPhone: an AskUserQuestion picker is
+    answered by tap, without the keyboard; text printed before an
+    AskUserQuestion call in the same turn did not show on the phone; on the
+    Mac, in an earlier turn's call, it did; device and call both differ
+  - as of 2026-12-08, observed (Claude Code 2.1.332): at Stop Rex shows
+    Claude Code `done` with no `msg`, then `working` at the next prompt
+  - as of 2026-12-08, observed on the iPhone at 48 columns: ANSI colour
+    renders; a prose line wider than the screen wraps and stays readable; a
+    Markdown table reads well; a code block holding the 113-column resume
+    line reads badly
+  - as of 2026-12-08, observed (Claude Code 2.1.332, a headless
+    `claude -p` started from a Bash-tool command in a Rex pane, inheriting
+    its environment and lacking a controlling terminal): a Stop hook's input
+    carries `last_assistant_message`, beside `session_id`,
+    `transcript_path`, `cwd`, `stop_hook_active` and others; the hook
+    process sees `REX_BLOCK`, `REX_SERVER`, `REX_BIN_DIR` and
+    `TERM_PROGRAM=rex`, and cannot open `/dev/tty`, as its parent could not;
+    an interactive session's hook: not checked
+  - as of 2026-12-08, observed: an `init.lua` `rex.action` shows in the
+    iPhone's command palette and runs on tap; no way was found to put it on
+    the key bar; its `rex.exec` command runs on the server with a bare
+    environment: no `CLAUDECODE`, no `REX_*`,
+    `PATH=/usr/bin:/bin:/usr/sbin:/sbin`, so it must call `ele` by absolute
+    path
+  - as of 2026-12-08, not observed: which hook event fires while Claude Code
+    waits on the user and once it is answered, and whether an interactive
+    session's hook can open `/dev/tty`; moot since rex-status-hook went out
+    of scope, Rex showing `blocked` and back to `working` around
+    AskUserQuestion with no ele hook
+  - as of 2026-12-08, user's report from the iPhone: the AskUserQuestion
+    picker reads fine
 - [ ] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
       pickup's which-plan, start, reword and blocked-reason questions ask
       through AskUserQuestion, recommended option first, at most 4 questions
@@ -206,18 +303,23 @@ the user.
   - done when a session start with a pending handoff and an active plan asks
     through a picker, a session-start test asserts the instruction text, and
     the spec's SessionStart injection and Recall sections say so
-- [ ] rex-options: add `narrow_output` and `status_signals` to
+- [ ] rex-options: add `narrow_output` to
       `internal/config` `Options`, with the spec's Configuration section,
       `docs/data-and-privacy.md` and `README.md` in the same change
-  - done when `ele config get narrow_output` prints `false` and
-    `ele config get status_signals` prints `true` on an empty config, and the
-    spec's Configuration section, `docs/data-and-privacy.md`'s Options and
-    `README.md`'s Options each name both
+  - next: settle whether `narrow_output` follows the pane's width, read from
+    the block's owner and size through `$REX_BIN_DIR/rex`, before adding the
+    option; whether `REX_*` reach an interactive session's hook is not
+    checked, and decides whether a hook can read the owner (rex-probe,
+    2026-12-08)
+  - done when `ele config get narrow_output` prints `false` on an empty
+    config, and the spec's Configuration section,
+    `docs/data-and-privacy.md`'s Options and `README.md`'s Options each name
+    it
 - [ ] rex-narrow-start: under `narrow_output`, the user-shown start block,
       the dated-candidates plan's lines included, and stop-check's
       user-shown size hint fit the width constant, and both carry the
       "narrow output on" marker
-  - blocked: rex-probe, rex-options; needs the column count and the option
+  - blocked: rex-options; needs the option
   - done when session-start and stop-check tests with `narrow_output` on
     assert no user-shown line wider than the constant, counted in display
     columns with ANSI stripped, an unbreakable token longer than the
@@ -231,7 +333,7 @@ the user.
       `claude --resume <uuid>`, with `export CLAUDE_CONFIG_DIR=…` on a line
       of its own first where the spec's Recall section gives a prefix; the
       resume line is exempt from the constant as an unbreakable token
-  - blocked: rex-probe, rex-options; needs the column count and the option
+  - blocked: rex-options; needs the option
   - done when, with `narrow_output` on, a checkpoint and a review viewed on
     the iPhone show no table and no code block, command or path wider than
     the constant; plan's, pr's and write-report's skill text gate their wide
@@ -240,25 +342,16 @@ the user.
     sections,
     `checkpoint-and-ticket-audit.md`, `review.md`, `pr.md`, `report.md` and
     `docs/rex.md` describe the narrow forms
-- [ ] rex-status-hook: a hook reports `working` on UserPromptSubmit,
-      `blocked` kind `question` on the event the probe found when Claude Code
-      waits on the user, `working` again on the event the probe found for the
-      answer, and `done` with a redacted one-line message from the Stop
-      input, written by `ele stop-check` once it lets the stop through, which
-      runs after `ele checkpoint gate` in `hooks.json`'s Stop list, through the
-      channel the probe found, only when `status_signals` is on and
-      `REX_BLOCK` is set; a failed write exits 1, as ele's hooks do
-  - blocked: rex-probe, rex-options; needs the delivery channel, the event
-    and the option
-  - done when the Rex iOS Activity view shows a session's ele turn as
-    working, then blocked on a question, then done with its message; tests
-    assert nothing is written with `status_signals` off or `REX_BLOCK`
-    unset, and no `done` on a Stop that stop-check or the gate blocks; and the spec's Integration section's Hooks line and `docs/rex.md` describe it
 - [ ] rex-narrow-toggle: `docs/rex.md` gives the `init.lua` steps for a Rex
-      custom action or key-bar shortcut that flips `narrow_output`
-  - blocked: rex-probe, rex-options; needs the option and how iOS runs an
-    action
-  - done when, following those steps, one tap on the phone flips
+      custom action that flips `narrow_output`, its title saying what it
+      does and placed near the top of the phone's command palette
+  - blocked: rex-options; needs the option
+  - as of 2026-12-08, from rex-probe: the action runs only from the palette,
+    no key-bar route found; its `rex.exec` shell has no `CLAUDECODE`, so
+    `ele config set` is not refused, and `PATH=/usr/bin:/bin:/usr/sbin:/sbin`
+  - next: call `ele` by absolute path from the action
+  - done when, following those steps, the action shows near the top of the
+    phone's palette under a title naming what it does, and running it flips
     `ele config get narrow_output`
 - [ ] rex-catchup: a `/ele:catchup` skill says in at most 5 lines what
       happened in the session since the prompt before `/ele:catchup`: turns,
@@ -272,23 +365,29 @@ the user.
       report, review's findings, a pr body and plan's diffs go to a file an
       `ele` command writes through `internal/redact` into the system temp
       directory, never the checkout, opened with
-      `rex open`; otherwise the file's path is printed; the system cleans the
-      file up
-  - blocked: rex-probe, rex-options, rex-narrow-skills; needs where
-    `rex open` lands and the narrow forms
+      `rex open`; otherwise, or when `rex open` fails, the file's path is
+      printed; the system cleans the file up
+  - blocked: rex-options, rex-narrow-skills; needs the option and the narrow
+    forms
+  - next: call `rex` as `$REX_BIN_DIR/rex`, since it is not on `PATH`, and
+    say in `docs/rex.md` that `rex open` needs Remote Control on in the
+    viewing Rex app (rex-probe, 2026-12-08)
   - done when a checkpoint on the phone opens its report on the phone, the
-    same checkpoint outside Rex prints the report's path; a test asserts a
+    same checkpoint outside Rex prints the report's path; a test asserts the
+    path is printed when `rex open` exits non-zero, as it exits 1 on "not
+    accepting actions"; a test asserts a
     seeded token is redacted and the file lies outside the checkout; review's,
     pr's and plan's skill text route their long output through the command;
     and the specs of
     the four skills (`checkpoint-and-ticket-audit.md`, `review.md`, `pr.md`,
-    the spec's Plans section) and `docs/rex.md` describe both
+    the spec's Plans section) and `docs/rex.md` describe the opened and
+    printed forms
 - [ ] rex-docs: `docs/rex.md`'s setup section (`rex skill setup`, folder
-      trust, the two options, the toggle), and a link to the page from
-      `README.md`
+      trust, the option, the toggle, and that Rex shows Claude Code's status
+      with no ele hook), and a link to the page from `README.md`
   - blocked: rex-ask-plan, rex-ask-audits, rex-ask-checkpoint, rex-ask-start,
-    rex-narrow-start, rex-narrow-skills, rex-status-hook, rex-narrow-toggle,
-    rex-catchup, rex-open; the page gathers what they built
+    rex-narrow-start, rex-narrow-skills, rex-narrow-toggle, rex-catchup,
+    rex-open; the page gathers what they built
   - done when `docs/rex.md` names each option, command and action this plan
     built, each checked against `ele <command> --help`, `README.md` links it,
     and `task lint-docs` passes
@@ -314,4 +413,9 @@ the user.
 - recipe's and setup's wide questions: their width is the content itself, a
   drafted skill or an absolute path (ruled 2026-12-08, from the plan review)
 - a width per device or per terminal: one constant fits the probed phone, and
-  nothing names the viewing device (ruled 2026-12-08, from the plan review)
+  rex-probe since found the viewing device in the block's owner, which
+  rex-options weighs for switching narrow output, not for a second width
+  (ruled 2026-12-08, from the plan review)
+- rex-status-hook, an ele hook reporting working, blocked and done to Rex:
+  Rex already shows Claude Code's, and a done message has no known channel
+  (ruled 2026-12-08, from rex-probe)
