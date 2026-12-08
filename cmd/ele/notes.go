@@ -40,6 +40,14 @@ func newestOfKind(all []notes.Note, kind string, project string) []notes.Note {
 	return matched
 }
 
+func notesByID(all []notes.Note) map[string]notes.Note {
+	byID := make(map[string]notes.Note, len(all))
+	for _, note := range all {
+		byID[note.ID] = note
+	}
+	return byID
+}
+
 func projectNotes(ctx context.Context, owner string, projectName string) (projectScope, int, error) {
 	dataDirectory, err := datadir.Path()
 	if err != nil {
@@ -88,6 +96,33 @@ func supersededBy(all []notes.Note) map[string]string {
 		}
 	}
 	return superseded
+}
+
+func walkChain(byID map[string]notes.Note, id string) (earliest string, snoozes int) {
+	earliest, reminders, _ := walkChainFrom(byID, id, map[string]bool{})
+	return earliest, max(reminders-1, 0)
+}
+
+func walkChainFrom(byID map[string]notes.Note, id string, onPath map[string]bool) (string, int, bool) {
+	note, ok := byID[id]
+	if !ok || onPath[id] {
+		return "", 0, false
+	}
+	onPath[id] = true
+	defer delete(onPath, id)
+	earliest, reminders := note.Date, 0
+	for _, target := range note.Supersedes {
+		targetEarliest, targetReminders, walked := walkChainFrom(byID, target, onPath)
+		if walked {
+			earliest = min(earliest, targetEarliest)
+			reminders = max(reminders, targetReminders)
+		}
+	}
+	// Declared length, not walked: a merge with a forgotten member is still a merge. A merge over no reminder is the conversion.
+	if note.Kind == notes.KindReminder && (len(note.Supersedes) <= 1 || reminders == 0) {
+		reminders++
+	}
+	return earliest, reminders, true
 }
 
 func (e unownedError) Error() string {

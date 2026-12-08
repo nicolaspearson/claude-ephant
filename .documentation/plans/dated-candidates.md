@@ -233,11 +233,33 @@ capture.
     exactly 14 days old not counted, and both `sessionStart` paths print the
     line for a candidate 20 days old; each went red under a mutation of the
     cutoff, the boundary, the oldest pick and the `now` passed in
-- [ ] candidate-chain: a helper walking a note's supersession chain to its
+- [x] candidate-chain: a helper walking a note's supersession chain to its
       earliest date and its snooze count, per the Decision
   - done when tests over a merge of several notes, two snoozes (count 2), a
     converted candidate (count 0), a merge of reminder candidates, a cycle
     and a forgotten member give the expected age and count
+  - as of 2026-12-08: no transitive supersession walk exists; the one-hop
+    `cmd/ele` `supersededBy` is its sibling. A forgotten note moves to
+    `forgotten/` and no loader reads it, so a forgotten member is a missing
+    id. `internal/notes` `problem` refuses only a self-supersession, so a
+    longer cycle reaches the walk. `Date` is `YYYY-MM-DD`, compared as a
+    string. Built on `main` at the user's word, not a branch
+  - as of 2026-12-08: "reminders less one" counts the reminders on the
+    deepest branch: a note superseding several takes their highest count and,
+    being a merge, adds none of its own unless none of them holds a
+    reminder, when the merge is the conversion; the head's count less one, floored
+    at 0, so a chain of questions counts 0 and a question head inherits the
+    count of the chain it supersedes
+  - asserted in the candidate-chain commit: `cmd/ele` `walkChain` tests over a
+    merge of three questions (earliest member's date, count 0), two snoozes
+    (count 2), a converted candidate (count 0), a merge of reminder chains
+    snoozed twice and once (count 2), a cycle below the head, a forgotten link
+    and a merge with a forgotten member, a question over a reminder (0) and
+    between two (1), and a reminder merging two questions then snoozed (1)
+    give the expected date and count; each went red under a
+    mutation of the reminder step, the merge rule, the kind check, the floor,
+    max, min, the walked check and the head date, and the cycle guard's
+    removal overflowed the stack
 - [ ] candidate-writes: `ele remember` refuses a candidate per the Decision;
       `ele reminder close` refuses one before `applyChange`, naming the three
       dispositions; `cmd/ele` help text for close says it does not take a
@@ -256,7 +278,11 @@ capture.
       due-based; `ele context` lists every candidate with its due date and
       snooze count; `ele status` counts candidates per the Decision;
       `internal/highlight` colours the new header
-  - blocked: candidate-chain, candidate-writes
+  - blocked: candidate-writes
+  - as of 2026-12-08: `cmd/ele` `walkChain` gives `""` for a head id missing
+    from its map, which sorts before every date; build the map from every
+    loaded note, superseded ones included, so a member in another scope does
+    not read as forgotten
   - done when `cmd/ele` tests show a due candidate in the new section and
     absent from the reminders section, an undated question candidate older
     than 14 days in it and a younger one not, the cap with its `+N more due` line,
