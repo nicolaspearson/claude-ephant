@@ -186,8 +186,8 @@ func TestStatusConfigRowNamesOptionsOffTheirDefaults(t *testing.T) {
 		row     string
 	}{
 		{content: `{"checkpoint_gate": fals`, name: "broken", row: `(?m)^Config +parse .*config\.json: .*; every option reads as its default$`},
-		{content: `{}`, name: "defaults", row: `(?m)^Config +defaults$`},
-		{content: `{"owners": {"corp": {"checkpoint_gate": false}}}`, name: "owner override", row: `(?m)^Config +checkpoint_gate false \(owner corp; default true\)$`},
+		{content: `{}`, name: "defaults", row: `(?m)^Config +defaults \(profile claude\)$`},
+		{content: `{"owners": {"corp": {"checkpoint_gate": false}}}`, name: "owner override", row: `(?m)^Config +checkpoint_gate false \(owner corp; default true\) \(profile claude\)$`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

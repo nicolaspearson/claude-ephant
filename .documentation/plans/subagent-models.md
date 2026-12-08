@@ -239,7 +239,15 @@ review on one account, the plugin's models on the other.
     list` first names the owner and profile it reports on, and `ele status`'s
     Config row the profile once an option varies by profile, since a
     terminal's `CLAUDE_CONFIG_DIR` may not name the profile the user works in
-- [ ] model-options: add a fixed-choice option kind and the six model options
+- [x] model-options: add a fixed-choice option kind and the six model options
+  - asserted in the commit carrying model-options and launch-hook, held by
+    the user's ruling so the options ship with what applies them: Go tests in
+    cmd/ele and internal/config, each seen red under a mutation: `ele config
+    set --profile hyve model_architect fable` accepted, `get` printing
+    `fable` under hyve and an empty line under claude; `""`, `Opus`, a full
+    model ID and `gpt` refused naming the four aliases; a full ID written by
+    hand reading every option as its default; `ele config list` showing all
+    six; `task check FORCE=1` and `task audit` green
   - `model_architect`, `model_checkpoint_reviewer`, `model_explorer`,
     `model_plan_reviewer`, `model_report_reviewer` and `model_review_reader`,
     each varying by profile and taking `fable`, `haiku`, `opus` or `sonnet`,
@@ -257,7 +265,31 @@ review on one account, the plugin's models on the other.
     are refused with the allowed values named, a full model ID written into
     `config.json` by hand reads as all defaults, and `ele config list` shows
     all six
-- [ ] launch-hook: apply the chosen model to each ele subagent launch
+  - as of 2026-12-08: premise check confirms `README.md`'s Options section is
+    one bullet per option, the spec's Options bullet one clause per option
+    with its kind, internal/config `decode` and `parse` switch on the kind,
+    and a value `decode` refuses makes cmd/ele `loadConfig` read all defaults.
+    No test asserts the whole option list. cmd/ele `help.go`'s command
+    overview gave `config set` and `unset` with `--owner` only, missed by
+    config-profile-scope and fixed in this item
+- [x] launch-hook: apply the chosen model to each ele subagent launch
+  - asserted in the commit carrying model-options and launch-hook: on Claude
+    Code 2.1.332, headless sessions loading this plugin with an `ele` whose
+    `subagent-model` was this tree's build: with `model_architect` `fable` for
+    claude, an `ele:architect` launch under claude ran on claude-fable-5-2 and
+    one under hyve on claude-opus-5-5, the hook printing nothing there; with
+    `model_review_reader` `haiku`, one `/ele:review` in an Opus session ran its
+    subagents on exactly claude-opus-5-5 and claude-haiku-5-5; with an `ele`
+    lacking the command first on `PATH`, a launch went ahead on its own model.
+    Each model was read from the transcripts' `message.model`, the field a
+    `tokens` event copies, as ele indexes no headless session. Go tests,
+    each seen red under a mutation, over the hook's Decisions and the six
+    agent files each mapping to an option and back; `task check FORCE=1` and
+    `task audit` green
+  - as of 2026-12-08: review's reviewer table gives its Bugs reviewer "the
+    session's" model; a session passing that as an explicit `model` would get
+    `model_review_reader`'s alias. The live `/ele:review` run's Bugs launch
+    named no model, and the user ruled to keep the Decision
   - an `ele` hook command on PreToolUse for subagent launches, in
     `plugin/hooks/hooks.json` ending `|| exit 1`: it returns the launch's
     input with `model` replaced where the Decisions say a launch changes, and
@@ -275,7 +307,6 @@ review on one account, the plugin's models on the other.
     architect's configured model instead
   - a Go test fails an agent file under `plugin/agents/` that maps to no
     model option, and an option no agent file maps to
-  - blocked: model-options; the hook reads the options
   - done when, each model read from the `tokens` events of a session making
     only that launch: with `model_architect` set to `fable` for one profile,
     an `ele:architect` launch under that profile runs on Fable and one under

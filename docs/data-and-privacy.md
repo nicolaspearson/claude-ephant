@@ -34,20 +34,22 @@ Skills that launch subagents run each on the model its job needs: reading and
 rule-checking on Sonnet, a design or a plan's review on Opus, and the bugs
 review on the model your session uses.
 
-| Skill               | Subagent                                                 | Model          |
-| ------------------- | -------------------------------------------------------- | -------------- |
-| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's |
-| `/ele:checkpoint`   | Conventions and prose, spec, and the re-review           | Sonnet         |
-| `/ele:dev`          | Architects, two per real design choice                   | Opus           |
-| `/ele:dev`          | Explorers                                                | Sonnet         |
-| `/ele:mine`         | Classifiers                                              | your session's |
-| `/ele:plan`         | Architects, and the draft's reviewer                     | Opus           |
-| `/ele:plan`         | Explorers                                                | Sonnet         |
-| `/ele:plan-audit`   | Method runs, when the audit splits or after a compaction | your session's |
-| `/ele:review`       | Bugs reviewer                                            | your session's |
-| `/ele:review`       | Conventions and spec reviewers                           | Sonnet         |
-| `/ele:ticket-audit` | Method runs, when the audit splits or after a compaction | your session's |
-| `/ele:write-report` | Report reviewer                                          | Sonnet         |
+| Skill               | Subagent                                                 | Model          | Option                      |
+| ------------------- | -------------------------------------------------------- | -------------- | --------------------------- |
+| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's |                             |
+| `/ele:checkpoint`   | Conventions and prose, spec, and the re-review           | Sonnet         | `model_checkpoint_reviewer` |
+| `/ele:dev`          | Architects, two per real design choice                   | Opus           | `model_architect`           |
+| `/ele:dev`          | Explorers                                                | Sonnet         | `model_explorer`            |
+| `/ele:mine`         | Classifiers                                              | your session's |                             |
+| `/ele:plan`         | Architects                                               | Opus           | `model_architect`           |
+| `/ele:plan`         | The draft's reviewer                                     | Opus           | `model_plan_reviewer`       |
+| `/ele:plan`         | Explorers                                                | Sonnet         | `model_explorer`            |
+| `/ele:plan-audit`   | Method runs, when the audit splits or after a compaction | your session's |                             |
+| `/ele:pr`           | Report reviewer                                          | Sonnet         | `model_report_reviewer`     |
+| `/ele:review`       | Bugs reviewer                                            | your session's |                             |
+| `/ele:review`       | Conventions and spec reviewers                           | Sonnet         | `model_review_reader`       |
+| `/ele:ticket-audit` | Method runs, when the audit splits or after a compaction | your session's |                             |
+| `/ele:write-report` | Report reviewer                                          | Sonnet         | `model_report_reviewer`     |
 
 Every other skill runs in your session, on its model. Sonnet and Opus are
 Claude Code's `sonnet` and `opus` aliases, so a Claude Code update that moves
@@ -57,15 +59,20 @@ which can be older ones.
 
 To run them on other models without changing the plugin:
 
+- `ele config set --profile <name> <option> <alias>` runs one subagent on
+  `fable`, `haiku`, `opus` or `sonnet` in one Claude Code profile, or without
+  `--profile` in every profile, through the PreToolUse hook `ele
+  subagent-model`. A row with no option follows your session's model. See
+  [Options](#options)
 - `ANTHROPIC_DEFAULT_SONNET_MODEL` and `ANTHROPIC_DEFAULT_OPUS_MODEL` set the
   model each alias resolves to, for every agent that names it
 - `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` runs
   every subagent on one model, ignoring the model an agent names or a skill
   passes. Without `FORCE`, it reaches only the subagents that name none, the
   `your session's` rows above except `/ele:review`'s bugs reviewer, whose
-  agent names `inherit`
+  agent names `inherit`. With `FORCE` it overrides every option above too
 
-Set either in your shell or in the `env` block of Claude Code's
+Set these variables in your shell or in the `env` block of Claude Code's
 `settings.json`. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` needs Claude Code 2.1.257
 or later; see Claude Code's
 [model configuration](https://code.claude.com/docs/en/model-config) and
@@ -290,6 +297,12 @@ another holds cannot be set apart. A terminal reads the profile from
 | `colour`           | `true`  | Off, the messages ele shows you are plain text, for a client that does not render ANSI colour. `NO_COLOR` turns it off too |
 | `compact_hint_at`  | `150000` | Context tokens from which the Stop hook suggests `/compact` or `/ele:wrap`, again every 100k past it; `0` turns the suggestion off |
 | `lone_handoff_pending` | `false` | On, a lone handoff stays pending until you pick or drop it, as several do, instead of showing once |
+| `model_architect` | empty | The model `ele:architect` runs on, set per profile with `--profile`: `fable`, `haiku`, `opus` or `sonnet`; empty for its agent file's, `opus` |
+| `model_checkpoint_reviewer` | empty | The model `ele:checkpoint-reviewer` runs on, set per profile; empty for its agent file's, `sonnet` |
+| `model_explorer` | empty | The model `ele:explorer` runs on, set per profile; empty for its agent file's, `sonnet` |
+| `model_plan_reviewer` | empty | The model `ele:plan-reviewer` runs on, set per profile; empty for its agent file's, `opus` |
+| `model_report_reviewer` | empty | The model `ele:report-reviewer` runs on, set per profile; empty for its agent file's, `sonnet` |
+| `model_review_reader` | empty | The model `/ele:review`'s Conventions and Spec reviewers run on, set per profile; empty for `sonnet`. Its Bugs reviewer follows your session's model |
 | `notes_ask`        | `true`  | Off, the Stop hook never asks for notes; `/ele:remember` and `/ele:wrap` still propose them |
 | `recipe_dir`       | empty   | An absolute or `~/` path to a folder an approved recipe is written to once, each profile's `skills/<name>` linked to it; empty writes a copy into each profile. `set` refuses a path that is not a folder |
 | `recipes`          | `true`  | Off, `/ele:wrap` offers no recipe; a typed `/ele:recipe` still proposes one |
@@ -299,3 +312,10 @@ another holds cannot be set apart. A terminal reads the profile from
 
 A `config.json` that does not parse reads as all defaults, so the checkpoint gate
 stays on; `ele status` says so.
+
+The `model_` options take Claude Code's aliases only, never a full model ID, and
+`set` refuses anything else; a full ID written into `config.json` by hand reads
+as a broken file. An alias your account cannot use fails that agent's launches
+until `ele config unset --profile <name> <key>` reverts it.
+`CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` overrides
+every one of them.

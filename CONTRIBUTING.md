@@ -162,11 +162,20 @@ reviewer table. Use `sonnet`, `opus` or `inherit`, never a full model ID:
 and resolve to what each provider offers, where a pinned ID ages and fails on
 providers that name models differently.
 
+That model is the default: a user's `model_<agent>` option, the agent's file
+name with hyphens as underscores, replaces it on a launch naming no model,
+through the PreToolUse hook `ele subagent-model`; for `review-reader`, on a
+launch naming one, as `/ele:review`'s Conventions and Spec reviewers do. A
+new agent joins with its option in `Options` in `internal/config`, varying by
+profile, a choice of the model aliases, default empty, and with the option
+named in its row under [Models](docs/data-and-privacy.md#models); a test in
+`cmd/ele` fails an agent file with no option and an option with no agent file.
+
 Changing a model is a change to cost and to what the agent catches. Change the
 `model:` line or the skill's reviewer table, every sentence in the specs and
 skills that names the agent's model (`grep -rn '<old model>' .documentation
-plugin`), and the table under [Models](docs/data-and-privacy.md#models), in
-one commit.
+plugin`), the option's description, and the table under
+[Models](docs/data-and-privacy.md#models), in one commit.
 
 ## Commits
 

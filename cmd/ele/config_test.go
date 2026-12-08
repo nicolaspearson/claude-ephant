@@ -62,6 +62,43 @@ func TestConfigListNamesAnEntryOnTheOtherAxis(t *testing.T) {
 	require.Contains(t, output, "Ignored, set for an axis the option does not vary by: owners.corp.trial_by_profile, profiles.hyve.checkpoint_gate\n")
 }
 
+func TestConfigModelOptionTakesAnAliasPerProfile(t *testing.T) {
+	home := recallFixture(t)
+	hyve := filepath.Join(home, ".claude-hyve")
+	require.NoError(t, os.MkdirAll(filepath.Join(hyve, "projects"), 0o700))
+	t.Setenv("CLAUDECODE", "")
+
+	output, code := runCommand(t, "config", "set", "--profile", "hyve", "model_architect", "fable")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Set model_architect to fable for profile hyve.\n", output)
+	for _, value := range []string{"claude-opus-5-5", "gpt"} {
+		output, code = runCommand(t, "config", "set", "--profile", "hyve", "model_architect", value)
+		require.Equal(t, 1, code, output)
+		require.Contains(t, output, "model_architect takes one of fable, haiku, opus, sonnet, not \""+value+"\"")
+	}
+
+	t.Setenv("CLAUDE_CONFIG_DIR", hyve)
+	output, code = runCommand(t, "config", "get", "model_architect")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "fable\n", output)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	output, code = runCommand(t, "config", "get", "model_architect")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "\n", output)
+
+	output, code = runCommand(t, "config", "list")
+	require.Equal(t, 0, code, output)
+	for _, name := range []string{"model_architect", "model_checkpoint_reviewer", "model_explorer", "model_plan_reviewer", "model_report_reviewer", "model_review_reader"} {
+		require.Contains(t, output, "\n"+name+"  \"\"  (default)\n")
+	}
+
+	writeFile(t, filepath.Join(home, "data", "config.json"), `{"checkpoint_gate": false, "profiles": {"hyve": {"model_architect": "claude-opus-5-5"}}}`)
+	output, code = runCommand(t, "config", "get", "checkpoint_gate")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "want one of fable, haiku, opus, sonnet, got \"claude-opus-5-5\"; every option reads as its default")
+	require.True(t, strings.HasSuffix(output, "true\n"), output)
+}
+
 func TestConfigOwnerOverrideAppliesInThatOwnersProjects(t *testing.T) {
 	home := recallFixture(t)
 	t.Setenv("CLAUDECODE", "")

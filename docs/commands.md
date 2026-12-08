@@ -280,6 +280,7 @@ each.
 | `ele session-start`                             | SessionStart hook: the block a session opens with  |
 | `ele stop-check`                                | Stop hook: the notes ask and the context size hint; `--replay` replays it, under [History](#history) |
 | `ele checkpoint gate`, `ele checkpoint snapshot` | Stop and UserPromptSubmit hooks: the checkpoint gate |
+| `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
 | `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
 | `ele checkpoint check`                          | `/ele:checkpoint`, `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
 | `ele checkpoint close`, `density`, `freeze`, `hash`, `optout`, `record` | `/ele:checkpoint` |
@@ -292,6 +293,7 @@ each.
 ```text
 ele session-start [--no-sync]
 ele stop-check
+ele subagent-model
 ele checkpoint base [<root>]
 ele checkpoint check [<root>]
 ele checkpoint close [<root>]
@@ -318,7 +320,12 @@ ele mine --report [--no-sync] [--share]
 
 `session-start` prints the block a session opens with and starts a background
 sync, which `--no-sync` skips. `stop-check` is the Stop hook's notes ask and
-context size hint.
+context size hint. `subagent-model` is the PreToolUse hook before a subagent
+launch: for an `ele:` agent whose `model_` option is set for the session's
+profile, it prints the launch's input with that model, and nothing otherwise.
+It sets a model only on a launch naming none, but for `ele:review-reader` only
+on one naming a model, as `/ele:review`'s Conventions and Spec reviewers do;
+its Bugs reviewer follows the session's model.
 
 Where a `checkpoint` command's `<root>` is optional, it defaults to the working
 directory's repository. `base` prints the merge-base a branch checkpoint diffs

@@ -76,6 +76,25 @@ func TestLoadRefusesAKnownOptionOfTheWrongKind(t *testing.T) {
 	require.ErrorContains(t, err, "owners.work.checkpoint_gate: want a boolean")
 }
 
+func TestLoadRefusesAModelOptionHoldingAnythingButAnAlias(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	tests := []struct {
+		content string
+		name    string
+	}{
+		{content: `{"model_explorer": ""}`, name: "empty"},
+		{content: `{"profiles": {"hyve": {"model_architect": "claude-opus-5-5"}}}`, name: "full model ID"},
+		{content: `{"model_review_reader": 3}`, name: "number"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.NoError(t, os.WriteFile(path, []byte(test.content), 0o600))
+			_, err := Load(path)
+			require.ErrorContains(t, err, "want one of fable, haiku, opus, sonnet, got ")
+		})
+	}
+}
+
 func TestLoadRefusesAPathOptionHoldingANonStringOrARelativePath(t *testing.T) {
 	tests := []struct {
 		content string
@@ -194,6 +213,18 @@ func TestSetRefusesAFolderOptionNamingNoFolder(t *testing.T) {
 	value, err := config.Value("recipe_dir", Scope{})
 	require.NoError(t, err)
 	require.Equal(t, directory, value.Value)
+}
+
+func TestSetRefusesAModelOptionOtherThanAnAlias(t *testing.T) {
+	config := Defaults()
+	for _, text := range []string{"", "Opus", "claude-opus-5-5", "gpt"} {
+		require.EqualError(t, config.Set("model_architect", Scope{Profile: "hyve"}, text),
+			fmt.Sprintf("model_architect takes one of fable, haiku, opus, sonnet, not %q", text))
+	}
+	require.NoError(t, config.Set("model_architect", Scope{Profile: "hyve"}, "fable"))
+	value, err := config.Value("model_architect", Scope{Profile: "hyve"})
+	require.NoError(t, err)
+	require.Equal(t, Value{Name: "model_architect", Profile: "hyve", Source: SourceProfile, Value: "fable"}, value)
 }
 
 func TestSetRefusesAPathNamingNoReadableFile(t *testing.T) {

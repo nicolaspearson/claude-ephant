@@ -76,6 +76,7 @@ const usage = `usage:
   ele status
   ele stop-check
   ele stop-check --replay --since <time> [--until <time>]
+  ele subagent-model
   ele sync [--background]
   ele ticket claims [--quiet] [<number>...]
   ele ticket corpus --compare <number> --expect <file> [--note] [--cli glab|gh]
@@ -118,6 +119,9 @@ var commands = map[string]func(ctx context.Context, args []string, stdout io.Wri
 	},
 	"stop-check": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 		return stopCheck(ctx, args, os.Stdin, stdout, stderr)
+	},
+	"subagent-model": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+		return subagentModel(ctx, args, os.Stdin, stdout, stderr)
 	},
 	"sync":    syncCommand,
 	"ticket":  ticketCommand,

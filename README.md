@@ -257,6 +257,13 @@ overrides and what each does.
   `/compact` or `/ele:wrap`; 0 turns it off
 - **`lone_handoff_pending`**, off: keeps a lone handoff pending until you pick
   or drop it, instead of showing it once
+- **`model_architect`**, **`model_checkpoint_reviewer`**,
+  **`model_explorer`**, **`model_plan_reviewer`**, **`model_report_reviewer`**,
+  **`model_review_reader`**, empty: the model each ele subagent runs on, per
+  profile with `--profile`: `fable`, `haiku`, `opus` or `sonnet`. An alias your
+  account cannot use fails that agent's launches until `ele config unset`
+  reverts it; `CLAUDE_CODE_SUBAGENT_MODEL` with
+  `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` overrides them
 - **`notes_ask`**, on: asks for notes once per stretch of work, and again an
   hour after asking if work has happened since
 - **`recipe_dir`**, empty: a folder an approved recipe is written to once,

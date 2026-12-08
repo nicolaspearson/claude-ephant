@@ -17,6 +17,7 @@ import (
 
 const (
 	KindBoolean = "boolean"
+	KindChoice  = "choice"
 	KindFolder  = "folder"
 	KindInteger = "integer"
 	KindPath    = "path"
@@ -27,6 +28,9 @@ const (
 	SourceProfile = "profile"
 )
 
+// Claude Code's model aliases; a full model ID would pin a model the aliases move on from.
+var modelChoices = []string{"fable", "haiku", "opus", "sonnet"}
+
 // Top-level keys holding the per-owner and per-profile overrides; no option may take either.
 const (
 	ownersKey   = "owners"
@@ -35,6 +39,7 @@ const (
 
 type Option struct {
 	ByProfile   bool
+	Choices     []string
 	Default     any
 	Description string
 	Kind        string
@@ -91,6 +96,54 @@ var Options = []Option{
 		Description: "Keeps a lone handoff pending until picked or dropped, listed as several are, in place of marking it shown once.",
 		Kind:        KindBoolean,
 		Name:        "lone_handoff_pending",
+	},
+	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model ele:architect runs on in this profile; empty for its agent file's, opus.",
+		Kind:        KindChoice,
+		Name:        "model_architect",
+	},
+	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model ele:checkpoint-reviewer runs on in this profile; empty for its agent file's, sonnet.",
+		Kind:        KindChoice,
+		Name:        "model_checkpoint_reviewer",
+	},
+	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model ele:explorer runs on in this profile; empty for its agent file's, sonnet.",
+		Kind:        KindChoice,
+		Name:        "model_explorer",
+	},
+	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model ele:plan-reviewer runs on in this profile; empty for its agent file's, opus.",
+		Kind:        KindChoice,
+		Name:        "model_plan_reviewer",
+	},
+	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model ele:report-reviewer runs on in this profile; empty for its agent file's, sonnet.",
+		Kind:        KindChoice,
+		Name:        "model_report_reviewer",
+	},
+	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model /ele:review's Conventions and Spec reviewers run on in this profile; empty for sonnet. Its Bugs reviewer follows the session's model.",
+		Kind:        KindChoice,
+		Name:        "model_review_reader",
 	},
 	{
 		Default:     true,
@@ -374,6 +427,12 @@ func decode(option Option, raw json.RawMessage) (any, error) {
 			return nil, fmt.Errorf("want a boolean, got %s", raw)
 		}
 		return value, nil
+	case KindChoice:
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil || !slices.Contains(option.Choices, value) {
+			return nil, fmt.Errorf("want one of %s, got %s", strings.Join(option.Choices, ", "), raw)
+		}
+		return value, nil
 	case KindInteger:
 		// null unmarshals into an int as 0, which would turn an option off unasked.
 		var value int
@@ -413,6 +472,11 @@ func parse(option Option, text string) (any, error) {
 			return nil, fmt.Errorf("%s takes true or false, not %q", option.Name, text)
 		}
 		return value, nil
+	case KindChoice:
+		if !slices.Contains(option.Choices, text) {
+			return nil, fmt.Errorf("%s takes one of %s, not %q", option.Name, strings.Join(option.Choices, ", "), text)
+		}
+		return text, nil
 	case KindInteger:
 		value, err := strconv.Atoi(text)
 		if err != nil || value < 0 {

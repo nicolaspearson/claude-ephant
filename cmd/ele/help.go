@@ -50,8 +50,8 @@ Index
 Config
   config list     each option's value here and where it comes from
   config get      one option's value here
-  config set      set an option globally, or for one owner with --owner; not from inside a session
-  config unset    clear a global value or an owner's override; not from inside a session
+  config set      set an option globally, or for one owner with --owner or one profile with --profile; not from inside a session
+  config unset    clear a global value or an owner's or profile's override; not from inside a session
 
 Mining
   mine            list and digest units to judge, or store judgments
@@ -78,6 +78,7 @@ Hooks
   stop-check           ask for notes once per stretch of work, again an hour on with work since; suggest /compact or /ele:wrap as context grows
   checkpoint gate      Stop:block a done claim over unreviewed changes
   checkpoint snapshot  UserPromptSubmit: the turn's baseline for the gate
+  subagent-model       PreToolUse: an ele subagent's model from its model_ option
 
 ele <command> --help says what each flag does.`
 
@@ -131,6 +132,7 @@ var purposes = map[string]string{
 	"show":                 "A session's entries, or the discussion a note came from.",
 	"stats":                "Index counts and disk use.",
 	"status":               "Data directory, the last sync and what it skipped, whether a sync is running, the owner here, the options off their defaults, plugins and the sync log.",
+	"subagent-model":       "Read a PreToolUse hook's input on a subagent launch and, for an ele agent whose model_ option is set for the session's profile, print the launch's input with that model: on a launch naming no model, or for ele:review-reader on one naming a model, as /ele:review's Conventions and Spec reviewers do. Prints nothing otherwise, so the launch runs as it would.",
 	"stop-check":           "Read a Stop hook's input. Block once per stretch between checkpoints, and again an hour after the ask when work happened since, to ask for notes on unproposed work, and suggest /compact or /ele:wrap once per 100k of context past the compact_hint_at option, unless it is 0; ask for no notes with the notes_ask option off. With --replay, print for each Stop of the archived main transcripts with a line in the window whether the hook as built would ask for notes, and why not when it would not.",
 	"sync":                 "Archive new transcripts and update the index.",
 	"ticket claims":        "Flag open GitHub tickets labelled wayfinder:map that grant themselves execution, and wayfinder:task tickets naming a source path; with numbers, only those tickets.",
