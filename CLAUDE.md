@@ -24,7 +24,7 @@ breaks the running session's hooks; `task upgrade` puts the release back.
 - The specs live in `.documentation/specs/`. They and `docs/` describe the
   current design: behaviour, constraints and the reason for each decision.
   History stays in git. A dated `as of` belongs only on a fact about Claude
-  Code's behaviour that a decision rests on
+  Code's or another tool's behaviour that a decision rests on
 - A change to behaviour updates the spec and `docs/` page that describe it in
   the same change, each command or flag checked against `ele <command> --help`
 - Every skill under `plugin/skills/` and slash command under
