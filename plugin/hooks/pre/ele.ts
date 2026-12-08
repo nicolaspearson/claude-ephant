@@ -100,7 +100,6 @@ async function run(args: string[], input: object | undefined, ctx: Context, time
 			env: {
 				...process.env,
 				ELE_HARNESS: "omp",
-				NO_COLOR: "1",
 				PI_SESSION_FILE: ctx.sessionManager.getSessionFile() ?? "",
 				PI_SESSION_ID: ctx.sessionManager.getSessionId(),
 			},
