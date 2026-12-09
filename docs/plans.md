@@ -15,13 +15,14 @@ repository's accepted ADRs, which settle what they decide, and has up to three
 `ele:explorer` agents look up the facts each question rests on, in the code
 and in earlier sessions, however small the repository. It then asks what the
 conversation has not settled, in rounds, each question a picker with its
-recommended answer as the first option, so one tap accepts it. Before a design
-question that is hard to reverse, surprising without context and the result of
-a real trade-off, two `ele:architect` agents each design it under a different
-constraint, and you pick one of their designs or another answer; each design
-not chosen goes in the plan as a `rejected:` line. It writes the file, with
-what the plan must deliver as `## Requirements` in your words, then runs the
-review loop, and on your approval starts the plan.
+recommended answer as the first option, so accepting it takes one choice, not
+typed words. Before a design question that is hard to reverse, surprising
+without context and the result of a real trade-off, two `ele:architect` agents
+each design it under a different constraint, and you pick one of their designs
+or another answer; each design not chosen goes in the plan as a `rejected:`
+line. It writes the file, with what the plan must deliver as `## Requirements`
+in your words, then runs the review loop, and on your approval starts the
+plan.
 
 `/ele:plan convert <spec>` turns a spec's open items into plans: it checks each
 item against the code, drafts plans grouped by what ships together, runs the

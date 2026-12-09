@@ -31,7 +31,7 @@ The format:
 
 ## Asking
 
-Every question this skill asks goes through the question tool. Each question's recommended answer is its first option, its label ending `(Recommended)`, so one tap accepts it; each option's description gives the evidence for it. A recommendation in the question text alone leaves the options unranked. A call holds at most four questions, AskUserQuestion's limit, which ele keeps under omp, and a round takes as many calls as it needs. What the user answers from, a task card, a findings table, a diff, a plan file, goes inside the call, in a question's text or an option's `preview`, never as text before it: as of 2026-12-08, text printed before a call in the same turn did not reach the user on Rex for iOS, while the call's text did.
+Every question this skill asks goes through the question tool. Each question's recommended answer is its first option, its label ending `(Recommended)`, so accepting it takes one choice, not typed words; each option's description gives the evidence for it. A recommendation in the question text alone leaves the options unranked. A call holds at most four questions, AskUserQuestion's limit, which ele keeps under omp, and a round takes as many calls as it needs. What the user answers from, a task card, a findings table, a diff, a plan file, goes inside the call, in a question's text or an option's `preview`, never as text before it: as of 2026-12-08, text printed before a call in the same turn did not reach the user on Rex for iOS, while the call's text did.
 
 ## Asking in rounds
 

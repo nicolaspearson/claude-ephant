@@ -147,7 +147,7 @@ the user.
   does for Claude Code's behaviour
 - Narrow output fits one width, a named constant in `cmd/ele` set from the
   probed iPhone portrait column count, its reason beside it
-- Tap, don't type applies everywhere, not only under `narrow_output`: it helps
+- Pick, don't type applies everywhere, not only under `narrow_output`: it helps
   on a desktop too and keeps one way of asking
 - Long output opens on the device with `rex open` when `narrow_output` is on
   and `REX_BLOCK` is set; otherwise the file's path is printed. No third option
@@ -248,6 +248,10 @@ the user.
     answered by tap, without the keyboard; text printed before an
     AskUserQuestion call in the same turn did not show on the phone; on the
     Mac, in an earlier turn's call, it did; device and call both differ
+  - as of 2026-12-09, user's correction: on the iPhone a tap on a picker
+    opens the keyboard; number keys, or arrows and Enter, pick an option,
+    and Enter alone picks the highlighted first one; rex-probe's picker on
+    2026-12-08 opened the keyboard too, so the line above is wrong on that
   - as of 2026-12-08, observed (Claude Code 2.1.332): at Stop Rex shows
     Claude Code `done` with no `msg`, then `working` at the next prompt
   - as of 2026-12-08, observed on the iPhone at 48 columns: ANSI colour
@@ -280,10 +284,10 @@ the user.
       through the question tool, recommended option first, at most 4 questions
       per call, with any table or diff shown inside the call
   - done when a `/ele:plan new` run shows its rounds and its `open` findings,
-    and a pickup run its questions, as pickers, each accepted in one tap on
-    its recommended option; a stop-check test asserts a question asked
-    during a plan run triggers no notes ask; and the spec's Plans section,
-    `stop-check.md` and `docs/plans.md` say so
+    and a pickup run its questions, as pickers, each accepted on its
+    recommended option without typing an answer; a stop-check test asserts a
+    question asked during a plan run triggers no notes ask; and the spec's
+    Plans section, `stop-check.md` and `docs/plans.md` say so
   - as of 2026-12-08, premise check: plan's skill asks in prose everywhere
     this item names: Asking in rounds (numbered, a recommended answer, no cap
     per call), Designs, the Review loop's closing paragraph (its table and
@@ -331,8 +335,8 @@ the user.
     lines above describe the code before this change
   - next: once released, a real interactive `/ele:plan new` showing its
     rounds and an `open` finding, and a pickup its which-plan, start, reword
-    and blocked-reason questions, as pickers, each accepted in one tap on its
-    recommended option
+    and blocked-reason questions, as pickers, each accepted on its
+    recommended option without typing an answer
 - [ ] rex-ask-audits: plan-audit's and ticket-audit's questions and inbox
       triage ask through the question tool, recommended option first; triage's
       seven dispositions offer the recommended one and the three likeliest,
@@ -456,6 +460,11 @@ the user.
 - 2026-12-08, from planning: an `ele rex setup` installing key-bar and palette
   shortcuts for `/ele:wrap`, `/ele:checkpoint`, `/ele:flag bad`, `yes` and
   `/clear`
+- 2026-12-09, from the rex-ask-plan live check, reopened from Out of scope:
+  answering ele questions from the phone's palette through `rex do -e` with
+  `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
+  a tap on the in-pane picker opens the keyboard (Enter then picks the
+  recommended option)
 
 ## Out of scope
 
@@ -468,6 +477,3 @@ the user.
 - rex-status-hook, an ele hook reporting working, blocked and done to Rex:
   Rex already shows Claude Code's, and a done message has no known channel
   (ruled 2026-12-08, from rex-probe)
-- answering ele questions from the phone's palette through `rex do -e` with
-  `rex.ui.pick`, outside the pane: the in-pane picker is answered by a tap
-  and reads fine on the iPhone (ruled 2026-12-08, from rex-probe)
