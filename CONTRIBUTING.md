@@ -86,13 +86,17 @@ as new as the plugin.
   `plugin/skills/`: a skill the model can invoke has `Use when` in its
   description, each relative link resolves, each `SKILL.md` stays under 500
   lines, a skill keeps nothing beside `SKILL.md` but `references/`,
-  `scripts/`, `assets/` and `reviewers/`, and each skill and each
+  `scripts/`, `assets/` and `reviewers/`, its front matter `name` equals its
+  directory, the directory is in `[a-z0-9-]` and its `description` is one
+  non-empty line, since omp's extension turns a typed `/ele:<skill>` into
+  `/skill:<skill>` and describes the `ele:<skill>` row by it; no skill and
+  command share a name; and each skill and each
   `plugin/commands/` slash command has a `/ele:<name>` row under
   `docs/commands.md`'s Skills and slash commands and under `README.md`'s
   Skills at a glance; a row in either, and a `/ele:<name>` in
   `docs/commands.md`'s Used by the skills and hooks table, naming no present
-  skill or command fails too; it also holds `plugin.json`'s description equal
-  to `marketplace.json`'s entry for `ele`
+  skill or command fails too; it also holds `plugin.json`'s name and
+  description equal to `marketplace.json`'s entry for `ele`
 - `test` also includes the help check, in `cmd/ele`: every synopsis line of
   ele's help, cmd/ele's `usage`, is a whole line of `docs/commands.md`, and
   every `ele` line in that file's code fences is one of them, so a changed

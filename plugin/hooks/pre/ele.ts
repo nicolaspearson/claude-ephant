@@ -8,6 +8,7 @@ import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 type Context = {
 	agent: { kind: "main" | "sub" };
 	cwd: string;
+	hasUI?: boolean;
 	sessionManager: {
 		getBranch(): Array<{ type: string }>;
 		getSessionFile(): string | undefined;
@@ -28,14 +29,22 @@ export const pluginRoot = path.resolve(import.meta.dir, "../..");
 // the front matter.
 export const agentFront = readAgentFront(path.join(pluginRoot, "agents"));
 
-const skills = new Set(
+const skills = new Map(
 	fs
 		.readdirSync(path.join(pluginRoot, "skills"), { withFileTypes: true })
 		.filter((entry) => entry.isDirectory())
-		.map((entry) => entry.name),
+		.map((entry) => [entry.name, frontMatter(path.join(pluginRoot, "skills", entry.name, "SKILL.md"))("description") ?? ""]),
 );
 
 let warnedMissing = false;
+
+function frontMatter(file: string): (key: string) => string | undefined {
+	let block = "";
+	try {
+		block = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(file, "utf8"))?.[1] ?? "";
+	} catch {}
+	return (key) => new RegExp(`^${key}:\\s*(.+?)\\s*$`, "m").exec(block)?.[1];
+}
 
 // Claude Code reads `sonnet`, `opus` and `haiku` as that family's newest model; omp matches an alias against every
 // model it knows, an old one included, which an account may no longer serve. So an alias becomes the family's newest
@@ -84,8 +93,7 @@ function readAgentFront(directory: string): Map<string, { effort?: string; model
 	const front = new Map<string, { effort?: string; model?: string }>();
 	for (const name of fs.readdirSync(directory)) {
 		if (!name.endsWith(".md")) continue;
-		const block = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(path.join(directory, name), "utf8"))?.[1] ?? "";
-		const field = (key: string) => new RegExp(`^${key}:\\s*(.+?)\\s*$`, "m").exec(block)?.[1];
+		const field = frontMatter(path.join(directory, name));
 		front.set(name.slice(0, -".md".length), { effort: field("effort"), model: field("model") });
 	}
 	return front;
@@ -129,9 +137,12 @@ async function run(args: string[], input: object | undefined, ctx: Context, time
 	}
 }
 
-// As of 2026-12-08, omp 19.4.9 types a skill as /skill:<name>; a plugin command keeps its /ele:<name>.
-export function userLine(message: string): string {
-	return message.replace(/\/ele:([a-z0-9-]+)/g, (whole, name: string) => (skills.has(name) ? `/skill:${name}` : whole));
+// As of 2026-12-09, omp 19.4.9 runs a skill only as /skill:<name>. Skills only: ele's plugin commands, /ele:checkpoint-stats
+// among them, omp runs itself.
+function skillInput(text: string): string | undefined {
+	const match = /^\/ele:([a-z0-9-]+)(?=\s|$)/.exec(text);
+	if (!match || !skills.has(match[1])) return undefined;
+	return `/skill:${text.slice("/ele:".length)}`;
 }
 
 export default function ele(pi: ExtensionAPI) {
@@ -155,7 +166,7 @@ export default function ele(pi: ExtensionAPI) {
 		if (!result) return;
 		const { context, message } = parseOutput(result.stdout);
 		if (context) pi.sendMessage({ content: context, customType: "ele-session-start", details: { source }, display: false });
-		if (message) ctx.ui.notify(userLine(message), "info");
+		if (message) ctx.ui.notify(message, "info");
 	};
 
 	// One loose signature for every event: this file reads only the fields it names, and its Context is the slice of
@@ -214,7 +225,7 @@ export default function ele(pi: ExtensionAPI) {
 				if (!result) continue;
 				const { context, message } = parseOutput(result.stdout);
 				if (context) contexts.push(context);
-				if (message) ctx.ui.notify(userLine(message), "info");
+				if (message) ctx.ui.notify(message, "info");
 			}
 			// Advisory, not a block: ele never forces a stop, and neither command adds context once stop_hook_active is set.
 			return contexts.length > 0 ? { additionalContext: contexts.join("\n\n"), continue: true } : undefined;
@@ -243,4 +254,30 @@ export default function ele(pi: ExtensionAPI) {
 			return { model: [front.effort ? `${model}:${front.effort}` : model, ...(event.patterns ?? [])] };
 		}),
 	);
+
+	// After the handlers above, and each on its own, so a host lacking or refusing either leaves the rest in place.
+	try {
+		on(
+			"input",
+			guarded(async (event: { text: string }) => {
+				const text = skillInput(event.text);
+				return text === undefined ? undefined : { text };
+			}),
+		);
+	} catch {}
+	// The rows /ele lists. The input rewrite runs the skill first; a command runs only where omp fires no input. As of
+	// 2026-12-09, omp 19.4.9's print mode is one, and drops ui.notify.
+	const register = (pi as { registerCommand?: (name: string, command: object) => void }).registerCommand;
+	for (const [name, description] of skills) {
+		try {
+			register?.call(pi, `ele:${name}`, {
+				description,
+				handler: async (args: string, ctx: Context) => {
+					const warning = `ele: /ele:${name} did not reach the skill here; type /skill:${name}${args ? ` ${args}` : ""}`;
+					if (ctx.hasUI === false) process.stderr.write(`${warning}\n`);
+					else ctx.ui.notify(warning, "warning");
+				},
+			});
+		} catch {}
+	}
 }

@@ -22,10 +22,12 @@ const (
 var allowedEntries = []string{"SKILL.md", "assets", "references", "reviewers", "scripts"}
 
 var (
-	codeSpan = regexp.MustCompile("`([^`]*)`")
-	eleName  = regexp.MustCompile("`/ele:([a-z0-9-]+)`")
-	fence    = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
-	link     = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+	codeSpan  = regexp.MustCompile("`([^`]*)`")
+	continued = regexp.MustCompile(`(?m)^description:.*\n[ \t]`)
+	eleName   = regexp.MustCompile("`/ele:([a-z0-9-]+)`")
+	fence     = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
+	link      = regexp.MustCompile(`\]\(([^)\s]+)\)`)
+	skillName = regexp.MustCompile(`^[a-z0-9-]+$`)
 	// Skills point at their own files in code spans, not links.
 	skillPath = regexp.MustCompile(`^(?:assets|references|reviewers|scripts)/[^\s*<>:#]+\.md$`)
 )
@@ -51,6 +53,25 @@ func Check(root string) ([]string, error) {
 			return nil, err
 		}
 		problems = append(problems, found...)
+	}
+	return problems, nil
+}
+
+// CheckCollisions returns a problem for each name under pluginRoot that is both a skill and a slash command: omp lists
+// both as ele:<name>.
+func CheckCollisions(pluginRoot string) ([]string, error) {
+	invocables, err := pluginInvocables(pluginRoot)
+	if err != nil {
+		return nil, err
+	}
+	first := map[string]string{}
+	var problems []string
+	for _, invocable := range invocables {
+		if other, ok := first[invocable.name]; ok {
+			problems = append(problems, fmt.Sprintf("%s: shares its name with %s", invocable.path, other))
+			continue
+		}
+		first[invocable.name] = invocable.path
 	}
 	return problems, nil
 }
@@ -178,6 +199,27 @@ func checkLinks(skillDir string, path string, content string) []string {
 	return problems
 }
 
+// omp's extension rewrites /ele:<directory> to /skill:<name> and reads the description's first line only.
+func checkName(dir string, path string, content string) []string {
+	var problems []string
+	name := filepath.Base(dir)
+	if !skillName.MatchString(name) {
+		problems = append(problems, fmt.Sprintf("%s: directory name is not lowercase letters, digits and hyphens", dir))
+	}
+	fields, ok := frontMatter(content)
+	if !ok {
+		return problems
+	}
+	if fields["name"] != name {
+		problems = append(problems, fmt.Sprintf("%s: front matter name %q is not the directory's %q", path, fields["name"], name))
+	}
+	block, _ := frontBlock(content)
+	if fields["description"] == "" || continued.MatchString(block) {
+		problems = append(problems, path+": description is not one non-empty line")
+	}
+	return problems
+}
+
 func checkSkill(dir string) ([]string, error) {
 	skill := filepath.Join(dir, "SKILL.md")
 	raw, err := os.ReadFile(skill)
@@ -188,7 +230,7 @@ func checkSkill(dir string) ([]string, error) {
 		return nil, err
 	}
 	content := strings.ReplaceAll(string(raw), "\r\n", "\n")
-	problems := checkDescription(skill, content)
+	problems := append(checkDescription(skill, content), checkName(dir, skill, content)...)
 	if lines := len(strings.Split(strings.TrimSuffix(content, "\n"), "\n")); lines >= maxSkillLines {
 		problems = append(problems, fmt.Sprintf("%s: %d lines, and a SKILL.md stays under %d; move a case only some runs need into references/", skill, lines, maxSkillLines))
 	}
@@ -216,12 +258,17 @@ func firstCell(row string) string {
 	return strings.TrimSpace(cells[1])
 }
 
-func frontMatter(content string) (map[string]string, bool) {
+func frontBlock(content string) (string, bool) {
 	rest, ok := strings.CutPrefix(content, "---\n")
 	if !ok {
-		return nil, false
+		return "", false
 	}
 	block, _, ok := strings.Cut(rest, "\n---\n")
+	return block, ok
+}
+
+func frontMatter(content string) (map[string]string, bool) {
+	block, ok := frontBlock(content)
 	if !ok {
 		return nil, false
 	}

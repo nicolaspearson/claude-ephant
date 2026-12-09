@@ -66,6 +66,9 @@ reachable and as dependable under omp as under Claude Code.
   `plugin/reference/harness.md` maps `/ele:<skill>` to `/skill:<skill>`;
   `.documentation/specs/checkpoint-and-ticket-audit.md` counts a typed
   `/skill:checkpoint` as a checkpoint run under omp
+- As of 2026-12-09, after ele-commands: `/ele:<name>` runs the skill under
+  omp through `ele.ts`'s `input` rewrite; `userLine` is gone and
+  `harness.md` says `/ele:<skill>`
 - As of 2026-12-09: omp's `input` event fires on submit before built-in and
   skill dispatch (`modes/controllers/input-controller.ts`, TUI and RPC); a
   handler returning `{text}` replaces the input. `pi.registerCommand`
@@ -81,6 +84,10 @@ reachable and as dependable under omp as under Claude Code.
   `session_stop`, `session_shutdown`, `before_subagent_spawn`) and uses
   `pi.on`, `pi.sendMessage`, `ctx.ui.notify`, `ctx.sessionManager`,
   `ctx.models` and `ctx.agent`; it registers no command, tool or todo backend
+- As of 2026-12-09, after ele-commands: the extension also handles `input`
+  and registers an `ele:<dir>` command per skill directory through
+  `pi.registerCommand`, reading `ctx.hasUI`; omp 19.4.9 interactive keeps a
+  rewritten skill run as a `skill-prompt` message, not the typed text
 - As of 2026-12-09: an omp extension handler times out at 30 s, 2 s for
   `session_shutdown` (`extensibility/extensions/runner.ts`); a timed-out
   handler's result is dropped with an error, and only `tool_call` has a
@@ -254,7 +261,7 @@ reachable and as dependable under omp as under Claude Code.
 
 ## Actions
 
-- [ ] ele-commands: build the skill-access Decision: `ele.ts` registers an
+- [x] ele-commands: build the skill-access Decision: `ele.ts` registers an
       `ele:<dir>` command per skill directory, rewrites a typed
       `/ele:<skill>` to `/skill:<skill>` on `input`, warns from each command
       handler, drops `userLine`; `omp/ele.test.ts` covers registration, the
@@ -265,20 +272,59 @@ reachable and as dependable under omp as under Claude Code.
       `stop-check.md`, `checkpoint-and-ticket-audit.md` (a typed
       `/ele:checkpoint` or `/skill:checkpoint`) and `CONTRIBUTING.md` say
       `/ele:<name>` works under omp
-  - next: before building the rest, a throwaway extension in an interactive
-    omp session registers an `ele:plan` command and the `input` rewrite of
-    `/ele:plan` to `/skill:plan`; `/ele:plan` typed and picked from the list
-    shows whether the skill runs or the command's handler does, and the
-    transcript shows whether it keeps the typed or the replaced text (which
-    decides whether `internal/transcript` needs a change for the `ele events`
-    clause), each written here as a dated line; if the skill does not run,
-    the skill-access Decision goes back to the user
+  - as of 2026-12-09, premise check before the build: every code claim
+    held. `ele.ts`, at `plugin/hooks/pre/ele.ts`, had 8 `on` handlers and
+    `sendMessage`, no `registerCommand`; its `skills` set already listed
+    the 16 skill directories, `guarded` wrapped handler calls but not
+    registration, and no skill front matter reader existed. `omp/ele.test.ts`
+    runs under `task test-omp`, inside `task check`. `internal/skilllint`
+    had none of the Decision's rules and the tree already met each.
+    `harness.md`, design.md's omp Integration bullet, `stop-check.md` and
+    `checkpoint-and-ticket-audit.md` said `/skill:`; `CONTRIBUTING.md` said
+    neither form
+  - as of 2026-12-09, the `ele events` clause hangs on omp's `skill-prompt`
+    custom message, not on typed text: `internal/transcript`
+    `Format.customMessage` makes the `/ele:checkpoint` command event from
+    its `details.name`, and a plain user line gives none, while
+    `internal/checkpoint` `skillInvoked` matches a typed `/ele:checkpoint`
+    either way
+  - as of 2026-12-09, omp 19.4.9 interactive, a throwaway extension beside
+    a copy of `plugin/` registering `ele:plan` and an `input` rewrite of
+    `/ele:plan` to `/skill:plan`: typing `/ele` listed `ele:plan` among
+    `ele:checkpoint-stats` and `ele:ticket-claims`, described by the
+    registration; `/ele:plan` typed, and `/ele:pl` with Enter on its row,
+    each ran the plan skill, the command's handler never running. The
+    transcript keeps no user line with the typed text: each run is a
+    `skill-prompt` custom message named `plan`, and `ele events` showed
+    each as a `command` event `ele:plan`, so `internal/transcript` needs no
+    change for the `ele events` clause
+  - as of 2026-12-09, built; `task check FORCE=1` and `task audit` pass, each
+    new omp test and lint test seen red under a mutation of the code it
+    covers. Live, omp 19.4.9 interactive per the live-check Decision, the
+    clone's build and `plugin/`: typing `/ele` listed 18 `ele:` rows, the 16
+    skill directories and 2 commands; `/ele:flag list` typed, and `ele:flag`
+    picked with Tab then `list`, each ran the flag skill with `list`;
+    `/ele:plan` typed, and its row picked with Enter, each ran the plan
+    skill; `/ele:checkpoint-stats` ran `ele checkpoint stats`; a typed
+    `/ele:checkpoint` ran the skill, and `ele events --kind command` showed
+    it as `ele:checkpoint`; no command handler's warning appeared. In print
+    mode, which fires no `input`, `omp -p "/ele:setup now"` ran the
+    command's handler, which printed its warning naming
+    `/skill:setup now` on stderr: omp drops `ui.notify` there
   - done when `task check FORCE=1` passes with each new test seen red, and
     in a live omp session per the live-check Decision typing `/ele` lists
     one `ele:` row per skill directory and command, `/ele:plan` and
     `/ele:flag list` run their skills both typed and picked from the list,
     `/ele:checkpoint-stats` still runs its command, and a typed
     `/ele:checkpoint` shows in `ele events` as a checkpoint run
+  - asserted in the ele-commands commit: `task check FORCE=1` passes, each
+    new omp and skill lint test seen red under a mutation; live in omp
+    19.4.9 interactive with the clone's build and `plugin/`, `/ele` listed
+    18 `ele:` rows (16 skill directories, 2 commands), `/ele:flag list` and
+    `/ele:plan` each ran their skill typed and picked from the list,
+    `/ele:checkpoint-stats` ran its command, and a typed `/ele:checkpoint`
+    showed in `ele events` as command `ele:checkpoint`; in print mode
+    `/ele:setup` printed its warning on stderr
 - [ ] stop-handlers: split `ele.ts`'s `session_stop` handler into one for
       `ele checkpoint gate` and one for `ele stop-check`, the latter's
       subprocess timeout under omp's 30 s; design.md's omp Integration

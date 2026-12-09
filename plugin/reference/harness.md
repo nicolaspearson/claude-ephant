@@ -11,7 +11,7 @@ column is as of 2026-12-08, omp 19.4.9.
 | a tool to launch agents | Agent | `task` |
 | the general agent | `general-purpose` | `task` |
 | load the `ele:<skill>` skill | Skill tool, `ele:<skill>` | read `skill://<skill>` |
-| the user types `/ele:<skill>` | `/ele:<skill>` | `/skill:<skill>` |
+| the user types `/ele:<skill>` | `/ele:<skill>` | `/ele:<skill>`, which ele's extension runs as `/skill:<skill>` |
 | the read tool | Read | `read` |
 | the search tools | Grep and Glob | `grep` and `glob` |
 | the shell tool | Bash | `bash` |

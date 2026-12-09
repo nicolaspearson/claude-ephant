@@ -23,6 +23,10 @@ func TestCheck(t *testing.T) {
 		{name: "code span naming a file the skill has", files: map[string]string{"references/guide.md": "Read `references/guide.md`, `reviewers/*.md`, `references/<name>.md` and `scripts/build.sh`.\n"}},
 		{name: "code span naming a file the skill lacks", problem: "guide.md:1: references/gone.md is not in the skill", files: map[string]string{"references/guide.md": "Read `references/gone.md`.\n"}},
 		{name: "CRLF line endings", files: map[string]string{"SKILL.md": strings.ReplaceAll(goodSkill, "\n", "\r\n")}},
+		{name: "description continued on an indented line", problem: "description is not one non-empty line", files: map[string]string{"SKILL.md": "---\nname: good\ndescription: Do a thing.\n  More of it.\ndisable-model-invocation: true\n---\n"}},
+		{name: "description empty", problem: "description is not one non-empty line", files: map[string]string{"SKILL.md": "---\nname: good\ndescription:\ndisable-model-invocation: true\n---\n"}},
+		{name: "description folded", problem: "description is not one non-empty line", files: map[string]string{"SKILL.md": "---\nname: good\ndescription: >-\n  Do a thing.\ndisable-model-invocation: true\n---\n"}},
+		{name: "description missing", problem: "description is not one non-empty line", files: map[string]string{"SKILL.md": "---\nname: good\ndisable-model-invocation: true\n---\n"}},
 		{name: "description without Use when", problem: `description has no "Use when"`, files: map[string]string{"SKILL.md": "---\nname: good\ndescription: Do a thing.\n---\n"}},
 		{name: "description without Use when on a quoted user-only skill", files: map[string]string{"SKILL.md": "---\nname: good\ndescription: Do a thing.\ndisable-model-invocation: \"True\"\n---\n"}},
 		{name: "description without Use when on a user-only skill", files: map[string]string{"SKILL.md": "---\nname: good\ndescription: Do a thing.\ndisable-model-invocation: true\n---\n"}},
@@ -35,6 +39,8 @@ func TestCheck(t *testing.T) {
 		{name: "link from a reference that does not resolve", problem: "guide.md:1: link to other.md does not resolve", files: map[string]string{"references/guide.md": "Read [other](other.md).\n"}},
 		{name: "link that does not resolve", problem: "SKILL.md:6: link to references/gone.md does not resolve", files: map[string]string{"SKILL.md": strings.Replace(goodSkill, "guide.md#start", "gone.md", 1)}},
 		{name: "links skipped in code, to anchors, to absolute paths and to URLs", files: map[string]string{"references/guide.md": "`[a](gone.md)` [b](#start) [c](https://example.com/x) [d](mailto:a@b.c) [e](/abs/gone.md)\n```\n[f](gone.md)\n```\n~~~\n[g](gone.md)\n~~~\n"}},
+		{name: "name missing", problem: `front matter name "" is not the directory's "good"`, files: map[string]string{"SKILL.md": "---\ndescription: Do a thing. Use when asked.\n---\n"}},
+		{name: "name not the directory's", problem: `front matter name "other" is not the directory's "good"`, files: map[string]string{"SKILL.md": "---\nname: other\ndescription: Do a thing. Use when asked.\n---\n"}},
 		{name: "nested description key ignored", files: map[string]string{"SKILL.md": "---\nname: good\ndescription: Do a thing. Use when asked.\nmetadata:\n  description: Other.\n---\n"}},
 		{name: "no front matter", problem: "SKILL.md: no front matter", files: map[string]string{"SKILL.md": "# Good\n"}},
 		{name: "SKILL.md at 499 lines", files: map[string]string{"SKILL.md": goodSkill + strings.Repeat("line\n", 499-6)}},
@@ -61,6 +67,44 @@ func TestCheck(t *testing.T) {
 			require.Contains(t, problems[0], test.problem)
 		})
 	}
+}
+
+func TestCheckCollisions(t *testing.T) {
+	tests := []struct {
+		commands []string
+		name     string
+		problems []string
+	}{
+		{name: "command and skill sharing a name", commands: []string{"good.md", "stats.md"}, problems: []string{filepath.Join("commands", "good.md") + ": shares its name with "}},
+		{name: "distinct names", commands: []string{"stats.md"}},
+		{name: "no commands"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			require.NoError(t, os.MkdirAll(filepath.Join(root, "skills", "good"), 0o755))
+			for _, file := range test.commands {
+				require.NoError(t, os.MkdirAll(filepath.Join(root, "commands"), 0o755))
+				require.NoError(t, os.WriteFile(filepath.Join(root, "commands", file), []byte("---\ndescription: Do a thing.\n---\n"), 0o600))
+			}
+			problems, err := CheckCollisions(root)
+			require.NoError(t, err)
+			require.Len(t, problems, len(test.problems))
+			for index, problem := range test.problems {
+				require.Contains(t, problems[index], problem)
+			}
+		})
+	}
+}
+
+func TestCheckDirectoryName(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "Good_one")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: Good_one\ndescription: Do a thing. Use when asked.\n---\n"), 0o600))
+	problems, err := Check(root)
+	require.NoError(t, err)
+	require.Equal(t, []string{dir + ": directory name is not lowercase letters, digits and hyphens"}, problems)
 }
 
 func TestCheckDocs(t *testing.T) {
@@ -162,9 +206,10 @@ func TestCheckReadsEverySkill(t *testing.T) {
 	require.Equal(t, []string{filepath.Join(root, "a", "SKILL.md") + ": no front matter", filepath.Join(root, "b", "SKILL.md") + ": no front matter"}, problems)
 }
 
-func TestPluginDescriptionMatchesTheMarketplaceEntry(t *testing.T) {
+func TestPluginMatchesTheMarketplaceEntry(t *testing.T) {
 	var plugin struct {
 		Description string `json:"description"`
+		Name        string `json:"name"`
 	}
 	content, err := os.ReadFile(filepath.Join("..", "..", "plugin", ".claude-plugin", "plugin.json"))
 	require.NoError(t, err)
@@ -182,6 +227,13 @@ func TestPluginDescriptionMatchesTheMarketplaceEntry(t *testing.T) {
 	require.Equal(t, "ele", marketplace.Plugins[0].Name)
 	require.NotEmpty(t, plugin.Description)
 	require.Equal(t, plugin.Description, marketplace.Plugins[0].Description, "marketplace.json's description of ele differs from plugin.json's")
+	require.Equal(t, plugin.Name, marketplace.Plugins[0].Name, "marketplace.json's name for ele differs from plugin.json's")
+}
+
+func TestPluginNamesDistinct(t *testing.T) {
+	problems, err := CheckCollisions(filepath.Join("..", "..", "plugin"))
+	require.NoError(t, err)
+	require.Empty(t, problems)
 }
 
 func TestPluginSkills(t *testing.T) {

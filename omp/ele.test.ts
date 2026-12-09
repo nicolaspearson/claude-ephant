@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import ele from "../plugin/hooks/pre/ele.ts";
+import ele, { pluginRoot } from "../plugin/hooks/pre/ele.ts";
 
 type Handler = (event: object, ctx: object) => Promise<unknown>;
 
@@ -34,14 +34,32 @@ afterAll(() => {
 	fs.rmSync(scratch, { force: true, recursive: true });
 });
 
+type Command = { description: string; handler: (args: string, ctx: object) => Promise<unknown> };
+
 type Model = { id: string; provider: string };
 
-function load(options: { branch?: Array<{ type: string }>; kind?: "main" | "sub"; models?: Model[] } = {}) {
+function load(
+	options: {
+		branch?: Array<{ type: string }>;
+		commands?: "absent" | "throw";
+		kind?: "main" | "sub";
+		models?: Model[];
+	} = {},
+) {
 	const handlers = new Map<string, Handler>();
+	const commands = new Map<string, Command>();
 	const sent: object[] = [];
 	const notes: Array<[string, string]> = [];
 	ele({
 		on: (event: string, handler: Handler) => handlers.set(event, handler),
+		...(options.commands === "absent"
+			? {}
+			: {
+					registerCommand: (name: string, command: Command) => {
+						if (options.commands === "throw") throw new Error("refused");
+						commands.set(name, command);
+					},
+				}),
 		sendMessage: (message: object) => sent.push(message),
 	} as unknown as Parameters<typeof ele>[0]);
 	const ctx = {
@@ -56,7 +74,8 @@ function load(options: { branch?: Array<{ type: string }>; kind?: "main" | "sub"
 		...(options.models ? { models: { current: () => options.models![0], list: () => options.models! } } : {}),
 	};
 	const fire = (event: string, payload: object = {}) => handlers.get(event)!({ type: event, ...payload }, ctx);
-	return { fire, notes, sent };
+	const typed = (text: string) => fire("input", { source: "interactive", text });
+	return { commands, ctx, fire, handlers, notes, sent, typed };
 }
 
 function calls(): string[] {
@@ -83,7 +102,7 @@ describe("ele's omp extension", () => {
 		expect(sent).toEqual([
 			{ content: "Live notes from ele.", customType: "ele-session-start", details: { source: "startup" }, display: false },
 		]);
-		expect(notes).toEqual([["No owner covers this directory; /skill:setup maps it. /ele:checkpoint-stats too.", "info"]]);
+		expect(notes).toEqual([["No owner covers this directory; /ele:setup maps it. /ele:checkpoint-stats too.", "info"]]);
 		expect(calls()[0]).toStartWith("session-start\t");
 		expect(JSON.parse(calls()[0].split("\t")[1])).toEqual({ session_id: "01a2558b-377c-72e5-86d4-d4037dbab236", source: "startup" });
 	});
@@ -192,4 +211,90 @@ describe("ele's omp extension", () => {
 
 		expect(notes).toEqual([["ele is not on PATH; ele's omp hooks do nothing until it is", "warning"]]);
 	});
+
+	test("each skill directory is an ele: command described by its front matter", () => {
+		const { commands } = load();
+		const directories = fs
+			.readdirSync(path.join(pluginRoot, "skills"), { withFileTypes: true })
+			.filter((entry) => entry.isDirectory())
+			.map((entry) => `ele:${entry.name}`);
+
+		expect([...commands.keys()].sort()).toEqual(directories.sort());
+		const plan = fs.readFileSync(path.join(pluginRoot, "skills", "plan", "SKILL.md"), "utf8");
+		expect(commands.get("ele:plan")!.description).toBe(/^description: (.+)$/m.exec(plan)![1]);
+		for (const command of commands.values()) expect(command.description).not.toBe("");
+	});
+
+	test("a typed /ele:<skill> becomes /skill:<skill>, and nothing else is rewritten", async () => {
+		const { typed } = load();
+
+		expect(await typed("/ele:plan")).toEqual({ text: "/skill:plan" });
+		expect(await typed("/ele:plan new omp-support")).toEqual({ text: "/skill:plan new omp-support" });
+		expect(await typed("/ele:plan-audit candidates")).toEqual({ text: "/skill:plan-audit candidates" });
+		expect(await typed("/ele:flag\nlist")).toEqual({ text: "/skill:flag\nlist" });
+		for (const text of [
+			" /ele:plan",
+			"run /ele:plan",
+			"/ele:planner",
+			"/ele:plan:x",
+			"/ele:checkpoint-stats",
+			"/ele:explorer",
+			"/skill:plan",
+			"/plan",
+		]) {
+			expect(await typed(text)).toBeUndefined();
+		}
+	});
+
+	test("a subagent's input is left alone", async () => {
+		const { typed } = load({ kind: "sub" });
+
+		expect(await typed("/ele:plan")).toBeUndefined();
+	});
+
+	test("a command run without the rewrite warns with the skill's omp name", async () => {
+		const { commands, ctx, notes } = load();
+
+		await commands.get("ele:plan")!.handler("new x", ctx);
+		await commands.get("ele:setup")!.handler("", ctx);
+
+		expect(notes).toEqual([
+			["ele: /ele:plan did not reach the skill here; type /skill:plan new x", "warning"],
+			["ele: /ele:setup did not reach the skill here; type /skill:setup", "warning"],
+		]);
+	});
+
+	test("with no UI the command's warning goes to stderr", async () => {
+		const { commands, ctx, notes } = load();
+		const written: string[] = [];
+		const write = process.stderr.write;
+		process.stderr.write = ((chunk: string) => written.push(chunk)) as typeof process.stderr.write;
+		try {
+			await commands.get("ele:plan")!.handler("", { ...ctx, hasUI: false });
+		} finally {
+			process.stderr.write = write;
+		}
+
+		expect(written).toEqual(["ele: /ele:plan did not reach the skill here; type /skill:plan\n"]);
+		expect(notes).toEqual([]);
+	});
+
+	for (const commands of ["absent", "throw"] as const) {
+		test(`a host whose registerCommand is ${commands} keeps every handler`, async () => {
+			const { handlers, typed } = load({ commands });
+
+			expect([...handlers.keys()].sort()).toEqual([
+				"before_agent_start",
+				"before_subagent_spawn",
+				"input",
+				"session_clear",
+				"session_compact",
+				"session_shutdown",
+				"session_start",
+				"session_stop",
+				"session_switch",
+			]);
+			expect(await typed("/ele:plan")).toEqual({ text: "/skill:plan" });
+		});
+	}
 });
