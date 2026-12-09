@@ -249,8 +249,8 @@ the user.
     AskUserQuestion call in the same turn did not show on the phone; on the
     Mac, in an earlier turn's call, it did; device and call both differ
   - as of 2026-12-09, user's correction: on the iPhone a tap on a picker
-    opens the keyboard; number keys, or arrows and Enter, pick an option,
-    and Enter alone picks the highlighted first one; rex-probe's picker on
+    opens the keyboard; arrows and Enter pick an option, Enter alone the
+    highlighted first one, and number keys do nothing; rex-probe's picker on
     2026-12-08 opened the keyboard too, so the line above is wrong on that
   - as of 2026-12-08, observed (Claude Code 2.1.332): at Stop Rex shows
     Claude Code `done` with no `msg`, then `working` at the next prompt
@@ -333,6 +333,13 @@ the user.
     `TestRunStopCheckLeavesAPlanRunsQuestionsOutOfNotes`; design.md's Plans
     section, `stop-check.md` and `docs/plans.md` say so. The premise-check
     lines above describe the code before this change
+  - as of 2026-12-09, a live `/ele:plan new` run in Claude Code on the
+    iPhone (Rex for iOS 1.0.1): rounds 1 and 2 came as pickers, four
+    questions a call, numbered, recommended option first, nothing printed
+    before the call; every answer recorded was the recommended label, typed
+    under Other in none. In round 2 the user chose another option for one
+    question with arrows and Enter, yet the first was recorded; why: not
+    checked
   - next: once released, a real interactive `/ele:plan new` showing its
     rounds and an `open` finding, and a pickup its which-plan, start, reword
     and blocked-reason questions, as pickers, each accepted on its
@@ -465,6 +472,11 @@ the user.
   `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
   a tap on the in-pane picker opens the keyboard (Enter then picks the
   recommended option)
+- 2026-12-09, from the rex-ask-plan live check: on Rex for iOS an answer
+  chosen with arrows and Enter was recorded as the first option, in the
+  second question of a four-question call; find why and whether a
+  non-default answer is reliable from the phone, since Requirement 2 rests on
+  it; number keys do nothing there
 
 ## Out of scope
 
