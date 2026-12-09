@@ -54,15 +54,20 @@ what it finds into plan candidates.
   or after the reply; no ele command reads `~/.claude/logs/hooks-*.log`, whose
   only ele-written rows are the checkpoint gate's (internal/checkpoint
   `HookLog`); no flag exists
-- As of 2026-12-08: the checkpoint-block-attribution recipe lives in
-  `~/.agents/skills/`, linked from `~/.claude/skills/`. It pulls checkpoint
-  blocks from `ele events`, but reads each block's turn (the last reply before
-  it, the turn's edits and Bash commands) from the transcript files under
-  `~/.claude*/projects/`, and runs the Bash commands through cmd/ele
-  `commandIsWork` in a throwaway `_test.go`
-- As of 2026-12-08: `ele show <session> --at <time>` prints a session's
+- As of 2026-12-09: the checkpoint-block-attribution recipe lived in
+  `~/.agents/skills/`, which the `~/.agents` git repository tracks, linked
+  from `~/.claude/skills/`, a folder `~/.claude-hyve/skills` links to whole.
+  It pulled checkpoint blocks from `ele events`, but read each block's turn
+  (the last reply before it, the turn's edits and Bash commands) from the
+  transcript files under `~/.claude*/projects/`, and ran the Bash commands
+  through cmd/ele `commandIsWork` in a throwaway `_test.go`
+- As of 2026-12-09: `ele show <session> --at <time>` prints a session's
   entries with tool calls as `tool` lines, the kind column padded, such as
-  `tool         Bash: <command>`, truncated, and `--all` prints them whole
+  `tool         Bash: <command>`, truncated; `--all` prints each entry whole
+  but with its whitespace collapsed, line breaks included, and a tool line's
+  input redacted and cut at 300 characters (internal/transcript `ToolLine`,
+  `Truncate`), so a long Bash command shows cut; it shows a subagent's calls
+  among the session's, unmarked
 - As of 2026-12-08: a plan candidate is a reminder starting `Plan candidate:`,
   due 14 days out unless its reason gives another date, and `ele context`
   lists every live one, due or not, in its own `Plan candidates` list, where
@@ -74,11 +79,19 @@ what it finds into plan candidates.
   a private recipe: it proposes fixes to ele into this repository's notes,
   where a user's project has no use for them, and contributors can run it
   from the checkout
-- cmd/ele `commandIsWork` classifies a block's Bash commands as a throwaway
-  `_test.go` in the checkout, removed afterwards: it reads no record, only
-  runs the checkout's own code over commands `ele show` printed
+- cmd/ele `commandIsWork` classifies a block's Bash commands in a throwaway
+  test run through `go test -overlay` from a scratch file, so nothing is
+  written into the checkout: it reads no record, only runs the checkout's
+  own code over commands `ele show` printed. A command `ele show` cut, or a
+  heredoc, is classified as printed and marked so, and a block whose cause
+  rests on one reads "cause not certain"
   - rejected: an ele command exposing the classification, because it adds a
     command and its docs for one skill's use
+  - rejected: a gate replay command printing, per Stop, the gate's decision
+    as built, because it is a Go, spec and docs change for one skill, while
+    as of 2026-12-09 the gate's path choice rested on Bash alone in at least
+    5 of the 21 unchecked blocks of 2026-12-01 to 2026-12-08, the turns with
+    no edit line
 - Mining is reported with its age, never run by the audit: `/ele:mine` is
   typed only and costs model calls. The age is the oldest unjudged unit's,
   from `ele mine --no-sync <analysis>`, or the watermark where that command
@@ -158,19 +171,28 @@ what it finds into plan candidates.
     `ele plan list` gives the active plans' paths; their items and inbox lines
     come from the files. `ele version` prints the release tag, or a Go
     pseudo-version for a build from a commit, as both runs' did
-- [ ] gate-blocks: add the checkpoint-gate false-block judging from the
+- [x] gate-blocks: add the checkpoint-gate false-block judging from the
       checkpoint-block-attribution recipe to the skill, its turns read through
-      `ele show`, run the recipe and the skill over the same window, then
-      delete the recipe from `~/.agents/skills/` and its `~/.claude/skills/`
-      link
+      `ele show --all` and their Bash commands classified by cmd/ele
+      `commandIsWork` through `go test -overlay`, run the recipe and the skill
+      over the same window, then delete the recipe from `~/.agents/skills/`
+      and its `~/.claude/skills/` link
+  - asserted in the gate-blocks commit: the skill, reading turns through
+    `ele show --all` and Bash through `commandIsWork` under `go test
+    -overlay`, and the recipe, reading transcripts, sorted the 21 unchecked
+    gate blocks of 2026-12-01 to 2026-12-08 into the same 13 real and 7
+    false over the 20 the recipe could read, on 19 of them for the same
+    cause, and the skill alone read the omp block, false; every false cause
+    named as skipped, held by a live candidate; `git status` listed no test
+    file; the recipe and its link are gone; `task format`, `task check
+    FORCE=1` and `task audit` pass
   - done when a real run sorts each checkpoint block with `checkpointed`
     false in the window into real or false by cause, at least one, the
     window widened until there is one, and each false block is proposed as a
     plan candidate or named as skipped as already held; the recipe sorts the
-    same window the
-    same way before it is deleted; the throwaway `_test.go` is gone from
-    `git status` afterwards; neither recipe path exists; and `task format`,
-    `task check FORCE=1` and `task audit` pass
+    same window the same way before it is deleted; the throwaway `_test.go`
+    is gone from `git status` afterwards; neither recipe path exists; and
+    `task format`, `task check FORCE=1` and `task audit` pass
   - as of 2026-12-08: the recipe over 2026-12-01 to 2026-12-08 found 43
     checkpoint blocks, 23 followed by a checkpoint and 20 not, 9 of those
     disputed. 13 real: a `git commit` command printed for the turn's own
@@ -183,6 +205,36 @@ what it finds into plan candidates.
     (`git merge-base` in one), Bash-only edits named no path, or a long turn
     likely lost its start to the 400-line transcript tail, three of them
     after the session had recorded a checkpoint
+  - as of 2026-12-09: 48 gate blocks over 2026-12-01 to 2026-12-08, 21
+    unchecked, 9 of them disputed; the 2026-12-08 count of 43 was taken at
+    about 14:45 UTC that day, before the 5 gate blocks stamped 14:46 and
+    later. The recipe read turns only under `~/.claude*/projects/`, so it
+    missed the one from an omp session. The gate judges the turn's last
+    assistant text block alone (internal/checkpoint `Gate`, `finalText`),
+    line by line: a line matching `doneClaim` claims done unless `stillLeft`
+    matches without `nothingLeft`, and one holding `git commit` claims only
+    where no `laterCommit` phrase appears (`claimsDone`); `ele show` joins
+    lines, so these rules are judged by reading. The gate keeps only the
+    parent's own edit paths inside the repository, every changed path when
+    the turn has none and a Bash command is work, or when its start fell
+    outside the 400-line tail (`lastTurn`, `ownPaths`). Of the 21 turns, 8
+    launched subagents, 5 have no edit line, and 4 of those hold a Bash
+    command `ele show` cut, 21 of their 58. `ele events --kind reply` gives
+    only a reply's length and time
+  - as of 2026-12-09: the skill and the recipe sorted the 21 unchecked blocks
+    of 2026-12-01 to 2026-12-08. Both: 13 real, a commit command for the
+    turn's own work, 12 of them plan files and 1 a do-not-merge staging
+    patch; 7 false among the 20 the recipe could read, 3 on words claiming
+    nothing and 3 on another session's files kept through Bash work, and
+    agreeing on all 20 and on 19 causes. On the 7th, 2026-12-05, the
+    checkpoint had run and the block named another session's file outside
+    the turn's edits: the skill reads a turn start the gate lost, cause not
+    certain, the recipe a reply without the reviewer labels. The omp
+    block, which only the skill read, is false: "ready to commit" inside a
+    quoted table, with another session's files kept through reads. Every
+    false cause is held by a live candidate; one candidate was written, for
+    ele's 300-character cut of indexed commands. The recipe and its link are
+    deleted
 - [ ] contributor-docs: say in CONTRIBUTING.md what the self-audit skill reads
       and proposes and when to run it
   - done when CONTRIBUTING.md names the skill, its window and its output, and

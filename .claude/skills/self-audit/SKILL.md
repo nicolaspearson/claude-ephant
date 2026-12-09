@@ -1,5 +1,5 @@
 ---
-description: Audit ele from its own records over a window, by default the last 7 days. It reads Stop-hook blocks with their replies, the notes-ask replay, the checkpoint log and the mining backlog's age, and proposes what it finds as plan candidates in this repository. Use when asked to self-audit ele, to check how ele's hooks and checkpoints behaved lately, or what in ele's own records is worth a plan.
+description: Audit ele from its own records over a window, by default the last 7 days. It reads Stop-hook blocks with their replies, sorts the unchecked checkpoint-gate blocks into real and false by cause, and reads the notes-ask replay, the checkpoint log and the mining backlog's age, proposing what it finds as plan candidates in this repository. Use when asked to self-audit ele, to check how ele's hooks and checkpoints behaved lately, to re-measure the checkpoint gate's false blocks or why it blocked, or what in ele's own records is worth a plan.
 name: self-audit
 ---
 
@@ -27,11 +27,52 @@ A source whose command exits non-zero, or whose output is empty (an empty mining
 
 Done when each source has its output or its failure in the directory.
 
+## Gate blocks
+
+Sort each checkpoint-gate block with `checkpointed` false into real or false, by cause. Real: the turn's own work, the blocked files written by its edits, its subagents' or its Bash, was claimed done or given a commit command with no checkpoint; a reply declining the checkpoint, as for plan-file edits, leaves it real. False: the gate mistook the turn. When the window holds none, rerun Blocks into `<dir>/blocks-wide.jsonl` with the first day a week earlier, and again, until it holds one; sort its gate blocks only, the other figures keeping the window, and with no replay rows for the added days, read a turn's start from its prompt and compactions alone.
+
+1. **Turn.** Per session, once: `ele show <session> --all > <dir>/show-<session>.txt 2> <dir>/show-<session>.err` and `ele events --kind compaction --session <session> --limit 0 --no-sync > <dir>/compaction-<session>.jsonl 2> <dir>/compaction-<session>.err`. Select by timestamp, never by entry number, which moves in a live session. `ele show` collapses each entry's whitespace, line breaks included, and cuts each tool line's input at 300 characters: a line ending `…` is cut. The turn is every line stamped before the block and after the latest of: the last `prompt` or `heads-up` line, the last compaction, and the session's last Stop in `<dir>/replay.jsonl` before the block's own, since the gate starts a turn at a compaction summary and at a subagent's notification, which `ele show` does not list (internal/checkpoint `lastTurn`, `promptText`). A notification that no Stop precedes is the one start the skill cannot see. The gated text is the turn's last `conversation` line: the gate reads the turn's last assistant text alone (`Gate`, `finalText`)
+2. **Own edits.** The gate reads only the session's own calls, and counts an edit only to a path inside the repository (`turnEdits`). `ele show` lists a subagent's calls among the session's, unmarked: a subagent runs from its `Agent:` line, whose brief is the next `conversation` line, to its `SubagentHandback:`. Where the session's own text or calls fall inside that span, the subagent ran in the background, and a call inside it is the session's own where the brief rules out the call, such as an edit by a reviewer told to edit nothing; otherwise whose it is stays open, and a cause resting on it reads "cause not certain". Own edits are the `tool` lines starting `Edit:`, `Write:`, `NotebookEdit:` or `MultiEdit:` whose path is inside the repository and that are the session's own. A subagent's edits and Bash writes still count as the turn's work for real or false
+3. **Claim.** Judge whether the gated text claims the turn's work done, by the gate's rules, read from internal/checkpoint `doneClaim`, `commitCommand`, `stillLeft`, `nothingLeft` and `laterCommit` in the checkout (`claimsDone`): a line matching `doneClaim` claims done unless `stillLeft` matches it without `nothingLeft`; a line that also holds `git commit` claims only where no `laterCommit` phrase appears anywhere in the text. `ele show` joins the text's lines, so judge line breaks by reading. A match on words claiming nothing, a negation, another item's status or a description, is a false block's cause. The gate passes the turn, whatever it claims, when it holds the checkpoint's Skill call or typed command (`skillInvoked`), when its text holds both reviewer labels (`qualityPass`, `prosePass`), when a checkpoint record holds every kept path at its current content (`Covered`), when this session's checkpoint run is open (`Open`), or when the paths are opted out (`OptedOut`): a block after a checkpoint means its record no longer covered a kept path and its run had closed
+4. **Paths.** Compare the block's `.attributes.changed`, relative to the repository root, with the turn's own edit paths, which are absolute. The gate keeps only the changed paths among the own edits, unless the turn has no own edit and a Bash command is work, or the turn started before the last 400 transcript lines, when it keeps every changed path (`ownPaths`). So a block naming a path outside a turn with own edits shows a turn start the gate lost; `ele show` cannot count transcript lines, so a long turn with many tool results makes it likely and no more. With no changed path among the own edits, the block rests on files outside the turn, such as another live session's
+5. **Bash.** For a turn with no own edit, classify the session's own Bash commands with cmd/ele `commandIsWork`, through a throwaway test that `go test -overlay` reads from the scratch directory, so nothing is written into the checkout. Write the turn's own `Bash:` lines to a file, then append their rows with `jq -Rc --arg block '<block timestamp>' '{Block: $block, Command: sub("^.*? tool +Bash: "; "")}' <that file> >> <dir>/cmds.jsonl`, so no command is retyped or requoted; write the test below to `<dir>/zz_blockcmds_test.go`, and `{"Replace": {"<root>/cmd/ele/zz_blockcmds_test.go": "<dir>/zz_blockcmds_test.go"}}` to `<dir>/overlay.json`, `<root>` this checkout's absolute path as `pwd -P` prints it; then run `BLOCK_COMMANDS=<dir>/cmds.jsonl go -C <root> test -count=1 -overlay <dir>/overlay.json -run TestZZBlockCommands -v ./cmd/ele > <dir>/commands.log 2>&1`. Check that `<dir>/commands.log` holds a `work=` line for every row, in the rows' order, since `no tests to run` means the overlay missed, and that `git status --porcelain cmd/ele` lists nothing new. Every verdict is on the command as printed: a cut command or a heredoc can read as work where the whole command was not, and lines joined into one can hide a second command, so read as not work where it was
+6. **Sort.** Real or false, with its cause. A false block's cause is words claiming nothing; another session's or outside files kept because a read counted as work, because the turn's only edits were Bash or a subagent's, or because the gate lost the turn's start; or another cause, named. A block after a checkpoint is sorted the same way: the turn writing a path after its record leaves it real. A cause resting on a Bash verdict of work for a cut command or a heredoc, on a verdict of not work, on a call whose owner stays open, or on a turn start the skill cannot see, reads "cause not certain"
+
+```go
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"os"
+	"testing"
+)
+
+func TestZZBlockCommands(t *testing.T) {
+	file, err := os.Open(os.Getenv("BLOCK_COMMANDS"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(nil, 1<<24)
+	for scanner.Scan() {
+		var row struct{ Block, Command string }
+		if err := json.Unmarshal(scanner.Bytes(), &row); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s\twork=%v\t%.100q", row.Block, commandIsWork(row.Command), row.Command)
+	}
+}
+```
+
+Done when every unchecked gate block in the window is real or false with its cause, and `git status` lists no test file.
+
 ## Figures
 
 Each figure is a count with its denominator, taken with `jq` or read from the text output:
 
-- **Checkpoint-gate blocks**, those with `.attributes.changed`: how many, how many were `checkpointed`, and of those not, how many `disputed`. Quote the first 200 characters of each unchecked block's `reply`, with its project and date: the reply is the session's first answer to the gate, before the next prompt, and shows what the gate mistook
+- **Checkpoint-gate blocks**, those with `.attributes.changed`: how many, how many were `checkpointed`, and of those not, how many `disputed`; then each unchecked one as Gate blocks sorts it, the counts real and false by cause. Quote the first 200 characters of each unchecked block's `reply`, with its project and date: the reply is the session's first answer to the gate, before the next prompt
 - **Notes-ask blocks**, those with `.attributes.noted` present: how many, and by `.attributes.work` (`edits`, `bash`, `question`, `none`), how many were followed by a note before the next prompt (`noted`), only after the user's reply (`notedOnReply` alone), or neither
 - **Other blocks**, with neither attribute: how many, each with its `reason`'s first 80 characters
 - **Blocks by version**: each kind's counts split by `.attributes.eleVersion`, so a change that shipped mid-window shows as a shift between builds
@@ -45,7 +86,7 @@ Done when each source that returned output has its figures.
 
 A finding is a pattern in ele's behaviour worth a plan, with figures as its evidence. A figure where nothing is wrong is reported, but it is not a finding. Look for:
 
-- Unchecked gate blocks, disputed ones above all, whose replies share a cause: say what the replies show the gate matched. Each block's turn stays unread here
+- False gate blocks, by cause, one block enough, since a gate fault seen once in a window is how a new one shows: say what the gate mistook, with each block's project, date and quote
 - Notes asks followed by no note, by work kind: a large share of asks after `bash` or `question` work with no note following means the ask fires where nothing was worth keeping
 - Replay divergence: Stops where the hook as built decides differently from the recorded one, either a fix that landed since or a regression. The replayed build is `ele version`'s; the recorded Stop's build shows only where a block at that Stop carries `eleVersion`, so name it there and say it is unknown elsewhere
 - A checkpoint source refuted a third of the time or more: a reviewer or gate step producing noise
