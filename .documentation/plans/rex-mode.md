@@ -279,6 +279,16 @@ the user.
     AskUserQuestion with no ele hook
   - as of 2026-12-08, user's report from the iPhone: the AskUserQuestion
     picker reads fine
+- [ ] rex-picker-answers: find why, on Rex for iOS, an answer chosen with
+      arrows and Enter was recorded as the picker's first option, and make a
+      non-default answer reliable from the phone or write down the limit
+  - done when on the iPhone a single-question and a four-question picker
+    each record a non-default option chosen with arrows and Enter, or the
+    limit and its cause are written in `docs/rex.md`
+  - as of 2026-12-09, from the rex-ask-plan live check: in a live
+    `/ele:plan new` run, the second question of a four-question call
+    recorded the first option though the user arrowed to another and
+    pressed Enter; number keys do nothing there; why: not checked
 - [ ] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
       pickup's which-plan, start, reword and blocked-reason questions ask
       through the question tool, recommended option first, at most 4 questions
@@ -288,6 +298,8 @@ the user.
     recommended option without typing an answer; a stop-check test asserts a
     question asked during a plan run triggers no notes ask; and the spec's
     Plans section, `stop-check.md` and `docs/plans.md` say so
+  - blocked: rex-picker-answers; Requirement 2 rests on a non-default answer
+    being recorded from the phone
   - as of 2026-12-08, premise check: plan's skill asks in prose everywhere
     this item names: Asking in rounds (numbered, a recommended answer, no cap
     per call), Designs, the Review loop's closing paragraph (its table and
@@ -472,11 +484,6 @@ the user.
   `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
   a tap on the in-pane picker opens the keyboard (Enter then picks the
   recommended option)
-- 2026-12-09, from the rex-ask-plan live check: on Rex for iOS an answer
-  chosen with arrows and Enter was recorded as the first option, in the
-  second question of a four-question call; find why and whether a
-  non-default answer is reliable from the phone, since Requirement 2 rests on
-  it; number keys do nothing there
 
 ## Out of scope
 
