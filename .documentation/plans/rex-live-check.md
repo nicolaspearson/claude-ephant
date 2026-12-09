@@ -127,6 +127,17 @@ on something other than memory.
   `ele` binary's and plugin cache directory's modification times; then it
   asks its own pickers, so they neither land in the transcript it judges
   nor count toward that session's notes ask
+- The build record requires four commits to agree, clone HEAD, the remote's
+  `main` as `git ls-remote` reads it, the installed plugin's `gitCommitSha`
+  and the commit in `ele version`, a `+dirty` suffix allowed, and no tracked
+  change
+  (`git status --porcelain --untracked-files=no` empty), untracked files
+  listed in the record: so the build checked is pushed `main` installed, while a file another session is writing blocks no check
+  - rejected: the installed pair only, HEAD free to run ahead, because the
+    record would not say the clone matches what was checked
+  - rejected: HEAD and `origin/main` only, because it misses a stale install
+  - rejected: untracked files counting as dirty, because another session's
+    untracked plan would block every run
 - Each part of a checked done-when is marked seen, not seen or not
   exercised, so a set-up that failed to bring a question about is not read
   as the behaviour failing
@@ -251,7 +262,7 @@ on something other than memory.
     inner quotes backslash-escaped; 3 store `null`. A notes-only reply, in other
     projects' sessions, stores `(notes only)`, which matches no label but is
     not a typed Other
-- [ ] live-runbook: a user skill `rex-live-check` which, for a named
+- [x] live-runbook: a user skill `rex-live-check` which, for a named
       rex-mode item, records the build under check before the run (clone
       HEAD, `origin/main`, whether the tree is dirty, the installed plugin
       cache directory's commit, `ele version`, the install time), stopping
@@ -274,11 +285,114 @@ on something other than memory.
     as rex-narrow-start, adds a look on the phone; if headless-ask-probe
     found the tool usable headless, a dry read assigns the shape parts to a
     headless run and one such run's reader output is saved
+  - asserted in the live-runbook commit, with the `~/.agents` commit adding
+    the skill: `record.py build` on this clone refused the tracked changes
+    and the four commits disagreeing, and a ticked or missing item,
+    creating no run directory; `session`, `session-id`, `events-start`,
+    `events-stop` and `read` ran against a hand-made run directory as the
+    dated lines say; an agent given only the skill's steps 1 and 2
+    assigned every part of rex-ask-plan's and rex-open's done-whens with
+    device, question and set-up, stopped rex-buzz on "the phone vibrates",
+    brought rex-options out as its gate, and, read before step 1 stopped
+    blocked items, brought rex-docs out as its gate and added
+    rex-narrow-start's looks on the phone, both now stopped as blocked
+    unless the user says to check anyway. Not run: a whole live check, nor
+    `build`'s success branch, left to live-pilot
+  - as of 2026-12-09, premise check: `~/.claude/plugins/installed_plugins.json`
+    entry `ele@claude-ephant` holds `gitCommitSha` (full commit),
+    `installPath` (cache dir named by the 12-character prefix; older dirs
+    stay, so read `installPath`, never the newest dir), `installedAt` (first
+    install only) and `lastUpdated`; `Taskfile.yml` `install` builds HEAD to
+    `${ELE_INSTALL_DIR:-$HOME/.local/bin}/ele`, `install:local` then updates
+    the plugin to pushed `main`, so binary and plugin can differ when HEAD is
+    ahead. `ele version` of a clone build is a Go pseudo-version ending in
+    the 12-character commit (`cmd/ele` `buildVersion`); a release build
+    prints a tag only. `ele events` takes `--session`, `--kind hook-block`,
+    `--name`; `rex events` takes `--all`, `--json`, runs until interrupted.
+    A session's block id is in the stdout of its transcript's `attachment`
+    line, `attachment.type` `hook_success`, `hookEvent` `SessionStart`, whose
+    command runs `rex __internal session-start`; a bare grep for
+    `REX_BLOCK` also matches sessions that only mention it. The start time
+    is that line's `timestamp`, the transcript's first. `session-turns`
+    runs `python3 -I ~/.agents/skills/session-turns/questions.py
+    <transcript> [--width N]`. rex-ask-plan, rex-open, rex-options,
+    rex-docs and rex-narrow-start are unticked, their done-whens as this
+    item reads them. Not checked: timestamps on `rex events` lines (Context
+    only); whether `claude plugin update` to an unchanged commit touches the
+    cache dir's mtime
+  - as of 2026-12-09, from Go 1.27.4's source: a clone build of a tree
+    with any change, an untracked file included, ends `ele version` in
+    `+dirty` (`cmd/go/internal/vcs` `gitStatus` runs
+    `git status --porcelain`; `cmd/go/internal/load` appends the suffix)
+  - as of 2026-12-09: the item does not say which commits must agree, or
+    whether an untracked file makes the tree dirty; today HEAD is 12
+    commits ahead of local `origin/main`, 4 outside `.documentation/`, the
+    installed binary and plugin both at f675292, and one untracked plan
+    file is another session's; settled by the user the same day, see the
+    Decision on what the build record requires
+  - as of 2026-12-09: built, `~/.agents/skills/rex-live-check/` holding
+    `SKILL.md` and `record.py` (`build`, `events-start`, `events-stop`,
+    `session`, `session-id`, `read`), not yet committed in `~/.agents`.
+    `record.py build` reads the remote's `main` with `git ls-remote`, no
+    fetch, since git stays read-only for the agent, and takes an
+    `ele version` ending `+dirty`. Run against this clone it stopped on the
+    tracked changes, HEAD f29cbc1 not `origin/main` f675292, and the plugin
+    and binary not HEAD; on a ticked item (rex-picker-answers) and a missing
+    one it stopped too, creating no run directory. `session` found this
+    pane's five sessions started since 2026-12-01 and stopped asking for
+    `--session`, refused a `/clear` session as not a fresh `claude`, and
+    refused all with an install time after them; a `claude -p` run from a
+    pane prints that pane's block too. `events-start` and `events-stop`
+    wrote 15 stamped lines in 3 seconds and left no process, and
+    `events-stop` on a killed logger said so and removed its pid file;
+    `read` saved each session's `questions.py` output at width 48 and its
+    Stop blocks
+  - as of 2026-12-09, dry reads by an agent given only the skill's steps 1
+    and 2 and rex-mode.md, which assigned every part of each item below; the
+    wording it found unclear (blocked items, a part needing two kinds,
+    lists split per entry, devices, which parts are conditional, where
+    gate-only output goes, a stop before or after the table, the clean-up
+    for the plan `/ele:plan new` writes) is now settled in the skill
+  - as of 2026-12-09, dry read, rex-ask-plan, a live run: `/ele:plan new`
+    rounds as pickers: transcript, iPhone, set-up a fresh `claude` in a
+    Rex pane the iPhone owns; `open` findings: transcript, iPhone,
+    conditional, set-up an `lc-` plan with a requirement its items
+    contradict; pickup's which-plan (two active plans, the repository has
+    them), start, reword (an `lc-` plan's Context line naming a function
+    that does not exist) and blocked-reason (an `lc-` item
+    `blocked: waits for README.md to exist`): transcript, iPhone, a Mac
+    picker only where the request names one, as live-pilot's does; accepted on the recommended option: transcript;
+    without typing: device question "did you answer the picker at its
+    time without typing?", iPhone; the stop-check test and the three docs: gate
+    (`go test ./cmd/ele -count=1 -run
+    TestRunStopCheckLeavesAPlanRunsQuestionsOutOfNotes`, one grep a doc);
+    the event log gives each picker's owner and width; clean-up
+    `ele plan done` and deleting each `lc-` plan
+  - as of 2026-12-09, dry read, rex-open, a live run were it unblocked:
+    the report opening on the phone: device question "did the report open
+    on the iPhone when the checkpoint ended?", iPhone, event log for the owner, set-up
+    `narrow_output` on, Remote Control on in Rex for iOS, a change for the
+    checkpoint to review, clean-up the option off and Remote Control as it
+    was; the path printed outside Rex: transcript of a plain-terminal
+    session added by id, the option still on; the non-zero `rex open`
+    exit, the redacted token, the file outside the checkout, the skill
+    text routing output and the specs and `docs/rex.md`: gate. Step 1 now
+    stops on its `blocked:` line unless the user says otherwise
+  - as of 2026-12-09, dry reads, the rest: the made-up rex-buzz stopped at
+    step 2 on "the phone vibrates" as fitting no kind; rex-options (four
+    parts) came out as its gate. Read before step 1 stopped blocked items:
+    rex-docs (four parts) came out as its gate and rex-narrow-start, all
+    tests and docs, gained two looks on the phone at 48 columns from its
+    title; both are blocked today, so step 1 now stops them unless the user
+    says to check anyway, and those outcomes hold then. The looks: the start block with its marker
+    and dated-candidates lines and the size hint, each with a set-up
+    (`narrow_output` on; a due candidate; a lowered `compact_hint_at`).
+    headless-ask-probe found AskUserQuestion absent headless, so no part
+    goes to a headless run
 - [ ] live-pilot: run `rex-live-check` for rex-ask-plan, a throwaway
       `/ele:plan new` through its rounds and an `open` finding and a pickup
       through its which-plan, start, reword and blocked-reason questions,
       on the iPhone, with one picker answered on the Mac
-  - blocked: live-runbook; needs the runbook
   - done when the run directory holds the build record, the event log, the
     reader's output, the Stop blocks and the user's device answers, the log
     showing the
