@@ -34,8 +34,8 @@ on something other than memory.
   all tests, though its width and marker are never seen on a device
 - As of 2026-12-09: rex-ask-plan's commit f675292 is on `origin/main` after
   `v1.6.0`, in no release tag (from `git log --decorate`); the installed
-  plugin's path in `~/.claude/plugins/installed_plugins.json` is the cache
-  directory for that commit
+  plugin's `installPath` in `installed_plugins.json` is the cache directory
+  for de3db3b, which carries it
 - As of 2026-12-09: a Claude Code transcript records an AskUserQuestion call
   as a `tool_use` whose `input.questions[].options[]` keep their order, and
   its answer as `toolUseResult.answers` on the user line whose
@@ -127,17 +127,21 @@ on something other than memory.
   `ele` binary's and plugin cache directory's modification times; then it
   asks its own pickers, so they neither land in the transcript it judges
   nor count toward that session's notes ask
-- The build record requires four commits to agree, clone HEAD, the remote's
-  `main` as `git ls-remote` reads it, the installed plugin's `gitCommitSha`
-  and the commit in `ele version`, a `+dirty` suffix allowed, and no tracked
-  change
-  (`git status --porcelain --untracked-files=no` empty), untracked files
-  listed in the record: so the build checked is pushed `main` installed, while a file another session is writing blocks no check
+- The build record requires no tracked change
+  (`git status --porcelain --untracked-files=no` empty) and four commits to
+  agree: clone HEAD; `origin/main` as the local ref holds it, current after
+  the user's push or fetch; the installed plugin's `gitCommitSha`; and the
+  commit in `ele version`, a `+dirty` suffix allowed. Untracked files are
+  listed in the record: so the build checked is pushed `main` installed,
+  while a file another session is writing blocks no check
   - rejected: the installed pair only, HEAD free to run ahead, because the
     record would not say the clone matches what was checked
   - rejected: HEAD and `origin/main` only, because it misses a stale install
   - rejected: untracked files counting as dirty, because another session's
     untracked plan would block every run
+  - rejected: reading the remote with `git ls-remote`, because the user's
+    guard treats it as a git write, and calling it from the script would
+    get round the guard
 - Each part of a checked done-when is marked seen, not seen or not
   exercised, so a set-up that failed to bring a question about is not read
   as the behaviour failing
@@ -333,8 +337,9 @@ on something other than memory.
   - as of 2026-12-09: built, `~/.agents/skills/rex-live-check/` holding
     `SKILL.md` and `record.py` (`build`, `events-start`, `events-stop`,
     `session`, `session-id`, `read`), not yet committed in `~/.agents`.
-    `record.py build` reads the remote's `main` with `git ls-remote`, no
-    fetch, since git stays read-only for the agent, and takes an
+    `record.py build` read the remote's `main` with `git ls-remote`, no
+    fetch, git being read-only for the agent (replaced by the local
+    `origin/main` ref at live-pilot's premise check); it takes an
     `ele version` ending `+dirty`. Run against this clone it stopped on the
     tracked changes, HEAD f29cbc1 not `origin/main` f675292, and the plugin
     and binary not HEAD; on a ticked item (rex-picker-answers) and a missing
@@ -403,10 +408,34 @@ on something other than memory.
     marked seen, not seen or not exercised from that evidence, including no
     notes ask in the saved Stop blocks at the stop of a turn with no edit and
     no Bash call other than a read since its prompt, such as a pickup
-    declined at its start question; each conditional question not exercised
+    declined at its start question, run in a fresh session or with nothing
+    pending and no notes ask in the hour before; each conditional question not exercised
     has its set-up failure as a dated line under live-runbook; rex-ask-plan in
     rex-mode carries the checkpoint's tick or a dated line saying what
     failed; and the throwaway plan is closed and deleted
+  - as of 2026-12-09, premise check: HEAD, the installed plugin's
+    `gitCommitSha` and `ele version` are de3db3b, no tracked change; the
+    user's guard refused `git ls-remote` as a git write, so `record.py
+    build` now reads the local `origin/main` ref, at de3db3b after the
+    user's push. The installed plan skill (`skills/plan/SKILL.md`, its
+    Asking, Pickup and Review loop) asks every pickup question, the rounds
+    and the `open` findings round through the question tool; which-plan
+    fires with the five active plans `ele plan list` shows; an `open`
+    finding comes reliably only from one against a requirement (Review
+    loop step 4), set up on purpose as a requirement the items contradict,
+    since with none open the loop ends on one question accepting its
+    result. Stop-check exempts only a plan run's questions: a Bash read sets
+    no pending work, but `mktemp`, `cp`, Write and `ele plan start` in
+    `/ele:plan new` do; a run keeps work pending from before it, and a
+    notes ask holds off another for an hour (`cmd/ele` `advance`,
+    `commandIsWork`, `rememberBlock`), so the declined-pickup turn proves
+    the exemption only with nothing pending and no ask in the last hour:
+    a fresh session, or a notes proposal made with no notes ask in the
+    hour before it. Of rex-ask-plan's pickup
+    questions only blocked-reason is unseen live, from its dated lines in
+    rex-mode.md; also unseen, the review loop's table and diffs inside the
+    call, left to rex-narrow-skills.
+    Not checked: what stop-check does with a picker cancelled by Escape
 - [ ] Fold each Decision through
       `/ele:plan-audit close .documentation/plans/rex-live-check.md`, then
       propose each out-of-scope line as a `decision` through
