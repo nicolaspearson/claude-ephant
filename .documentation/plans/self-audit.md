@@ -235,8 +235,14 @@ what it finds into plan candidates.
     false cause is held by a live candidate; one candidate was written, for
     ele's 300-character cut of indexed commands. The recipe and its link are
     deleted
-- [ ] contributor-docs: say in CONTRIBUTING.md what the self-audit skill reads
+- [x] contributor-docs: say in CONTRIBUTING.md what the self-audit skill reads
       and proposes and when to run it
+  - asserted in the contributor-docs commit: CONTRIBUTING.md's Self-audit
+    section names the skill and how it is listed, its 7-day default window,
+    what it reads, its report and plan candidates as its only output, and
+    when to run it, each claim checked against the skill and the ele CLI by
+    review, with a Repository layout row for `.claude/skills/`; `task
+    format`, `task check FORCE=1` and `task audit` pass
   - done when CONTRIBUTING.md names the skill, its window and its output, and
     `task format`, `task check FORCE=1` and `task audit` pass
 - [ ] Fold each Decision through

@@ -143,6 +143,32 @@ threshold hides a real failure along with a flaky one.
   it is invoked, by path, through `env` or `sh -c`, or after a pipe, or a run
   slips past
 
+## Self-audit
+
+The repository's own skill `.claude/skills/self-audit/SKILL.md`, which Claude
+Code lists as `/self-audit` in a session started at the checkout's root,
+audits ele from its own records, through the `ele` CLI only. Over a window, by
+default the last 7 days, it reads:
+
+- the Stop-hook blocks, every owner's, sorting each checkpoint-gate block that
+  no checkpoint followed into real or false by cause, and counting how many
+  notes asks a note followed
+- `ele stop-check --replay`, where the notes ask as built decides differently
+  from the recorded one
+- `ele checkpoint stats`, for a check or reviewer refuted a third of the time
+  or more
+- the mining backlog's age, which it reports but never refreshes: `/ele:mine`
+  is yours to run
+
+It prints a report with each source's figures and proposes each fault it finds
+as a plan candidate through `/ele:remember`, skipping one a live candidate or
+an active plan already holds, and writes no other note. Run it weekly, and
+after a release that changes a hook or the checkpoint gate, so a new fault
+shows within a window. A run takes several minutes, more with many unchecked
+gate blocks to read, and needs Go: it classifies a gate block's Bash commands
+with `cmd/ele`'s own code in a throwaway test that `go test -overlay` reads
+from a scratch directory, so nothing is written into the checkout.
+
 ## Repository layout
 
 | Path                 | Holds                                                                                                                             |
@@ -153,6 +179,7 @@ threshold hides a real failure along with a flaky one.
 | `plugin/hooks/pre/ele.ts` | ele's hooks for omp, an extension omp loads from the plugin; Claude Code reads only `hooks.json` |
 | `omp/`               | the omp extension's tests, kept out of `plugin/`: as of 2026-12-08, omp 19.4.9 loads every file in `hooks/pre/` as an extension, and every file under `plugin/` is copied into each install |
 | `.claude-plugin/`    | the marketplace that serves `plugin/`                                                                                             |
+| `.claude/skills/`    | the repository's own skills, run by contributors from the checkout: `self-audit` |
 | `docs/`              | user guides, linked from the README                                                                                               |
 | `.documentation/`    | `specs/` and `plans/`                                                                                                             |
 | `.github/workflows/` | `ci.yml`, `release.yml` and `tap.yml`                                                                                             |
