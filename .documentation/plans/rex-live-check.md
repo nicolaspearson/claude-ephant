@@ -38,11 +38,15 @@ on something other than memory.
   directory for that commit
 - As of 2026-12-09: a Claude Code transcript records an AskUserQuestion call
   as a `tool_use` whose `input.questions[].options[]` keep their order, and
-  its answer as the next user line's `toolUseResult.answers`, a map from
-  question text to the chosen value; no field marks a typed Other, which is
-  an answer matching no option label. Text printed before the call in the
-  same turn is an earlier line with the same `message.id`. How a multiSelect
-  answer is stored: not checked
+  its answer as `toolUseResult.answers` on the user line whose
+  `tool_use_id` matches, not always the next line: a map from question text
+  to the chosen value, beside `annotations` (the chosen option's `preview`
+  or the user's `notes`); a notes-only reply stores `(notes only)`. No field
+  marks a typed Other, an answer matching no label. Text printed before the
+  call in the same message is an earlier line with the same `message.id`. A
+  multiSelect answer is one string of labels joined by ", ", a typed Other
+  appended, a label holding a comma or a quote double-quoted, its inner
+  quotes backslash-escaped
 - As of 2026-12-09: ele does not report answers: `ele show` and `ele recall`
   keep a picker's input as JSON cut at 300 runes (`internal/transcript`
   `Truncate`, `primaryInput`), and `internal/transcript` `Parse` reads a
@@ -51,10 +55,11 @@ on something other than memory.
 - As of 2026-12-09: `.documentation/specs/stop-check.md` leaves a plan run's
   questions out of the notes ask but counts its other calls, so a plan run
   that writes a file still raises a notes ask at that turn's stop
-- As of 2026-12-09: the user skill `session-turns` is prose telling the agent
-  to write a `python3 -I` script each run, keeping none; it prints each
-  AskUserQuestion's header and question, not its options or answer, and
-  cuts assistant text at 300 characters
+- As of 2026-12-09: the user skill `session-turns` keeps `questions.py`
+  beside its SKILL.md, printing each picker's options, answer, typed Other,
+  the text before it and, given a width, wide rows; its turn-by-turn
+  listing is still a script the agent writes each run, cutting assistant
+  text at 300 characters
 - As of 2026-12-09: `/ele:recipe` saves only a procedure seen to work in the
   session, and never overwrites a skill of the same name
 - As of 2026-12-09: `rex events --all --json` streams `block_owner_changed`,
@@ -182,27 +187,70 @@ on something other than memory.
     than offered and denied. With no host the tool does not load headless,
     so shape checks come from the device run's transcript; with an SDK host
     or `--permission-prompt-tool`: not checked
-- [ ] turns-questions: `session-turns` gains a script kept beside it that
+- [x] turns-questions: `session-turns` gains a script kept beside it that
       prints, for each AskUserQuestion call, every question's options in
       order, the chosen answer with a typed Other flagged, and text printed
       before the call, both in the same message (the same `message.id`) and
-      anywhere since the turn's prompt; and, given a width,
+      anywhere since the turn's typed prompt, a task notification starting
+      no turn; and, given a width,
       each code-block line, table row and unbreakable token wider than it,
       in display columns with ANSI stripped, from assistant text, question
-      text, option previews and hook output alike
+      text, option previews and the hook system messages the user sees
   - done when, run on the sample (the 2026-12-09 session whose prompt is
     `/ele:plan new rex-live-check`, found with
     `ele recall --project claude-ephant "rex-live-check"`), it lists every
     picker, the first two calls of four questions each, with its options in
     order and the chosen label, and flags as Other the typed answers
     "nothing, write as is" and "tested selection on mac and iphone so #2
-    and #3", reporting no text before any call; on rex-probe's 2026-12-08
-    session, found with `ele recall --project claude-ephant "PROBE-7501"`,
-    it reports the probe text printed before its call, and with width 48
-    lists its 113-column code-block resume line; and with width 48 it lists
-    the wide rows of the sample's start block hook output and round
-    previews, and leaves out a preview row under 48 columns named in the
-    item's tick
+    and #3", reporting no text in any call's `message.id`, and listing the
+    assistant text since the prompt before calls 1, 5 and 6; on
+    rex-probe's 2026-12-08 session, found with
+    `ele recall --project claude-ephant "PROBE-7501"`, it reports the probe
+    text printed before its call, and with width 48 lists its 113-column
+    code-block resume line; and with width 48 it lists no row of the
+    sample's start block system message, whose wide lines are prose, and no
+    preview row (widest 42), and with width 40 lists the 42-column preview
+    rows and leaves out one under 40 named in the item's tick
+  - asserted in the turns-questions commit, with the `~/.agents` commit
+    adding the script: `~/.agents/skills/session-turns/questions.py` run on
+    the sample lists 7 pickers (4, 4, 1, 1, 1, 4, 1 questions) with options
+    in order and the chosen label starred, flags exactly "nothing, write as
+    is" and "tested selection on mac and iphone so #2 and #3" as Other,
+    reports no text in any call's `message.id` and lists text before calls
+    1, 5 and 6; at width 48 it lists no start-block or preview row, and at
+    40 the 41- and 42-column preview rows, leaving out the 39-column
+    `- turns-questions: session-turns prints`; on the PROBE-7501 session it
+    reports the probe text in its call's message and at 48 the 113-column
+    resume line
+  - as of 2026-12-09, premise check: `~/.agents/skills/session-turns/`
+    holds only `SKILL.md`; `~/.agents` is a git repo whose kept skill
+    scripts are Python (`metabase`, `mutation-batch`) and Node (`kafka`), so
+    a Python script fits. Its recipe prints an answer only from a result
+    holding "questions have been answered"; the sample's calls 4 and 5,
+    the two typed Others, read "The user answered: …" and are missed
+  - as of 2026-12-09, sample: 7 calls of 4, 4, 1, 1, 1, 4 and 1 questions;
+    each answer line is the user line whose `tool_use_id` matches, not
+    always the next line; `toolUseResult` holds `questions`, `answers` and
+    `annotations` (the chosen option's `preview`, or `notes`). Exactly the
+    two named answers match no label. No call's
+    `message.id` holds a text block, but assistant text since the prompt
+    precedes calls 1, 5 and 6, and two task notifications fall mid-turn.
+    `api-request-blob` lines carry text blocks that are not assistant text
+  - as of 2026-12-09, widths: the sample's 75 preview rows are at most 42
+    columns, so none is listed at width 48; ele's start block
+    (`hook_system_message`) has prose lines to 906 columns but no
+    code-block line, table row or token over 48; Rex's SessionStart
+    `hook_success` stdout holds code-block lines of 81 and 52 columns,
+    whether drawn to the user: not checked. PROBE-7501's text shares its
+    call's `message.id`, and its resume line is 113 ASCII columns. The text
+    the width check reads holds no CJK or emoji; its only non-ASCII is one
+    `↻` and one `…` in the probe session
+  - as of 2026-12-09, across all transcripts: 128 of 131 multiSelect answers
+    store one string of labels joined by ", ", a typed Other appended as one
+    more item and a label holding a comma or a quote double-quoted, its
+    inner quotes backslash-escaped; 3 store `null`. A notes-only reply, in other
+    projects' sessions, stores `(notes only)`, which matches no label but is
+    not a typed Other
 - [ ] live-runbook: a user skill `rex-live-check` which, for a named
       rex-mode item, records the build under check before the run (clone
       HEAD, `origin/main`, whether the tree is dirty, the installed plugin
@@ -217,7 +265,6 @@ on something other than memory.
       run with `session-turns` and the session's Stop blocks with
       `ele events`, saving both; and asks the user one picker per
       device-only fact
-  - blocked: turns-questions; needs the reader
   - done when dry reads of it against rex-ask-plan and rex-open, written
     as dated lines under this item, assign every part of each done-when,
     with set-up, device and question; it stops on a made-up done-when part
