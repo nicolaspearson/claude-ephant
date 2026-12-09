@@ -65,8 +65,10 @@ on something other than memory.
   what the iOS app drew: not checked. `rex` is called as `$REX_BIN_DIR/rex`
 - As of 2026-12-09: CONTRIBUTING.md's evals guidance, itself dated
   2026-10-29 (Claude Code 2.1.308), says AskUserQuestion does not load in
-  the `claude plugin eval` sandbox. Whether it loads in a headless
-  `claude -p`: not checked
+  the `claude plugin eval` sandbox. On Claude Code 2.1.332 it does not load
+  in a headless `claude -p` with no SDK host or `--permission-prompt-tool`
+  either: absent from the session's tools and not deferred. With a host: not
+  checked
 - As of 2026-12-09: rex-mode's inbox records that a tap on the in-pane
   picker opens the iPhone's keyboard and Enter then picks the recommended
   option; rex-mode's rex-picker-answers action holds that in this plan's
@@ -140,7 +142,7 @@ on something other than memory.
 
 ## Actions
 
-- [ ] headless-ask-probe: one headless `claude -p` run with
+- [x] headless-ask-probe: one headless `claude -p` run with
       `--output-format stream-json` (with `--verbose` if refused without
       it), in the shape of the `hook-output-probe` skill, asked to call
       AskUserQuestion with two options, settles whether the tool loads
@@ -150,6 +152,36 @@ on something other than memory.
     transcript holds its `tool_use`, what its `tool_result` held and whether
     the turn went on after it, with the Claude Code version, and the
     Context line on headless loading is rewritten
+  - asserted in the headless-ask-probe commit: one
+    `claude -p --output-format stream-json --verbose` run on Claude Code
+    2.1.332 (default profile, no SDK host), read from its stream and
+    transcript: AskUserQuestion was absent from the init line's tools and
+    not deferred, no `tool_use` or `tool_result` for it, and the turn went
+    on to the fallback reply; without `--verbose` the run is refused. The
+    Context line is rewritten
+  - as of 2026-12-09, premise check: `hook-output-probe` (user skill in
+    `~/.agents/skills`) runs `claude -p` from a scratch dir with
+    `--settings` and `--output-format json`, no `--verbose`, and finds the
+    transcript under `~/.claude/projects` by `session_id`; its shape here is
+    that scratch run and lookup, not its hook. It runs the default profile,
+    so the transcript is real and ele indexes it. Under the default
+    `--permission-prompts host` with no host, the tool may be offered yet
+    denied, a third outcome beside loaded and absent. CONTRIBUTING.md
+    `## Evals` quotes the eval-sandbox fact as the Context line says;
+    rex-mode's rex-ask-plan repeats "whether it loads in a headless
+    `claude -p` today: not checked", a second line to rewrite
+  - as of 2026-12-09, run (Claude Code 2.1.332, the version the transcript
+    records, default profile, scratch cwd, Opus 5.5): `--output-format
+    stream-json` without `--verbose` is refused, "When using --print,
+    --output-format=stream-json requires --verbose"; with it, the init
+    line's 34 tools hold no AskUserQuestion, the model's
+    `ToolSearch select:AskUserQuestion` got "No matching deferred tools
+    found", the transcript holds no AskUserQuestion `tool_use`, so no
+    `tool_result` for one, and the turn went on to the prompt's fallback
+    reply, `NO-ASK-TOOL`, with no permission denials: not offered, rather
+    than offered and denied. With no host the tool does not load headless,
+    so shape checks come from the device run's transcript; with an SDK host
+    or `--permission-prompt-tool`: not checked
 - [ ] turns-questions: `session-turns` gains a script kept beside it that
       prints, for each AskUserQuestion call, every question's options in
       order, the chosen answer with a typed Other flagged, and text printed
@@ -185,8 +217,7 @@ on something other than memory.
       run with `session-turns` and the session's Stop blocks with
       `ele events`, saving both; and asks the user one picker per
       device-only fact
-  - blocked: turns-questions, headless-ask-probe; needs the reader, and
-    whether shape checks can run headless
+  - blocked: turns-questions; needs the reader
   - done when dry reads of it against rex-ask-plan and rex-open, written
     as dated lines under this item, assign every part of each done-when,
     with set-up, device and question; it stops on a made-up done-when part

@@ -364,6 +364,9 @@ the user.
     2.1.308), and `plugin/evals/plan-new-review` leaves it out of
     `allowed_tools`; whether it loads in a headless `claude -p` today: not
     checked
+  - as of 2026-12-09: it does not load in a headless `claude -p` with no
+    SDK host or `--permission-prompt-tool` either (Claude Code 2.1.332,
+    rex-live-check's headless-ask-probe); with a host: not checked
   - as of 2026-12-08: the exemption runs from the typed `/ele:plan` or its
     Skill call to the next prompt, as a proposal's does, and covers questions
     only: a plan run's other calls count as anywhere else, so the ask after
