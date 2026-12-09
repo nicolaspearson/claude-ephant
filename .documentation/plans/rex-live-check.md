@@ -25,8 +25,8 @@ on something other than memory.
 
 ## Context
 
-- As of 2026-12-09: of rex-mode's actions, rex-picker-answers (which blocks
-  rex-ask-plan), rex-ask-plan, rex-ask-audits,
+- As of 2026-12-09: of rex-mode's actions, rex-picker-answers (since
+  ticked), rex-ask-plan, rex-ask-audits,
   rex-ask-checkpoint, rex-ask-start, rex-narrow-skills, rex-narrow-toggle,
   rex-catchup and rex-open have done-when parts only a real interactive
   session or the iPhone shows; rex-options and rex-docs are checkable by
@@ -67,11 +67,11 @@ on something other than memory.
   2026-10-29 (Claude Code 2.1.308), says AskUserQuestion does not load in
   the `claude plugin eval` sandbox. Whether it loads in a headless
   `claude -p`: not checked
-- As of 2026-12-09: rex-mode's inbox records, from a live rex-ask-plan
-  check, that a tap on the in-pane picker opens the iPhone's keyboard and
-  Enter then picks the recommended option; and that in this plan's planning
-  run an option chosen with arrows and Enter on the iPhone was recorded as
-  the first, why not checked
+- As of 2026-12-09: rex-mode's inbox records that a tap on the in-pane
+  picker opens the iPhone's keyboard and Enter then picks the recommended
+  option; rex-mode's rex-picker-answers action holds that in this plan's
+  planning run two iPhone answers were recorded wrong, an arrowed pick as
+  the first option and an intended first as the second, why not found
 - As of 2026-12-09: in the plan skill, an `open` finding needs a finding
   the review loop leaves open, which-plan needs more than one active plan,
   the reword question a finding that makes a title or Context line wrong,

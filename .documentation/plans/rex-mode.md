@@ -62,11 +62,13 @@ the user.
   `rex __internal skill`). Observed 2026-12-08: it targets the block's owner,
   the viewing device, and fails unless that Rex app has Remote Control on
   (Settings, General)
-- As of 2026-12-08: `rex` is not on `PATH` on the user's Mac; the binary is
-  inside `/Applications/Rex.app`, and `rex skill setup` installs a Claude Code
-  skill and a SessionStart hook in `~/.claude/settings.json`. Observed
-  2026-12-08: that hook only runs `rex __internal session-start`, calling a
-  bare `rex`, not on the session's `PATH`; with no ele hook, Rex shows
+- As of 2026-12-09: `rex` is on `PATH` on the user's Mac at
+  `~/.local/bin/rex`, and `$REX_BIN_DIR` points under
+  `~/Library/Application Support/com.superlogical.rex`; `rex skill setup`
+  installs a Claude Code skill and a SessionStart hook in
+  `~/.claude/settings.json`, which runs `rex __internal session-start` and
+  printed `REX_BLOCK` at a session start in a Rex pane. Observed 2026-12-08:
+  with no ele hook, Rex shows
   Claude Code 2.1.332 as `working`, `blocked` kind `question` and `done` (no
   `msg`), owned by the `claude` process. Whether Claude Code writes OSC 7501
   or Rex derives it: not checked
@@ -279,12 +281,20 @@ the user.
     AskUserQuestion with no ele hook
   - as of 2026-12-08, user's report from the iPhone: the AskUserQuestion
     picker reads fine
-- [ ] rex-picker-answers: find why, on Rex for iOS, an answer chosen with
+- [x] rex-picker-answers: find why, on Rex for iOS, an answer chosen with
       arrows and Enter was recorded as the picker's first option, and make a
       non-default answer reliable from the phone or write down the limit
   - done when on the iPhone a single-question and a four-question picker
     each record a non-default option chosen with arrows and Enter, or the
     limit and its cause are written in `docs/rex.md`
+  - asserted in the rex-picker-answers commit: on the iPhone in Rex,
+    Claude Code 2.1.332, arrows from Rex's key bar, a single-question
+    picker recorded its non-default target and a four-question picker
+    recorded every target, three non-default by arrows and Enter; the
+    planning run's two wrong answers were not reproduced in 5 targeted
+    answers and their cause was not found, the two-option intended-default
+    case not probed directly; rex-live-check's live pilot checks a
+    non-default iPhone pick against its record
   - as of 2026-12-09, from the rex-ask-plan live check: in a live
     `/ele:plan new` run, the second question of a four-question call
     recorded the first option though the user arrowed to another and
@@ -293,6 +303,30 @@ the user.
     two options recorded the second, though the user picked the first,
     recommended one; so a wrong answer is not always the first option, and
     a single-question picker is hit too
+  - as of 2026-12-09, premise check: both lines hold against the planning
+    run's transcript, whose `toolUseResult.answers` gives round 2's second
+    question as `Sample, pilot later (Recommended)` and round 3's Confirm
+    as `Change something`, `annotations` empty; which device answered
+    round 3, and whether the highlight moved in round 2: not checked
+  - as of 2026-12-09, premise check: no ele code reads or changes an
+    AskUserQuestion answer; the plugin's one PreToolUse hook matches
+    `Agent|Task` (`cmd/ele` `subagentModel`) and `plugin/hooks/pre/ele.ts`
+    has no handler on `ask`; the user's own unmatched cc-status hooks in
+    `~/.claude/settings.json` fire on it, their output not checked
+  - as of 2026-12-09, premise check: `docs/rex.md` does not exist yet, and
+    no user doc says how to answer a picker from the phone
+  - as of 2026-12-09, untested causes offered so far: the arrow not
+    registered before Enter; a move to the next tab leaving a question on
+    its default; Rex's key-bar arrow escape sequence not reaching Claude
+    Code's picker
+  - as of 2026-12-09, probes from the iPhone on Claude Code 2.1.332 with a
+    stated target, arrows from Rex's key bar: a three-option
+    single-question picker recorded target Cherry, its highlight seen
+    moving to Cherry before Enter, and a four-question picker recorded every target,
+    non-default with arrows and Enter in three questions and Enter alone in
+    one. An earlier run, answered before the user read its target, recorded
+    the default and is void. The planning run's two wrong answers stay
+    unexplained: not reproduced in 5 targeted answers
 - [ ] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
       pickup's which-plan, start, reword and blocked-reason questions ask
       through the question tool, recommended option first, at most 4 questions
@@ -302,8 +336,6 @@ the user.
     recommended option without typing an answer; a stop-check test asserts a
     question asked during a plan run triggers no notes ask; and the spec's
     Plans section, `stop-check.md` and `docs/plans.md` say so
-  - blocked: rex-picker-answers; Requirement 2 rests on a non-default answer
-    being recorded from the phone
   - as of 2026-12-08, premise check: plan's skill asks in prose everywhere
     this item names: Asking in rounds (numbered, a recommended answer, no cap
     per call), Designs, the Review loop's closing paragraph (its table and
@@ -462,9 +494,9 @@ the user.
       printed; the system cleans the file up
   - blocked: rex-options, rex-narrow-skills; needs the option and the narrow
     forms
-  - next: call `rex` as `$REX_BIN_DIR/rex`, since it is not on `PATH`, and
-    say in `docs/rex.md` that `rex open` needs Remote Control on in the
-    viewing Rex app (rex-probe, 2026-12-08)
+  - next: call `rex` from `PATH`, or as `$REX_BIN_DIR/rex` where it is
+    not, and say in `docs/rex.md` that `rex open` needs Remote Control on
+    in the viewing Rex app (rex-probe, 2026-12-08)
   - done when a checkpoint on the phone opens its report on the phone, the
     same checkpoint outside Rex prints the report's path; a test asserts the
     path is printed when `rex open` exits non-zero, as it exits 1 on "not
@@ -499,12 +531,6 @@ the user.
   `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
   a tap on the in-pane picker opens the keyboard (Enter then picks the
   recommended option)
-- 2026-12-09, from planning rex-live-check: two Context facts look stale.
-  A session start in a Rex pane showed Rex's SessionStart hook ran and
-  printed `REX_BLOCK`, against the line saying its bare `rex` is not on the
-  session's `PATH`; and `$REX_BIN_DIR` now points under
-  `~/Library/Application Support/com.superlogical.rex`, not the
-  `/Applications/Rex.app` path rex-probe recorded
 
 ## Out of scope
 
