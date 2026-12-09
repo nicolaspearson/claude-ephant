@@ -542,6 +542,10 @@ the user.
   `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
   a tap on the in-pane picker opens the keyboard (Enter then picks the
   recommended option)
+- 2026-12-09, from the omp-support plan audit: rex-narrow-skills' narrow
+  resume line covers only `claude --resume <uuid>`; `ele recall` prints
+  `omp --resume '<transcript path>'` for an omp session, about 140 columns,
+  and no plan says its narrow form
 
 ## Out of scope
 
