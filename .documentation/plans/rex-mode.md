@@ -397,6 +397,14 @@ the user.
     reason, and the draft's 224-line diff as a file path and a summary in a
     `preview`, not inside the call, left to rex-narrow-skills on the user's
     ruling; still to run: a pickup
+  - as of 2026-12-09, a live pickup on the iPhone in Rex (Claude Code
+    2.1.332, plugin cache f6752928deee): which-plan, start (task card) and
+    three reword questions came as pickers, recommended option first,
+    nothing printed before a call; start and every reword were accepted on
+    the recommended option, which-plan on another plan by choice; the
+    blocked-reason question did not come up, the item having no blocker.
+    Still to see: blocked-reason as a picker, and the table and diffs
+    inside the review loop's call
   - next: checked with the `rex-live-check` skill on pushed `main`
     installed (rex-live-check/live-pilot), a real interactive
     `/ele:plan new` showing its
