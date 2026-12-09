@@ -1,0 +1,233 @@
+---
+kind: plan
+created: 2026-12-09
+---
+
+# rex-live-check
+
+## Why
+
+Most of the rex-mode plan's items can only be proved live: a picker shown
+and answered on the phone, output read at 48 columns, a report opened on the
+viewing device, a palette action placed near the top. `task check` cannot
+see any of that, and evals do not load the question tool. This plan builds
+one way to run those checks once a change is installed, and to keep evidence
+of each run that can be re-read later, so each rex-mode item can be ticked
+on something other than memory.
+
+## Requirements
+
+1. a way to test each rex-mode change once live, on whichever of the Mac and
+   the iPhone its done-when names
+2. each check leaves a transcript and an event log that a later session can
+   find from the item's tick line and re-read, for as long as rex-mode is
+   open
+
+## Context
+
+- As of 2026-12-09: of rex-mode's actions, rex-picker-answers (which blocks
+  rex-ask-plan), rex-ask-plan, rex-ask-audits,
+  rex-ask-checkpoint, rex-ask-start, rex-narrow-skills, rex-narrow-toggle,
+  rex-catchup and rex-open have done-when parts only a real interactive
+  session or the iPhone shows; rex-options and rex-docs are checkable by
+  `task check` and `task lint-docs` alone; rex-narrow-start's done-when is
+  all tests, though its width and marker are never seen on a device
+- As of 2026-12-09: rex-ask-plan's commit f675292 is on `origin/main` after
+  `v1.6.0`, in no release tag (from `git log --decorate`); the installed
+  plugin's path in `~/.claude/plugins/installed_plugins.json` is the cache
+  directory for that commit
+- As of 2026-12-09: a Claude Code transcript records an AskUserQuestion call
+  as a `tool_use` whose `input.questions[].options[]` keep their order, and
+  its answer as the next user line's `toolUseResult.answers`, a map from
+  question text to the chosen value; no field marks a typed Other, which is
+  an answer matching no option label. Text printed before the call in the
+  same turn is an earlier line with the same `message.id`. How a multiSelect
+  answer is stored: not checked
+- As of 2026-12-09: ele does not report answers: `ele show` and `ele recall`
+  keep a picker's input as JSON cut at 300 runes (`internal/transcript`
+  `Truncate`, `primaryInput`), and `internal/transcript` `Parse` reads a
+  `tool_result` only as a `tool-error` event. `ele events --session <id>
+  --kind hook-block --name Stop` shows a session's Stop notes asks
+- As of 2026-12-09: `.documentation/specs/stop-check.md` leaves a plan run's
+  questions out of the notes ask but counts its other calls, so a plan run
+  that writes a file still raises a notes ask at that turn's stop
+- As of 2026-12-09: the user skill `session-turns` is prose telling the agent
+  to write a `python3 -I` script each run, keeping none; it prints each
+  AskUserQuestion's header and question, not its options or answer, and
+  cuts assistant text at 300 characters
+- As of 2026-12-09: `/ele:recipe` saves only a procedure seen to work in the
+  session, and never overwrites a skill of the same name
+- As of 2026-12-09: `rex events --all --json` streams `block_owner_changed`,
+  `size_changed` (columns, rows, owner: 48 on the iPhone, 241 on the Mac)
+  and `program_status_changed` (`blocked` kind `question`, `msg` the
+  question) until interrupted; its owner and size lines carry no timestamp.
+  `rex capture` prints the pane's screen and scrollback; whether it matches
+  what the iOS app drew: not checked. `rex` is called as `$REX_BIN_DIR/rex`
+- As of 2026-12-09: CONTRIBUTING.md's evals guidance, itself dated
+  2026-10-29 (Claude Code 2.1.308), says AskUserQuestion does not load in
+  the `claude plugin eval` sandbox. Whether it loads in a headless
+  `claude -p`: not checked
+- As of 2026-12-09: rex-mode's inbox records, from a live rex-ask-plan
+  check, that a tap on the in-pane picker opens the iPhone's keyboard and
+  Enter then picks the recommended option; and that in this plan's planning
+  run an option chosen with arrows and Enter on the iPhone was recorded as
+  the first, why not checked
+- As of 2026-12-09: in the plan skill, an `open` finding needs a finding
+  the review loop leaves open, which-plan needs more than one active plan,
+  the reword question a finding that makes a title or Context line wrong,
+  and the blocked-reason question a `blocked:` reason now settled
+
+## Decisions
+
+- The method lives here and the ticks stay in rex-mode: rex-mode's items keep
+  their live done-whens, and each is checked with the `rex-live-check` skill
+  this plan builds
+  - rejected: moving the live parts into one rex-live-check item per
+    rex-mode item, because it doubles the items and rewrites rex-mode's
+    done-whens
+  - rejected: a runbook alone, because each run would gather its evidence by
+    hand again
+- Live means pushed `main` installed through `task install` and
+  `task install:local`, the path the user already runs, so checks need not
+  wait for release-please
+  - rejected: a release tag only, because every check would wait on a
+    release
+  - rejected: `task dev`, because it loads the clone as `ele@inline`, not the
+    path users take
+- Evidence is the transcript and a timestamped `rex events` log, gathered
+  mechanically into a run directory outside the checkout and the scratchpad,
+  `~/.local/state/rex-live-check/<date>-<item>-<short commit>-<n>/`, holding
+  the build record with the checked session's transcript path and block id,
+  the event log, the reader's output, the session's
+  `ele events --kind hook-block --name Stop` output, and the user's yes,
+  no or not exercised through a
+  picker for each fact only the device shows: that it rendered readably,
+  how a pick was made, that a file opened, an action's place in the
+  palette. A tick line states what was observed, on which device, on what
+  date and at which commit, never a session id; the skill finds the run
+  directory from the date, the item and the commit
+- The transcript reader extends the user skill `session-turns` with a script
+  kept beside it, and the runbook is a user skill `rex-live-check`, both in
+  `~/.agents/skills`, written and revised with the edit tool: only the user
+  and the agent run live checks, so under the user's tooling-placement rule
+  they are agent tooling, beside `omp-live-check`. `/ele:recipe` is not used,
+  since it saves only a procedure already seen to work and never overwrites
+- The runbook runs in a second Rex pane on the Mac: before the checked run
+  it records the build half of the record and starts the event log; after
+  it, it records the session half, the checked session found from the
+  block id the user names, matched to the transcript whose Rex SessionStart
+  hook output prints that `REX_BLOCK`, the install time being the installed
+  `ele` binary's and plugin cache directory's modification times; then it
+  asks its own pickers, so they neither land in the transcript it judges
+  nor count toward that session's notes ask
+- Each part of a checked done-when is marked seen, not seen or not
+  exercised, so a set-up that failed to bring a question about is not read
+  as the behaviour failing
+- The runbook reads the named item's done-when from rex-mode.md at run
+  time and assigns each part to a gate, the transcript, the event log or a
+  device question, stopping on a part left unassigned; it keeps set-up notes
+  only for items already run, dated, since an account of unbuilt items
+  would go stale as rex-mode moves
+- The headless probe decides what the runbook asks of a device run: if
+  AskUserQuestion loads headless and returns an answer the run continues
+  from, picker shape (recommended option first, at
+  most four a call, content inside the call) is checked headless before the
+  device run; if not, all of it comes from the device run's transcript
+- The planning run that wrote this plan counts toward rex-ask-plan's
+  `/ele:plan new` rounds, on the Mac and the iPhone, on the user's word,
+  since no event log ran; it is also the reader's sample. The pilot still
+  runs the pickup and what this run did not show
+
+## Actions
+
+- [ ] headless-ask-probe: one headless `claude -p` run with
+      `--output-format stream-json` (with `--verbose` if refused without
+      it), in the shape of the `hook-output-probe` skill, asked to call
+      AskUserQuestion with two options, settles whether the tool loads
+      headless
+  - done when a dated line under this item says whether AskUserQuestion is
+    in the session's tool list on the stream's init line, whether the
+    transcript holds its `tool_use`, what its `tool_result` held and whether
+    the turn went on after it, with the Claude Code version, and the
+    Context line on headless loading is rewritten
+- [ ] turns-questions: `session-turns` gains a script kept beside it that
+      prints, for each AskUserQuestion call, every question's options in
+      order, the chosen answer with a typed Other flagged, and text printed
+      before the call, both in the same message (the same `message.id`) and
+      anywhere since the turn's prompt; and, given a width,
+      each code-block line, table row and unbreakable token wider than it,
+      in display columns with ANSI stripped, from assistant text, question
+      text, option previews and hook output alike
+  - done when, run on the sample (the 2026-12-09 session whose prompt is
+    `/ele:plan new rex-live-check`, found with
+    `ele recall --project claude-ephant "rex-live-check"`), it lists every
+    picker, the first two calls of four questions each, with its options in
+    order and the chosen label, and flags as Other the typed answers
+    "nothing, write as is" and "tested selection on mac and iphone so #2
+    and #3", reporting no text before any call; on rex-probe's 2026-12-08
+    session, found with `ele recall --project claude-ephant "PROBE-7501"`,
+    it reports the probe text printed before its call, and with width 48
+    lists its 113-column code-block resume line; and with width 48 it lists
+    the wide rows of the sample's start block hook output and round
+    previews, and leaves out a preview row under 48 columns named in the
+    item's tick
+- [ ] live-runbook: a user skill `rex-live-check` which, for a named
+      rex-mode item, records the build under check before the run (clone
+      HEAD, `origin/main`, whether the tree is dirty, the installed plugin
+      cache directory's commit, `ele version`, the install time), stopping
+      unless the tree is clean and the commits agree, and the checked
+      session after it (start time, transcript path, block id), stopping
+      unless the session started after the install;
+      starts a `rex events --all --json` log stamping each line into the run
+      directory and stops it at the run's end; assigns each part of the
+      item's done-when as the Decisions say, with the set-up that brings
+      about each conditional question and the clean-up after it; reads the
+      run with `session-turns` and the session's Stop blocks with
+      `ele events`, saving both; and asks the user one picker per
+      device-only fact
+  - blocked: turns-questions, headless-ask-probe; needs the reader, and
+    whether shape checks can run headless
+  - done when dry reads of it against rex-ask-plan and rex-open, written
+    as dated lines under this item, assign every part of each done-when,
+    with set-up, device and question; it stops on a made-up done-when part
+    it cannot assign, such as "the phone vibrates", and refuses to start on
+    a dirty tree; an item with no live part, as rex-options and rex-docs
+    read today, comes out as its gate, and one whose output the user sees,
+    as rex-narrow-start, adds a look on the phone; if headless-ask-probe
+    found the tool usable headless, a dry read assigns the shape parts to a
+    headless run and one such run's reader output is saved
+- [ ] live-pilot: run `rex-live-check` for rex-ask-plan, a throwaway
+      `/ele:plan new` through its rounds and an `open` finding and a pickup
+      through its which-plan, start, reword and blocked-reason questions,
+      on the iPhone, with one picker answered on the Mac
+  - blocked: live-runbook; needs the runbook
+  - done when the run directory holds the build record, the event log, the
+    reader's output, the Stop blocks and the user's device answers, the log
+    showing the
+    iPhone owning the block at 48 columns while each phone picker waited and
+    the Mac owning it, at the width the log records, for the Mac one; a
+    non-default option picked on the iPhone is checked against the answer
+    the transcript recorded; each part of rex-ask-plan's live done-when is
+    marked seen, not seen or not exercised from that evidence, including no
+    notes ask in the saved Stop blocks at the stop of a turn with no edit and
+    no Bash call other than a read since its prompt, such as a pickup
+    declined at its start question; each conditional question not exercised
+    has its set-up failure as a dated line under live-runbook; rex-ask-plan in
+    rex-mode carries the checkpoint's tick or a dated line saying what
+    failed; and the throwaway plan is closed and deleted
+- [ ] Fold each Decision through
+      `/ele:plan-audit close .documentation/plans/rex-live-check.md`, then
+      propose each out-of-scope line as a `decision` through
+      `/ele:remember`, run `ele plan done .documentation/plans/rex-live-check.md`,
+      and delete this plan
+
+## Inbox
+
+## Out of scope
+
+- moving the live parts out of rex-mode's done-whens: the ticks stay there
+  (ruled 2026-12-09, from planning)
+- an `ele` command that reports a session's questions and answers: the
+  reader is agent tooling, so a user skill (ruled 2026-12-09, from planning)
+- checks only against a release tag, and checks in `task dev` sessions: live
+  means pushed `main` installed (ruled 2026-12-09, from planning)

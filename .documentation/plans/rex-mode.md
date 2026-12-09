@@ -289,6 +289,10 @@ the user.
     `/ele:plan new` run, the second question of a four-question call
     recorded the first option though the user arrowed to another and
     pressed Enter; number keys do nothing there; why: not checked
+  - as of 2026-12-09, the same run's round 3: a single-question picker of
+    two options recorded the second, though the user picked the first,
+    recommended one; so a wrong answer is not always the first option, and
+    a single-question picker is hit too
 - [ ] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
       pickup's which-plan, start, reword and blocked-reason questions ask
       through the question tool, recommended option first, at most 4 questions
@@ -352,7 +356,18 @@ the user.
     under Other in none. In round 2 the user chose another option for one
     question with arrows and Enter, yet the first was recorded; why: not
     checked
-  - next: once released, a real interactive `/ele:plan new` showing its
+  - as of 2026-12-09, the live `/ele:plan new` run on the iPhone: its
+    three rounds, its confirm and the review loop's `open` findings came as
+    pickers, four questions a call at most, recommended option first, the
+    plan in the confirm's `preview`, nothing printed before a call; the
+    notes ask fired only after the run's own Write and Edit. Not met: the
+    findings came as a short list, not a table of id, level, verdict and
+    reason, and the draft's 224-line diff as a file path and a summary in a
+    `preview`, not inside the call, left to rex-narrow-skills on the user's
+    ruling; still to run: a pickup
+  - next: checked with the `rex-live-check` skill on pushed `main`
+    installed (rex-live-check/live-pilot), a real interactive
+    `/ele:plan new` showing its
     rounds and an `open` finding, and a pickup its which-plan, start, reword
     and blocked-reason questions, as pickers, each accepted on its
     recommended option without typing an answer
@@ -484,6 +499,12 @@ the user.
   `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
   a tap on the in-pane picker opens the keyboard (Enter then picks the
   recommended option)
+- 2026-12-09, from planning rex-live-check: two Context facts look stale.
+  A session start in a Rex pane showed Rex's SessionStart hook ran and
+  printed `REX_BLOCK`, against the line saying its bare `rex` is not on the
+  session's `PATH`; and `$REX_BIN_DIR` now points under
+  `~/Library/Application Support/com.superlogical.rex`, not the
+  `/Applications/Rex.app` path rex-probe recorded
 
 ## Out of scope
 
