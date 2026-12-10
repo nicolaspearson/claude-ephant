@@ -411,6 +411,12 @@ reachable and as dependable under omp as under Claude Code.
 
 ## Inbox
 
+- 2026-12-10, from the gate-sessions review: omp-replay should log each Stop
+  under `ctx.sessionManager.getSessionId()`, the id omp's Bash tool sets as
+  `PI_SESSION_ID`, not the `session_stop` event's id, which omp 19.4.9
+  replaces with a fresh UUID on a context reset (read from its bundle, not
+  seen live), and say which id `--replay` matches its Stops against
+
 ## Out of scope
 
 - word clashes in skill text (ele's checkpoint and handoff against omp's

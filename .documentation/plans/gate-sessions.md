@@ -1,0 +1,296 @@
+---
+kind: plan
+created: 2026-12-10
+spec: .documentation/specs/checkpoint-and-ticket-audit.md
+---
+
+# The checkpoint gate across live sessions
+
+## Why
+
+Sessions share a working tree, and the checkpoint Stop gate cannot tell their
+writes apart. It blocks a turn on another live session's files, which a
+session clears only by opting out or arguing with the block; one session's
+`ele checkpoint record` replaces the repository's reviewed record, so another
+session's reviewed paths read uncovered; and the gate keys on a different
+session id than its own baseline under omp, so after a context reset the
+gate finds no baseline and falls silent. Each false block teaches sessions
+to argue with the gate. This plan makes the gate and the reviewed record
+hold when two or more sessions, Claude Code or omp, work one repository.
+
+## Requirements
+
+1. Files another live session edited through its edit tools no longer block a
+   turn's checkpoint Stop gate; what still can is named and counted
+2. One session's checkpoint record no longer makes another session's reviewed
+   paths read uncovered
+3. An `ele checkpoint optout` or an open run made from a session's Bash tool
+   is honoured by that session's next Stop gate, including one made after
+   `/clear`, `--resume` or an omp context reset, and the gate still fires on
+   work not exempted, under Claude Code and omp
+4. `git merge-base` and `cmp` read as reads, not work
+5. A reply saying the blocked files were another session's counts as disputed
+
+## Context
+
+- As of 2026-12-10, from the code at 7752440: the gate's baseline,
+  cmd/ele `checkpointSnapshot`, fingerprints the whole dirty tree at the first
+  prompt since the last stop, keyed on the hook's `session_id`, so
+  internal/checkpoint `MovedPaths` counts any path whose bytes changed in the
+  turn, whoever wrote them
+- As of 2026-12-10, from the code: internal/checkpoint `ownPaths` narrows the
+  moved paths only from this turn's main transcript, read from the last
+  `transcriptTail` (400) lines. A turn with an Edit, MultiEdit, NotebookEdit
+  or Write inside the repository is judged on the paths those calls named; a
+  turn with none is judged on every moved path when a Bash command reads as
+  work (cmd/ele `commandIsWork`), and on none otherwise; a turn whose prompt
+  falls before the tail is judged on every moved path. The spec states these
+  fallbacks
+- As of 2026-12-10, from the code: cmd/ele `commandIsWork` treats any git
+  subcommand outside `gitReads` (blame, diff, for-each-ref, log, ls-files,
+  rev-parse, show, status) as work, so `git merge-base` is work, and `cmp` is
+  absent from `plainReads`; no test names either
+- As of 2026-12-10, from the code, not checked by a run: the gate reads no
+  subagent transcript, so a turn whose only edits came from subagents finds no
+  paths and passes
+- As of 2026-12-10, from the code: internal/checkpoint `ReviewedFile` is keyed
+  on the repository alone, and `Record` writes only this run's frozen paths
+  and renames them over the previous record, merging nothing; `Covered`,
+  `Reviewed` (`ele checkpoint check`) and `ReviewedBytes` (the delta base of
+  the next freeze) all read it. No test records from two sessions and checks
+  coverage
+- As of 2026-12-10, from the code: the gate, its baseline and its `Open` and
+  `OptedOut` lookups key on the hook input's `session_id`; freeze, record,
+  close and optout key on internal/checkpoint `Session`, which is
+  internal/harness `SessionID`: `CLAUDE_CODE_SESSION_ID`, or `PI_SESSION_ID`
+  under omp
+- As of 2026-12-10, from the code: under omp, `plugin/hooks/pre/ele.ts` sends
+  the snapshot `ctx.sessionManager.getSessionId()` but the stop hooks
+  `event.session_id`. Where the two differ, the gate finds no baseline and
+  passes
+- As of 2026-12-10, read from the omp 19.4.9 bundle's strings, not seen live:
+  `session_stop`'s `session_id` is a getter preferring a fresh UUID set by
+  `freshSession` and `resetSessionContext`, then `providerSessionId`, then
+  `sessionManager.getSessionId()`, so it differs from `getSessionId()` after a
+  context reset; the Bash tool sets `PI_SESSION_ID` from
+  `sessionManager.getSessionId()`
+- As of 2026-12-10, observed live: after an interactive `/clear` in Claude
+  Code, the Stop hook's `session_id` and the Bash tool's
+  `CLAUDE_CODE_SESSION_ID` both took the new session's id (ele's
+  `stop-check/<id>.json` was written under it), while the process's background
+  task directory kept the old one. An earlier check had found them equal after
+  `--resume`
+- As of 2026-12-10, from a synced `ele events --kind hook-block` over
+  2026-11-26 to 2026-12-09 UTC: 62 checkpoint-gate blocks across all projects
+  (horizon 34, a work gateway API 14, claude-ephant 1); 6 drew a reply
+  matching "another session", "other session's" or "(isn't|not|aren't)
+  mine", a lower bound since replies are cut at 300 characters. A hand
+  count over 2026-12-01 to 2026-12-08 found 4 of 7 false gate blocks kept
+  another session's file, 3 of them after a recorded checkpoint
+- As of 2026-12-10, from the code: internal/index `disputingReply` matches
+  "not a checkpoint", mid-task, read-only, "no file changed", "not done",
+  "waiting on" and investigation, not "another session", so most foreign-file
+  refusals read `disputed:false`. `disputed` is set when events are read
+  (internal/index `followBlock`), not stored, so a new pattern needs no
+  reindex. The indexed foreign-file replies say "another session's", "the
+  other session's", "isn't mine", "Not mine" and "aren't mine"
+- As of 2026-12-10, from the code: cmd/ele `commandIsWork` is also
+  stop-check's classifier, so a read added to it moves the notes ask too
+- As of 2026-12-10, from the code: ele's Claude Code `SessionEnd` hook runs
+  `ele sync --background` alone (`plugin/hooks/hooks.json`), and omp's
+  `session_shutdown` handler in `plugin/hooks/pre/ele.ts` a sync alone
+- As of 2026-12-10, read from the Claude Code 2.1.332 bundle's strings, not
+  seen live: `/clear` fires `SessionEnd` with reason `clear` for the session
+  being cleared, and an in-session `/resume` with reason `resume`, the
+  reasons being `clear`, `resume`, `logout`, `prompt_input_exit` and `other`
+- As of 2026-12-10, from `plugin/reference/harness.md` (omp 19.4.9): omp
+  keeps `getSessionId()` across its `/clear`
+
+## Decisions
+
+- The smallest-change design, three independent steps keeping the per-turn
+  baseline, per-turn attribution and the per-repository record: each
+  session's gate saves the paths its own edit calls named, the gate's
+  weigh-everything branches drop paths another live session saved, `Record`
+  carries the previous record's still-dirty entries, and omp's gate handler
+  sends the same id as its snapshot. It closes the commonest false block with
+  one new kind of state and no new hook event
+  - rejected: a claims ledger written by `PreToolUse` and `PostToolUse` hooks
+    on every Edit, Write and Bash call, per-session reviewed records read as a
+    union, and an identity resolver with binding files, because it starts one
+    or two `ele` processes per tool call, each hashing the dirty tree, at a
+    cost not measured, and rests on harness facts not checked: whether tool
+    hook input carries `tool_use_id`, whether `PostToolUse` fires for a failed
+    Bash call, which `session_id` a subagent's tool hooks carry, and omp's
+    tool event names and payloads
+  - rejected: walking back to the turn's prompt instead of the fixed
+    400-line tail, because it reads more transcript on every stop
+- A session's saved list of edited paths lives until its session ends: the
+  session-end hooks delete it, except a Claude Code `SessionEnd` whose reason
+  is `clear` or `resume`, since the process carries on under another id, and
+  a freeze's 7-day sweep removes one a crashed, cleared or resumed-away
+  session left. An idle
+  but open session's files stay hidden; an ended session's uncommitted files
+  can block again, since no session owns them
+  - rejected: a 120-minute lapse after the session's last write or prompt,
+    as an open run has, because files a live session leaves uncommitted
+    overnight would block other sessions again
+- The carried record entry stays hash-pinned: `Record` carries a previous
+  entry only while `ReviewedBytes` verifies its copy, so a carry never marks
+  unreviewed bytes covered
+- Under Claude Code the identity stays two sources, hook input and
+  environment, resting on their observed equality after `--resume` and after
+  `/clear`
+
+## Actions
+
+- [ ] record-merge: `Record` carries each previous record entry for a path
+  this run did not freeze that is still dirty and whose copy `ReviewedBytes`
+  verifies into the new record, its `.paths` and its `.d` copies, a deleted
+  entry, recorded as `-`, carrying with no copy. The spec's "Record
+  holds the frozen paths alone" is rewritten to the carry rule, keeping its
+  reason that unreviewed bytes are never marked covered, and gains the
+  overlapping-record residual (two records at once: the later rename wins);
+  the doc comments of `Record`, `ReviewedBytes` and `ReviewedFile` follow.
+  Every sentence saying coverage is the last checkpoint's says "a checkpoint":
+  `ele checkpoint check`'s `covered:` and `not covered:` lines and its help,
+  `docs/commands.md`, `docs/checkpoint-and-ticket-audit.md`, `docs/pr.md`,
+  `docs/reports.md`, the checkpoint skill and its `references/DELTA.md`, and
+  the wrap skill, as of 2026-12-10. Freeze's per-path "changed since the last
+  checkpoint" summary stays, each path's base being the latest record holding
+  it
+  - done when a test in internal/checkpoint records `a.go` from one session
+    and `b.go` from another and `Covered`, `Reviewed` and `ReviewedBytes`
+    hold for `a.go`, seen red with the carry removed; an entry whose copy is
+    missing or altered is not carried, seen red with the check removed; a
+    later edit of `a.go` uncovers it while `ReviewedBytes` still returns the
+    recorded copy; a committed `a.go` leaves the record, seen red with the
+    still-dirty condition removed; a gate subtest in cmd/ele with another
+    session's record passes where it blocks today; a reviewed deletion
+    recorded by one session stays covered after another's record, seen red
+    with the deleted-entry carry removed; and a multi-line search
+    for "last checkpoint" and "latest checkpoint" over the files named above
+    and internal/checkpoint finds only freeze's per-path summary, its tests
+    and the skill's quote of it
+- [ ] foreign-edits: at every stop, before any of `Gate`'s early returns (a
+  `stop_hook_active` stop, no baseline, nothing moved) and whether or not the
+  reply claims done, the gate saves this session's edited paths, its list so
+  far and the paths of every edit call the transcript tail holds, the turn's
+  prompt in the tail or not, kept while dirty, in
+  `checkpoint-state/<sha1 root>.<sha1 session>.edited`, written through a tmp
+  name and a rename; the Claude Code `SessionEnd` hook, unless its reason is
+  `clear` or `resume`, and omp's `session_shutdown` handler, sending
+  `ctx.sessionManager.getSessionId()`, delete the ending session's lists,
+  through a checkpoint subcommand listed in its help and `docs/commands.md`.
+  A failed save or delete changes neither the gate's verdict nor its exit
+  code, and an unreadable list reads as absent. In the two branches of
+  `ownPaths` that weigh every moved path the gate drops paths another
+  session's list names. The spec's gate bullets, its sweep bullet,
+  design.md's `checkpoint-state/` line and hooks, `hooks.json`'s
+  description, `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md`'s
+  sweep sentence and `docs/data-and-privacy.md` say so, and the spec states
+  which session id each checkpoint piece keys on, with the Claude Code
+  equality after `--resume` and `/clear` and `SessionEnd`'s `clear` and
+  `resume` reasons as dated facts. The residuals: a path another session
+  first edits in a turn still running when this turn stops, or edits before
+  that session's transcript tail; another session's Bash-only or subagent
+  writes; a session with the gate off saves no list; a killed session's
+  list, and a cleared or resumed-away one's once its process exits, hides
+  its files until a freeze's 7-day sweep; this turn's Bash write, and in the
+  tail-cut branch its own edit, to a path another session listed goes
+  unweighed, a session's own list from before `/clear` or `/resume`
+  included; under omp, until omp-stop-id, a list saved after a context reset
+  is keyed on the event's id, which the shutdown delete misses; and under
+  omp, a session switch may leave the previous id's list until the sweep,
+  not checked
+  - done when subtests of cmd/ele `TestRunCheckpointGateWeighsOnlyWhatThisTurnWrote`,
+    each other session's list written by a gate run as that session, show a
+    Bash-work turn blocking on `main.go` alone while another session's listed
+    `theirs.go` also moved, passing when only `theirs.go` moved, the tail-cut
+    case naming `main.go` alone, an ended session's `theirs.go` weighed again
+    once its end hook ran, a list kept through an end with reason `clear`
+    and one with reason `resume`, and this session's own listed path still
+    blocking; a list saved on a stop with `stop_hook_active` true, on one
+    with no done claim and from a tail-cut turn; a committed or reverted path
+    leaving the list; a failed save leaving the verdict unchanged; each seen
+    red with the subtraction, the own-list skip, the end-hook delete, the
+    `clear` skip, the `resume` skip, the dirty prune or the early save
+    removed; `omp/ele.test.ts` asserting
+    `session_shutdown` runs the delete with the context's id; and the spec's
+    identity sentence present
+- [ ] omp-stop-id: `plugin/hooks/pre/ele.ts`'s gate handler sends
+  `ctx.sessionManager.getSessionId()` as `session_id`, as the snapshot does,
+  so the gate keys on the id omp's Bash tool sets as `PI_SESSION_ID`;
+  stop-check's handler keeps the event's id; `omp/ele.test.ts`'s stop test,
+  which asserts the event's id for the gate today, asserts the context's; the
+  spec's omp bullet and its identity sentence say so. Should stop-handlers'
+  Decision go back to the user unbuilt, this item drops its `blocked:` line
+  and sends the context's id to the gate call alone in the combined handler
+  - blocked: omp-support/stop-handlers; both edit `ele.ts`'s `session_stop`
+    handler, which stop-handlers splits into a gate handler and a stop-check
+    one
+  - done when `omp/ele.test.ts` asserts the gate's stdin `session_id` equals
+    the snapshot's while the event carries another id, seen red against
+    today's handler; and in a live omp session per omp-support's live-check
+    Decision, after a context reset, a turn that edits a file and claims done
+    draws no gate block on today's handler and draws one after the change,
+    and draws none after the change once an `ele checkpoint optout` from the
+    Bash tool covers the file; recorded with whether the event's id differed
+    as a dated fact in the spec. Should the ids prove equal after the reset,
+    that is the dated fact and the test carries the item
+- [ ] read-commands: cmd/ele `commandIsWork` reads `git merge-base` and `cmp`
+  as reads, for the gate and stop-check's notes ask alike
+  - done when cmd/ele `bashwork_test.go`'s table holds both as reads, each
+    seen red without its entry
+- [ ] disputed-foreign: internal/index `disputingReply` matches a reply
+  saying the files are another session's; design.md's `disputed` list, under
+  its attributes added at query time, says so
+  - done when internal/index `events_test.go`'s table holds the indexed
+    foreign-file wordings ("another session's", "the other session's", "isn't
+    mine", "Not mine", "aren't mine") as disputed, each seen red without the
+    pattern, and a reply naming another session without refusing as
+    undisputed, seen red with the pattern widened to any mention of another
+    session
+- [ ] two-session-check: once a release holding the items above is
+  installed, named by `ele version`, run two live Claude Code sessions in one
+  repository. The second is prompted first and runs a Bash command
+  `commandIsWork` reads as work that waits and writes nothing in the
+  repository; meanwhile the first edits a file through Edit and stops; then
+  the second's turn claims done. See the second pass the gate, and the same
+  sequence block with the first session's list removed; then `/clear` the
+  first and see its list kept, have it edit and stop again, exit it, and see
+  its new id's list gone, which shows the installed `SessionEnd` hook runs
+  the delete. Then, over at least 7 days from the install, count gate blocks
+  and foreign-file disputed replies with `ele events --kind hook-block`,
+  filtered by timestamp, against the 2026-11-26 to 2026-12-09 UTC window
+  re-counted the same way as the baseline, and sort each foreign-file block
+  left by the residual it fell under, reading its turn in the raw
+  transcript, counting lines from the prompt to the Stop for the tail
+  - blocked: record-merge, foreign-edits, read-commands, disputed-foreign
+  - next: once the release is installed, add an `after:` line 7 days on
+  - done when the live pass and block, the `/clear` and exit outcomes, both
+    windows' counts and each residual's count are dated Context lines; a
+    count above zero for an accepted residual goes to the inbox, and any
+    foreign-file block from a tail-cut turn moves the tail walk's Out of
+    scope line to the inbox
+- [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/gate-sessions.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/gate-sessions.md`, and delete this plan
+
+## Inbox
+
+## Out of scope
+
+- Hunk-level freeze, record and commit of a file two sessions both edit: a
+  large redesign for a case seen once, a 2026-11-13 commit carrying another
+  session's hunks (ruled 2026-12-10, from the plan's scoping)
+- A record racing an Edit in one tool batch: it already refuses or leaves the
+  path uncovered, never covered (ruled 2026-12-10, from the plan's scoping)
+- The done-claim text match firing on words that claim nothing: a different
+  mechanism, kept as its own plan candidate (ruled 2026-12-10, from the plan's
+  scoping)
+- Walking back to the turn's prompt instead of the 400-line tail: it reads
+  more transcript on every stop; it returns to the inbox only if
+  `two-session-check` finds a foreign-file block from a tail-cut turn (ruled
+  2026-12-10, from the plan's scoping)
+- omp nested in a Claude Code shell, where freeze takes the Claude Code id:
+  omp-support's `nesting-probe` and `harness-pick` own it (ruled 2026-12-10,
+  from the plan's scoping)
