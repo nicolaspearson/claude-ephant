@@ -327,7 +327,7 @@ the user.
     one. An earlier run, answered before the user read its target, recorded
     the default and is void. The planning run's two wrong answers stay
     unexplained: not reproduced in 5 targeted answers
-- [ ] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
+- [x] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
       pickup's which-plan, start, reword and blocked-reason questions ask
       through the question tool, recommended option first, at most 4 questions
       per call, with any table or diff shown inside the call
@@ -336,6 +336,17 @@ the user.
     recommended option without typing an answer; a stop-check test asserts a
     question asked during a plan run triggers no notes ask; and the spec's
     Plans section, `stop-check.md` and `docs/plans.md` say so
+  - asserted in the rex-ask-plan commit: on 2026-12-10 at 8ea9006 installed
+    (Claude Code 2.1.332, Rex 1.0.1 on the iPhone), through
+    rex-live-check, a `/ele:plan new` on the iPhone asked its rounds, its
+    confirm with the plan in a `preview`, and the review loop's `open`
+    findings with their table and the draft's diff inside the call, as
+    pickers; a pickup asked which-plan, start, blocked-reason and reword as
+    pickers; each was accepted on its `(Recommended)` option with no answer
+    typed, at most two questions a call;
+    `TestRunStopCheckLeavesAPlanRunsQuestionsOutOfNotes` and `TestAdvance`
+    pass uncached; design.md's Plans section, `stop-check.md` and
+    `docs/plans.md` say plan questions go through the question tool
   - as of 2026-12-08, premise check: plan's skill asks in prose everywhere
     this item names: Asking in rounds (numbered, a recommended answer, no cap
     per call), Designs, the Review loop's closing paragraph (its table and
@@ -521,7 +532,7 @@ the user.
 - [ ] rex-docs: `docs/rex.md`'s setup section (`rex skill setup`, folder
       trust, the option, the toggle, and that Rex shows Claude Code's status
       with no ele hook), and a link to the page from `README.md`
-  - blocked: rex-ask-plan, rex-ask-audits, rex-ask-checkpoint, rex-ask-start,
+  - blocked: rex-ask-audits, rex-ask-checkpoint, rex-ask-start,
     rex-narrow-start, rex-narrow-skills, rex-narrow-toggle, rex-catchup,
     rex-open; the page gathers what they built
   - done when `docs/rex.md` names each option, command and action this plan
