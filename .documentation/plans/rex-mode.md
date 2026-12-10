@@ -327,6 +327,12 @@ the user.
     one. An earlier run, answered before the user read its target, recorded
     the default and is void. The planning run's two wrong answers stay
     unexplained: not reproduced in 5 targeted answers
+  - as of 2026-12-10: the rex-live-check pilot made no non-default pick
+    with arrows and Enter on the iPhone, its only non-default answers typed
+    under Other by design; four single-question two-option pickers answered
+    on the iPhone recorded their intended recommended option, so round 3's
+    case was not reproduced either, and the two wrong answers stay
+    unexplained
 - [x] rex-ask-plan: plan's rounds, the review loop's `open` findings, and
       pickup's which-plan, start, reword and blocked-reason questions ask
       through the question tool, recommended option first, at most 4 questions
@@ -419,12 +425,6 @@ the user.
     blocked-reason question did not come up, the item having no blocker.
     Still to see: blocked-reason as a picker, and the table and diffs
     inside the review loop's call
-  - next: checked with the `rex-live-check` skill on pushed `main`
-    installed (rex-live-check/live-pilot), a real interactive
-    `/ele:plan new` showing its
-    rounds and an `open` finding, and a pickup its which-plan, start, reword
-    and blocked-reason questions, as pickers, each accepted on its
-    recommended option without typing an answer
 - [ ] rex-ask-audits: plan-audit's and ticket-audit's questions and inbox
       triage ask through the question tool, recommended option first; triage's
       seven dispositions offer the recommended one and the three likeliest,
@@ -557,6 +557,11 @@ the user.
   resume line covers only `claude --resume <uuid>`; `ele recall` prints
   `omp --resume '<transcript path>'` for an omp session, about 140 columns,
   and no plan says its narrow form
+- 2026-12-10, from closing rex-live-check: a live run with `rex-live-check`
+  that, on the iPhone, picks a non-default option with arrows and Enter in a
+  multi-question call and the first option of a single-question two-option
+  picker, and checks each against the answer recorded, since the planning
+  run's two wrong answers under rex-picker-answers stay unexplained
 
 ## Out of scope
 
