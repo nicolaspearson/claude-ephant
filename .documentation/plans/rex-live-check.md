@@ -394,7 +394,7 @@ on something other than memory.
     (`narrow_output` on; a due candidate; a lowered `compact_hint_at`).
     headless-ask-probe found AskUserQuestion absent headless, so no part
     goes to a headless run
-- [ ] live-pilot: run `rex-live-check` for rex-ask-plan, a throwaway
+- [x] live-pilot: run `rex-live-check` for rex-ask-plan, a throwaway
       `/ele:plan new` through its rounds and an `open` finding and a pickup
       through its which-plan, start, reword and blocked-reason questions,
       on the iPhone, with one picker answered on the Mac
@@ -413,6 +413,18 @@ on something other than memory.
     has its set-up failure as a dated line under live-runbook; rex-ask-plan in
     rex-mode carries the checkpoint's tick or a dated line saying what
     failed; and the throwaway plan is closed and deleted
+  - asserted in the live-pilot commit: on 2026-12-10 at 8ea9006 pushed and
+    installed, the run directory held the build record, the stamped event
+    log, two fresh sessions' pickers and Stop blocks, each picker's owner
+    and four device answers; every phone picker was answered while the
+    iPhone owned the pane at 48 columns, the pane going back to the Mac
+    whenever the phone app left the foreground, and the two Mac pickers,
+    both which-plan, at 241; the only non-default phone picks, `not now` typed
+    under Other by design, were recorded as typed; every part of
+    rex-ask-plan's done-when was marked seen; a fresh session's pickup
+    declined with only reads since its prompt raised no notes ask, where a
+    first try picking rex-live-check ran `ps` and raised one; no conditional
+    question went unexercised; the throwaway plan was closed and deleted
   - as of 2026-12-09, premise check: HEAD, the installed plugin's
     `gitCommitSha` and `ele version` are de3db3b, no tracked change; the
     user's guard refused `git ls-remote` as a git write, so `record.py
