@@ -258,7 +258,8 @@ from; `ele config set <key> <value>` sets one, typed in a terminal. See
 overrides and what each does.
 
 - **`auto_note_writes`**, off: writes the notes ele proposes without asking,
-  except a plan candidate and a decision superseding one
+  except a plan candidate, a decision superseding one and `/ele:wrap`'s open
+  questions
 - **`checkpoint_gate`**, on: stops a turn that changed files and claims done
   without a checkpoint, once per turn, to ask for `/ele:checkpoint`
 - **`colour`**, on: highlights the messages ele shows you; `NO_COLOR` turns it

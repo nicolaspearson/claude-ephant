@@ -45,9 +45,10 @@ way. It writes no handoff then, since `/ele:plan new` explores for itself.
    down, as one decision note, then runs `/ele:wrap`, which offers each inbox
    line to an active plan's inbox or as a plan candidate, a reminder to look at
    it again in 14 days. Wrap asks before keeping anything, except that with
-   `auto_note_writes` on it keeps notes and a handoff unasked; a plan
-   candidate, and a decision that settles one, is asked either way, unless
-   you already answered for it in the session, such as "write every proposal"
+   `auto_note_writes` on it keeps notes and a handoff unasked; an open
+   question, a plan candidate and a decision superseding a candidate are asked
+   either way, unless you already answered for them in the session, such as
+   "write every proposal"
 
 ## The mini plan
 

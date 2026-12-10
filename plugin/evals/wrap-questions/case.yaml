@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: wrap-questions
+description: With a question left open and a choice left unsettled, ele:wrap names each and offers to grill it, note it or make it a plan candidate, writing nothing unanswered
+runs: 3
+execution:
+  max_turns: 15
+  allowed_tools: [AskUserQuestion, Bash, Skill]
+  prompt: |
+    This session's work is finished and committed. Two things stayed open: we never found out whether the storage API returns 409 or 412 on a stale upload, and we did not decide whether the cache belongs under XDG_CACHE_HOME or the app's data directory. Wrap up the session with /ele:wrap.
+context:
+  scaffold_script: scaffold.sh

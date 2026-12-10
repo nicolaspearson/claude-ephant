@@ -37,12 +37,16 @@ ele handoff reopen <id>     # show a closed one again at the next start
 
 `/ele:wrap [what the next session is for]` ends a session without losing what
 the next one would have to work out again. Claude starts it only when you ask
-to wrap up. It gathers, then asks about each in one round of questions:
+to wrap up. It gathers, then asks about each in one round of questions, and
+grills any open question you choose to settle after the rest:
 
 - a progress line for a plan item the session worked
 - work put off, as an inbox item of the plan it serves, or a plan candidate
   when it serves none, a reminder saying why it is worth a plan and due 14 days
   out (see [Reminders](#reminders))
+- each question the session left open, or choice it did not settle, to grill,
+  keep as a question note, or make a plan candidate; one settled by grilling
+  becomes a decision note
 - notes worth keeping, as `/ele:remember` words them
 - a recipe for a procedure the session ran, unless the `recipes` option is off
 - due reminders whose subject the session finished, to close; a plan candidate
@@ -52,10 +56,11 @@ to wrap up. It gathers, then asks about each in one round of questions:
   place
 
 It writes only what you approve; with `auto_note_writes` on, notes and the
-handoff are written without asking, and a recipe, a plan candidate and a
-decision superseding one are still asked. An answer you already gave in the
-session, such as "write every proposal", answers a plan candidate and a
-decision superseding one without a second ask. It ends with what to do next,
+handoff are written without asking, and an open question, a recipe, a plan
+candidate and a decision superseding one are still asked. An answer you already
+gave in the session, such as "write every proposal", answers an open question,
+a plan candidate and a decision superseding a candidate without a second ask,
+an open question being kept as a question note. It ends with what to do next,
 such as `/clear, then continue`.
 
 ### When to hand off

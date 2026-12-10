@@ -44,7 +44,8 @@ candidate, and a decision that settles one, is still asked, unless an answer
 you already gave in the session, such as "write every proposal", covers it.
 
 `/ele:wrap` does the same at the end of a session, together with plan progress,
-a [recipe](recipes.md), due reminders and a handoff.
+open questions to grill, note or defer, a [recipe](recipes.md), due reminders
+and a handoff.
 
 From a terminal, `ele remember` saves one directly:
 

@@ -103,10 +103,10 @@ tools, since another plugin's names change between versions.
   designs, each rejected with its reason, so a run with no real choice still
   leaves its design on record
 - Dev then runs `ele:wrap`. The user typing `/ele:dev` is the ask wrap's own
-  description requires; wrap still asks before a recipe, before a plan
-  candidate and a decision superseding one unless an answer the user already
-  gave in the session covers it, and, unless `auto_note_writes` is on, before
-  each other note and handoff it writes; asking "wrap up now?" after the
+  description requires; wrap still asks before a recipe, before an open
+  question, a plan candidate and a decision superseding a candidate unless an
+  answer the user already gave in the session covers it, and, unless
+  `auto_note_writes` is on, before each other note and handoff it writes; asking "wrap up now?" after the
   checkpoint would ask again what typing `/ele:dev` already asked
 - A session stopping before the checkpoint, by the user's word or because the
   task is blocked, proposes `/ele:handoff`, quoting the task, the done-when and

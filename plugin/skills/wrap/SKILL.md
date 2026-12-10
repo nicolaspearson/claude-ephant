@@ -1,12 +1,12 @@
 ---
 argument-hint: "[what the next session is for]"
-description: Wrap up a session by asking what to keep as notes, plan inbox items, progress lines or a recipe, which due reminders to close, and whether to hand off. Use when, and only when, the user asks to wrap up or end a session, or asks "anything to remember or hand off?".
+description: Wrap up a session by asking what to keep as notes, plan inbox items, progress lines or a recipe, whether to grill, note or defer each open question, which due reminders to close, and whether to hand off. Use when, and only when, the user asks to wrap up or end a session, or asks "anything to remember or hand off?".
 name: wrap
 ---
 
 # Wrap
 
-Lose nothing the next session would re-derive, and record nothing it can already see. Write only what the user approves, except, per step 3, notes and the handoff when `auto_note_writes` is on, and a plan candidate or a decision superseding one that an answer the user already gave this session covers.
+Lose nothing the next session would re-derive, and record nothing it can already see. Write only what the user approves, except, per step 3, notes and the handoff when `auto_note_writes` is on, and an open question, a plan candidate or a decision superseding one that an answer the user already gave this session covers.
 
 Tool and path names follow `reference/harness.md` in the plugin root.
 
@@ -24,7 +24,8 @@ Done when every open piece of work is finished, has a progress line proposed, or
 Leave out what the next session can already see: the code, commits, plan ticks and lines, live notes, and the active plans' next items, which the start block shows.
 
 - **Deferred work**: an inbox item of the active plan whose `## Why` it serves, `- <date>, from <source>: <words>`, naming the plan in the question when several could take it, and never a note id or session. Serving none, a plan candidate, as `/ele:remember`'s What a note holds words one
-- **Notes**: what `/ele:remember`'s Propose section looks for
+- **Open questions**: each question the session left open, and each choice it raised but did not settle, in words that make sense with the conversation gone. Work put off is deferred work, and a decision the session made is a note, not one of these
+- **Notes**: what `/ele:remember`'s Propose section looks for, less the open questions the bullet above takes
 - **Recipe**: when `ele config get recipes` prints `true`, a procedure `/ele:recipe`'s Find step keeps, drafted per its Draft step; where either step stops, drop the recipe and go on with the wrap. Otherwise leave recipes out of the wrap and its report, naming neither the option nor `/ele:recipe`: off means no offer
 - **Due reminders**: `ele reminder list`, not the start block, which a compaction may have dropped. Propose closing only one whose subject this session finished; say when it is a nudge, which closing re-arms. A plan candidate, which the list marks, is never closed: one whose subject this session finished gets a `decision` superseding it, `Done: <where>; <gist>`, in the candidate's scope as the Scope section of `/ele:plan-audit candidates` gives it; leave the rest to `/ele:plan-audit candidates`
 - **Handoff**: propose one unless the start block alone sends the next session to the right place, which takes all of:
@@ -36,34 +37,40 @@ Leave out what the next session can already see: the code, commits, plan ticks a
 
   Worded by `/ele:handoff`'s Write section, naming a progress line, inbox item or note proposed here rather than restating it. An argument names the task, not approval: the handoff still goes through step 3
 
-Nothing left: say so in one line and skip to step 4. Done when every proposal is drafted with its exact words.
+Nothing left: say so in one line and skip to step 5. Done when every proposal is drafted with its exact words.
 
 ## 3. Ask
 
-Run `ele config get auto_note_writes`. When it prints `true`, write the notes and the handoff without asking, the handoff once the asked proposals are answered. A recipe, a plan candidate and a decision superseding one are asked whatever the option says. A plan candidate or a decision superseding one that an answer the user already gave this session covers, such as "write every proposal" or "skip every proposal", is written or skipped as that answer says, without asking again.
+Run `ele config get auto_note_writes`. When it prints `true`, write the notes and the handoff without asking, the handoff last, in step 4. An open question is asked whatever the option says, since grilling one needs the user; so are a recipe, a plan candidate and a decision superseding one. An open question, a plan candidate or a decision superseding one that an answer the user already gave this session covers, such as "write every proposal" or "skip every proposal", is written or skipped as that answer says, without asking again, an open question written as a `question` note.
 
-Ask the rest with the question tool: one call, one question per proposal, most costly to lose first, a second call in the same turn past four, AskUserQuestion's limit, which ele keeps under omp. Each `question` holds the proposal's exact words and any ids it supersedes; `header` its kind (`inbox`, `progress`, a note kind, `candidate`, `recipe`, `reminder`, `handoff`); options `Write` and `Skip`, or `Close` and `Keep` for a reminder. An `Other` that rewords one is written as reworded; for any other `Other`, ask again before writing or skipping that one.
+Ask the rest with the question tool: one call, one question per proposal, most costly to lose first, a second call in the same turn past four, AskUserQuestion's limit, which ele keeps under omp. Each `question` holds the proposal's exact words and any ids it supersedes; `header` its kind (`inbox`, `progress`, a note kind, `open`, `candidate`, `recipe`, `reminder`, `handoff`); options `Write` and `Skip`, `Close` and `Keep` for a reminder, or, for an open question, `Grill` (settle it now, in step 4), `Note` (a `question` note), `Candidate` (a plan candidate) and `Skip`. An `Other` that rewords one is written as reworded; for any other `Other`, ask again before writing or skipping that one.
 
 Write each approved one yourself, never printing the command for the user:
 
 - Inbox item: append it under the plan's `## Inbox`. Progress line: add it under its item
-- Note: `ele remember` as `/ele:remember` writes one. Handoff: `ele remember --kind handoff`, with `--project` as `/ele:handoff` says. Write it last, restating any skipped item it names
+- Note: `ele remember` as `/ele:remember` writes one; an open question answered `Note` as a `question`, and one answered `Candidate` as `/ele:remember`'s What a note holds words a plan candidate. Handoff: `ele remember --kind handoff`, with `--project` as `/ele:handoff` says. Write it last, in step 4, restating any skipped item it names
 - Recipe: per `/ele:recipe`'s Write step
 - Reminder: `ele reminder close <id>`
 
-Done when every proposal is written, skipped or closed as answered.
+Done when every proposal but the handoff and each open question answered `Grill` is written, skipped or closed as answered.
 
-## 4. Report
+## 4. Grill
+
+No open question answered `Grill`: write the handoff as step 3 says, and go on. Otherwise, for each one so answered, once every other proposal is written: settle it with the user in rounds, through the question tool, the recommended answer first with its label ending `(Recommended)` and each option's description giving its evidence, one round asking every question whose prerequisites are settled. Facts the code, notes or recall hold are yours to find; ask the user for decisions, and for a fact only they hold. Settled, propose the outcome and its reason as a `decision` note, asked or written as step 3 says of a note. Not settled, because it waits on a measurement or a person, or the user stops: ask again with `Note`, `Candidate` and `Skip`, and write as step 3 says. Then write the handoff as step 3 says.
+
+Done when every open question answered `Grill` has a decision, a note, a plan candidate or a skip, and the handoff is written or skipped as step 3 says.
+
+## 5. Report
 
 - Each id and path written, and how many were proposed and written
 - The words of each one written without asking, so a wrong one can be undone with `ele forget <id>`
 - Each plan file edited and left uncommitted
 
-End with one line. It names first any plan file left to commit, then any open work skipped, as `Open, not recorded: <gist>.`, then:
+End with one line. It names first any plan file left to commit, then any open work or open question skipped, as `Open, not recorded: <gist>.`, then:
 
 - a handoff written: `/clear, then continue`
 - otherwise, a progress line written: `/clear, then /ele:plan`
 - otherwise, work deferred to an inbox item or a note: `Deferred: <gist> (<note id or plan>); safe to end or /clear`
-- otherwise, with no open work skipped: `Nothing pending; safe to end or /clear`
+- otherwise, with no open work or open question skipped: `Nothing pending; safe to end or /clear`
 
 Print these lines only here, as a wrap's last line.
