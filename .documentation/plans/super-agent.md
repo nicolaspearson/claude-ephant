@@ -214,20 +214,19 @@ auto-pilot that answers what the spec already settles.
   binary takes that yes from the coordinator's transcripts, a picker result
   naming the item answered after the item's report, never from the ledger
   alone, since a ledger answer marked the user's is only the session's word.
-  That check is best-effort: a transcript line is unsigned and a session can
-  append one to its own transcript, so it stops a session that is mistaken,
-  not one that forges, the standing `run_commits` has; a commit is local and
-  can be undone, and the spec says so plainly.
-  `ele run commit` refuses in either mode until the user has run `ele config
-  set run_commits true`: that is the user's setting, beside the exception
-  they write into their own Git rule for the model to read, and no security
-  boundary, since `ele config set` refuses only where `CLAUDECODE` is set and
-  a session that drives Rex can run it in a shell tab; the spec says so
-  plainly. Push and deploy stay the user's:
-  the coordinator asks in its picker whether a ready group is safe to push or
-  deploy, and only on yes does it show the queue's push command, which
-  carries only the pushable commits and names foreign commits a push would
-  carry
+  That check is best-effort: a transcript line is unsigned and the file is
+  the user's own, which a session's shell can write, so it stops a session
+  that is mistaken, not one that forges, the same standing `run_commits`
+  has; a commit is local and can be undone. `ele run commit` refuses in
+  either mode until the user has run `ele config set run_commits true`:
+  that is the user's setting, beside the exception they write into their
+  own Git rule for the model to read, and no security boundary, since `ele
+  config set` refuses only where `CLAUDECODE` is set and a session that
+  drives Rex can run it in a shell tab; the spec says both plainly. Push
+  and deploy stay the user's: the coordinator asks in its picker whether a
+  ready group is safe to push or deploy, and only on yes does it show the
+  queue's push command, which carries only the pushable commits and names
+  foreign commits a push would carry
   - rejected: printing a commit command for the user to run with auto-pilot
     off, because typing commits is babysitting Requirement 10 removes
   - rejected: reading `~/.claude/CLAUDE.md` for the exception, because the
