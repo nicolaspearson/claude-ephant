@@ -185,11 +185,12 @@ auto-pilot that answers what the spec already settles.
   shows a relayed or rex-sent prompt cannot take. `ele run mode <run>
   auto-pilot` grants on nothing else, a terminal outside any session
   included. A tab's guard denies `ele run mode` and `rex`
-  - rejected: a grant outside any session, alone or beside the prompt, read
-    as no `CLAUDECODE` in the environment, a terminal on stdin and a
-    confirmation typed there, because the user wants it switchable from a
-    prompt or slash command, and a session that drives Rex can open a shell
-    tab that has all three and type the confirmation with `rex send`
+  - rejected: outside a session only, because the user wants it switchable
+    from a prompt or slash command too
+  - rejected: a grant outside any session beside the prompt, read as no
+    `CLAUDECODE` in the environment, a terminal on stdin and a confirmation
+    typed there, because a session that drives Rex can open a shell tab
+    that has all three and type the confirmation with `rex send`
   - rejected: trusting the session's judgement, because a tab or a relayed
     message could switch it on
 - Auto-pilot answers only with the option a tab marked recommended or one
@@ -213,6 +214,10 @@ auto-pilot that answers what the spec already settles.
   binary takes that yes from the coordinator's transcripts, a picker result
   naming the item answered after the item's report, never from the ledger
   alone, since a ledger answer marked the user's is only the session's word.
+  That check is best-effort: a transcript line is unsigned and a session can
+  append one to its own transcript, so it stops a session that is mistaken,
+  not one that forges, the standing `run_commits` has; a commit is local and
+  can be undone, and the spec says so plainly.
   `ele run commit` refuses in either mode until the user has run `ele config
   set run_commits true`: that is the user's setting, beside the exception
   they write into their own Git rule for the model to read, and no security
@@ -458,10 +463,9 @@ auto-pilot that answers what the spec already settles.
     a relayed or rex-sent prompt, on a typed prompt naming auto-pilot
     without asking for it, from a session's Bash call with the run and
     session variables stripped, and from a terminal outside any session;
-    `commit` refused
-    without `run_commits`, without auto-pilot or a yes in a coordinator
-    transcript, including with a ledger answer marked the user's and no
-    matching picker result, without a bound tab, its assigned item, a
+    `commit` refused without `run_commits`, without auto-pilot or a yes in a
+    coordinator transcript, including with a ledger answer marked the user's
+    and no matching picker result, without a bound tab, its assigned item, a
     conventional message, a covering checkpoint or exactly one box flipped,
     and on success one commit holding only the named paths, its yes found in
     a transcript from before the coordinator's `/clear`; `answer --by
@@ -485,12 +489,11 @@ auto-pilot that answers what the spec already settles.
 - [ ] super-agent-skill: `/ele:super-agent <spec> [auto]`, its loop of start
       or resume, asking for the run's launcher where the coordinator's
       `CLAUDE_CONFIG_DIR` is set, wait, judge, answer or ask, align, spawn
-      and queue; asking
-      in its picker whether a ready group is safe to push or deploy before
-      showing the push command or closing a deploy action; proposing tabs'
-      keep lines as notes; the spec's overview, `docs/super-agent.md`, the
-      docs rows; `/ele:dev` and `/ele:plan` naming the level above when work
-      outgrows them
+      and queue; asking in its picker whether a ready group is safe to push
+      or deploy before showing the push command or closing a deploy action;
+      proposing tabs' keep lines as notes; the spec's overview,
+      `docs/super-agent.md`, the docs rows; `/ele:dev` and `/ele:plan` naming
+      the level above when work outgrows them
   - done when the skill lint passes; the user has been asked whether to run
     `task eval` on a case running `/ele:super-agent <spec> auto` on a spec not
     ready to run, which names `ele spec check` and opens no tab, and it
