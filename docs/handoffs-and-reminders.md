@@ -70,10 +70,10 @@ branch to push, a command it printed for you, a deploy. It checks each
 repository the session touched for commits or a branch not yet pushed, naming
 a pull first for a branch also behind its upstream, and, for a branch whose
 upstream is gone, a delete if merged, else `push -u`, in place of any push for
-that branch. A branch with no commits yet is named a push only when the line
-also names a file to commit in its repository. When no handoff, progress line
-or deferral is written, work you chose not to record ends the line with
-`lost at /clear`.
+that branch. A branch with no commits yet, a fresh clone of an empty repository
+included, is named `push -u` only when the line also names a file to commit in
+its repository. When no handoff, progress line or deferral is written, work you
+chose not to record ends the line with `lost at /clear`.
 
 ### When to hand off
 
