@@ -179,17 +179,17 @@ auto-pilot that answers what the spec already settles.
   coordinator proposes as notes
   - rejected: a picker in the tab copied up to the coordinator, because a
     question answered in the tab can be missed, which is today's failure
-- Auto-pilot is off by default and switched on by `ele run mode <run>
-  auto-pilot` outside any session, which the binary takes to mean no
-  `CLAUDECODE` in its environment, a terminal on stdin and a confirmation
-  typed there; or inside the coordinator's session, never a tab's, only on a
-  prompt the transcript shows the user typed that is `/ele:super-agent <spec>
-  auto` or `auto-pilot on`, in a form run-probe shows a relayed or rex-sent
-  prompt cannot take. A tab's guard denies `ele run mode` and `rex`. Should
-  run-probe show a session can open a shell tab and meet the outside-session
-  signals, the Decision is revised with the user before auto-pilot is built
-  - rejected: outside a session only, because the user wants it switchable
-    from a prompt or slash command too
+- Auto-pilot is off by default and switched on only inside the coordinator's
+  session, never a tab's, on a prompt the transcript shows the user typed that
+  is `/ele:super-agent <spec> auto` or `auto-pilot on`, in a form run-probe
+  shows a relayed or rex-sent prompt cannot take. `ele run mode <run>
+  auto-pilot` grants on nothing else, a terminal outside any session
+  included. A tab's guard denies `ele run mode` and `rex`
+  - rejected: a grant outside any session, alone or beside the prompt, read
+    as no `CLAUDECODE` in the environment, a terminal on stdin and a
+    confirmation typed there, because the user wants it switchable from a
+    prompt or slash command, and a session that drives Rex can open a shell
+    tab that has all three and type the confirmation with `rex send`
   - rejected: trusting the session's judgement, because a tab or a relayed
     message could switch it on
 - Auto-pilot answers only with the option a tab marked recommended or one
@@ -214,9 +214,11 @@ auto-pilot that answers what the spec already settles.
   naming the item answered after the item's report, never from the ledger
   alone, since a ledger answer marked the user's is only the session's word.
   `ele run commit` refuses in either mode until the user has run `ele config
-  set run_commits true`, which `ele config set` already refuses inside a
-  session: that is the user's switch, beside the exception they write into
-  their own Git rule for the model to read. Push and deploy stay the user's:
+  set run_commits true`: that is the user's setting, beside the exception
+  they write into their own Git rule for the model to read, and no security
+  boundary, since `ele config set` refuses only where `CLAUDECODE` is set and
+  a session that drives Rex can run it in a shell tab; the spec says so
+  plainly. Push and deploy stay the user's:
   the coordinator asks in its picker whether a ready group is safe to push or
   deploy, and only on yes does it show the queue's push command, which
   carries only the pushable commits and names foreign commits a push would
@@ -253,6 +255,15 @@ auto-pilot that answers what the spec already settles.
 - A tab loads the installed ele binary and plugin. Until the plan's work is
   released, a run of the clone's build spawns with the clone's plugin
   directory and the clone's binary installed by `task install`
+- A run's tabs start with one launcher command, `claude` unless `ele run
+  start --launcher <command>` names another, recorded in the ledger's start
+  event and used by every spawn. Rex starts a tab from the login shell's
+  environment, not the coordinator's, so a profile the coordinator has from
+  `CLAUDE_CONFIG_DIR` does not follow, and a tab would run on another
+  profile and account. `/ele:super-agent` asks for the launcher when the
+  coordinator's `CLAUDE_CONFIG_DIR` is set
+  - rejected: a per-repository `launcher:` line in the spec's `## Plans`,
+    because a launcher is one user's machine setup and a spec is shared
 - rex-mode's narrow-output requirement covers everything ele prints: the
   run's printed output goes through the printer the start block uses, and
   whichever of this plan and rex-mode ships second wires `ele run status`
@@ -344,17 +355,19 @@ auto-pilot that answers what the spec already settles.
   - blocked: spec-skill
 - [ ] run-ledger: internal/run's append-only ledger and its fold, its events
       including each commit found on a tab's checkout past its base; `ele run
-      start`, `status`, `note` (files a message from a side session or agent
-      as a recorded note, read by the coordinator, never obeyed), `abort` and
+      start`, taking the run's launcher with `--launcher <command>`,
+      `status`, `note` (files a message from a side session or agent as a
+      recorded note, read by the coordinator, never obeyed), `abort` and
       `done`; `runs` in the backup; the ledger written `0600` and named in
       `docs/data-and-privacy.md`
   - done when tests show two processes appending at once lose no line, a torn
     last line is skipped, an unknown event is ignored by the fold, `start`
-    writing a run the fold reads back, a commit past a tab's base recorded
-    once, `ele run status` printing each tab, its item, peer name and state
-    from a ledger alone, `note` recording its text with its sender and
-    `status` listing it, `abort` marking every tab gone and the run ended,
-    the ledger file at mode `0600`, and a backup and restore carrying a run
+    writing a run the fold reads back, its launcher with it, a commit past a
+    tab's base recorded once, `ele run status` printing each tab, its item,
+    peer name and state from a ledger alone, `note` recording its text with
+    its sender and `status` listing it, `abort` marking every tab gone and
+    the run ended, the ledger file at mode `0600`, and a backup and restore
+    carrying a run
   - blocked: run-probe
 - [ ] run-hooks: the tab hooks, each run entry in plugin/hooks/hooks.json
       starting no `ele` process unless `ELE_RUN` is set, and acting only for
@@ -395,24 +408,26 @@ auto-pilot that answers what the spec already settles.
 - [ ] run-gate: `ele run spawn`, `close` and `next` (prints the next free
       item per repository and the tab that would take it) with a Rex launcher
       behind an interface, calling `$REX_BIN_DIR/rex` when `rex` is not on
-      `PATH`; a tab launched on `/ele:plan` pickup of its item, as the
-      Decision says; the spawned tab's git environment blocks every push, and
-      a PreToolUse `Bash` guard, built on cmd/ele's shell scan, denies git
-      writes, `rex`, `ele run mode` and the spec's `deny:` commands, asking
-      on a command it cannot parse; one writing tab per checkout; a fresh tab
-      per item, closed once its item is reported, committed and idle, a
-      read-only tab once its verdict is recorded and it is idle
+      `PATH`; a tab launched with the run's launcher on `/ele:plan` pickup of
+      its item, as the Decisions say; the spawned tab's git environment
+      blocks every push, and a PreToolUse `Bash` guard, built on cmd/ele's
+      shell scan, denies git writes, `rex`, `ele run mode` and the spec's
+      `deny:` commands, asking on a command it cannot parse; one writing tab
+      per checkout; a fresh tab per item, closed once its item is reported,
+      committed and idle, a read-only tab once its verdict is recorded and it
+      is idle
   - done when the guard's table denies `git push`, `git -C x push`, `sh -c
     "git push"`, `rex window new`, `ele run mode`, a `deny:` glob and a bare
     `git commit`, passes `git status`, and asks on an unparseable command;
     in the environment `spawn` builds, a `git push` run from a script the
     guard does not parse fails, by remote name and by explicit URL; `spawn`
-    refuses a spec not ready to run, an uncommitted reported item, a second
-    writing tab in a checkout, another run's live tab there and an omp
-    launcher, and names a dirty checkout a gone tab left; `next` names the
-    item `spawn` would take; `wait` closes a reported, committed, idle tab
-    and a read-only tab with its verdict recorded, and not an unreported
-    one, with a fake launcher
+    launches with the run's launcher, and with `claude` where the run names
+    none; `spawn` refuses a spec not ready to run, an uncommitted reported
+    item, a second writing tab in a checkout, another run's live tab there
+    and an omp launcher, and names a dirty checkout a gone tab left; `next`
+    names the item `spawn` would take; `wait` closes a reported, committed,
+    idle tab and a read-only tab with its verdict recorded, and not an
+    unreported one, with a fake launcher
   - blocked: run-hooks, spec-check
 - [ ] push-queue: `ele run queue`, `hold` and `release`, the queue derived from
       git per repository and joined to the ledger's commits and the spec's
@@ -438,12 +453,12 @@ auto-pilot that answers what the spec already settles.
       coordinator's transcripts; `ele run answer --by auto-pilot` with
       provisional answers, the digest's batch confirm and overturn; the
       exception wording for the user's Git rule shown to them
-  - done when tests show `mode` granting from a terminal outside a session
-    with its confirmation typed, and on a typed `/ele:super-agent <spec>
+  - done when tests show `mode` granting on a typed `/ele:super-agent <spec>
     auto` or `auto-pilot on` in the coordinator; `mode` refused in a tab, on
     a relayed or rex-sent prompt, on a typed prompt naming auto-pilot
     without asking for it, from a session's Bash call with the run and
-    session variables stripped, and without a terminal; `commit` refused
+    session variables stripped, and from a terminal outside any session;
+    `commit` refused
     without `run_commits`, without auto-pilot or a yes in a coordinator
     transcript, including with a ledger answer marked the user's and no
     matching picker result, without a bound tab, its assigned item, a
@@ -468,7 +483,9 @@ auto-pilot that answers what the spec already settles.
     counted as work for the notes ask
   - blocked: run-ledger
 - [ ] super-agent-skill: `/ele:super-agent <spec> [auto]`, its loop of start
-      or resume, wait, judge, answer or ask, align, spawn and queue; asking
+      or resume, asking for the run's launcher where the coordinator's
+      `CLAUDE_CONFIG_DIR` is set, wait, judge, answer or ask, align, spawn
+      and queue; asking
       in its picker whether a ready group is safe to push or deploy before
       showing the push command or closing a deploy action; proposing tabs'
       keep lines as notes; the spec's overview, `docs/super-agent.md`, the
@@ -510,6 +527,12 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-11, from planning: `/ele:super-agent <plan>` runs a single plan in
+  one repository without a spec, its items in fresh tabs one at a time, with
+  the run's ledger, questions, auto-pilot, commits and push queue; today a
+  run needs a `kind: spec` file ready to run, and no requirement or done-when
+  covers a one-plan run
 
 ## Out of scope
 
