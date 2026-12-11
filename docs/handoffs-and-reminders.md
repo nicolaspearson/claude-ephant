@@ -67,7 +67,9 @@ an open question being kept as a question note. It ends with one line saying
 what to do next, such as `/clear, then continue`. That line first names
 anything still yours to do, as `Yours before /clear: …`: a file to commit, a
 branch to push, a command it printed for you, a deploy. It checks each
-repository the session touched for commits or a branch not yet pushed. When no
+repository the session touched for commits or a branch not yet pushed, naming
+a pull first for a branch also behind its upstream, and, for a branch whose
+upstream is gone, a delete if merged, else `push -u`, rather than a plain push. When no
 handoff, progress line or deferral is written, work you chose not to record ends the line with `lost at /clear`.
 
 ### When to hand off
