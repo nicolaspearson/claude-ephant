@@ -289,6 +289,7 @@ A long session pays for its whole context every turn, at the cache-read rate whe
   - Two sessions starting together may both show it
 - Stop hook: above `compact_hint_at` tokens of context, 150k by default, its size hint suggests `/compact` mid-task, else `/ele:wrap` then `/clear`; the user, not the agent, starts the wrap
 - `/ele:handoff`: for a `/clear` mid-work, written when the user asks, with no proposal. `/ele:handoff list` runs `ele handoff list --all` and shows pending and closed handoffs apart, changing none
+- `/ele:wrap`'s and `/ele:handoff`'s last line names first each action waiting on the user, `Yours before /clear: …`: a change to commit, a push, a command printed for them, a deploy, even one a handoff or note also carries. A `/clear` tail otherwise sends the user past a step only they can run, and a handoff shows only after that `/clear`. A push not mentioned is found by `/ele:pr`'s upstream read, kept in one file: it reads a never-pushed branch as having no upstream, where `rev-list` against `@{upstream}` exits fatal. With open work skipped and no handoff, progress line or deferral written, wrap's line ends `lost at /clear`, since `safe` would hide that `/clear` drops it
 
 ## Reminders
 

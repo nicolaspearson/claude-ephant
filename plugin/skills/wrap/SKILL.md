@@ -26,7 +26,7 @@ Leave out what the next session can already see: the code, commits, plan ticks a
 - **Deferred work**: an inbox item of the active plan whose `## Why` it serves, `- <date>, from <source>: <words>`, naming the plan in the question when several could take it, and never a note id or session. Serving none, a plan candidate, as `/ele:remember`'s What a note holds words one
 - **Open questions**: each question the session left open, and each choice it raised but did not settle, in words that make sense with the conversation gone. Work put off is deferred work, and a decision the session made is a note, not one of these
 - **Notes**: what `/ele:remember`'s Propose section looks for, less the open questions the bullet above takes
-- **Recipe**: when `ele config get recipes` prints `true`, a procedure `/ele:recipe`'s Find step keeps, drafted per its Draft step; where either step stops, drop the recipe and go on with the wrap. Otherwise leave recipes out of the wrap and its report, naming neither the option nor `/ele:recipe`: off means no offer
+- **Recipe**: run `ele config get recipes`; when it prints `true`, a procedure `/ele:recipe`'s Find step keeps, drafted per its Draft step; where either step stops, drop the recipe and go on with the wrap. Otherwise leave recipes out of the wrap and its report, naming neither the option nor `/ele:recipe`: off means no offer
 - **Due reminders**: `ele reminder list`, not the start block, which a compaction may have dropped. Propose closing only one whose subject this session finished; say when it is a nudge, which closing re-arms. A plan candidate, which the list marks, is never closed: one whose subject this session finished gets a `decision` superseding it, `Done: <where>; <gist>`, in the candidate's scope as the Scope section of `/ele:plan-audit candidates` gives it; leave the rest to `/ele:plan-audit candidates`
 - **Handoff**: propose one unless the start block alone sends the next session to the right place, which takes all of:
   - The session has no next step, or it worked no issue or merge request and its next step is the next item of the only active plan
@@ -66,11 +66,13 @@ Done when every open question answered `Grill` has a decision, a note, a plan ca
 - The words of each one written without asking, so a wrong one can be undone with `ele forget <id>`
 - Each plan file edited and left uncommitted
 
-End with one line. It names first any plan file left to commit, then any open work or open question skipped, as `Open, not recorded: <gist>.`, then:
+End with one line. It names first each action waiting on the user, as `Yours before /clear: <action>; <action>.`, whatever a handoff or note also says of it, since the tails below send the user to `/clear` past it: a plan file or other change left to commit; a push, one the session left or one the upstream read in `/ele:pr`'s Deliver step shows, run on the current branch of each repository the session touched: `[ahead N]`, or no upstream of its own where `origin` exists; a command printed for the user and not reported run; a deploy or other step handed to them. Then any open work or open question skipped, as `Open, not recorded: <gist>.`, then:
 
 - a handoff written: `/clear, then continue`
 - otherwise, a progress line written: `/clear, then /ele:plan`
 - otherwise, work deferred to an inbox item or a note: `Deferred: <gist> (<note id or plan>); safe to end or /clear`
-- otherwise, with no open work or open question skipped: `Nothing pending; safe to end or /clear`
+- otherwise, open work or an open question skipped: `Open, not recorded: <gist>; lost at /clear`, replacing the `Open, not recorded: <gist>.` sentence
+- otherwise, an action named: `Then safe to end or /clear`
+- otherwise: `Nothing pending; safe to end or /clear`
 
 Print these lines only here, as a wrap's last line.

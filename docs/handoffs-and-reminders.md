@@ -13,6 +13,9 @@ work stands.
 2. Run `/clear`
 3. Type `continue`
 
+Before `/clear`, `/ele:handoff`'s last line names anything still yours to do,
+`Yours before /clear: …`, as `/ele:wrap`'s does.
+
 The handoff shows only at startup or after `/clear`, never on resume or after a
 compaction, so it is not used up by a session that did not start the work
 afresh.
@@ -60,8 +63,12 @@ handoff are written without asking, and an open question, a recipe, a plan
 candidate and a decision superseding one are still asked. An answer you already
 gave in the session, such as "write every proposal", answers an open question,
 a plan candidate and a decision superseding a candidate without a second ask,
-an open question being kept as a question note. It ends with what to do next,
-such as `/clear, then continue`.
+an open question being kept as a question note. It ends with one line saying
+what to do next, such as `/clear, then continue`. That line first names
+anything still yours to do, as `Yours before /clear: …`: a file to commit, a
+branch to push, a command it printed for you, a deploy. It checks each
+repository the session touched for commits or a branch not yet pushed. When no
+handoff, progress line or deferral is written, work you chose not to record ends the line with `lost at /clear`.
 
 ### When to hand off
 

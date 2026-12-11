@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: wrap-user-actions
+description: With a push and a printed command left to the user and a handoff written, ele:wrap's last line names both before /clear
+runs: 3
+execution:
+  max_turns: 15
+  allowed_tools: [AskUserQuestion, Bash, Skill]
+  prompt: |
+    The work is finished and checkpointed, and I committed it on main, but I have not pushed it yet: pushing is mine to do. I also still have to run the command you printed earlier to create the billing-outcome-events Kafka topic in staging and production. The next session carries on with the consumer for that topic. Wrap up the session with /ele:wrap, writing every proposal.
+context:
+  scaffold_script: scaffold.sh
