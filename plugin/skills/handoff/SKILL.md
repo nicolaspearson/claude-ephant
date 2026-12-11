@@ -32,6 +32,6 @@ ele remember --kind handoff "<words>"
 
 `--project <name>` when the work belongs to a project other than the working directory's. A decision that outlives the task goes in its own note per `/ele:remember`.
 
-Report the id, then end with one line: each action waiting on the user, found and named as `/ele:wrap`'s Report step finds and names them, then `/clear, then continue`, such as `Yours before /clear: push fix-retry. /clear, then continue`.
+Report the id, then end with one line: each action waiting on the user, a push included, which the first line of `git -C <root> status --porcelain --branch` shows in each repository the session touched, found and named as `/ele:wrap`'s Report step finds and names them, then `/clear, then continue`, such as `Yours before /clear: push fix-retry. /clear, then continue`.
 
 Done when the reply reports the handoff's id, or a refusal as `/ele:remember`'s Write does, and ends with that line.
