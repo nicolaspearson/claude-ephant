@@ -216,12 +216,12 @@ run every review in this file inline, one after another, each from its reviewer
 file, and say in the report that the author reviewed its own work.
 
 **Gate.** Start it in the background as the reviewers launch: the checks §2
-listed, against the tree the reviewers read. Edits wait for `gate exit`: a fix
-or a mutation they read fails them spuriously, or passes them on bytes nobody
-shipped. Capture to a file with the exit status as its last line:
+listed, against the tree the reviewers read. Fixes and mutations need not wait
+for `gate exit`: §6 reruns each check reading a file edited after it started.
+Capture to a file with the exit status as its last line:
 
 ```sh
-S=<scratchpad>; { <gate command>; echo "gate exit $?"; } > "$S/gate.log" 2>&1
+S=<scratchpad>; touch "$S/gate.start"; { <gate command>; echo "gate exit $?"; } > "$S/gate.log" 2>&1
 grep -nE 'FAIL|panic|Error|timed out|gate exit' "$S/gate.log"
 ```
 
@@ -260,9 +260,8 @@ Keep a running list for §12 of every finding — from a reviewer, the gate, a
 mutation or the user — with the fields §12 logs, their values in
 `references/LOG.md`. A finding counts once, at the first stage that caught it.
 
-Then, in the parent, once the gate has finished, fix the confirmed findings. As
-of 2026-10-15 three in four re-review findings were something a fix broke,
-mostly comments and ordering, so:
+Then, in the parent, fix the confirmed findings. As of 2026-10-15 three in four
+re-review findings were something a fix broke, mostly comments and ordering, so:
 
 - A rewritten comment or doc passes `reviewers/conventions-prose.md`'s
   per-comment tests, and the same claim is searched for elsewhere in the change.
@@ -290,8 +289,9 @@ sets out to make, and every scripted edit's new string is found.
 
 ## 6. Gate
 
-Run §4's gate again, captured the same way, once §5's fixes and mutations are
-done, unless nothing changed since it started. Say so if skipped.
+Once §5's fixes and mutations are done and §4's gate has ended, rerun the checks
+`references/REGATE.md` names, those reading a file edited since it started or
+never reached, or the full gate where readers cannot be bounded; none: say so.
 
 A red check is pre-existing only once it fails the same way at HEAD: read
 `references/HEAD-EXPORT.md` for the export and for when such a check
@@ -299,9 +299,9 @@ counts as green. A test this change turns red: §5, **A red test is fixed in the
 code**. Any check that neither passes nor counts as green, and is not being
 fixed in this run: see Stopping early.
 
-§6 is done when the latest gate log ends in `gate exit` and every §2 check is
-passing, counted green per `references/HEAD-EXPORT.md`, unverified, or handed to
-Stopping early.
+§6 is done when each gate log round ends in `gate exit` and every §2 check's
+latest run is passing, counted green per `references/HEAD-EXPORT.md`,
+unverified, or handed to Stopping early.
 
 ## 7. Plan
 
@@ -347,7 +347,7 @@ to diff. Launch one fresh `ele:checkpoint-reviewer`, Bugs included on purpose,
 or, where that type is not listed, the general agent passing `effort: high`, with:
 
 - Both frozen diffs, the files the fixes touched and the findings they fixed
-- The brief's Settled, Report only and Errors fields
+- The brief's Settled, Report only and Errors fields, Report only also naming `regate.log` where §6 wrote one
 - When the spec reviewer ran, §7 wrote a line or held a tick: the item quoted
   whole as the brief quotes it, what the change sets out to deliver and the
   brief's Observed field; for a held tick, also the commits holding its work
@@ -366,9 +366,9 @@ It reads the reviewer files that apply, scoped to what the fixes changed:
 
 One round: anything it finds is verified and then fixed or reported.
 
-§8 is done when its skip rule above held, or the re-reviewer
-reported on each reviewer file that applied and each finding has a verdict, and
-a gate run since the last fix to a file a §2 check reads ends as §6 requires.
+§8 is done when its skip rule above held, or the re-reviewer reported on each
+reviewer file that applied and each finding has a verdict, and each check reading
+a file a fix or mutation touched has run since, ending as §6 requires.
 
 ## 9. Commit message
 
