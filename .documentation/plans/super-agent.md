@@ -1266,6 +1266,61 @@ auto-pilot that answers what the spec already settles.
   `plan <name> of <project> is closed` (cmd/ele `foreignStarted`), so the
   spec stops being ready to run and a live run's `next` and `spawn` refuse;
   a closed plan whose items were all done should read as delivered
+- 2026-12-12, from the console run on auto-pilot: `ele run hook stop`
+  refuses a tab's first unreported stop even while a background launch of
+  its own is out, so two tabs waiting on their premise-check explorers were
+  told to report or ask; both declined to report early. The wait already
+  reads that stop as `background` (transcript `PendingBackground`); the
+  refusal should let it pass the same way
+- 2026-12-12, from the console run on auto-pilot: the run tab guard denies
+  read-only git outside cmd/ele `gitReads` (blame, diff, for-each-ref, log,
+  ls-files, rev-parse, show, status): a tab checking which release held a
+  commit was refused `git merge-base --is-ancestor` and `git describe`.
+  Candidates to read as reads: merge-base, describe, tag --list or
+  --contains, branch --contains, rev-list, cat-file, show-ref, name-rev,
+  grep
+- 2026-12-12, from the console run on auto-pilot: in five of six tabs the
+  first Agent launch was refused by auto mode, because ele's subagent-model
+  PreToolUse hook changes its input after auto mode reviewed it; each tab
+  reissued the call. An open question since 2026-12-08 asks whether the
+  hook should return a permission decision or skills pass the model
+  themselves
+- 2026-12-12, from the console run on auto-pilot: the run tab guard answers
+  `ask` for a command it cannot read (a shell or interpreter on stdin, a
+  command that does not parse), and the dialog opens in a tab nobody
+  watches: one tab's three `python3 - <<'EOF'` edits each waited on the
+  user. In a run tab it should deny with a reason the tab can act on, such
+  as the Edit tool, a script file or a split command
+- 2026-12-12, from the console run on auto-pilot: cmd/ele `scanShell`
+  fails a command where `$?` comes before a quoted heredoc (`echo
+  "cmp=$?"` then `ele checkpoint log $PWD <<'EOF'`), though each part
+  parses alone; the checkpoint skill's freeze, record and log steps give
+  that shape, so a tab's checkpoint log asked the user
+- 2026-12-12, from the console run on auto-pilot: cmd/ele `scanShell` fails
+  any process substitution, `diff <(echo a) <(echo b)` included, so a
+  checkpoint reviewer's read-only `diff <(grep …) <(cat …)` in a writing tab
+  asked the user
+- 2026-12-12, from the console run on auto-pilot: a writing tab that reports
+  before its checkpoint's re-review, as the tab skill's order has it, reads
+  as idle while that re-review is still out, since `Tab.owesWork` ends at
+  the report; the coordinator then asked the user whether the tab had
+  stopped without asking to commit, while it was ticked and waiting to
+  record and commit. A reported, uncommitted writing tab with a launch out
+  should read as background
+- 2026-12-12, from the user during the console run: packages, items across
+  the spec's repositories batched into a cohesive piece of work the user can
+  test together locally. Once a package's items are all committed, the run
+  starts no tab past it, prints the package's local test steps, and goes on
+  once the user says it passed; push questions are asked there, which fits
+  holding pushes. Not named checkpoints, which `/ele:checkpoint` already is
+- 2026-12-12, from the user during the console run: the coordinator asks
+  whether to push after each commit, while the user wants the run's commits
+  collected and push questions held until they ask for the queue
+- 2026-12-12, from the console run on auto-pilot: one commit made all 16
+  of the spec's plans due an alignment pass, and the run opened seven
+  read-only tabs to clear them, none misaligned; every commit costs such a
+  round. A commit should make due only the plans tied to its plan by a
+  `blocked:` edge or a lockstep group
 
 ## Out of scope
 
