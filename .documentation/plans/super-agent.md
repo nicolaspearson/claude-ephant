@@ -1132,6 +1132,13 @@ auto-pilot that answers what the spec already settles.
     `rex window new --env NAME=` passes an empty value into the window: the
     git block's last variable is one, no test or probe saw Rex pass it, and
     without it every git command in a tab fails
+  - as of 2026-12-12 (Rex 1.0.1): checked, passed. A window opened as
+    internal/run's launch opens one, `--env ELE_PROBE_EMPTY=` and `--env
+    GIT_CONFIG_VALUE_0=` beside `GIT_CONFIG_COUNT=1` and
+    `GIT_CONFIG_KEY_0=remote.origin.pushurl`, saw both variables set and
+    empty, not unset, and `git config --get-all remote.origin.pushurl` there
+    printed one empty value, exit 0. That a push in such a tab is refused
+    rests on the unit test, not on this window
   - as of 2026-12-12: stopped: S4; `two-repo-run` is reached, a live run in
     two repositories that starts with the user choosing the programme, and
     every item before it is ticked with nothing committed
