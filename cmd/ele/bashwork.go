@@ -21,13 +21,14 @@ var (
 		"plan":       {"check", "list", "show"},
 		"recall":     nil,
 		"reminder":   {"close", "convert-candidates", "list", "reopen", "snooze"},
-		"run":        {"digest", "next", "queue", "status", "tab", "wait"},
-		"show":       nil,
-		"spec":       nil,
-		"stats":      nil,
-		"status":     nil,
-		"usage":      nil,
-		"version":    nil,
+		// overturn is left out: it writes a line into a plan's inbox.
+		"run":     {"abort", "action", "align", "aligned", "answer", "close", "confirm", "digest", "done", "hold", "mode", "next", "note", "queue", "release", "spawn", "start", "status", "tab", "wait"},
+		"show":    nil,
+		"spec":    nil,
+		"stats":   nil,
+		"status":  nil,
+		"usage":   nil,
+		"version": nil,
 	}
 	findWrites = []string{"-delete", "-exec", "-execdir", "-fls", "-fprint", "-fprint0", "-fprintf", "-ok", "-okdir"}
 	gitReads   = []string{"blame", "diff", "for-each-ref", "log", "ls-files", "rev-parse", "show", "status"}
@@ -36,6 +37,7 @@ var (
 	loopWords   = []string{"!", "do", "done", "elif", "else", "fi", "if", "then", "until", "while", "{", "}"}
 	plainName   = regexp.MustCompile(`^('([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")([ \t\n;&|<>]|$)`)
 	plainReads  = []string{"[", "basename", "cat", "cd", "cut", "date", "diff", "dirname", "echo", "find", "grep", "head", "jq", "ls", "nl", "printf", "pwd", "rg", "sed", "sort", "stat", "tail", "test", "uniq", "wc"}
+	pwdCommand  = regexp.MustCompile(`^pwd( -[LP])?$`)
 	// Prints, deletes from the output, quits or substitutes with / and no w or e flag; sed's w and e write and run.
 	sedPrint = regexp.MustCompile(`^(((\d+|\$|/[^/]*/)(,(\d+|\$|/[^/]*/))?)?[dpq=]|s/([^/\\]|\\.)*/([^/\\]|\\.)*/[gpiI0-9]*)$`)
 	variable = regexp.MustCompile(`^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
@@ -306,10 +308,11 @@ func scanIsWork(command string, isWork func(words []string) bool) bool {
 		slices.ContainsFunc(scan.commands, isWork)
 }
 
-// Simple commands split at ; & | ( ) and newlines, with redirect targets and substitution bodies apart, and the body of
-// a heredoc whose delimiter is quoted skipped as literal stdin. False for any other heredoc: an unquoted delimiter,
-// whose body expands, a here-string, or a body with no closing line; an unclosed quote or substitution; a >& to a file;
-// or a redirect with no target, as a process substitution's is.
+// Simple commands split at ; & | ( ) and newlines, with redirect targets and substitution bodies apart, a pwd
+// substitution's place in its word held by $PWD, and the body of a heredoc whose delimiter is quoted skipped as literal
+// stdin. False for any other heredoc: an unquoted delimiter, whose body expands, a here-string, or a body with no
+// closing line; an unclosed quote or substitution; a >& to a file; or a redirect with no target, as a process
+// substitution's is.
 func scanShell(command string) (shellScan, bool) {
 	scan := shellScan{assigned: map[string]string{}}
 	runes := []rune(command)
@@ -351,6 +354,9 @@ func scanShell(command string) (shellScan, bool) {
 		body, end, ok := nestedBody(runes, start)
 		if ok {
 			scan.nested = append(scan.nested, body)
+			if pwdCommand.MatchString(strings.TrimSpace(body)) {
+				word.WriteString("$PWD")
+			}
 			inWord = true
 		}
 		return end, ok

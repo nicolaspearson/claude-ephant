@@ -1025,7 +1025,7 @@ auto-pilot that answers what the spec already settles.
     tab that never bound leaves a run only through `ele run abort` and a new
     run; no command marks one live tab gone. An item the user answers `Hold`
     waits on their own commit in its checkout or on them going to its tab
-- [ ] run-hardening: close the gaps a review of the one-shot's tree found
+- [x] run-hardening: close the gaps a review of the one-shot's tree found
       before any live run: the git block, the tab guard's unread commands,
       and ele's own hooks acting on the coordinator
   - done when, each with a test seen red first: a tab cannot push to a
@@ -1033,11 +1033,13 @@ auto-pilot that answers what the spec already settles.
     not read; the guard asks or denies a shell or interpreter reading
     commands on stdin (`echo … | sh`, `bash <<'EOF'`), and git run through
     `timeout`, `nice`, `stdbuf` or `find -exec`; a read-only tab's `cp -t`
-    and `--target-directory=` into its checkout are denied; the
-    coordinator's `ele run start`, `spawn`, `answer`, `align`, `confirm` and
-    `mode` leave stop-check's notes ask unset; and a coordinator whose
-    checkout a writing tab edits is not held for `ele:checkpoint` by the
-    tab's paths
+    and `--target-directory=` into its checkout are denied, as are
+    `"$PWD/x"` and `"$(pwd)/x"` there; the coordinator's `ele run abort`,
+    `action`, `align`, `aligned`, `answer`, `close`, `confirm`, `done`,
+    `hold`, `mode`, `note`, `release`, `spawn` and `start` leave stop-check's
+    notes ask unset, `overturn`, which writes a plan file, still setting it;
+    and a coordinator whose checkout a writing tab edits is not held for
+    `ele:checkpoint` by the tab's paths
   - as of 2026-12-12: from the review of the one-shot's tree. internal/run
     `GitBlock` relies on `pushInsteadOf`, which git applies only to a
     remote's `url` when it has no `pushurl`: a probe pushed to a bare repo
@@ -1076,13 +1078,44 @@ auto-pilot that answers what the spec already settles.
     checked. cmd/ele `waitRun` passes every `waitPass`, one second, and
     internal/run `StopOutcome` reads the whole transcript each pass.
     `RecordCommits` appends with no `At`, so `Append` stamps the time found
+  - as of 2026-12-12 (git 2.56.1), probed in temp repositories: an empty
+    `remote.origin.pushurl` through `GIT_CONFIG_COUNT` clears the pushurl
+    list, so the push falls back to `url`, which the empty `pushInsteadOf`
+    blocks, exit 128, while `git fetch` exits 0; git's docs carry the
+    clear-on-empty rule from v2.46.0. On older git the empty value is
+    appended, and a push to the real pushurl still landed. Ruled by the
+    user: `GitBlock` takes the checkout's remote names, read at spawn, and
+    adds an empty `remote.<name>.pushurl` for each before its
+    `pushInsteadOf`; spawn refuses a checkout with a pushurl under git older
+    than 2.46; a remote a script adds after spawn is not covered
+  - as of 2026-12-12: ruled by the user at pickup: the notes ask list widens
+    to every coordinator subcommand that writes only the ledger; of the
+    smaller gaps, `"$PWD/x"` and `"$(pwd)/x"` are fixed here and the other
+    three go to the inbox
+  - asserted in the run-hardening commit, at the unit boundary, each test
+    red under a mutation in its checkpoint and green after: internal/run
+    `TestGitBlockFailsAPushFromAScript` pushes from a script through a
+    remote whose pushurl names a bare repo, and through a pushurl the script
+    sets, and no ref lands, where the same push with no block lands and a
+    fetch works; `TestRemotesRefusesAPushURLAnOlderGitCannotClear` and
+    cmd/ele's spawn test carry the cleared pushurls to the tab, or refuse
+    under git older than 2.46; cmd/ele `TestGuardVerdict` asks for
+    `echo … | sh`, `bash <<'EOF'` and node, perl, python or ruby reading
+    stdin, denies git under `timeout`, `nice`, `stdbuf` and `find -exec`,
+    and in a read-only tab denies `cp -t`, `--target-directory=`,
+    `"$PWD/x"` and `"$(pwd)/x"` into the checkout; `TestCommandIsWork` and
+    `TestAdvance` leave the notes ask unset for the fourteen coordinator
+    subcommands and set it for `overturn`;
+    `TestRunCheckpointGateLeavesAWritingTabsPathsToTheTab` passes a
+    coordinator's Bash work and long turn beside its live writing tab and
+    holds it once the tab is gone, beside a read-only tab or beside another
+    coordinator's tab; nothing ran live, which two-repo-run does
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: run-hardening
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -1105,6 +1138,16 @@ auto-pilot that answers what the spec already settles.
   - next: the user commits or discards the work the commits file lists,
     loads the clone's build as the Decision says, sets `run_commits`, and
     picks this item up with `/ele:plan`
+- [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
+      repository without a spec, its items in fresh tabs one at a time,
+      with the run's ledger, questions, auto-pilot, commits and push queue
+  - blocked: two-repo-run
+  - done when `/ele:super-agent <plan>` on a `kind: plan` file with no
+    spec starts a run whose ledger holds that plan alone, `ele run next`
+    names its items in order, and a test shows `ele run start` taking the
+    plan path where today it needs a `kind: spec` file ready to run
+  - as of 2026-12-12: from the inbox (2026-12-11, from planning); no
+    requirement or done-when covers a one-plan run
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into
@@ -1116,11 +1159,6 @@ auto-pilot that answers what the spec already settles.
 
 ## Inbox
 
-- 2026-12-11, from planning: `/ele:super-agent <plan>` runs a single plan in
-  one repository without a spec, its items in fresh tabs one at a time, with
-  the run's ledger, questions, auto-pilot, commits and push queue; today a
-  run needs a `kind: spec` file ready to run, and no requirement or done-when
-  covers a one-plan run
 - 2026-12-12, from the one-shot's checkpoints: findings left open that no
   item or dated line carries: the ledger records no `multiSelect` for a
   tab's question; `ele run close` can race the tab's SessionEnd and end it
@@ -1130,6 +1168,16 @@ auto-pilot that answers what the spec already settles.
   `ele run wait`, and a one-off align tab can lose its finding to a later
   commit; and two interleaved session-start subtests rest on a 200 ms sleep
   to reach the lock
+- 2026-12-12, from run-hardening's pickup: as read from the Claude Code
+  2.1.332 bundle's strings, not seen live, a command hook that times out is
+  recorded as `hook_cancelled` with `timedOut: true`, counted apart from a
+  block, so the tab guard's 5 s timeout may let the tool run unchecked
+- 2026-12-12, from run-hardening's pickup: `ele run wait` re-reads a stopped
+  tab's whole transcript every second while no summary is written, internal/run
+  `StopOutcome` keeping no offset
+- 2026-12-12, from run-hardening's pickup: `overturnRun` dates a commit by
+  when the ledger found it, since internal/run `RecordCommits` appends with no
+  `At`, so it can name a commit made before the overturned answer
 
 ## Out of scope
 
