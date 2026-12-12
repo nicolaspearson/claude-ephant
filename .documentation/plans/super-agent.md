@@ -1025,12 +1025,42 @@ auto-pilot that answers what the spec already settles.
     tab that never bound leaves a run only through `ele run abort` and a new
     run; no command marks one live tab gone. An item the user answers `Hold`
     waits on their own commit in its checkout or on them going to its tab
+- [ ] run-hardening: close the gaps a review of the one-shot's tree found
+      before any live run: the git block, the tab guard's unread commands,
+      and ele's own hooks acting on the coordinator
+  - done when, each with a test seen red first: a tab cannot push to a
+    remote that sets `remote.<name>.pushurl`, from a script the guard does
+    not read; the guard asks or denies a shell or interpreter reading
+    commands on stdin (`echo … | sh`, `bash <<'EOF'`), and git run through
+    `timeout`, `nice`, `stdbuf` or `find -exec`; a read-only tab's `cp -t`
+    and `--target-directory=` into its checkout are denied; the
+    coordinator's `ele run start`, `spawn`, `answer`, `align`, `confirm` and
+    `mode` leave stop-check's notes ask unset; and a coordinator whose
+    checkout a writing tab edits is not held for `ele:checkpoint` by the
+    tab's paths
+  - as of 2026-12-12: from the review of the one-shot's tree. internal/run
+    `GitBlock` relies on `pushInsteadOf`, which git applies only to a
+    remote's `url` when it has no `pushurl`: a probe pushed to a bare repo
+    through a `pushurl` under `GitBlock()` and the ref landed. cmd/ele
+    `guardWrappers` lists six wrappers; `timeout 30 git commit -am x`,
+    `find . -exec git commit -am x \;` and `echo 'git commit -am x' | sh`
+    each got an empty `guardVerdict` in a read-only tab. cmd/ele
+    `eleNotWork` counts only `ele run` digest, next, queue, status, tab and
+    wait as reads. The checkpoint hold is read from the code, not
+    reproduced
+  - as of 2026-12-12: smaller, from the same review, fix or record at
+    pickup: `rm -rf "$(pwd)/x"` and `"$PWD/x"` pass a read-only tab, the
+    path not placed; a PreToolUse hook's timeout may let the tool run,
+    unchecked; `ele run wait` re-reads a stopped tab's whole transcript
+    every second while no summary is written; `overturnRun` dates a commit
+    by when the ledger found it, not when it was made
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
+  - blocked: run-hardening
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
