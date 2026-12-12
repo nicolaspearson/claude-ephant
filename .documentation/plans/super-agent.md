@@ -1110,12 +1110,32 @@ auto-pilot that answers what the spec already settles.
     coordinator's Bash work and long turn beside its live writing tab and
     holds it once the tab is gone, beside a read-only tab or beside another
     coordinator's tab; nothing ran live, which two-repo-run does
+- [ ] run-idle: a tab that ends its turn while its own background agents
+      run reads as working, not idle, and every ledger time is UTC
+  - done when, each with a test seen red first: `ele run wait` and `ele run
+    status` read a tab as working while its transcript holds a background
+    agent launch with no hand-back or task notification after it, and as
+    idle once the last one has handed back and the tab has stopped again;
+    no `stale` event is written for such a stop; and every event
+    internal/run appends carries its time in UTC
+  - as of 2026-12-12 (Claude Code 2.1.332): seen in run
+    rollup-markup-check-20261212-1. Tab t1 ran `ele:checkpoint` with its
+    reviewers in the background and ended its turn to wait for them, at
+    04:12:26 and 04:14:18; each stop logged `stop`, `idle` and `stale`
+    with no report, the coordinator's wait woke, and the coordinator asked
+    the user twice whether t1 was stuck; each reviewer's hand-back started
+    a new turn (`prompt` at 04:13:38 and 04:15:25), and t1 reported at
+    04:15:43. Neither transcript holds an API error. The `stale` events
+    carry `2026-12-12T08:12:27+04:00` where every other event carries
+    `…Z`: internal/run's wait passes its own `now` into `EventStale`
+    events, where `Append` stamps a zero time in UTC
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
+  - blocked: run-idle
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
