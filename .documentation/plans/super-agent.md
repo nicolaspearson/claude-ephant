@@ -1252,6 +1252,20 @@ auto-pilot that answers what the spec already settles.
   `/ele:spec` with no argument finds the repository's specs and asks which
   when there are several, or takes the only one, as pickup does for plans;
   and the session start block lists specs beside the active plans
+- 2026-12-12, from the console run's start: `ele run start` with
+  `CLAUDE_CONFIG_DIR` set and no `--launcher` records no launcher, so every
+  tab would start as plain `claude` on the login shell's profile; only
+  `/ele:super-agent` asks. A session on the hyve profile started a run so,
+  by hand; `ele run start` should refuse, or ask, there
+- 2026-12-12, from the console run's start: asked how to start work on a
+  spec ready to run, a session named the raw `ele run start`, `spawn` and
+  `wait` commands, not `/ele:super-agent <spec>`, and coordinated by hand;
+  `/ele:spec check`'s ready-to-run result names no next step either
+- 2026-12-12, from closing a programme's plan mid-run: a plan a spec lists
+  that closes with every item ticked makes `ele spec check --run` report
+  `plan <name> of <project> is closed` (cmd/ele `foreignStarted`), so the
+  spec stops being ready to run and a live run's `next` and `spawn` refuse;
+  a closed plan whose items were all done should read as delivered
 
 ## Out of scope
 
