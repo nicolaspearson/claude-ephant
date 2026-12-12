@@ -1300,13 +1300,28 @@ auto-pilot that answers what the spec already settles.
   any process substitution, `diff <(echo a) <(echo b)` included, so a
   checkpoint reviewer's read-only `diff <(grep …) <(cat …)` in a writing tab
   asked the user
+- 2026-12-12, from the console run on auto-pilot: cmd/ele `scanShell` fails
+  every unquoted heredoc, `cat <<EOF` over one plain line included, while
+  `<<'EOF'` parses; 11 commands across four tabs asked the user for it
+- 2026-12-12, from the console run on auto-pilot: a tab that commits and
+  then reports again, saying it committed, reads as uncommitted, since
+  `Tab.Committed` counts only a commit at or after the latest report; `ele
+  run close` refused two such tabs, and one held its checkout, so that
+  repository's next item could not start until the user closed the window
+- 2026-12-12, from the console run on auto-pilot: `ele run commit` needs the
+  tab's item ticked, so work rightly committed short of its tick has no run
+  path and the user commits it by hand: an item's code whose done-when needs
+  staging first, and an alignment fix delivered to a writing tab whose own
+  item was already committed
 - 2026-12-12, from the console run on auto-pilot: a writing tab that reports
   before its checkpoint's re-review, as the tab skill's order has it, reads
   as idle while that re-review is still out, since `Tab.owesWork` ends at
   the report; the coordinator then asked the user whether the tab had
   stopped without asking to commit, while it was ticked and waiting to
   record and commit. A reported, uncommitted writing tab with a launch out
-  should read as background
+  should read as background. Every writing tab of the run did this, five
+  waiting on a background gate command rather than an agent, and each cost
+  the user a needless question
 - 2026-12-12, from the user during the console run: packages, items across
   the spec's repositories batched into a cohesive piece of work the user can
   test together locally. Once a package's items are all committed, the run
@@ -1315,12 +1330,16 @@ auto-pilot that answers what the spec already settles.
   holding pushes. Not named checkpoints, which `/ele:checkpoint` already is
 - 2026-12-12, from the user during the console run: the coordinator asks
   whether to push after each commit, while the user wants the run's commits
-  collected and push questions held until they ask for the queue
+  collected and push questions held until they ask for the queue. Told so
+  in words, the coordinator said it would hold them, then asked at each of
+  the next seven commits, as the skill's rule has it
 - 2026-12-12, from the console run on auto-pilot: one commit made all 16
   of the spec's plans due an alignment pass, and the run opened seven
   read-only tabs to clear them, none misaligned; every commit costs such a
   round. A commit should make due only the plans tied to its plan by a
-  `blocked:` edge or a lockstep group
+  `blocked:` edge or a lockstep group, and the plans of its own repository:
+  by 17 commits the run had opened 97 alignment tabs for 226 holds and 5
+  misaligned, 4 of those 5 in the committing repository's own plans
 
 ## Out of scope
 
