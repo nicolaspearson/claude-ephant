@@ -20,11 +20,13 @@ import (
 )
 
 const (
-	askHelperHome  = "ELE_RUN_ASK_HOME"
-	askHelperReady = "ELE_RUN_ASK_READY"
-	askHelperTimes = 25
-	runRef         = "gateway:" + specPath
-	runTestID      = "checkout-20261211-1"
+	askHelperHome           = "ELE_RUN_ASK_HOME"
+	askHelperReady          = "ELE_RUN_ASK_READY"
+	askHelperTimes          = 25
+	backgroundAgentLaunch   = `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"Async agent launched successfully."}]},"toolUseResult":{"isAsync":true,"status":"async_launched","agentId":"a1b2c3"},"timestamp":"2026-12-11T09:59:30.000Z"}`
+	backgroundCommandLaunch = `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_b1","content":"Command running in background with ID: bx1."}]},"toolUseResult":{"stdout":"","stderr":"","backgroundTaskId":"bx1"}}`
+	runRef                  = "gateway:" + specPath
+	runTestID               = "checkout-20261211-1"
 )
 
 var runStart = time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
@@ -1196,6 +1198,23 @@ func TestRunWaitDoesNotReturnOnIdleAlone(t *testing.T) {
 		status, _, _ := runSplit(t, "run", "status")
 		require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: working, peer ele-"+runTestID+"-t1\n")
 	})
+
+	t.Run("a stop with neither report nor question while the tab's own agent is out", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "s1.jsonl")
+		writeFile(t, path, backgroundAgentLaunch+"\n"+stopSummaryLine("2026-12-11T10:00:02.400Z", `"hookAdditionalContext":[]`))
+		directory := seedTab(t, ledger.Event{At: runStart, Kind: ledger.EventStop, Tab: "t1", Transcript: path})
+
+		stdout, _, code := shortWait(t, "--for", "20ms")
+		require.Equal(t, 0, code)
+		require.Equal(t, "Nothing new in 20ms.\n", stdout, "a tab waiting on its own reviewers is not idle")
+		events, err := ledger.Read(directory)
+		require.NoError(t, err)
+		for _, event := range events {
+			require.NotEqual(t, ledger.EventStale, event.Kind)
+		}
+		status, _, _ := runSplit(t, "run", "status")
+		require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: working, peer ele-"+runTestID+"-t1\n")
+	})
 }
 
 func TestRunWaitEndsWhenTheRunDoes(t *testing.T) {
@@ -1222,9 +1241,14 @@ func TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop(t
 		state      string
 		stopped    time.Duration
 		transcript string
+		unreported bool
 	}{
 		{appended: ledger.EventContinued, name: "a stop a hook continued", state: ledger.TabWorking, transcript: earlier + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":true,"hookAdditionalContext":["Checkpoint the change first."]`)},
 		{appended: ledger.EventIdle, name: "a stop no hook continued", state: ledger.TabIdle, transcript: earlier + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`)},
+		{appended: ledger.EventIdle, name: "a stop no hook continued, its agent handed back", state: ledger.TabIdle, transcript: earlier + backgroundAgentLaunch + "\n" + `{"type":"queue-operation","operation":"enqueue","content":"<task-notification>\n<task-id>a1b2c3</task-id>\n<status>completed</status>\n</task-notification>"}` + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`), unreported: true},
+		{appended: ledger.EventBackground, name: "a stop no hook continued, its own agent still out", state: ledger.TabWorking, transcript: earlier + backgroundAgentLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`), unreported: true},
+		{appended: ledger.EventBackground, name: "a stop no hook continued, its own command still out", state: ledger.TabWorking, transcript: earlier + backgroundCommandLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`), unreported: true},
+		{appended: ledger.EventIdle, name: "a stop no hook continued, its own command still out once reported", state: ledger.TabIdle, transcript: earlier + backgroundCommandLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`)},
 		{name: "a stop whose summary is not written yet", state: ledger.TabStopped, transcript: earlier},
 		{name: "a subagent's stop after it", state: ledger.TabStopped, transcript: earlier + stopSummaryLine("2026-12-11T10:00:02.400Z", `"isSidechain":true,"hookAdditionalContext":[]`)},
 		{appended: ledger.EventIdle, name: "a summary in the stop's own millisecond", state: ledger.TabIdle, stopped: 700 * time.Microsecond, transcript: earlier + stopSummaryLine("2026-12-11T10:00:00.000Z", `"hasOutput":false,"hookAdditionalContext":[]`)},
@@ -1237,8 +1261,12 @@ func TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop(t
 			if test.transcript != "" {
 				writeFile(t, path, `{"type":"user","message":{"role":"user","content":"go on"},"timestamp":"2026-12-11T09:59:00.000Z"}`+"\n"+test.transcript)
 			}
+			report := ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}
+			if test.unreported {
+				report = ledger.Event{From: "terminal", Kind: ledger.EventNote, Text: "Staging is down."}
+			}
 			directory := seedTab(t,
-				ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."},
+				report,
 				ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Commit add-endpoint: feat: add the endpoint"},
 				ledger.Event{Kind: ledger.EventWaited, Through: 5},
 				ledger.Event{At: runStart.Add(test.stopped), Kind: ledger.EventStop, Tab: "t1", Transcript: path},
@@ -1262,7 +1290,7 @@ func TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop(t
 			if test.appended != "" {
 				require.Equal(t, 1, read[test.appended], "what the transcript shows is recorded once, over many passes")
 			}
-			require.Equal(t, read[test.appended], read[ledger.EventIdle]+read[ledger.EventContinued])
+			require.Equal(t, read[test.appended], read[ledger.EventBackground]+read[ledger.EventIdle]+read[ledger.EventContinued])
 			raw, err := os.ReadFile(filepath.Join(directory, "events.jsonl"))
 			require.NoError(t, err)
 			require.Equal(t, len(events), bytes.Count(raw, []byte("\n")), "a stop with no end yet appends nothing")

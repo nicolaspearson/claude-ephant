@@ -128,6 +128,20 @@ func TestAppendFromTwoProcessesLosesNoLine(t *testing.T) {
 	require.Len(t, seen, 2*appendHelperLines, "each helper's every line, whole and once")
 }
 
+func TestAppendWritesEveryTimeInUTC(t *testing.T) {
+	clock := Clock
+	t.Cleanup(func() { Clock = clock })
+	local := time.Date(2026, 12, 12, 8, 12, 27, 0, time.FixedZone("+04", 4*60*60))
+	Clock = func() time.Time { return local }
+	directory := t.TempDir()
+	require.NoError(t, Append(directory, Event{Kind: EventStart, Spec: "s.md"}))
+	require.NoError(t, Append(directory, Event{At: local, Kind: EventStale, Reason: staleIdle, Tab: "t1"}))
+
+	raw, err := os.ReadFile(filepath.Join(directory, ledgerName))
+	require.NoError(t, err)
+	require.Equal(t, 2, strings.Count(string(raw), `"at":"2026-12-12T04:12:27Z"`), string(raw))
+}
+
 func TestAppendWritesTheLedgerAt0600(t *testing.T) {
 	// Under any umask, so a mode wider than 0600 asked of the system shows.
 	previous := syscall.Umask(0)
@@ -323,6 +337,8 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 		name   string
 		tab    Tab
 	}{
+		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventStop, Tab: "t1"}, {At: later.Add(time.Second), Kind: EventBackground, Stopped: at, Tab: "t1"}}, name: "a background launch read for an earlier stop changes nothing", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabStopped, later })},
+		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventBackground, Stopped: at, Tab: "t1"}}, name: "a background launch still out at the stop sets it working", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at })},
 		{events: []Event{{At: later, Kind: EventBind, Session: "s1", Tab: "t1"}}, name: "a bind gives the session and working", tab: with(func(tab *Tab) { tab.Session, tab.State = "s1", TabWorking })},
 		{events: []Event{{At: at, Kind: EventBind, Session: "s1", Tab: "t1"}, {At: later, Kind: EventCleared, Tab: "t1"}}, name: "a clear ends the session and leaves the tab live", tab: with(func(tab *Tab) { tab.State = TabCleared })},
 		{events: []Event{{At: later, Kind: EventClosed, Tab: "t1"}, {At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"}}, name: "a closed tab takes no later event", tab: with(func(tab *Tab) { tab.State = TabClosed })},
@@ -638,6 +654,32 @@ func TestRecordCommitsRecordsACommitPastTheBaseOnce(t *testing.T) {
 	events, err = Read(directory)
 	require.NoError(t, err)
 	require.ErrorContains(t, RecordCommits(ctx, directory, Fold(events)), "absent")
+}
+
+func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWork(t *testing.T) {
+	stopped := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "s1.jsonl")
+	launch := `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"launched"}]},"toolUseResult":{"status":"async_launched","agentId":"a1b2c3"}}`
+	summary := `{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-12-11T10:00:02.400Z","hookAdditionalContext":[]}`
+	require.NoError(t, os.WriteFile(path, []byte(launch+"\n"+summary+"\n"), 0o600))
+	tests := []struct {
+		kind string
+		name string
+		tab  Tab
+	}{
+		{kind: EventBackground, name: "a read-only tab short of a verdict", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
+		{kind: EventIdle, name: "a read-only tab with each verdict in", tab: Tab{Plans: []string{"notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
+		{kind: EventIdle, name: "a writing tab reported", tab: Tab{Report: &Report{At: stopped}, Writes: true}},
+		{kind: EventBackground, name: "a writing tab yet to report", tab: Tab{Writes: true}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			test.tab.ID, test.tab.Stopped, test.tab.Transcript = "t1", stopped, path
+			outcome, ended := StopOutcome(test.tab)
+			require.True(t, ended)
+			require.Equal(t, test.kind, outcome.Kind)
+		})
+	}
 }
 
 func TestTabClosableOnlyOnceItsWorkIsOver(t *testing.T) {

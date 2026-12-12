@@ -1110,16 +1110,17 @@ auto-pilot that answers what the spec already settles.
     coordinator's Bash work and long turn beside its live writing tab and
     holds it once the tab is gone, beside a read-only tab or beside another
     coordinator's tab; nothing ran live, which two-repo-run does
-- [ ] run-idle: a tab that ends its turn while its own background agents
+- [x] run-idle: a tab that ends its turn while its own background agents
       run reads as working, not idle, and every ledger time is UTC
   - done when, each with a test seen red first: `ele run wait` and `ele run
     status` read a tab as working while its transcript holds a background
-    agent launch with no hand-back or task notification after it, and as
-    idle once the last one has handed back and the tab has stopped again;
-    no `stale` event is written for such a stop; and every event
-    internal/run appends carries its time in UTC
-  - as of 2026-12-12 (Claude Code 2.1.332): seen in run
-    rollup-markup-check-20261212-1. Tab t1 ran `ele:checkpoint` with its
+    launch, an agent or a Bash command, with no hand-back or task
+    notification after it, and the tab has not yet reported, or, read-only,
+    not given each verdict, and as idle once the last one has handed back
+    and the tab has stopped again; no `stale` event is written for such a
+    stop; and every event internal/run appends carries its time in UTC
+  - as of 2026-12-12 (Claude Code 2.1.332): seen in a live run of a
+    three-repository programme. Tab t1 ran `ele:checkpoint` with its
     reviewers in the background and ended its turn to wait for them, at
     04:12:26 and 04:14:18; each stop logged `stop`, `idle` and `stale`
     with no report, the coordinator's wait woke, and the coordinator asked
@@ -1129,13 +1130,59 @@ auto-pilot that answers what the spec already settles.
     carry `2026-12-12T08:12:27+04:00` where every other event carries
     `…Z`: internal/run's wait passes its own `now` into `EventStale`
     events, where `Append` stamps a zero time in UTC
+  - as of 2026-12-12, premise check at 637362c, read from the code: cmd/ele
+    `stopHook` appends only `stop`, with the transcript path; the `idle`
+    event is the wait's, cmd/ele `waitRun` appending what internal/run
+    `StopOutcome` returns, `idle` once the first `stop_hook_summary` at or
+    after the stop has an empty `hookAdditionalContext`, whatever else the
+    transcript holds. `ele run status` reads no transcript and prints the
+    fold's `tab.State`, so it agrees with the wait only through the events
+    the wait appends. Left `stopped`, a tab draws `Attention`'s stopped
+    stale after 15 minutes, so a tab with work out has to move to working.
+    internal/run `Attention`'s `once` and `Unclosed` both set `At` from
+    `waitRun`'s `ledger.Clock()`, `time.Now` with no `.UTC()`, the second
+    not named above; `StopOutcome`'s `continued` takes the summary's own
+    parsed time, UTC only because Claude Code writes `Z`. Every cmd/ele
+    test clock is UTC (`runStart`), which is why no test went red. Launch
+    and hand-back pairing exists only in internal/mining, unexported and
+    for reviewer launches alone (`digestLine.parse`, `readHandbacks`,
+    `reviewersBack`); internal/transcript, which internal/run imports, has
+    none. Not checked: that a hand-back's wake fires UserPromptSubmit,
+    taken from the run's ledger only; whether a background agent's own
+    tool hooks touch the tab's alive file
+  - asserted in the run-idle commit, at the unit boundary, each test red
+    under a mutation in its checkpoint: internal/transcript
+    `PendingBackground` lists an agent or a Bash command launched in the
+    background until a task notification, an agent's hand-back or
+    TaskStop's result names it, and skips assistant, request-blob and
+    sidechain lines; internal/run `StopOutcome` reads such a stop
+    `background`, folded to working, only while a writing tab has not
+    reported or a read-only tab lacks a verdict, else `idle`; cmd/ele's
+    wait tests append `background` and write no `stale` for an unreported
+    tab with an agent or command out, `status` printing working, and `idle`
+    once it is handed back or the tab has reported; `Append` writes every
+    `at` in UTC under a +04:00 clock. Over a real run tab's transcript cut
+    at each stop, the two stops that read idle in the run read a reviewer
+    still out and the last stop none; nothing ran live, which two-repo-run
+    does
+- [ ] guard-timeout: what a run tab's PreToolUse guard does when it times
+      out, and a guard that cannot be outrun
+  - done when a live probe in a throwaway Claude Code session shows whether
+    a PreToolUse command hook that times out lets its tool run, the result
+    dated here; and, where it does, the run tab guard's `timeout` in
+    plugin/hooks/hooks.json is raised well past its slowest measured run,
+    with a test that fails on a guard entry whose timeout is below it
+  - as of 2026-12-12: from the inbox, read from the Claude Code 2.1.332
+    bundle's strings, not seen live: a command hook that times out is
+    recorded as `hook_cancelled` with `timedOut: true`, counted apart from
+    a block, so the guard's 5 s timeout may let the tool run unchecked
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: run-idle
+  - blocked: guard-timeout
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -1195,16 +1242,16 @@ auto-pilot that answers what the spec already settles.
   `ele run wait`, and a one-off align tab can lose its finding to a later
   commit; and two interleaved session-start subtests rest on a 200 ms sleep
   to reach the lock
-- 2026-12-12, from run-hardening's pickup: as read from the Claude Code
-  2.1.332 bundle's strings, not seen live, a command hook that times out is
-  recorded as `hook_cancelled` with `timedOut: true`, counted apart from a
-  block, so the tab guard's 5 s timeout may let the tool run unchecked
 - 2026-12-12, from run-hardening's pickup: `ele run wait` re-reads a stopped
   tab's whole transcript every second while no summary is written, internal/run
   `StopOutcome` keeping no offset
 - 2026-12-12, from run-hardening's pickup: `overturnRun` dates a commit by
   when the ledger found it, since internal/run `RecordCommits` appends with no
   `At`, so it can name a commit made before the overturned answer
+- 2026-12-12, from the user during run-idle's pickup: parity with `/ele:plan`.
+  `/ele:spec` with no argument finds the repository's specs and asks which
+  when there are several, or takes the only one, as pickup does for plans;
+  and the session start block lists specs beside the active plans
 
 ## Out of scope
 

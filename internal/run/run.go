@@ -39,6 +39,7 @@ const (
 	EventActionDone     = "action-done"
 	EventAligned        = "aligned"
 	EventAnswer         = "answer"
+	EventBackground     = "background"
 	EventBind           = "bind"
 	EventCleared        = "cleared"
 	EventClosed         = "closed"
@@ -304,8 +305,9 @@ type Verdict struct {
 // drop both.
 func Append(directory string, event Event) error {
 	if event.At.IsZero() {
-		event.At = Clock().UTC()
+		event.At = Clock()
 	}
+	event.At = event.At.UTC()
 	var line bytes.Buffer
 	encoder := json.NewEncoder(&line)
 	encoder.SetEscapeHTML(false)
@@ -387,12 +389,12 @@ func EndMarked(directory string) bool {
 }
 
 // Fold ignores a kind it does not know, a spawn naming no tab, a second spawn of a tab id, an event naming a tab no
-// spawn opened, any event for a tab already gone or closed, an idle or continued for a tab not stopped, a question
-// with a taken id or none, an answer to no open question, a delivery of anything but an answer to the tab's own
-// question or a misaligned verdict on a plan in the tab's checkout, an action with a taken id or none, an action-done
-// or a release of nothing open or held, a hold naming no commit, an aligned naming no tab that is not ruled, a mode
-// that is neither manual nor auto-pilot, a confirm or an overturn of anything but a provisional answer, and a
-// coordinator-end naming no session the run lists.
+// spawn opened, any event for a tab already gone or closed, an idle, continued or background for a tab not stopped at
+// the stop it names, a question with a taken id or none, an answer to no open question, a delivery of anything but an
+// answer to the tab's own question or a misaligned verdict on a plan in the tab's checkout, an action with a taken id
+// or none, an action-done or a release of nothing open or held, a hold naming no commit, an aligned naming no tab that
+// is not ruled, a mode that is neither manual nor auto-pilot, a confirm or an overturn of anything but a provisional
+// answer, and a coordinator-end naming no session the run lists.
 func Fold(events []Event) State {
 	state := State{Mode: ModeManual}
 	for _, event := range events {
@@ -618,6 +620,13 @@ func (t Tab) Unjudged() []string {
 	return owed
 }
 
+func (t Tab) owesWork() bool {
+	if t.Writes {
+		return t.Report == nil
+	}
+	return len(t.Unjudged()) > 0
+}
+
 func (s *State) action(id string) *Action {
 	for at := range s.Actions {
 		if s.Actions[at].ID == id {
@@ -715,7 +724,7 @@ func (s *State) apply(event Event) bool {
 		s.Ref, s.Root, s.Spec = event.Ref, event.Root, event.Spec
 	case EventWaited:
 		s.Waited = max(s.Waited, event.Through)
-	case EventBind, EventCleared, EventClosed, EventCommit, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
+	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
 		return s.applyToTab(event)
 	default:
 		return false
@@ -728,8 +737,8 @@ func (s *State) applyToTab(event Event) bool {
 	if tab == nil || !tab.Live() {
 		return false
 	}
-	// ele run wait reads either from the transcript, and can append it after the tab has gone on or stopped again.
-	if (event.Kind == EventContinued || event.Kind == EventIdle) && (tab.State != TabStopped || !event.Stopped.Equal(tab.Stopped)) {
+	// ele run wait reads each from the transcript, and can append it after the tab has gone on or stopped again.
+	if (event.Kind == EventBackground || event.Kind == EventContinued || event.Kind == EventIdle) && (tab.State != TabStopped || !event.Stopped.Equal(tab.Stopped)) {
 		return false
 	}
 	switch event.Kind {
@@ -772,7 +781,7 @@ func (s *State) applyToTab(event Event) bool {
 			return false
 		}
 		question.Delivered, tab.State = true, TabWorking
-	case EventContinued, EventPrompt:
+	case EventBackground, EventContinued, EventPrompt:
 		tab.State = TabWorking
 	case EventGone:
 		tab.State = TabGone

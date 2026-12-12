@@ -256,8 +256,10 @@ notes. A tab is
 `spawned` until its session starts, then `working`, `permission` while it
 waits on a permission prompt, and `stopped` when its turn stops. From there
 `wait` reads the session's transcript: the tab is `idle` once no hook kept
-that turn going, and `working` again where one did. It is `cleared` between
-a `/clear` and the next session's start, and at the end `gone` or `closed`.
+that turn going, and `working` again where one did, or where an agent or a
+command it started in the background is still running and it has not yet
+reported, or, read-only, given each verdict. It is `cleared` between a
+`/clear` and the next session's start, and at the end `gone` or `closed`.
 `status` first records each commit past the base of a live tab that writes; a
 checkout git cannot read is named on stderr and the rest still printed.
 
