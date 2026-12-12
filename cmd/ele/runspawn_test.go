@@ -1,0 +1,522 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
+)
+
+const (
+	spawnGatewayDone = "---\nkind: plan\nprogramme: gateway:.documentation/specs/checkout.md\n---\n## Actions\n- [x] add-endpoint: Add the endpoint\n"
+	spawnOtherRun    = "order-20261211-7"
+)
+
+type fakeLauncher struct {
+	closed  []string
+	failure error
+	opened  []ledger.Launch
+}
+
+func (f *fakeLauncher) Close(_ context.Context, window string) error {
+	f.closed = append(f.closed, window)
+	return f.failure
+}
+
+func (f *fakeLauncher) Open(_ context.Context, launch ledger.Launch) (ledger.Launched, error) {
+	f.opened = append(f.opened, launch)
+	return ledger.Launched{Block: fmt.Sprintf("b%d", len(f.opened)), Window: fmt.Sprintf("w%d", len(f.opened))}, f.failure
+}
+
+func TestRunCloseClosesOnlyAFinishedTab(t *testing.T) {
+	unfinished := " is not reported, committed and idle\n"
+	tests := []struct {
+		closed      []string
+		code        int
+		environment map[string]string
+		failure     error
+		name        string
+		stderr      string
+		tab         string
+	}{
+		{code: 1, name: "a read-only tab with a verdict still owed", stderr: "ele: t6 is not idle with a verdict recorded for each of its plans\n", tab: "t6"},
+		{closed: []string{"w2"}, name: "a read-only tab with its verdicts in", tab: "t2"},
+		{code: 1, name: "a tab idle with no report", stderr: "ele: t3" + unfinished, tab: "t3"},
+		{code: 1, name: "a tab owed an answer", stderr: "ele: t7 has a question whose answer it has not been given\n", tab: "t7"},
+		{code: 1, name: "a tab reported and committed, still working", stderr: "ele: t5" + unfinished, tab: "t5"},
+		{code: 1, name: "a tab reported and not committed", stderr: "ele: t4" + unfinished, tab: "t4"},
+		{code: 1, name: "a tab the run does not have", stderr: "ele: run " + runTestID + " has no live tab t9\n", tab: "t9"},
+		{closed: []string{"w1"}, code: 1, failure: errors.New("no Rex session"), name: "a window Rex does not close", stderr: "ele: closing t1: no Rex session\n", tab: "t1"},
+		{closed: []string{"w1"}, name: "a writing tab reported, committed and idle", tab: "t1"},
+		{name: "a writing tab with no window", tab: "t8"},
+		{code: 1, environment: map[string]string{"ELE_RUN_TAB": "t3"}, name: "in a run tab", stderr: "ele: run close is the coordinator's; a tab reports and asks\n", tab: "t1"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory, launcher := seedFinishing(t)
+			launcher.failure = test.failure
+			for name, value := range test.environment {
+				t.Setenv(name, value)
+			}
+			before := len(liveTabs(foldRun(t, directory)))
+
+			stdout, stderr, code := runSplit(t, "run", "close", test.tab)
+
+			require.Equal(t, test.code, code, stderr)
+			require.Equal(t, test.stderr, stderr)
+			require.Equal(t, test.closed, launcher.closed)
+			live := liveTabs(foldRun(t, directory))
+			if test.code != 0 {
+				require.Empty(t, stdout)
+				require.Len(t, live, before, "a refused close closes nothing")
+				return
+			}
+			require.Equal(t, "Closed "+test.tab+".\n", stdout)
+			require.Len(t, live, before-1)
+			require.Equal(t, ledger.TabClosed, foldRun(t, directory).Tab(test.tab).State)
+		})
+	}
+}
+
+func TestRunCloseRecordsACommitNotYetInTheLedger(t *testing.T) {
+	gateway, _, launcher := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	spawnTab(t)
+	writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
+	runGit(t, gateway, "add", "endpoint.go")
+	runGit(t, gateway, "commit", "-q", "-m", "feat: add the endpoint")
+	for _, event := range []ledger.Event{{Kind: ledger.EventBind, Session: "s1"}, {Kind: ledger.EventReport, Text: "Added the endpoint."}, {Kind: ledger.EventStop}, {Kind: ledger.EventIdle, Stopped: runStart}} {
+		event.Tab = "t1"
+		require.NoError(t, ledger.Append(directory, event))
+	}
+
+	stdout, stderr, code := runSplit(t, "run", "close", "t1")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Closed t1.\n", stdout)
+	require.Equal(t, []string{"w1"}, launcher.closed)
+	tab := foldRun(t, directory).Tabs[0]
+	require.Equal(t, ledger.TabClosed, tab.State)
+	require.Equal(t, []string{"feat: add the endpoint"}, []string{tab.Commits[0].Subject}, "a commit made since the last status or wait counts")
+}
+
+func TestRunNextNamesTheItemSpawnWouldTake(t *testing.T) {
+	gateway, _, launcher := spawnFixture(t)
+	blocked := "notes/order-page: every open item is blocked\n"
+
+	stdout, stderr, code := runSplit(t, "run", "next")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "gateway/checkout-flow: add-endpoint would take tab t1 in "+gateway+"\n"+blocked, stdout)
+	require.Empty(t, launcher.opened, "next opens nothing")
+
+	stdout, stderr, code = runSplit(t, "run", "spawn", "gateway/checkout-flow")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Spawned t1 for gateway/checkout-flow add-endpoint in "+gateway+": peer ele-"+runTestID+"-t1.\n", stdout, "spawn takes the item and the tab next named")
+
+	stdout, stderr, code = runSplit(t, "run", "next")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "gateway/checkout-flow: tab t1 is writing in "+gateway+"; one writing tab per checkout\n"+blocked, stdout)
+
+	t.Setenv("ELE_HARNESS", "omp")
+	stdout, stderr, code = runSplit(t, "run", "next")
+	require.Equal(t, 1, code)
+	require.Empty(t, stdout)
+	require.Equal(t, "ele: run next needs a Claude Code coordinator: the commit's yes is read from Claude Code's picker record and a tab is rung with SendMessage, and omp has neither\n", stderr)
+}
+
+func TestRunSpawnClosesTheWindowOfATabItCannotRecord(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only ledger")
+	}
+	_, _, launcher := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	require.NoError(t, os.Chmod(filepath.Join(directory, "events.jsonl"), 0o400))
+
+	stdout, stderr, code := runSplit(t, "run", "spawn", "gateway/checkout-flow")
+
+	require.Equal(t, 1, code)
+	require.Empty(t, stdout)
+	require.Contains(t, stderr, "permission denied")
+	require.Len(t, launcher.opened, 1)
+	require.Equal(t, []string{"w1"}, launcher.closed, "a window with no spawn event is a session nothing guards")
+	require.Empty(t, foldRun(t, directory).Tabs)
+}
+
+func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
+	block := []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url.ele-run-no-push://.pushInsteadOf", "GIT_CONFIG_VALUE_0="}
+	environment := func(tab string, deny string) []string {
+		return append(append([]string{"ELE_RUN=" + runTestID, "ELE_RUN_TAB=" + tab, "ELE_RUN_DENY=" + deny}, block...), "ELE_HOME="+os.Getenv("ELE_HOME"))
+	}
+	peer := func(tab string) string { return "ele-" + runTestID + "-" + tab }
+	prompt := func(tab string, item string, path string) string {
+		return "/ele:plan run tab " + tab + " of run " + runTestID + ": pick up " + item + " in " + path + "."
+	}
+	spawn := func(t *testing.T, ref string) string {
+		t.Helper()
+		stdout, stderr, code := runSplit(t, "run", "spawn", ref)
+		require.Equal(t, 0, code, stderr)
+		require.Empty(t, stderr)
+		return stdout
+	}
+
+	t.Run("with claude where the run names no launcher", func(t *testing.T) {
+		gateway, _, launcher := spawnFixture(t)
+		head := headOf(t, gateway)
+
+		stdout := spawn(t, "gateway/checkout-flow")
+
+		require.Equal(t, "Spawned t1 for gateway/checkout-flow add-endpoint in "+gateway+": peer "+peer("t1")+".\n", stdout)
+		require.Equal(t, []ledger.Launch{{
+			Arguments:   []string{"claude", "-n", peer("t1"), "--", prompt("t1", "add-endpoint", "checkout-flow.md")},
+			Directory:   gateway,
+			Environment: environment("t1", `["task deploy*"]`),
+			Label:       peer("t1"),
+		}}, launcher.opened)
+		require.Equal(t, []ledger.Tab{{
+			Base: head, Block: "b1", Checkout: gateway, Deny: []string{"task deploy*"}, ID: "t1", Item: "add-endpoint", LastEvent: runStart, Path: "checkout-flow.md",
+			Peer: peer("t1"), Plan: "gateway/checkout-flow", Spawned: runStart, State: ledger.TabSpawned, Window: "w1", Writes: true,
+		}}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Tabs)
+	})
+
+	t.Run("with the run's launcher and plugin directory", func(t *testing.T) {
+		plugin := t.TempDir()
+		_, _, launcher := spawnFixture(t, "--launcher", "hclaude  --model x", "--plugin-dir", plugin)
+
+		spawn(t, "gateway/checkout-flow")
+
+		require.Len(t, launcher.opened, 1)
+		require.Equal(t, []string{"hclaude", "--model", "x", "-n", peer("t1"), "--plugin-dir", plugin, "--", prompt("t1", "add-endpoint", "checkout-flow.md")}, launcher.opened[0].Arguments)
+	})
+
+	t.Run("in another repository while a tab writes in the first", func(t *testing.T) {
+		gateway, notesRepository, launcher := spawnFixture(t)
+		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+		writeFile(t, filepath.Join(gateway, "checkout-flow.md"), spawnGatewayDone)
+		require.NoError(t, ledger.Append(directory, ledger.Event{Checkout: gateway, Kind: ledger.EventSpawn, Tab: "t1", Writes: true}))
+
+		stdout := spawn(t, "notes/order-page")
+
+		require.Equal(t, "Spawned t2 for notes/order-page show-order in "+notesRepository+": peer "+peer("t2")+".\n", stdout)
+		require.Equal(t, []ledger.Launch{{
+			Arguments:   []string{"claude", "-n", peer("t2"), "--", prompt("t2", "show-order", "order-page.md")},
+			Directory:   notesRepository,
+			Environment: environment("t2", "[]"),
+			Label:       peer("t2"),
+		}}, launcher.opened)
+		tab := foldRun(t, directory).Tabs[1]
+		require.Equal(t, []string{headOf(t, notesRepository), notesRepository, "order-page.md", "notes/order-page"}, []string{tab.Base, tab.Checkout, tab.Path, tab.Plan})
+	})
+
+	t.Run("over changed paths a closed tab left", func(t *testing.T) {
+		gateway, _, launcher := spawnFixture(t)
+		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+		spawn(t, "gateway/checkout-flow")
+		for _, event := range []ledger.Event{{Kind: ledger.EventReport, Text: "Added the endpoint."}, {Commit: "c1", Kind: ledger.EventCommit}, {Kind: ledger.EventClosed}} {
+			event.Tab = "t1"
+			require.NoError(t, ledger.Append(directory, event))
+		}
+		writeFile(t, filepath.Join(gateway, "notes.txt"), "the user's own\n")
+
+		spawn(t, "gateway/checkout-flow")
+
+		require.Len(t, launcher.opened, 2, "what the user left in a checkout whose last tab finished holds no tab")
+	})
+
+	t.Run("where nothing in the checkout holds a second tab", func(t *testing.T) {
+		gateway, notesRepository, launcher := spawnFixture(t)
+		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+		spawn(t, "gateway/checkout-flow")
+		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
+		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventGone, Reason: "other", Tab: "t1"}))
+		require.NoError(t, ledger.Append(directory, ledger.Event{Checkout: gateway, Item: "alignment", Kind: ledger.EventSpawn, Tab: "t2"}))
+		seedRun(t, "ended-20261211-1",
+			ledger.Event{Kind: ledger.EventStart, Ref: "notes:other.md", Root: notesRepository, Spec: "other.md"},
+			ledger.Event{Checkout: gateway, Kind: ledger.EventSpawn, Tab: "t1", Writes: true},
+			ledger.Event{Kind: ledger.EventDone},
+		)
+		seedRun(t, "other-20261211-1",
+			ledger.Event{Kind: ledger.EventStart, Ref: "notes:other.md", Root: notesRepository, Spec: "other.md"},
+			ledger.Event{Checkout: gateway, Kind: ledger.EventSpawn, Tab: "t1", Writes: true},
+			ledger.Event{Kind: ledger.EventGone, Tab: "t1"},
+		)
+
+		stdout := spawn(t, "gateway/checkout-flow")
+
+		require.Equal(t, "Spawned t3 for gateway/checkout-flow add-endpoint in "+gateway+": peer "+peer("t3")+".\n", stdout,
+			"a clean checkout a gone tab left, a live tab that only reads, an ended run's tab and another run's gone tab hold nothing")
+		require.Len(t, launcher.opened, 2)
+		require.Equal(t, environment("t3", `["task deploy*"]`), launcher.opened[1].Environment)
+	})
+}
+
+func TestRunSpawnRefuses(t *testing.T) {
+	notReady := "ele: " + specPath + " is not ready to run; ele spec check --run " + specPath + " lists why\n"
+	tests := []struct {
+		arrange func(t *testing.T, gateway string, notesRepository string, launcher *fakeLauncher)
+		name    string
+		opened  int
+		ref     string
+		start   []string
+		stderr  func(gateway string) string
+	}{
+		{
+			arrange: func(t *testing.T, _ string, _ string, _ *fakeLauncher) { t.Setenv("ELE_HARNESS", "omp") },
+			name:    "a coordinator under omp",
+			stderr: func(string) string {
+				return "ele: run spawn needs a Claude Code coordinator: the commit's yes is read from Claude Code's picker record and a tab is rung with SendMessage, and omp has neither\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				runGit(t, gateway, "config", "status.showUntrackedFiles", "no")
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
+				writeFile(t, filepath.Join(gateway, "also.go"), "package left\n")
+			},
+			name:   "a dirty checkout a gone tab left",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: " + gateway + " is dirty and tab t1, which worked there, is gone: 2 changed paths; settle them first\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{Commit: "c1", Kind: ledger.EventCommit, Tab: "t1"}))
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
+			},
+			name:   "a dirty checkout a gone tab left after its commit",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: " + gateway + " is dirty and tab t1, which worked there, is gone: 1 changed path; settle them first\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, _ string, _ string, launcher *fakeLauncher) {
+				launcher.failure = errors.New("rex window new: exit status 3: no Rex session")
+			},
+			name:   "a launch Rex fails",
+			opened: 1,
+			stderr: func(string) string { return "ele: rex window new: exit status 3: no Rex session\n" },
+		},
+		{name: "a launcher that starts omp", start: []string{"--launcher", "/opt/bin/omp --model x"}, stderr: func(string) string {
+			return "ele: launcher /opt/bin/omp --model x starts omp, and omp tabs are not built\n"
+		}},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				writeFile(t, filepath.Join(gateway, "checkout-flow.md"), spawnGatewayDone+"- [ ] Fold the plan into its spec and delete it\n")
+			},
+			name: "a next item with no name",
+			stderr: func(string) string {
+				return "ele: gateway/checkout-flow: its next item has no name, as a closing action has none, and a tab takes a named item\n"
+			},
+		},
+		{name: "a plan the spec does not list", ref: "gateway/absent", stderr: func(string) string { return "ele: " + specPath + " lists no plan gateway/absent\n" }},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				writeFile(t, filepath.Join(gateway, "checkout-flow.md"), spawnGatewayDone)
+			},
+			name:   "a plan with every item done",
+			stderr: func(string) string { return "ele: gateway/checkout-flow: every item is done\n" },
+		},
+		{name: "a plan with every open item blocked", ref: "notes/order-page", stderr: func(string) string { return "ele: notes/order-page: every open item is blocked\n" }},
+		{arrange: func(t *testing.T, _ string, _ string, _ *fakeLauncher) { spawnTab(t) }, name: "a second writing tab in a checkout", opened: 1, stderr: func(gateway string) string {
+			return "ele: tab t1 is writing in " + gateway + "; one writing tab per checkout\n"
+		}},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				writeFile(t, filepath.Join(gateway, specPath), strings.Replace(specReady, "  - done when a call returns an order id\n", "", 1))
+			},
+			name:   "a spec no longer ready to plan",
+			stderr: func(string) string { return notReady },
+		},
+		{
+			arrange: func(t *testing.T, _ string, notesRepository string, _ *fakeLauncher) {
+				writeFile(t, filepath.Join(notesRepository, "order-page.md"), strings.Replace(specNotesPlan, "checkout.md", "other.md", 1))
+			},
+			name:   "a spec not ready to run",
+			stderr: func(string) string { return notReady },
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
+			},
+			name:   "an uncommitted reported item",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint is reported and not committed in " + gateway + "\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, notesRepository string, _ *fakeLauncher) {
+				seedRun(t, spawnOtherRun,
+					ledger.Event{Kind: ledger.EventStart, Ref: "notes:other.md", Root: notesRepository, Spec: "other.md"},
+					ledger.Event{Checkout: gateway, Kind: ledger.EventSpawn, Tab: "t4"},
+				)
+			},
+			name: "another run's live tab in the checkout",
+			stderr: func(gateway string) string {
+				return "ele: run " + spawnOtherRun + " has live tab t4 in " + gateway + "\n"
+			},
+		},
+		{arrange: func(t *testing.T, _ string, _ string, _ *fakeLauncher) { t.Setenv("ELE_RUN_TAB", "t1") }, name: "in a run tab", stderr: func(string) string {
+			return "ele: run spawn is the coordinator's; a tab reports and asks\n"
+		}},
+		{
+			arrange: func(t *testing.T, _ string, notesRepository string, _ *fakeLauncher) {
+				t.Chdir(notesRepository)
+				t.Setenv("ELE_RUN", runTestID)
+			},
+			name: "outside the checkout the spec is in",
+			stderr: func(gateway string) string {
+				return "ele: run " + runTestID + " is of a spec in " + gateway + "; ele run spawn runs there\n"
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			gateway, notesRepository, launcher := spawnFixture(t, test.start...)
+			if test.arrange != nil {
+				test.arrange(t, gateway, notesRepository, launcher)
+			}
+			directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+			before, err := ledger.Read(directory)
+			require.NoError(t, err)
+
+			stdout, stderr, code := runSplit(t, "run", "spawn", cmp.Or(test.ref, "gateway/checkout-flow"))
+
+			require.Equal(t, 1, code)
+			require.Empty(t, stdout)
+			require.Equal(t, test.stderr(gateway), stderr)
+			require.Len(t, launcher.opened, test.opened)
+			after, err := ledger.Read(directory)
+			require.NoError(t, err)
+			require.Equal(t, before, after, "a refused spawn records nothing")
+		})
+	}
+}
+
+func TestTabLaunchSaysWhichTabReadsOnly(t *testing.T) {
+	clearGitBlock(t)
+	t.Setenv("ELE_HOME", "")
+	resolved := resolvedRun{id: runTestID, state: ledger.State{Launcher: "claude"}}
+	opening := tabOpening{checkout: "/w/notes", deny: []string{}}
+	block := []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url.ele-run-no-push://.pushInsteadOf", "GIT_CONFIG_VALUE_0="}
+	base := append([]string{"ELE_RUN=" + runTestID, "ELE_RUN_TAB=t2", "ELE_RUN_DENY=[]"}, block...)
+
+	writing, err := tabLaunch(resolved, "t2", opening, true, "/ele:plan")
+	require.NoError(t, err)
+	require.Equal(t, base, writing.Environment, "with no ELE_HOME set, the tab's own data directory is the run's")
+
+	reading, err := tabLaunch(resolved, "t2", opening, false, "/ele:plan-audit")
+	require.NoError(t, err)
+	require.Equal(t, append(base, "ELE_RUN_READONLY=1"), reading.Environment)
+	require.Equal(t, []string{"claude", "-n", "ele-" + runTestID + "-t2", "--", "/ele:plan-audit"}, reading.Arguments)
+}
+
+func clearGitBlock(t *testing.T) {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_COUNT", "0")
+}
+
+func gone(t *testing.T, tab string) {
+	t.Helper()
+	require.NoError(t, ledger.Append(ledger.Directory(os.Getenv("ELE_HOME"), runTestID), ledger.Event{Kind: ledger.EventGone, Reason: "other", Tab: tab}))
+}
+
+func headOf(t *testing.T, repository string) string {
+	t.Helper()
+	output, err := exec.Command("git", "-C", repository, "rev-parse", "HEAD").Output()
+	require.NoError(t, err)
+	return strings.TrimSpace(string(output))
+}
+
+// A run with tabs at each stage of finishing, every event the last wait already told: t1 and t8 are writing tabs
+// reported, committed and idle, t2 a read-only tab with its two verdicts in, and t3 to t7 each fall short of closing.
+func seedFinishing(t *testing.T) (string, *fakeLauncher) {
+	t.Helper()
+	root := runHome(t)
+	events := []ledger.Event{{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath}}
+	tab := func(id string, spawn ledger.Event, rest ...ledger.Event) {
+		spawn.Kind, spawn.Tab = ledger.EventSpawn, id
+		events = append(events, spawn, ledger.Event{Kind: ledger.EventBind, Session: "s-" + id, Tab: id})
+		for _, event := range rest {
+			event.Tab = id
+			events = append(events, event)
+		}
+	}
+	report := ledger.Event{Kind: ledger.EventReport, Text: "Added the endpoint."}
+	commit := ledger.Event{Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the endpoint"}
+	stop, idle := ledger.Event{Kind: ledger.EventStop}, ledger.Event{Kind: ledger.EventIdle, Stopped: runStart}
+	verdict := func(ref string) ledger.Event {
+		return ledger.Event{Kind: ledger.EventAligned, Plan: ref, Verdict: "holds"}
+	}
+	both := []string{"gateway/checkout-flow", "notes/order-page"}
+	tab("t1", ledger.Event{Item: "add-endpoint", Plan: "gateway/checkout-flow", Window: "w1", Writes: true}, report, commit, stop, idle)
+	tab("t2", ledger.Event{Item: "alignment", Plans: both, Window: "w2"}, verdict(both[0]), verdict(both[1]), stop, idle)
+	tab("t3", ledger.Event{Window: "w3", Writes: true}, stop, idle)
+	tab("t4", ledger.Event{Window: "w4", Writes: true}, report, stop, idle)
+	tab("t5", ledger.Event{Item: "list-orders", Plan: "notes/order-page", Window: "w5", Writes: true}, report, commit)
+	tab("t6", ledger.Event{Plans: both, Window: "w6"}, verdict(both[0]), stop, idle)
+	tab("t7", ledger.Event{Window: "w7", Writes: true}, report, commit, ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Text: "Tea?"}, stop, idle)
+	tab("t8", ledger.Event{Item: "show-order", Plan: "notes/order-page", Writes: true}, report, commit, stop, idle)
+	events = append(events, ledger.Event{Kind: ledger.EventWaited, Through: len(events)})
+	return seedRun(t, runTestID, events...), useLauncher(t)
+}
+
+// The spec's two plans started, each repository a real one with its plan committed, and a run of the spec started
+// from gateway, the working directory. The paths returned are the checkouts' roots as ele prints them.
+func spawnFixture(t *testing.T, start ...string) (string, string, *fakeLauncher) {
+	t.Helper()
+	gateway, notesRepository := specFixture(t)
+	pinRunClock(t)
+	clearGitBlock(t)
+	startSpecPlan(t, gateway, "checkout-flow.md", specGatewayPlan)
+	startSpecPlan(t, notesRepository, "order-page.md", specNotesPlan)
+	t.Chdir(gateway)
+	for _, repository := range []*string{&gateway, &notesRepository} {
+		require.NoError(t, os.RemoveAll(filepath.Join(*repository, ".git")))
+		runGit(t, *repository, "init", "-q")
+		runGit(t, *repository, "add", ".")
+		runGit(t, *repository, "commit", "-q", "-m", "chore: start")
+		resolved, err := filepath.EvalSymlinks(*repository)
+		require.NoError(t, err)
+		*repository = resolved
+	}
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "session-one")
+	stdout, stderr, code := runSplit(t, append(append([]string{"run", "start"}, start...), specPath)...)
+	require.Equal(t, 0, code, stdout+stderr)
+	return gateway, notesRepository, useLauncher(t)
+}
+
+func spawnTab(t *testing.T) {
+	t.Helper()
+	_, stderr, code := runSplit(t, "run", "spawn", "gateway/checkout-flow")
+	require.Equal(t, 0, code, stderr)
+}
+
+func useLauncher(t *testing.T) *fakeLauncher {
+	t.Helper()
+	launcher := runLauncher
+	t.Cleanup(func() { runLauncher = launcher })
+	fake := &fakeLauncher{}
+	runLauncher = fake
+	return fake
+}

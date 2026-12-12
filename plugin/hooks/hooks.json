@@ -1,6 +1,18 @@
 {
-  "description": "Prints ele's notes block, shows any pending handoff and active plan to the user too, and starts a background sync when a session starts, clears or compacts. Not on resume: as of 2026-10-15 a resumed transcript already holds the block. Syncs in the background again when a session ends. When a turn ends, asks for notes once per stretch of work between checkpoints, and again an hour after the ask with work since, unless the notes_ask option is off, and suggests /compact or /ele:wrap past compact_hint_at tokens of context, 150k by default. When a turn ends with files changed and a done claim but no checkpoint reported, keeps it going once for ele:checkpoint; each prompt snapshots the working tree that check compares against. Both Stop hooks continue a turn through additionalContext. Neither uses decision block, which Claude Code shows as a hook error. Both checkpoint hooks only clear the session's baseline when ele config get checkpoint_gate prints false. Before a subagent launch, sets an ele agent's model to the one its model_ option names for the session's profile, returning the launch's input with no permission decision, so the launch is asked for or allowed as it would be. Every ele hook but session-start and sync turns a failure into exit 1: as of 2026-10-19 a Stop hook's exit 2 keeps the turn from ending and a UserPromptSubmit hook's exit 2 blocks the prompt, as of 2026-12-07 (Claude Code 2.1.332) a PreToolUse hook's exit 2 blocks the launch while its exit 1 lets it go ahead, and an ele built before a subcommand exits 2 on it.",
+  "description": "Prints ele's notes block, shows any pending handoff, active plan and live run of the checkout to the user too, and starts a background sync when a session starts, clears or compacts. Not on resume: as of 2026-10-15 a resumed transcript already holds the block. Syncs in the background again when a session ends, first recording the end of a session that coordinates a run, so that the session /clear starts next is listed as its coordinator. When a turn ends, asks for notes once per stretch of work between checkpoints, and again an hour after the ask with work since, unless the notes_ask option is off, suggests /compact or /ele:wrap past compact_hint_at tokens of context, 150k by default, and tells a run's coordinator that stops with tabs live when no ele run wait is armed. When a turn ends with files changed and a done claim but no checkpoint reported, keeps it going once for ele:checkpoint; each prompt snapshots the working tree that check compares against. Both Stop hooks continue a turn through additionalContext. Neither uses decision block, which Claude Code shows as a hook error. Both checkpoint hooks only clear the session's baseline when ele config get checkpoint_gate prints false. Before a subagent launch, sets an ele agent's model to the one its model_ option names for the session's profile, returning the launch's input with no permission decision, so the launch is asked for or allowed as it would be. Every ele hook but session-start, sync and the run tab's question, bash and edit hooks turns a failure into exit 1: as of 2026-10-19 a Stop hook's exit 2 keeps the turn from ending and a UserPromptSubmit hook's exit 2 blocks the prompt, as of 2026-12-07 (Claude Code 2.1.332) a PreToolUse hook's exit 2 blocks the launch while its exit 1 lets it go ahead, and an ele built before a subcommand exits 2 on it. In a run tab, a session started with ELE_RUN and ELE_RUN_TAB set, six more hooks keep the run's ledger for its coordinator: a session's start binds the tab to it, on startup or as the successor of a session /clear ended; each prompt is recorded, and delivers the answers to the tab's questions as additionalContext; an AskUserQuestion call is recorded as a question and its dialog refused, since the coordinator asks the user; a permission prompt's Notification is recorded; each stop is recorded, and once per tab a stop with neither a report nor a question awaiting its answer is kept going to ask for one; a session's end is recorded as cleared or gone by its reason. Two more guard the tab's tool calls: before a Bash call, a git write, rex, ele run mode and a command the run's spec denies in the repository are refused, and a command the shell scan cannot parse, or an eval, is put to the user as a permission prompt; in a read-only tab, a Bash write the scan places inside the tab's checkout and an Edit, MultiEdit, NotebookEdit or Write of a file there are refused too. Neither guard ever allows a call, so the user's own permission rules still judge what passes. Each of the eight commands opens with [ -z \"$ELE_RUN\" ] ||, so outside a run tab none starts ele, and inside one each but the start hook and the two guards acts only for the session the tab is bound to, which leaves out a nested session; the guards judge a nested session's calls too. The question hook and the two guards turn a failure into exit 2, so a question that could not be recorded opens no dialog and a call that could not be judged does not run. As of 2026-12-11 (Claude Code 2.1.332) Stop hooks run in parallel and none sees another continue the turn, so no hook records a tab idle: ele run wait reads that from the transcript.",
   "hooks": {
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook permission || exit 1",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "permission_prompt"
+      }
+    ],
     "PreToolUse": [
       {
         "hooks": [
@@ -11,11 +23,46 @@
           }
         ],
         "matcher": "Agent|Task"
+      },
+      {
+        "hooks": [
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook question || exit 2",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "AskUserQuestion"
+      },
+      {
+        "hooks": [
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook bash || exit 2",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      },
+      {
+        "hooks": [
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook edit || exit 2",
+            "timeout": 5,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|MultiEdit|NotebookEdit|Write"
       }
     ],
     "SessionEnd": [
       {
         "hooks": [
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook end || exit 1",
+            "timeout": 5,
+            "type": "command"
+          },
           {
             "command": "ELE_HARNESS=claude ele sync --background",
             "timeout": 10,
@@ -30,6 +77,11 @@
           {
             "command": "ELE_HARNESS=claude ele session-start",
             "timeout": 30,
+            "type": "command"
+          },
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook start || exit 1",
+            "timeout": 5,
             "type": "command"
           }
         ],
@@ -48,6 +100,11 @@
             "command": "ELE_HARNESS=claude ele stop-check || exit 1",
             "timeout": 30,
             "type": "command"
+          },
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook stop || exit 1",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
@@ -57,6 +114,11 @@
         "hooks": [
           {
             "command": "ELE_HARNESS=claude ele checkpoint snapshot || exit 1",
+            "timeout": 5,
+            "type": "command"
+          },
+          {
+            "command": "[ -z \"$ELE_RUN\" ] || ELE_HARNESS=claude ele run hook prompt || exit 1",
             "timeout": 5,
             "type": "command"
           }

@@ -1,0 +1,826 @@
+// Package run keeps a run's append-only ledger and folds it into the run's state.
+package run
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nicolaspearson/claude-ephant/internal/atomicfile"
+)
+
+const (
+	ByAutoPilot = "auto-pilot"
+	// ByRun marks a commit ele run commit made; one RecordCommits finds has no By.
+	ByRun           = "run"
+	ByUser          = "user"
+	DefaultLauncher = "claude"
+	ModeAutoPilot   = "auto-pilot"
+	ModeManual      = "manual"
+	endedName       = "ended"
+	ledgerName      = "events.jsonl"
+)
+
+const (
+	EventAbort          = "abort"
+	EventAction         = "action"
+	EventActionDone     = "action-done"
+	EventAligned        = "aligned"
+	EventAnswer         = "answer"
+	EventBind           = "bind"
+	EventCleared        = "cleared"
+	EventClosed         = "closed"
+	EventCommit         = "commit"
+	EventConfirm        = "confirm"
+	EventContinued      = "continued"
+	EventCoordinator    = "coordinator"
+	EventCoordinatorEnd = "coordinator-end"
+	EventDelivered      = "delivered"
+	EventDone           = "done"
+	EventGone           = "gone"
+	EventHold           = "hold"
+	EventIdle           = "idle"
+	EventMode           = "mode"
+	EventNote           = "note"
+	EventOverturn       = "overturn"
+	EventPermission     = "permission"
+	EventPrompt         = "prompt"
+	EventQuestion       = "question"
+	EventRefused        = "refused"
+	EventRelease        = "release"
+	EventReport         = "report"
+	EventSpawn          = "spawn"
+	EventStale          = "stale"
+	EventStart          = "start"
+	EventStop           = "stop"
+	EventWaited         = "waited"
+)
+
+const (
+	TabCleared    = "cleared"
+	TabClosed     = "closed"
+	TabGone       = "gone"
+	TabIdle       = "idle"
+	TabPermission = "permission"
+	TabSpawned    = "spawned"
+	TabStopped    = "stopped"
+	TabWorking    = "working"
+)
+
+const (
+	VerdictHolds      = "holds"
+	VerdictMisaligned = "misaligned"
+	VerdictRuled      = "ruled"
+)
+
+// Clock stamps an event appended with no time and dates a new run's id.
+var Clock = time.Now
+
+var unsafeID = regexp.MustCompile(`^\.+|[^A-Za-z0-9._-]`)
+
+// Action is something only the user can do, a deploy, a message or an approval, open until the user says it is done.
+type Action struct {
+	At   time.Time
+	Done bool
+	ID   string
+	Kind string
+	Text string
+}
+
+// Alignment is what a plan is owed after another plan's commit: a verdict on whether it still holds, or, where
+// Verdict is set, an answer to a misaligned one.
+type Alignment struct {
+	// Checkout is where Commit was made.
+	Checkout string
+	Commit   string
+	// From is the plan Commit was made for.
+	From string
+	// Order places Commit among the run's commits, a later one higher.
+	Order   int
+	Verdict *Verdict
+}
+
+type Commit struct {
+	At      time.Time
+	By      string
+	SHA     string
+	Subject string
+}
+
+type Coordinator struct {
+	// Ended is the reason the session's SessionEnd gave; empty while none is recorded.
+	Ended   string
+	Session string
+}
+
+// Event is one line of the ledger; a kind reads only the fields it sets.
+type Event struct {
+	At          time.Time `json:"at"`
+	Kind        string    `json:"kind"`
+	Action      string    `json:"action,omitempty"`
+	Answer      string    `json:"answer,omitempty"`
+	Base        string    `json:"base,omitempty"`
+	Block       string    `json:"block,omitempty"`
+	By          string    `json:"by,omitempty"`
+	Checkout    string    `json:"checkout,omitempty"`
+	Cite        string    `json:"cite,omitempty"`
+	Commit      string    `json:"commit,omitempty"`
+	Decisions   []string  `json:"decisions,omitempty"`
+	Deny        []string  `json:"deny,omitempty"`
+	From        string    `json:"from,omitempty"`
+	Hash        string    `json:"hash,omitempty"`
+	Header      string    `json:"header,omitempty"`
+	ID          string    `json:"id,omitempty"`
+	Item        string    `json:"item,omitempty"`
+	Keeps       []string  `json:"keeps,omitempty"`
+	Landed      int       `json:"landed,omitempty"`
+	Launcher    string    `json:"launcher,omitempty"`
+	Mode        string    `json:"mode,omitempty"`
+	Options     []Option  `json:"options,omitempty"`
+	Path        string    `json:"path,omitempty"`
+	Paths       []string  `json:"paths,omitempty"`
+	Peer        string    `json:"peer,omitempty"`
+	Plan        string    `json:"plan,omitempty"`
+	Plans       []string  `json:"plans,omitempty"`
+	PluginDir   string    `json:"plugin_dir,omitempty"`
+	Reason      string    `json:"reason,omitempty"`
+	Recommended string    `json:"recommended,omitempty"`
+	Ref         string    `json:"ref,omitempty"`
+	Root        string    `json:"root,omitempty"`
+	Session     string    `json:"session,omitempty"`
+	Spec        string    `json:"spec,omitempty"`
+	Stopped     time.Time `json:"stopped,omitzero"`
+	Subject     string    `json:"subject,omitempty"`
+	Tab         string    `json:"tab,omitempty"`
+	Text        string    `json:"text,omitempty"`
+	Through     int       `json:"through,omitempty"`
+	Transcript  string    `json:"transcript,omitempty"`
+	Verdict     string    `json:"verdict,omitempty"`
+	Window      string    `json:"window,omitempty"`
+	Writes      bool      `json:"writes,omitempty"`
+}
+
+// Landed is a commit recorded for a tab's plan; a commit of a tab with no plan is not kept.
+type Landed struct {
+	Checkout string
+	Plan     string
+	SHA      string
+}
+
+type Note struct {
+	At   time.Time
+	From string
+	Text string
+}
+
+type Option struct {
+	Description string `json:"description,omitempty"`
+	Label       string `json:"label"`
+}
+
+type Question struct {
+	Answer      string
+	Answered    time.Time
+	At          time.Time
+	By          string
+	Cite        string
+	Delivered   bool
+	Header      string
+	ID          string
+	Options     []Option
+	Recommended string
+	// Settled is the kind of the event by which the user settled an auto-pilot answer, confirm or overturn; empty for
+	// one still provisional, and for an answer the user gave.
+	Settled string
+	Tab     string
+	Text    string
+}
+
+type Report struct {
+	At        time.Time
+	Decisions []string
+	Keeps     []string
+	Text      string
+}
+
+type State struct {
+	Actions      []Action
+	Coordinators []Coordinator
+	// Ended is empty while the run is live, else the kind of the event that ended it.
+	Ended string
+	// Holds has each held commit's reason by its full sha.
+	Holds map[string]string
+	// Landed has the commits of the run's plans in the order recorded, which is the order alignment goes by: two
+	// events can carry one time.
+	Landed   []Landed
+	Launcher string
+	Mode     string
+	// ModeHash is the sha256 of the spec file auto-pilot was granted against; empty under manual.
+	ModeHash  string
+	Notes     []Note
+	PluginDir string
+	Questions []Question
+	Ref       string
+	Root      string
+	Spec      string
+	// Stale holds when each condition ele run wait reports once was last reported, by staleKey.
+	Stale    map[string]time.Time
+	Tabs     []Tab
+	Verdicts []Verdict
+	// Waited counts the events the last ele run wait to return had read.
+	Waited int
+}
+
+type Tab struct {
+	Base     string
+	Block    string
+	Checkout string
+	Commits  []Commit
+	Deny     []string
+	ID       string
+	Item     string
+	// Landed counts the commits of State.Landed a read-only tab was opened after, as its spawn says: its verdict
+	// answers for those, and for none that landed while it read.
+	Landed int
+	// LastEvent is the time of the tab's last event but a commit, which is found on its checkout and is not the tab's doing.
+	LastEvent time.Time
+	// Path is the plan file's, relative to Checkout.
+	Path string
+	// Paths are the plan files of Plans, each relative to Checkout, in Plans' order.
+	Paths []string
+	Peer  string
+	Plan  string
+	// Plans are the refs a read-only tab was opened to judge.
+	Plans   []string
+	Refused bool
+	Report  *Report
+	Session string
+	Spawned time.Time
+	State   string
+	Stopped time.Time
+	// Transcript is the path its last stop named, where ele run wait reads whether that stop ended the turn.
+	Transcript string
+	// Verdicts are the plans of Plans the tab has recorded a verdict for.
+	Verdicts []string
+	Window   string
+	Writes   bool
+}
+
+// Verdict is an alignment verdict on a plan: a read-only tab's holds or misaligned, or the coordinator's ruled, with
+// the commit it answers for and the plan file's sha256 when it was recorded.
+type Verdict struct {
+	At       time.Time
+	Checkout string
+	Commit   string
+	// Delivered is whether a misaligned finding has been given to a tab writing in the plan's checkout.
+	Delivered bool
+	Hash      string
+	ID        string
+	// Path is the plan file's, relative to Checkout.
+	Path string
+	Plan string
+	// Since counts the commits of State.Landed the verdict answers for: those its tab was opened after, or those
+	// recorded before a ruling.
+	Since   int
+	Tab     string
+	Text    string
+	Verdict string
+}
+
+// Append holds the ledger's lock for its one write, so two processes appending at once interleave no line. After a
+// last line with no newline, which a killed append or a copy leaves, it starts its own on a new line, or Read would
+// drop both.
+func Append(directory string, event Event) error {
+	if event.At.IsZero() {
+		event.At = Clock().UTC()
+	}
+	var line bytes.Buffer
+	encoder := json.NewEncoder(&line)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(event); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		return err
+	}
+	path := filepath.Join(directory, ledgerName)
+	unlock, err := atomicfile.Lock(path + ".lock")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	written := line.Bytes()
+	if info, statErr := file.Stat(); statErr == nil && info.Size() > 0 {
+		last := make([]byte, 1)
+		if _, readErr := file.ReadAt(last, info.Size()-1); readErr == nil && last[0] != '\n' {
+			written = append([]byte("\n"), written...)
+		}
+	}
+	_, err = file.Write(written)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	return err
+}
+
+// Changed counts the paths git status lists in the checkout, untracked ones included whatever the checkout's
+// status.showUntrackedFiles says.
+func Changed(ctx context.Context, checkout string) (int, error) {
+	listed, err := git(ctx, checkout, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return 0, err
+	}
+	return strings.Count(listed, "\n"), nil
+}
+
+// CommitPaths commits the named paths as they stand in the working tree and nothing else the index holds, adding
+// first those git does not track and does not ignore, and gives the new HEAD. Each path is taken literally, never as
+// a pattern. Where the commit fails, as on a hook or a signing error, what it added is unstaged again: left in the
+// index, it would ride the user's next commit.
+func CommitPaths(ctx context.Context, checkout string, subject string, paths []string) (string, error) {
+	untracked, err := git(ctx, checkout, append([]string{"--literal-pathspecs", "ls-files", "--others", "--exclude-standard", "-z", "--"}, paths...)...)
+	if err != nil {
+		return "", err
+	}
+	added := strings.FieldsFunc(untracked, func(separator rune) bool { return separator == 0 })
+	if len(added) > 0 {
+		if _, err = git(ctx, checkout, append([]string{"--literal-pathspecs", "add", "--"}, added...)...); err != nil {
+			return "", err
+		}
+	}
+	if _, err = git(ctx, checkout, append([]string{"--literal-pathspecs", "commit", "--quiet", "--message", subject, "--"}, paths...)...); err != nil {
+		if len(added) > 0 {
+			// --force: a hook that rewrote the new file leaves the index differing from it, which rm otherwise refuses;
+			// with --cached nothing in the working tree is touched.
+			_, unstageErr := git(ctx, checkout, append([]string{"--literal-pathspecs", "rm", "--cached", "--force", "--quiet", "--"}, added...)...)
+			err = errors.Join(err, unstageErr)
+		}
+		return "", err
+	}
+	return Head(ctx, checkout)
+}
+
+func Directory(dataDirectory string, id string) string {
+	return filepath.Join(dataDirectory, "runs", id)
+}
+
+// EndMarked is whether the run's directory holds the file MarkEnded leaves.
+func EndMarked(directory string) bool {
+	_, err := os.Lstat(filepath.Join(directory, endedName))
+	return err == nil
+}
+
+// Fold ignores a kind it does not know, a spawn naming no tab, a second spawn of a tab id, an event naming a tab no
+// spawn opened, any event for a tab already gone or closed, an idle or continued for a tab not stopped, a question
+// with a taken id or none, an answer to no open question, a delivery of anything but an answer to the tab's own
+// question or a misaligned verdict on a plan in the tab's checkout, an action with a taken id or none, an action-done
+// or a release of nothing open or held, a hold naming no commit, an aligned naming no tab that is not ruled, a mode
+// that is neither manual nor auto-pilot, a confirm or an overturn of anything but a provisional answer, and a
+// coordinator-end naming no session the run lists.
+func Fold(events []Event) State {
+	state := State{Mode: ModeManual}
+	for _, event := range events {
+		state.apply(event)
+	}
+	return state
+}
+
+func Head(ctx context.Context, checkout string) (string, error) {
+	head, err := git(ctx, checkout, "rev-parse", "HEAD")
+	return strings.TrimSpace(head), err
+}
+
+func List(dataDirectory string) ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(dataDirectory, "runs"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, entry := range entries {
+		if entry.IsDir() {
+			ids = append(ids, entry.Name())
+		}
+	}
+	return ids, nil
+}
+
+// Lock is held from reading the ledger to appending what was decided from it, where two callers deciding at once
+// would give two questions one id or answer one question twice.
+func Lock(directory string) (func(), error) {
+	return atomicfile.Lock(filepath.Join(directory, "run.lock"))
+}
+
+// MarkEnded leaves an empty file in the directory of a run whose ledger holds its end, so a search for live runs
+// passes the run by without reading its ledger. The ledger stays the truth: a run with no such file is read and
+// folded. The file's name sorts before the ledger's, so a copy made in name order that holds it holds the end too.
+func MarkEnded(directory string) error {
+	return os.WriteFile(filepath.Join(directory, endedName), nil, 0o600)
+}
+
+// NewID adds a date and a number that never form the note-id shape, eight digits, a dash and six hex characters, while n
+// stays under six digits; a spec name that itself holds that shape passes through unchanged. Leading dots become a
+// dash, since an id starting with a dot names no run.
+func NewID(specBase string, now time.Time, taken func(string) bool) string {
+	prefix := cmp.Or(unsafeID.ReplaceAllString(specBase, "-"), "-") + "-" + now.Format("20060102") + "-"
+	for n := 1; ; n++ {
+		if id := prefix + strconv.Itoa(n); !taken(id) {
+			return id
+		}
+	}
+}
+
+func (q Question) Open() bool {
+	return q.Answer == ""
+}
+
+// Provisional is whether auto-pilot gave the answer and the user has neither confirmed nor overturned it.
+func (q Question) Provisional() bool {
+	return q.By == ByAutoPilot && q.Settled == ""
+}
+
+// Read skips a line that does not decode and a last line with no newline, which an append or a copy was cut inside;
+// a run with no ledger reads as no events.
+func Read(directory string) ([]Event, error) {
+	content, err := os.ReadFile(filepath.Join(directory, ledgerName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var events []Event
+	for {
+		line, rest, whole := bytes.Cut(content, []byte("\n"))
+		if !whole {
+			return events, nil
+		}
+		content = rest
+		var event Event
+		if json.Unmarshal(line, &event) == nil && event.Kind != "" {
+			events = append(events, event)
+		}
+	}
+}
+
+// RecordCommits appends a commit event for each commit past a live writing tab's base that state holds none for; a
+// checkout git cannot read is named in the error and the other tabs still recorded.
+func RecordCommits(ctx context.Context, directory string, state State) error {
+	var failed []error
+	for _, tab := range state.Tabs {
+		if !tab.Live() || !tab.Writes || tab.Base == "" || tab.Checkout == "" {
+			continue
+		}
+		listed, err := git(ctx, tab.Checkout, "rev-list", "--reverse", tab.Base+"..HEAD")
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		for _, sha := range strings.Fields(listed) {
+			if slices.ContainsFunc(tab.Commits, func(commit Commit) bool { return commit.SHA == sha }) {
+				continue
+			}
+			subject, err := git(ctx, tab.Checkout, "log", "-1", "--format=%s", sha)
+			if err == nil {
+				err = Append(directory, Event{Checkout: tab.Checkout, Commit: sha, Kind: EventCommit, Subject: strings.TrimSpace(subject), Tab: tab.ID})
+			}
+			if err != nil {
+				failed = append(failed, err)
+				break
+			}
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// Alignment is what the plan is owed, and whether it is owed anything. A commit recorded for any other plan makes it
+// due; a holds or a ruled verdict that answers for that commit clears it, a tab's answering for the commits recorded
+// before the tab was opened and a ruling for those before it; a misaligned one leaves it due, and the caller clears
+// that where the plan file no longer has the verdict's hash.
+func (s State) Alignment(ref string) (Alignment, bool) {
+	at := s.Overtook(ref, len(s.Landed))
+	if at < 0 {
+		return Alignment{}, false
+	}
+	owed := Alignment{Checkout: s.Landed[at].Checkout, Commit: s.Landed[at].SHA, From: s.Landed[at].Plan, Order: at}
+	for index := len(s.Verdicts) - 1; index >= 0; index-- {
+		verdict := &s.Verdicts[index]
+		// The newest verdict that answers for the commit decides: a tab opened before a ruling can record after it.
+		if verdict.Plan != ref || verdict.Since <= at {
+			continue
+		}
+		if verdict.Verdict != VerdictMisaligned {
+			return Alignment{}, false
+		}
+		owed.Verdict = verdict
+		break
+	}
+	return owed, true
+}
+
+// Awaiting is whether the tab has a question whose answer it has not been given, answered yet or not.
+func (s State) Awaiting(tab string) bool {
+	for _, question := range s.Questions {
+		if question.Tab == tab && !question.Delivered {
+			return true
+		}
+	}
+	return false
+}
+
+// Coordinates is whether the run lists the session as a coordinator, its session ended or not.
+func (s State) Coordinates(session string) bool {
+	return session != "" && slices.ContainsFunc(s.Coordinators, func(coordinator Coordinator) bool { return coordinator.Session == session })
+}
+
+func (s State) Live() bool {
+	return s.Ended == ""
+}
+
+// Overtook is the place in Landed of the last commit, among the first count, recorded for another plan than ref; -1
+// where there is none.
+func (s State) Overtook(ref string, count int) int {
+	at := min(count, len(s.Landed)) - 1
+	for at >= 0 && s.Landed[at].Plan == ref {
+		at--
+	}
+	return at
+}
+
+// Provisional are the questions whose auto-pilot answers still await the user, in the order asked.
+func (s State) Provisional() []Question {
+	var awaiting []Question
+	for _, question := range s.Questions {
+		if question.Provisional() {
+			awaiting = append(awaiting, question)
+		}
+	}
+	return awaiting
+}
+
+// Tab is the run's tab of that id in any state, nil where it has none.
+func (s State) Tab(id string) *Tab {
+	for at := range s.Tabs {
+		if s.Tabs[at].ID == id {
+			return &s.Tabs[at]
+		}
+	}
+	return nil
+}
+
+// Closable is whether the tab's work is over: a writing tab idle with its item reported and committed, a read-only
+// tab idle with a verdict for each plan it was opened for, at least one.
+func (t Tab) Closable() bool {
+	if t.State != TabIdle {
+		return false
+	}
+	if !t.Writes {
+		return len(t.Plans) > 0 && len(t.Unjudged()) == 0
+	}
+	return t.Committed()
+}
+
+// Committed is whether the tab reported and a commit was recorded on its checkout at or after the report.
+func (t Tab) Committed() bool {
+	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return !commit.At.Before(t.Report.At) })
+}
+
+func (t Tab) Live() bool {
+	return t.State != TabClosed && t.State != TabGone
+}
+
+// Unjudged are the plans a read-only tab was opened to judge and has recorded no verdict on.
+func (t Tab) Unjudged() []string {
+	var owed []string
+	for _, ref := range t.Plans {
+		if !slices.Contains(t.Verdicts, ref) {
+			owed = append(owed, ref)
+		}
+	}
+	return owed
+}
+
+func (s *State) action(id string) *Action {
+	for at := range s.Actions {
+		if s.Actions[at].ID == id {
+			return &s.Actions[at]
+		}
+	}
+	return nil
+}
+
+// apply reports whether the event changed the state.
+func (s *State) apply(event Event) bool {
+	switch event.Kind {
+	case EventAbort, EventDone:
+		s.Ended = event.Kind
+	case EventAction:
+		if event.ID == "" || s.action(event.ID) != nil {
+			return false
+		}
+		s.Actions = append(s.Actions, Action{At: event.At, ID: event.ID, Kind: event.Action, Text: event.Text})
+	case EventActionDone:
+		action := s.action(event.ID)
+		if action == nil || action.Done {
+			return false
+		}
+		action.Done = true
+	case EventAligned:
+		// The coordinator's ruling names no tab; a tab's verdict is the tab's event, dropped once the tab is gone.
+		if event.Tab == "" && event.Verdict != VerdictRuled || event.Tab != "" && !s.applyToTab(event) {
+			return false
+		}
+		since := len(s.Landed)
+		if tab := s.Tab(event.Tab); tab != nil {
+			since = tab.Landed
+		}
+		s.Verdicts = append(s.Verdicts, Verdict{
+			At: event.At, Checkout: event.Checkout, Commit: event.Commit, Hash: event.Hash, ID: event.ID, Path: event.Path, Plan: event.Plan,
+			Since: since, Tab: event.Tab, Text: event.Text, Verdict: event.Verdict,
+		})
+	case EventAnswer:
+		question := s.question(event.ID)
+		if question == nil || !question.Open() {
+			return false
+		}
+		question.Answer, question.Answered, question.By, question.Cite = event.Answer, event.At, event.By, event.Cite
+	case EventConfirm, EventOverturn:
+		question := s.question(event.ID)
+		if question == nil || !question.Provisional() {
+			return false
+		}
+		question.Settled = event.Kind
+	case EventCoordinator:
+		s.Coordinators = append(s.Coordinators, Coordinator{Session: event.Session})
+	case EventCoordinatorEnd:
+		at := slices.IndexFunc(s.Coordinators, func(coordinator Coordinator) bool { return coordinator.Session == event.Session })
+		if at < 0 {
+			return false
+		}
+		// A session resumed after its end can end again, and the later reason is the one that stands.
+		s.Coordinators[at].Ended = event.Reason
+	case EventHold:
+		if event.Commit == "" {
+			return false
+		}
+		if s.Holds == nil {
+			s.Holds = map[string]string{}
+		}
+		s.Holds[event.Commit] = event.Reason
+	case EventMode:
+		if event.Mode != ModeAutoPilot && event.Mode != ModeManual {
+			return false
+		}
+		s.Mode, s.ModeHash = event.Mode, event.Hash
+	case EventNote:
+		s.Notes = append(s.Notes, Note{At: event.At, From: event.From, Text: event.Text})
+	case EventRelease:
+		if _, held := s.Holds[event.Commit]; !held {
+			return false
+		}
+		delete(s.Holds, event.Commit)
+	case EventSpawn:
+		if event.Tab == "" || s.Tab(event.Tab) != nil {
+			return false
+		}
+		s.Tabs = append(s.Tabs, Tab{
+			Base: event.Base, Block: event.Block, Checkout: event.Checkout, Deny: event.Deny, ID: event.Tab, Item: event.Item, Landed: event.Landed, LastEvent: event.At,
+			Path: event.Path, Paths: event.Paths, Peer: event.Peer, Plan: event.Plan, Plans: event.Plans, Spawned: event.At, State: TabSpawned, Window: event.Window, Writes: event.Writes,
+		})
+	case EventStale:
+		if s.Stale == nil {
+			s.Stale = map[string]time.Time{}
+		}
+		s.Stale[staleKey(event.Reason, cmp.Or(event.ID, event.Tab))] = event.At
+	case EventStart:
+		s.Launcher, s.PluginDir = cmp.Or(event.Launcher, DefaultLauncher), event.PluginDir
+		s.Ref, s.Root, s.Spec = event.Ref, event.Root, event.Spec
+	case EventWaited:
+		s.Waited = max(s.Waited, event.Through)
+	case EventBind, EventCleared, EventClosed, EventCommit, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
+		return s.applyToTab(event)
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *State) applyToTab(event Event) bool {
+	tab := s.Tab(event.Tab)
+	if tab == nil || !tab.Live() {
+		return false
+	}
+	// ele run wait reads either from the transcript, and can append it after the tab has gone on or stopped again.
+	if (event.Kind == EventContinued || event.Kind == EventIdle) && (tab.State != TabStopped || !event.Stopped.Equal(tab.Stopped)) {
+		return false
+	}
+	switch event.Kind {
+	case EventAligned:
+		if !slices.Contains(tab.Verdicts, event.Plan) {
+			tab.Verdicts = append(tab.Verdicts, event.Plan)
+		}
+	case EventBind:
+		tab.Session, tab.State = event.Session, TabWorking
+	case EventCleared:
+		// The cleared session is over, so no later hook of it is the tab's.
+		tab.Session, tab.State = "", TabCleared
+	case EventClosed:
+		tab.State = TabClosed
+	case EventCommit:
+		// Two readers recording at once can each append the same commit, and ele run wait can record one between ele
+		// run commit's git write and its event, which is then the only one to say who made it.
+		if at := slices.IndexFunc(tab.Commits, func(commit Commit) bool { return commit.SHA == event.Commit }); at >= 0 {
+			if tab.Commits[at].By != "" || event.By == "" {
+				return false
+			}
+			tab.Commits[at].By = event.By
+			return true
+		}
+		tab.Commits = append(tab.Commits, Commit{At: event.At, By: event.By, SHA: event.Commit, Subject: event.Subject})
+		if tab.Plan != "" {
+			s.Landed = append(s.Landed, Landed{Checkout: tab.Checkout, Plan: tab.Plan, SHA: event.Commit})
+		}
+		return true
+	case EventDelivered:
+		if verdict := s.verdict(event.ID); verdict != nil {
+			if verdict.Verdict != VerdictMisaligned || verdict.Checkout != tab.Checkout {
+				return false
+			}
+			verdict.Delivered, tab.State = true, TabWorking
+			break
+		}
+		question := s.question(event.ID)
+		if question == nil || question.Tab != tab.ID || question.Open() {
+			return false
+		}
+		question.Delivered, tab.State = true, TabWorking
+	case EventContinued, EventPrompt:
+		tab.State = TabWorking
+	case EventGone:
+		tab.State = TabGone
+	case EventIdle:
+		tab.State = TabIdle
+	case EventPermission:
+		tab.State = TabPermission
+	case EventQuestion:
+		if event.ID == "" || s.question(event.ID) != nil {
+			return false
+		}
+		s.Questions = append(s.Questions, Question{At: event.At, Header: event.Header, ID: event.ID, Options: event.Options, Recommended: event.Recommended, Tab: tab.ID, Text: event.Text})
+	case EventRefused:
+		tab.Refused, tab.State = true, TabWorking
+	case EventReport:
+		tab.Report = &Report{At: event.At, Decisions: event.Decisions, Keeps: event.Keeps, Text: event.Text}
+	case EventStop:
+		tab.State, tab.Stopped, tab.Transcript = TabStopped, event.At, event.Transcript
+	}
+	tab.LastEvent = event.At
+	return true
+}
+
+func git(ctx context.Context, root string, args ...string) (string, error) {
+	var stdout, stderr bytes.Buffer
+	command := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		return "", fmt.Errorf("git -C %s %s: %w: %s", root, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+	return stdout.String(), nil
+}
+
+func (s *State) question(id string) *Question {
+	for at := range s.Questions {
+		if s.Questions[at].ID == id {
+			return &s.Questions[at]
+		}
+	}
+	return nil
+}
+
+// A verdict recorded with no id, as a ledger written by hand holds, takes no delivery.
+func (s *State) verdict(id string) *Verdict {
+	for at := range s.Verdicts {
+		if id != "" && s.Verdicts[at].ID == id {
+			return &s.Verdicts[at]
+		}
+	}
+	return nil
+}

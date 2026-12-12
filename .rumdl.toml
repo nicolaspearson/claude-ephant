@@ -12,3 +12,4 @@ exclude = [".one-shot", "CHANGELOG.md", "plugin/evals"]
 "plugin/skills/plan/SKILL.md" = ["MD038"]
 # Angle-bracket placeholders, not HTML.
 "plugin/skills/plan/references/template.md" = ["MD033"]
+"plugin/skills/spec/references/template.md" = ["MD033"]

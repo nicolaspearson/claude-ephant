@@ -13,7 +13,7 @@ Tool and path names follow `reference/harness.md` in the plugin root.
 
 The format:
 
-- Front matter: `kind: plan`, `created`, and `spec` when the plan implements a spec in the same repository. Nothing derived, such as counts
+- Front matter: `kind: plan`, `created`, `spec` when the plan implements a spec in the same repository, and `programme: <project>:<path>` when it delivers part of a cross-repository spec, as `/ele:spec plans` writes it. Nothing derived, such as counts
 - Sections: `## Why`, `## Requirements`, `## Context` (facts, dated), `## Decisions`, `## Actions`, `## Inbox`, `## Out of scope`
 - `## Requirements`, optional, numbered, in the user's words: what the plan must deliver, the list the review loop checks the items against. Only the user changes it. A plan written before the section has none
 - A Context line not verified against the code or data says "not checked"
@@ -47,7 +47,7 @@ Before the round of `new` step 1 or `convert` step 2 that puts a design question
 
 ## new <name>
 
-1. Ground the rounds, then settle in rounds whatever of the why, the requirements, the items and their design questions the conversation has not already settled; each decision it already made goes in `## Decisions` with its reason. Done when the user has confirmed the whole
+1. Where the work spans repositories, first name the level above a plan, `/ele:spec new <name>`, which writes a cross-repository spec that `/ele:spec plans` turns into a plan for each repository, and ask whether to go on with a plan here instead: a plan that waits on other repositories through `blocked:` lines is one the user writes and keeps in step by hand. On no, stop. Then ground the rounds, and settle in rounds whatever of the why, the requirements, the items and their design questions the conversation has not already settled; each decision it already made goes in `## Decisions` with its reason. Done when the user has confirmed the whole, or has chosen `/ele:spec new`
 2. Write `.documentation/plans/<name>.md` from `references/template.md`, with today's date and the plan's own path in the closing action. `## Requirements` holds what the rounds confirmed the plan must deliver, numbered, in the user's words; each architectural Decision its `rejected:` lines, as Designs says. With no spec, drop the `spec` line and replace the closing action's "then what this plan built and its out-of-scope lines as `Not doing:` into the spec" with "propose each out-of-scope line as a `decision` through `/ele:remember`". Done when `ele plan check` on the file lists no warning
 3. Run the review loop over the file. Done when the loop's questions are answered
 4. Ask to start the plan, the file in the question's text, then on approval run `ele plan start .documentation/plans/<name>.md`. Where the plan takes up plan candidates, named in the conversation or found in `ele context`'s `Plan candidates` list and confirmed with the user, write for each a decision superseding it once the plan starts, in the candidate's scope as the Scope section of `/ele:plan-audit candidates` gives it: `ele remember --kind decision --supersedes <id> "Promoted to .documentation/plans/<name>.md: <gist>"`. Done when it prints the plan as started and each candidate it takes up is superseded, or the user has declined
@@ -91,3 +91,14 @@ With no argument. Made for a return after days away, so trust nothing the plan s
 6. **Work the item.** Once the work is done, run `ele:checkpoint`: it judges whether the change completes the item and proposes the tick with its line, after its gate and review. This step never proposes a tick itself; stopping short of done, it proposes a dated progress line. Done when the checkpoint has run, or the progress line is proposed
 
 A session that compacted mid-item re-reads the item from the file before carrying on.
+
+Before step 1, run `ele run tab`; where it exits 0, this session is one a run opened for one item, and the run's coordinator, not this session, speaks to the user: the run's hook records a question tool call for the coordinator and refuses it, and the answer arrives in a later prompt's context. Its opening prompt, `/ele:plan run tab <tab> of run <id>: pick up <item> in <plan path>.`, is a pickup, whatever follows the command. Pickup then differs:
+
+- Step 1 takes the plan and the item `ele run tab` prints, and asks nothing
+- Step 2's stop for the user's commit does not apply: its checkpoint commits through `ele run commit`, and the tab then stops; it works only the item `ele run tab` prints and takes no next one, the next item being another tab's
+- Step 3 asks no start question, the spawn being the start, and still reads `ele recall`
+- Step 4 writes a reword it would ask about as a dated line under the item, and changes neither the title nor `## Context`
+- Step 6 runs `ele:checkpoint`, which in a run tab has the tab run `ele run report` with what was done, each decision taken and its notes as `--keep` lines, before it puts the tick and the commit up as one question
+- An item named `align-<n>`, whose tab opens with `/ele:plan run tab <tab> of run <id>: apply the alignment findings for <plan path>, the plan only.`, is not in the plan: its work is the findings `ele run status` lists under `Alignment:` for the plan, written as edits to the plan file only and committed like any item, with no box ticked
+- A `misaligned` finding that arrives in a prompt's context, for a plan in this checkout, is applied to that plan as edits before the item goes on
+- Done when the item's report is recorded

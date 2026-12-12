@@ -22,6 +22,12 @@ tools, since another plugin's names change between versions.
   inbox are still proposed, since no mini plan is written to keep them
 - Dev writes no plan file in the repository. A task that needs no plan would
   otherwise leave one to close and delete
+- Dev is the lowest of three levels: `/ele:plan` above it for work that spans
+  sessions, and `/ele:spec` with `/ele:super-agent` above that for a programme
+  across plans; [super-agent.md](super-agent.md), Levels, has when each fits.
+  Dev names only the level next above it, since a task too big for one
+  session is first a plan, and `/ele:plan new` is where work that spans
+  repositories is pointed at a spec
 
 ## Mini plan
 

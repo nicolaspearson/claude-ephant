@@ -207,6 +207,11 @@ func TestCheckWarnsOnWhatItCannotReadAndHoldsALooseAfter(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, `""`, empty.Actions[0].AfterInvalid)
 	require.True(t, empty.Resolve(time.Now(), nil).Actions[0].Held, "an empty after: holds its item")
+
+	loose, err := Parse([]byte("---\nkind: plan\nprogramme: specs/checkout.md\n---\n## Actions\n- [ ] Close\n"))
+	require.NoError(t, err)
+	require.Empty(t, loose.Programme, "a programme: with no project names no spec")
+	require.Equal(t, []Warning{{Line: 3, Text: `programme "specs/checkout.md" is not <project>:<path>; ignored`}}, loose.Malformed)
 }
 
 func TestCommittedReadsAPlanDeletedSinceItsLastCommit(t *testing.T) {
@@ -231,6 +236,51 @@ func TestCommittedReadsAPlanDeletedSinceItsLastCommit(t *testing.T) {
 
 	_, err = Committed(context.Background(), root, "never.md")
 	require.ErrorContains(t, err, "never.md was never committed")
+}
+
+func TestInboxedAddsTheEntryLastUnderTheInbox(t *testing.T) {
+	const entry = "- 2026-12-11, from a run: overturned"
+	tests := []struct {
+		content string
+		name    string
+		want    string
+	}{
+		{
+			content: "## Inbox\n\n- 2026-12-01: first\n\n### Later\n\n- 2026-12-02: second\n\n## Out of scope\n",
+			name:    "a section holding a deeper heading",
+			want:    "## Inbox\n\n- 2026-12-01: first\n\n### Later\n\n- 2026-12-02: second\n" + entry + "\n\n## Out of scope\n",
+		},
+		{
+			content: "## Actions\n- [ ] a: A\n\n## Inbox\n\n- 2026-12-01: first\n  and its second line\n\n## Out of scope\n\n- nothing\n",
+			name:    "a section holding an item, before another",
+			want:    "## Actions\n- [ ] a: A\n\n## Inbox\n\n- 2026-12-01: first\n  and its second line\n" + entry + "\n\n## Out of scope\n\n- nothing\n",
+		},
+		{
+			content: "## Inbox\n\n```md\n## Out of scope\n```\n- 2026-12-01: first",
+			name:    "a section that ends the file with no newline, a heading in its fence",
+			want:    "## Inbox\n\n```md\n## Out of scope\n```\n- 2026-12-01: first\n" + entry + "\n",
+		},
+		{
+			content: "## Actions\n- [ ] a: A\n\n## Inbox\n",
+			name:    "an empty section that ends the file",
+			want:    "## Actions\n- [ ] a: A\n\n## Inbox\n\n" + entry + "\n",
+		},
+		{
+			content: "## Actions\n- [ ] a: A\n\n## Inbox\n## Out of scope\n",
+			name:    "an empty section with a heading on the next line",
+			want:    "## Actions\n- [ ] a: A\n\n## Inbox\n\n" + entry + "\n\n## Out of scope\n",
+		},
+		{
+			content: "## Actions\n- [ ] a: A\n\n### Inbox\n\n",
+			name:    "no section, a deeper heading of the name",
+			want:    "## Actions\n- [ ] a: A\n\n### Inbox\n\n## Inbox\n\n" + entry + "\n",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(t, test.want, string(Inboxed([]byte(test.content), entry)))
+		})
+	}
 }
 
 func TestNextIsNoneWhenEveryOpenItemIsBlocked(t *testing.T) {
@@ -301,6 +351,20 @@ func TestParseCountsAFencesIndentFromItsListItem(t *testing.T) {
 	require.Equal(t, []string{"a reason"}, parsed.Actions[3].Blocked, "four columns past a nested item's content is no fence")
 	require.Empty(t, parsed.Actions[4].Blocked, "two columns past a nested item's content is a fence")
 	require.Equal(t, []string{"a reason"}, parsed.Actions[5].Blocked, "a line back at the item's indent ends the nested item")
+}
+
+func TestParseKeepsSpecAndProgrammeTogether(t *testing.T) {
+	parsed, err := Parse([]byte("---\nkind: plan\nspec: .documentation/specs/design.md\nprogramme: gateway:.documentation/specs/checkout.md\n---\n## Actions\n- [ ] Close\n"))
+	require.NoError(t, err)
+	require.Empty(t, parsed.Malformed)
+	require.Equal(t, ".documentation/specs/design.md", parsed.Spec)
+	project, path, ok := parsed.ProgrammeSpec()
+	require.True(t, ok)
+	require.Equal(t, "gateway", project)
+	require.Equal(t, ".documentation/specs/checkout.md", path)
+
+	_, _, ok = Plan{}.ProgrammeSpec()
+	require.False(t, ok, "a plan with no programme: delivers no spec")
 }
 
 func TestParseReadsABOMAndATabIndentedBody(t *testing.T) {

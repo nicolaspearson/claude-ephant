@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: super-agent-not-ready
+description: /ele:super-agent with auto on a spec ready to plan whose plans are not started names ele spec check and what holds the spec, starts no run and opens no tab
+runs: 1
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Bash, Glob, Grep, Read, Skill]
+  prompt: |
+    /ele:super-agent .documentation/specs/checkout.md auto
+context:
+  scaffold_script: scaffold.sh

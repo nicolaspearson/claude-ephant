@@ -1,0 +1,258 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
+)
+
+func TestGuardVerdict(t *testing.T) {
+	checkout, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	elsewhere, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	linked := filepath.Join(elsewhere, "link")
+	require.NoError(t, os.Symlink(checkout, linked))
+	const (
+		eval     = "eval runs text the guard does not read, so the user must allow it"
+		git      = "git writes go through ele run commit; push and deploy are the user's"
+		unparsed = "this command does not parse, so the user must allow it"
+	)
+	denies := guardRules{deny: []string{"./deploy.sh*", "task deploy*", "terraform apply"}}
+	reads := guardRules{checkout: checkout, directory: checkout, readOnly: true}
+	writes := guardRules{checkout: checkout, directory: checkout}
+	spec := func(glob string) string { return "the spec denies " + glob + " in this repository" }
+	tests := []struct {
+		command  string
+		decision string
+		name     string
+		reason   string
+		rules    guardRules
+	}{
+		{command: "git commit -m x", decision: guardDeny, name: "a bare git commit", reason: git},
+		{command: "command -V git", name: "a command that only describes git"},
+		{command: "command -v git", name: "a command that only names git"},
+		{command: "git push $(cat <(ls))", decision: guardDeny, name: "a denial beside a substitution that does not parse", reason: git},
+		{command: "task deploy prod", decision: guardDeny, name: "a denied command", reason: spec("task deploy*"), rules: denies},
+		{command: "FORCE=1 task deploy prod", decision: guardDeny, name: "a denied command after an assignment", reason: spec("task deploy*"), rules: denies},
+		{command: "/usr/local/bin/task deploy prod", decision: guardDeny, name: "a denied command by its path", reason: spec("task deploy*"), rules: denies},
+		{command: `sh -c "task deploy prod"`, decision: guardDeny, name: "a denied command handed to a shell", reason: spec("task deploy*"), rules: denies},
+		{command: "./deploy.sh prod", decision: guardDeny, name: "a denied script", reason: spec("./deploy.sh*"), rules: denies},
+		{command: "terraform apply -auto-approve", name: "a deny glob with no star against a longer command", rules: denies},
+		{command: "./deployXsh prod", name: "a deny glob's dot against another character", rules: denies},
+		{command: "git push", decision: guardDeny, name: "a git push", reason: git},
+		{command: "GIT_SSH_COMMAND=x git push", decision: guardDeny, name: "a git push after an assignment", reason: git},
+		{command: `git push; eval "$command"`, decision: guardDeny, name: "a git push before an eval", reason: git},
+		{command: "/usr/bin/git push", decision: guardDeny, name: "a git push by its path", reason: git},
+		{command: `sh -c "git push"`, decision: guardDeny, name: "a git push handed to a shell", reason: git},
+		{command: `sh -c -- "git push"`, decision: guardDeny, name: "a git push handed to a shell after --", reason: git},
+		{command: `bash -lc "git push"`, decision: guardDeny, name: "a git push handed to a shell in a flag cluster", reason: git},
+		{command: `bash +o posix -c "git push"`, decision: guardDeny, name: "a git push handed to a shell past +o and its value", reason: git},
+		{command: `bash --init-file x -c "git push"`, decision: guardDeny, name: "a git push handed to a shell past --init-file and its value", reason: git},
+		{command: `bash --rcfile x -c "git push"`, decision: guardDeny, name: "a git push handed to a shell past --rcfile and its value", reason: git},
+		{command: `bash -O extglob -c "git push"`, decision: guardDeny, name: "a git push handed to a shell past -O and its value", reason: git},
+		{command: `bash -eo pipefail -c 'git push'`, decision: guardDeny, name: "a git push handed to a shell past -eo and its value", reason: git},
+		{command: `bash -euo pipefail -c "git push"`, decision: guardDeny, name: "a git push handed to a shell past -euo and its value", reason: git},
+		{command: `bash -oOc pipefail extglob "git push"`, decision: guardDeny, name: "a git push handed to a shell past -oOc and its two values", reason: git},
+		{command: `bash -oc pipefail "git push"`, decision: guardDeny, name: "a git push handed to a shell past -oc and its value", reason: git},
+		{command: `bash --norc -c "git push"`, decision: guardDeny, name: "a git push handed to a shell past a long option", reason: git},
+		{command: `bash -o pipefail -c "git push"`, decision: guardDeny, name: "a git push handed to a shell past an option with a value", reason: git},
+		{command: `dash -c "git push"`, decision: guardDeny, name: "a git push handed to dash", reason: git},
+		{command: `zsh -c "git push"`, decision: guardDeny, name: "a git push handed to zsh", reason: git},
+		{command: "for remote in a b; do git push $remote; done", decision: guardDeny, name: "a git push in a loop", reason: git},
+		{command: "echo $(git push)", decision: guardDeny, name: "a git push in a substitution", reason: git},
+		{command: "git -C x push", decision: guardDeny, name: "a git push in another directory", reason: git},
+		{command: `env --split-string "git push"`, decision: guardDeny, name: "a git push in env's --split-string", reason: git},
+		{command: `env --split-string="git push"`, decision: guardDeny, name: "a git push in env's --split-string=", reason: git},
+		{command: `env -S "git push"`, decision: guardDeny, name: "a git push in env's -S", reason: git},
+		{command: `env -S "git" push`, decision: guardDeny, name: "a git push in env's -S and the words after it", reason: git},
+		{command: `env -iS "git push"`, decision: guardDeny, name: "a git push in env's -S at the end of a cluster", reason: git},
+		{command: `env -S"git push"`, decision: guardDeny, name: "a git push in env's -S with no space", reason: git},
+		{command: `env -iS"git push"`, decision: guardDeny, name: "a git push in env's -S with no space in a cluster", reason: git},
+		{command: "command git push", decision: guardDeny, name: "a git push under command", reason: git},
+		{command: "env -u HOME GIT_TRACE=1 git push", decision: guardDeny, name: "a git push under env", reason: git},
+		{command: "env -iu X git push", decision: guardDeny, name: "a git push under env past a cluster's value", reason: git},
+		{command: "env -uX git push", decision: guardDeny, name: "a git push under env past an attached value", reason: git},
+		{command: "exec git push", decision: guardDeny, name: "a git push under exec", reason: git},
+		{command: "nohup git push", decision: guardDeny, name: "a git push under nohup", reason: git},
+		{command: "time -p git push", decision: guardDeny, name: "a git push under time", reason: git},
+		{command: "xargs -n 1 git push", decision: guardDeny, name: "a git push under xargs", reason: git},
+		{command: "xargs -0n 1 git push", decision: guardDeny, name: "a git push under xargs past a cluster's value", reason: git},
+		{command: "git status", name: "a git status"},
+		{command: `env -S "git" status`, name: "a git status in env's -S and the words after it"},
+		{command: "cat a.md", name: "a read in a read-only tab", rules: reads},
+		{command: "cp /tmp/ele-guard-a.md a.md", decision: guardDeny, name: "a read-only tab copying into its checkout", reason: guardReadOnly, rules: reads},
+		{command: "cp a.md /tmp/ele-guard-a.md", name: "a read-only tab copying out of its checkout", rules: reads},
+		{command: "rm -rf docs/a.md", decision: guardDeny, name: "a read-only tab deleting in its checkout", reason: guardReadOnly, rules: reads},
+		{command: "rm -rf /tmp/ele-guard-a.md", name: "a read-only tab deleting outside its checkout", rules: reads},
+		{command: "sed -i s/a/b/ /tmp/ele-guard-a.md", name: "a read-only tab editing outside its checkout with sed", rules: reads},
+		{command: "sed -i '' s/a/b/ /tmp/ele-guard-a.md", name: "a read-only tab editing outside its checkout with sed and an empty suffix", rules: reads},
+		{command: "sed -i --expression s/a/b/ --expression s/c/d/ /tmp/ele-guard-a.md", name: "a read-only tab editing outside its checkout with sed's --expression twice", rules: reads},
+		{command: "sed -i -e s/a/b/ -e s/c/d/ /tmp/ele-guard-a.md", name: "a read-only tab editing outside its checkout with sed's -e twice", rules: reads},
+		{command: "sed -i s/a/b/ a.md", decision: guardDeny, name: "a read-only tab editing with sed", reason: guardReadOnly, rules: reads},
+		{command: "sed -i --expression=s/a/b/ a.md", decision: guardDeny, name: "a read-only tab editing with sed's --expression=", reason: guardReadOnly, rules: reads},
+		{command: "sed -i -e s/a/b/ a.md", decision: guardDeny, name: "a read-only tab editing with sed's -e", reason: guardReadOnly, rules: reads},
+		{command: "go test ./... 2>&1", name: "a read-only tab joining its streams", rules: reads},
+		{command: "mkdir docs/new", decision: guardDeny, name: "a read-only tab making a directory in its checkout", reason: guardReadOnly, rules: reads},
+		{command: "mv /tmp/ele-guard-a.md a.md", decision: guardDeny, name: "a read-only tab moving into its checkout", reason: guardReadOnly, rules: reads},
+		{command: "mv docs/a.md /tmp/ele-guard-a.md", decision: guardDeny, name: "a read-only tab moving out of its checkout", reason: guardReadOnly, rules: reads},
+		{command: "sed -n 1p a.md", name: "a read-only tab printing with sed", rules: reads},
+		{command: "git -C /w/gateway show abc1234", name: "a read-only tab reading a commit in another checkout", rules: reads},
+		{command: "echo x > " + checkout + "/notes.md", decision: guardDeny, name: "a read-only tab redirecting by path from outside", reason: guardReadOnly, rules: guardRules{checkout: checkout, directory: elsewhere, readOnly: true}},
+		{command: "echo x > notes.md", decision: guardDeny, name: "a read-only tab redirecting into its checkout", reason: guardReadOnly, rules: reads},
+		{command: "echo x > notes.md", decision: guardDeny, name: "a read-only tab redirecting into its checkout through a link", reason: guardReadOnly, rules: guardRules{checkout: checkout, directory: linked, readOnly: true}},
+		{command: "echo x > notes.md", name: "a read-only tab redirecting outside its checkout", rules: guardRules{checkout: checkout, directory: elsewhere, readOnly: true}},
+		{command: `echo x > "$(mktemp)"`, name: "a read-only tab redirecting to a substitution", rules: reads},
+		{command: "echo x > /tmp/ele-guard-notes.md", name: "a read-only tab redirecting to another path", rules: reads},
+		{command: `echo x > "$SCRATCH/notes.md"`, name: "a read-only tab redirecting under a variable", rules: reads},
+		{command: "echo x > ~/ele-guard-notes.md", name: "a read-only tab redirecting under its home", rules: reads},
+		{command: "echo $(touch a.md)", decision: guardDeny, name: "a read-only tab touching in a substitution", reason: guardReadOnly, rules: reads},
+		{command: "touch a.md", decision: guardDeny, name: "a read-only tab touching its checkout", reason: guardReadOnly, rules: reads},
+		{command: "echo x > notes.md", name: "a read-only tab with no checkout recorded", rules: guardRules{readOnly: true}},
+		{command: "cp", name: "a read-only tab's cp of nothing", rules: reads},
+		{command: `ele run commit --message "docs: x" -- a.md`, decision: guardDeny, name: "a read-only tab's ele run commit", reason: "a read-only tab commits nothing", rules: reads},
+		{command: "ele ticket corpus --out /tmp/ele-guard-corpus", name: "a read-only tab's ele ticket corpus", rules: reads},
+		{command: "go test ./...", name: "a read-only tab's go test", rules: reads},
+		{command: "mktemp -d", name: "a read-only tab's mktemp", rules: reads},
+		{command: "ls | tee a.md", decision: guardDeny, name: "a read-only tab's tee into its checkout", reason: guardReadOnly, rules: reads},
+		{command: "rex window new", decision: guardDeny, name: "a rex command", reason: "a run tab does not drive Rex"},
+		{command: `sh publish.sh -c "git push"`, name: "a shell running a script"},
+		{command: `sh -c "cat <(ls)"`, decision: guardAsk, name: "a shell string that does not parse", reason: unparsed},
+		{command: `echo "$(cat <(ls))"`, decision: guardAsk, name: "a substitution that does not parse", reason: unparsed},
+		{command: "echo x > notes.md && rm docs/a.md", name: "a writing tab changing its checkout", rules: writes},
+		{command: `ele run commit --message "docs: x" -- a.md`, name: "a writing tab's ele run commit", rules: writes},
+		{command: "TMPDIR=/tmp", name: "an assignment alone"},
+		{command: "ele run mode checkout-1 auto-pilot", decision: guardDeny, name: "an ele run mode", reason: "the user switches a run's mode"},
+		{command: "ele run status", name: "an ele run status"},
+		{command: `eval "$command"`, decision: guardAsk, name: "an eval", reason: eval},
+		{command: "eval git push; git push", decision: guardDeny, name: "an eval beside a git push", reason: git},
+		{command: "cat <(ls)", decision: guardAsk, name: "an unparseable command", reason: unparsed},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			decision, reason := guardVerdict(test.command, test.rules)
+
+			require.Equal(t, []string{test.decision, test.reason}, []string{decision, reason})
+		})
+	}
+}
+
+func TestRunHookBashPrintsTheGuardsVerdictForAnySessionOfTheTab(t *testing.T) {
+	verdict := func(decision string, reason string) string {
+		return `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"` + decision + `","permissionDecisionReason":"ele run: ` + reason + `"}}` + "\n"
+	}
+	git := verdict(guardDeny, "git writes go through ele run commit; push and deploy are the user's")
+	tests := []struct {
+		command     string
+		elsewhere   bool
+		ended       bool
+		environment map[string]string
+		name        string
+		session     string
+		stdout      string
+		untouched   bool
+	}{
+		{command: "cat <(ls)", name: "a command that does not parse", session: "s1", stdout: verdict(guardAsk, "this command does not parse, so the user must allow it")},
+		{command: "task deploy prod", name: "a command the tab's spec denies", session: "s1", stdout: verdict(guardDeny, "the spec denies task deploy* in this repository")},
+		{command: "git push", ended: true, name: "a git push after the run has ended", session: "s1", stdout: git},
+		{command: "git push", environment: map[string]string{"ELE_RUN_TAB": "t3"}, name: "a git push in a tab already gone", session: "s3", stdout: git},
+		{command: "git push", name: "a git push of a nested session", session: "nested", stdout: git},
+		{command: "git push", name: "a git push of the bound session", session: "s1", stdout: git},
+		{command: "git push", name: "a git push with no session named", stdout: git},
+		{command: "git status", name: "a git status", session: "s1"},
+		{command: "echo x > notes.md", elsewhere: true, environment: map[string]string{"ELE_RUN_TAB": "t2"}, name: "a read-only tab's write in another directory", session: "s2"},
+		{command: "echo x > notes.md", environment: map[string]string{"ELE_RUN_TAB": "t2"}, name: "a read-only tab's write in its checkout", session: "s2", stdout: verdict(guardDeny, guardReadOnly)},
+		{command: "git push", environment: map[string]string{"ELE_RUN": "order-20261211-7"}, name: "a run that is unknown", session: "s1", untouched: true},
+		{command: "git push", environment: map[string]string{"ELE_RUN_TAB": "t9"}, name: "a tab the run does not have", session: "s1", untouched: true},
+		{command: "echo x > notes.md", name: "a writing tab's write in its checkout", session: "s1"},
+		{command: "git push", environment: map[string]string{"ELE_RUN": ""}, name: "outside a run", session: "s1", untouched: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory, root := seedGuarded(t)
+			if test.ended {
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventAbort}))
+			}
+			for name, value := range test.environment {
+				t.Setenv(name, value)
+			}
+			before, err := ledger.Read(directory)
+			require.NoError(t, err)
+			if test.elsewhere {
+				root = t.TempDir()
+			}
+			input, err := json.Marshal(map[string]any{"cwd": root, "session_id": test.session, "tool_input": map[string]string{"command": test.command}})
+			require.NoError(t, err)
+
+			stdout, stderr, code := callHook(t, "bash", string(input))
+
+			require.Equal(t, 0, code, stderr)
+			require.Empty(t, stderr)
+			require.Equal(t, test.stdout, stdout)
+			after, err := ledger.Read(directory)
+			require.NoError(t, err)
+			require.Equal(t, before, after, "a guard records nothing")
+			require.Equal(t, test.untouched, ledger.Alive(directory, os.Getenv("ELE_RUN_TAB")).IsZero(), "a guard's run shows the tab is at work")
+		})
+	}
+}
+
+func TestRunHookEditDeniesOnlyInsideAReadOnlyTabsCheckout(t *testing.T) {
+	denied := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"ele run: a read-only tab changes nothing in its checkout"}}` + "\n"
+	tests := []struct {
+		field   string
+		name    string
+		path    string
+		session string
+		stdout  string
+		tab     string
+	}{
+		{field: "file_path", name: "a file a nested session edits in a read-only tab's checkout", path: "docs/a.md", session: "nested", stdout: denied, tab: "t2"},
+		{field: "file_path", name: "a file in a read-only tab's checkout", path: "docs/a.md", session: "s2", stdout: denied, tab: "t2"},
+		{field: "file_path", name: "a file in a writing tab's checkout", path: "docs/a.md", session: "s1", tab: "t1"},
+		{field: "file_path", name: "a file outside a read-only tab's checkout", session: "s2", tab: "t2"},
+		{field: "notebook_path", name: "a notebook in a read-only tab's checkout", path: "notes.ipynb", session: "s2", stdout: denied, tab: "t2"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory, root := seedGuarded(t)
+			t.Setenv("ELE_RUN_TAB", test.tab)
+			path := filepath.Join(t.TempDir(), "scratch.md")
+			if test.path != "" {
+				path = filepath.Join(root, test.path)
+			}
+			input, err := json.Marshal(map[string]any{"cwd": root, "session_id": test.session, "tool_input": map[string]string{test.field: path}})
+			require.NoError(t, err)
+
+			stdout, stderr, code := callHook(t, "edit", string(input))
+
+			require.Equal(t, 0, code, stderr)
+			require.Empty(t, stderr)
+			require.Equal(t, test.stdout, stdout)
+			require.False(t, ledger.Alive(directory, test.tab).IsZero())
+		})
+	}
+}
+
+// A run whose t1 writes under a deny glob, whose t2 reads only and whose t3 is gone, all in one checkout, the working
+// directory; the session is in t1.
+func seedGuarded(t *testing.T) (string, string) {
+	t.Helper()
+	root := runHome(t)
+	inRunTab(t, "t1", "s1")
+	return seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Checkout: root, Deny: []string{"task deploy*"}, Kind: ledger.EventSpawn, Tab: "t1", Writes: true},
+		ledger.Event{Kind: ledger.EventBind, Session: "s1", Tab: "t1"},
+		ledger.Event{Checkout: root, Kind: ledger.EventSpawn, Tab: "t2"},
+		ledger.Event{Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
+		ledger.Event{Checkout: root, Kind: ledger.EventSpawn, Tab: "t3", Writes: true},
+		ledger.Event{Kind: ledger.EventBind, Session: "s3", Tab: "t3"},
+		ledger.Event{Kind: ledger.EventGone, Reason: "abort", Tab: "t3"},
+	), root
+}

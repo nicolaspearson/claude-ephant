@@ -1,0 +1,344 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
+	"github.com/nicolaspearson/claude-ephant/internal/redact"
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
+	"github.com/nicolaspearson/claude-ephant/internal/spec"
+)
+
+const (
+	runDenyVariable     = "ELE_RUN_DENY"
+	runReadOnlyVariable = "ELE_RUN_READONLY"
+)
+
+var runLauncher ledger.Launcher = ledger.Rex{}
+
+// tabGate is a run whose spec is ready to run, with what spawn and next read to place a tab.
+type tabGate struct {
+	// others holds, by checkout, the refusal naming a live tab another live run has there.
+	others map[string]string
+	parsed spec.Spec
+	resolvedRun
+	states map[string]spec.PlanState
+}
+
+type tabOpening struct {
+	checkout string
+	deny     []string
+	item     string
+	path     string
+}
+
+// A tab still owed an answer stays open, whatever else it has finished: closing it would lose the question.
+func closable(state ledger.State, tab ledger.Tab) bool {
+	return tab.Closable() && !state.Awaiting(tab.ID)
+}
+
+func closeRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("run close", stderr)
+	id := flags.String("run", "", "the run the tab is in, instead of this checkout's one live run")
+	arguments, err := parseInterspersed(flags, args)
+	if err != nil || len(arguments) != 1 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	resolved, err := coordinatorRun("close", *id)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	// A commit made since the last status or wait is not in the ledger yet.
+	_ = ledger.RecordCommits(ctx, resolved.directory, resolved.state)
+	events, err := ledger.Read(resolved.directory)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	state := ledger.Fold(events)
+	tab := liveTab(state, arguments[0])
+	switch {
+	case tab == nil:
+		return failRun(stderr, fmt.Errorf("run %s has no live tab %s", resolved.id, arguments[0]))
+	case !tab.Closable() && tab.Writes:
+		return failRun(stderr, fmt.Errorf("%s is not reported, committed and idle", tab.ID))
+	case !tab.Closable():
+		return failRun(stderr, fmt.Errorf("%s is not idle with a verdict recorded for each of its plans", tab.ID))
+	case !closable(state, *tab):
+		return failRun(stderr, fmt.Errorf("%s has a question whose answer it has not been given", tab.ID))
+	}
+	if err = closeWindow(ctx, *tab); err != nil {
+		return failRun(stderr, fmt.Errorf("closing %s: %w", tab.ID, err))
+	}
+	if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventClosed, Tab: tab.ID}); err != nil {
+		return failRun(stderr, err)
+	}
+	fmt.Fprintf(stdout, "Closed %s.\n", tab.ID)
+	return 0
+}
+
+// A tab with no window, which only a ledger written by hand holds, has none to close.
+func closeWindow(ctx context.Context, tab ledger.Tab) error {
+	if tab.Window == "" {
+		return nil
+	}
+	return runLauncher.Close(ctx, tab.Window)
+}
+
+func nextRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("run next", stderr)
+	id := flags.String("run", "", "the run to read, instead of this checkout's one live run")
+	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	gate, err := openGate(ctx, "next", *id)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s\n", redact.Redact("ele: "+err.Error()))
+		return 1
+	}
+	var out strings.Builder
+	for _, listed := range gate.parsed.Plans {
+		opening, refusal, none := gate.free(ctx, gate.state, listed)
+		if refusal != "" || none != "" {
+			fmt.Fprintf(&out, "%s: %s\n", listed.Ref(), refusal+none)
+			continue
+		}
+		fmt.Fprintf(&out, "%s: %s would take tab %s in %s\n", listed.Ref(), opening.item, nextTab(gate.state), opening.checkout)
+	}
+	fmt.Fprint(stdout, redact.Redact(out.String()))
+	return 0
+}
+
+func nextTab(state ledger.State) string {
+	return fmt.Sprintf("t%d", len(state.Tabs)+1)
+}
+
+// openGate refuses what no tab of the run can open under, in the order ele run spawn names them.
+func openGate(ctx context.Context, subcommand string, id string) (tabGate, error) {
+	resolved, err := coordinatorRun(subcommand, id)
+	if err != nil {
+		return tabGate{}, err
+	}
+	gate := tabGate{others: map[string]string{}, resolvedRun: resolved}
+	if harness.Current(os.Getenv) == harness.Omp {
+		return gate, fmt.Errorf("run %s needs a Claude Code coordinator: the commit's yes is read from Claude Code's picker record and a tab is rung with SendMessage, and omp has neither", subcommand)
+	}
+	if words := strings.Fields(resolved.state.Launcher); len(words) > 0 && filepath.Base(words[0]) == harness.Omp {
+		return gate, fmt.Errorf("launcher %s starts omp, and omp tabs are not built", resolved.state.Launcher)
+	}
+	root, err := checkoutRoot()
+	if err != nil {
+		return gate, err
+	}
+	if root != resolved.state.Root {
+		return gate, fmt.Errorf("run %s is of a spec in %s; ele run %s runs there", resolved.id, resolved.state.Root, subcommand)
+	}
+	notReady := fmt.Errorf("%s is not ready to run; ele spec check --run %s lists why", resolved.state.Spec, resolved.state.Spec)
+	if gate.parsed, err = readSpec(root, resolved.state.Spec); err != nil {
+		return gate, err
+	}
+	if len(gate.parsed.ReadyToPlan()) > 0 {
+		return gate, notReady
+	}
+	scope, _, err := projectNotes(ctx, "", "")
+	if err != nil {
+		return gate, err
+	}
+	var problems []spec.Problem
+	if gate.states, problems, err = runProblems(ctx, root, scope, resolved.state.Spec, gate.parsed); err != nil {
+		return gate, err
+	}
+	if len(problems) > 0 {
+		return gate, notReady
+	}
+	ids, err := ledger.List(scope.dataDirectory)
+	if err != nil {
+		return gate, err
+	}
+	for _, other := range ids {
+		events, readErr := ledger.Read(ledger.Directory(scope.dataDirectory, other))
+		if readErr != nil {
+			return gate, readErr
+		}
+		state := ledger.Fold(events)
+		for _, tab := range state.Tabs {
+			if other != resolved.id && state.Live() && tab.Live() && gate.others[tab.Checkout] == "" {
+				gate.others[tab.Checkout] = fmt.Sprintf("run %s has live tab %s in %s", other, tab.ID, tab.Checkout)
+			}
+		}
+	}
+	return gate, nil
+}
+
+// openTab launches the tab the event describes and records it, the event's window, block, peer and kind filled in.
+func openTab(ctx context.Context, resolved resolvedRun, event ledger.Event, prompt string) (ledger.Event, error) {
+	launch, err := tabLaunch(resolved, event.Tab, tabOpening{checkout: event.Checkout, deny: event.Deny}, event.Writes, prompt)
+	if err != nil {
+		return event, err
+	}
+	launched, err := runLauncher.Open(ctx, launch)
+	if err != nil {
+		return event, err
+	}
+	event.Block, event.Kind, event.Peer, event.Window = launched.Block, ledger.EventSpawn, launch.Label, launched.Window
+	if err = ledger.Append(resolved.directory, event); err != nil {
+		// A window with no spawn event holds a session no guard judges and no command closes.
+		if closeErr := runLauncher.Close(ctx, launched.Window); closeErr != nil {
+			err = fmt.Errorf("%w; and its window %s would not close: %w", err, launched.Window, closeErr)
+		}
+	}
+	return event, err
+}
+
+func spawnRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("run spawn", stderr)
+	id := flags.String("run", "", "the run to open the tab in, instead of this checkout's one live run")
+	arguments, err := parseInterspersed(flags, args)
+	if err != nil || len(arguments) != 1 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	gate, err := openGate(ctx, "spawn", *id)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	at := slices.IndexFunc(gate.parsed.Plans, func(listed spec.Plan) bool { return listed.Ref() == arguments[0] })
+	if at < 0 {
+		return failRun(stderr, fmt.Errorf("%s lists no plan %s", gate.state.Spec, arguments[0]))
+	}
+	// Held from choosing the tab's id to its spawn event, so two spawns at once neither share an id nor a checkout.
+	locked, unlock, err := lockRun(gate.resolvedRun)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	defer unlock()
+	ref := gate.parsed.Plans[at].Ref()
+	opening, refusal, none := gate.free(ctx, locked.state, gate.parsed.Plans[at])
+	switch {
+	case refusal != "":
+		return failRun(stderr, errors.New(refusal))
+	case none != "":
+		return failRun(stderr, fmt.Errorf("%s: %s", ref, none))
+	}
+	base, err := ledger.Head(ctx, opening.checkout)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	tab := nextTab(locked.state)
+	prompt := fmt.Sprintf("/ele:plan run tab %s of run %s: pick up %s in %s.", tab, gate.id, opening.item, opening.path)
+	opened, err := openTab(ctx, locked, ledger.Event{Base: base, Checkout: opening.checkout, Deny: opening.deny, Item: opening.item, Path: opening.path, Plan: ref, Tab: tab, Writes: true}, prompt)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	peer := opened.Peer
+	fmt.Fprint(stdout, redact.Redact(fmt.Sprintf("Spawned %s for %s %s in %s: peer %s.\n", tab, ref, opening.item, opening.checkout, peer)))
+	return 0
+}
+
+// denied are the deny globs of every plan the spec lists in the project's repository, each once.
+func (gate tabGate) denied(project string) []string {
+	deny := []string{}
+	for _, other := range gate.parsed.Plans {
+		if other.Project != project {
+			continue
+		}
+		for _, glob := range other.Deny {
+			if !slices.Contains(deny, glob) {
+				deny = append(deny, glob)
+			}
+		}
+	}
+	return deny
+}
+
+// free gives the item a new writing tab would take for the plan and where, or why none opens: refusal for the
+// checkout's state, none for a plan with no item to take.
+func (gate tabGate) free(ctx context.Context, state ledger.State, listed spec.Plan) (opening tabOpening, refusal string, none string) {
+	started := gate.states[listed.Ref()]
+	opening = tabOpening{checkout: started.Checkout, deny: gate.denied(listed.Project), path: started.Path}
+	if refusal = gate.held(ctx, state, opening.checkout); refusal != "" {
+		return opening, refusal, ""
+	}
+	// A plan another plan's commit may have overtaken takes no new item until a read-only tab says it still holds, its
+	// plan file is edited after a misaligned finding, or the user rules.
+	if owed, is := due(state, listed.Ref()); is && owed.Verdict != nil {
+		return opening, fmt.Sprintf("%s is misaligned: %s; its plan changes or the user rules first", listed.Ref(), owed.Verdict.Text), ""
+	} else if is {
+		return opening, fmt.Sprintf("%s is due an alignment pass after %s; ele run align opens it", listed.Ref(), short(owed.Commit)), ""
+	}
+	next, found := started.Parsed.Next()
+	switch {
+	case !found && started.Parsed.Counts().Blocked > 0:
+		return opening, "", "every open item is blocked"
+	case !found:
+		return opening, "", "every item is done"
+	case next.Name == "":
+		return opening, "", "its next item has no name, as a closing action has none, and a tab takes a named item"
+	}
+	opening.item = next.Name
+	return opening, "", ""
+}
+
+// held is why no writing tab opens in the checkout, empty where one may.
+func (gate tabGate) held(ctx context.Context, state ledger.State, checkout string) string {
+	if other := gate.others[checkout]; other != "" {
+		return other
+	}
+	var last *ledger.Tab
+	for at, tab := range state.Tabs {
+		if tab.Checkout != checkout || !tab.Writes {
+			continue
+		}
+		if tab.Live() {
+			return fmt.Sprintf("tab %s is writing in %s; one writing tab per checkout", tab.ID, tab.Checkout)
+		}
+		last = &state.Tabs[at]
+	}
+	changed, err := ledger.Changed(ctx, checkout)
+	// A clean checkout holds nothing a commit is still owed for.
+	switch {
+	case err != nil:
+		return err.Error()
+	case last == nil || changed == 0:
+	case last.Report != nil && !last.Committed():
+		return fmt.Sprintf("%s is reported and not committed in %s", last.Item, checkout)
+	case last.State == ledger.TabGone:
+		return fmt.Sprintf("%s is dirty and tab %s, which worked there, is gone: %s; settle them first", checkout, last.ID, plural(changed, "changed path", "changed paths"))
+	}
+	return ""
+}
+
+// tabLaunch builds a tab's launch: the run's launcher, named for SendMessage, under the run's variables and the git
+// block. Nothing here reads ELE_RUN_DENY or ELE_RUN_READONLY: the hooks take both from the ledger, and the
+// variables tell the session and its scripts what the tab is.
+func tabLaunch(resolved resolvedRun, tab string, opening tabOpening, writes bool, prompt string) (ledger.Launch, error) {
+	denied, err := json.Marshal(opening.deny)
+	if err != nil {
+		return ledger.Launch{}, err
+	}
+	peer := "ele-" + resolved.id + "-" + tab
+	launch := ledger.Launch{
+		Arguments:   append(strings.Fields(resolved.state.Launcher), "-n", peer),
+		Directory:   opening.checkout,
+		Environment: append([]string{runVariable + "=" + resolved.id, runTabVariable + "=" + tab, runDenyVariable + "=" + string(denied)}, ledger.GitBlock()...),
+		Label:       peer,
+	}
+	if !writes {
+		launch.Environment = append(launch.Environment, runReadOnlyVariable+"=1")
+	}
+	// A tab starts from the login shell's environment, where a data directory set only for this session is unset.
+	if home := os.Getenv("ELE_HOME"); home != "" {
+		launch.Environment = append(launch.Environment, "ELE_HOME="+home)
+	}
+	if resolved.state.PluginDir != "" {
+		launch.Arguments = append(launch.Arguments, "--plugin-dir", resolved.state.PluginDir)
+	}
+	launch.Arguments = append(launch.Arguments, "--", prompt)
+	return launch, nil
+}

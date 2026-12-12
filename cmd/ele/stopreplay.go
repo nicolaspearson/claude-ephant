@@ -24,8 +24,6 @@ import (
 const (
 	stopPlaced   = "placed"
 	stopRecorded = "recorded"
-	// As of 2026-11-16, Claude Code 2.1.311 writes one stop_hook_summary per Stop, none for a Stop whose hooks Esc cancels.
-	stopSummaryType = "stop_hook_summary"
 )
 
 // Hook blocks closer than this, with nothing between, are one stop's hooks.
@@ -42,14 +40,6 @@ type replayStop struct {
 	Trigger   []string `json:"trigger,omitempty"`
 	WhyNot    string   `json:"whyNot,omitempty"`
 	key       string
-}
-
-type stopSummary struct {
-	IsSidechain bool   `json:"isSidechain"`
-	Subtype     string `json:"subtype"`
-	Timestamp   string `json:"timestamp"`
-	Type        string `json:"type"`
-	UUID        string `json:"uuid"`
 }
 
 // Replays one transcript's lines through the hook's state, judging a stop at each recorded stop_hook_summary not already
@@ -105,17 +95,14 @@ func replayTime(value string, empty time.Time, location *time.Location) (time.Ti
 }
 
 func replayTranscript(content []byte, edits []string, seen map[string]bool) []replayStop {
-	r := replayer{edits: edits, recorded: bytes.Contains(content, []byte(`"`+stopSummaryType+`"`)), seen: seen, state: stopState{Band: noBand}}
+	r := replayer{edits: edits, recorded: bytes.Contains(content, []byte(`"`+transcript.StopSummarySubtype+`"`)), seen: seen, state: stopState{Band: noBand}}
 	var lastStamp, lastUUID string
 	format := transcript.Detect(content)
 	for line := range bytes.SplitSeq(content, []byte("\n")) {
-		if r.recorded && bytes.Contains(line, []byte(`"`+stopSummaryType+`"`)) {
-			var summary stopSummary
-			if json.Unmarshal(line, &summary) == nil && summary.Type == "system" && summary.Subtype == stopSummaryType && !summary.IsSidechain {
-				r.stop(summary.Timestamp, summary.UUID, stopRecorded, r.asked)
-				r.active, r.asked, r.blocked = r.blocked, false, false
-				continue
-			}
+		if summary, ok := transcript.StopSummaryLine(line); r.recorded && ok {
+			r.stop(summary.Timestamp, summary.UUID, stopRecorded, r.asked)
+			r.active, r.asked, r.blocked = r.blocked, false, false
+			continue
 		}
 		entries, events, err := transcript.Parse(format.Line(line))
 		if err != nil {

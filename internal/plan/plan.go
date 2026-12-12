@@ -22,6 +22,8 @@ const (
 
 var (
 	ErrInvalid = errors.New("invalid plan")
+	// OtherList matches a list item led by *, + or a number, which ele reads no item from.
+	OtherList = regexp.MustCompile(`^(?:[*+]|\d+[.)]) `)
 
 	asOf     = regexp.MustCompile(`(?i)\bas of (\d{4}-\d{2}-\d{2})`)
 	checkbox = regexp.MustCompile(`^- \[([ xX])\] (.*)$`)
@@ -37,7 +39,7 @@ var (
 	mergedBox = regexp.MustCompile(`\S.*- \[[ xX]\] `)
 	noteID    = regexp.MustCompile(`\b\d{8}-[0-9a-f]{6}\b`)
 	otherBox  = regexp.MustCompile(`^(?:[*+]|\d+[.)]) \[[ xX]\] `)
-	otherList = regexp.MustCompile(`^(?:[*+]|\d+[.)]) `)
+	programme = regexp.MustCompile(`^[A-Za-z0-9._-]+:\S+$`)
 	sessionID = regexp.MustCompile(`\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b`)
 )
 
@@ -106,6 +108,8 @@ type Plan struct {
 	Created   string
 	Inbox     []Dated
 	Malformed []Warning
+	// The cross-repository spec this plan delivers, as <project>:<path>.
+	Programme string
 	Spec      string
 }
 
@@ -165,10 +169,10 @@ func Parse(content []byte) (Plan, error) {
 	}
 	var plan Plan
 	kind := ""
-	fields := map[string]*string{"created": &plan.Created, "kind": &kind, "spec": &plan.Spec}
+	fields := map[string]*string{"created": &plan.Created, "kind": &kind, "programme": &plan.Programme, "spec": &plan.Spec}
 	seen := map[string]bool{}
 	closed := false
-	number, createdLine := 1, 0
+	number, createdLine, programmeLine := 1, 0, 0
 	for scanner.Scan() {
 		number++
 		line := scanner.Text()
@@ -191,8 +195,11 @@ func Parse(content []byte) (Plan, error) {
 		}
 		seen[key] = true
 		*field = strings.TrimSpace(value)
-		if key == "created" {
+		switch key {
+		case "created":
 			createdLine = number
+		case "programme":
+			programmeLine = number
 		}
 	}
 	switch {
@@ -204,6 +211,10 @@ func Parse(content []byte) (Plan, error) {
 	if _, err := time.Parse(time.DateOnly, plan.Created); plan.Created != "" && err != nil {
 		plan.Malformed = append(plan.Malformed, Warning{Line: createdLine, Text: fmt.Sprintf("created %q is not YYYY-MM-DD; ignored", plan.Created)})
 		plan.Created = ""
+	}
+	if plan.Programme != "" && !programme.MatchString(plan.Programme) {
+		plan.Malformed = append(plan.Malformed, Warning{Line: programmeLine, Text: fmt.Sprintf("programme %q is not <project>:<path>; ignored", plan.Programme)})
+		plan.Programme = ""
 	}
 
 	section, fence, actions := "", "", false
@@ -256,7 +267,7 @@ func Parse(content []byte) (Plan, error) {
 				entry.Date, _ = time.ParseInLocation(time.DateOnly, match[1], time.Local)
 			}
 			plan.Inbox = append(plan.Inbox, entry)
-		case section == sectionInbox && otherList.MatchString(line):
+		case section == sectionInbox && OtherList.MatchString(line):
 			plan.Malformed = append(plan.Malformed, Warning{Line: number, Text: "inbox item is not a - line, so ele does not count it"})
 		case section == sectionActions && otherBox.MatchString(line):
 			plan.Malformed = append(plan.Malformed, Warning{Line: number, Text: "item is not a - [ ] or - [x] line, so ele does not read it"})
@@ -309,10 +320,10 @@ func Parse(content []byte) (Plan, error) {
 			number := action.Line + offset + 1
 			trimmed := strings.TrimPrefix(strings.TrimSpace(line), "- ")
 			action.DoneWhen = action.DoneWhen || strings.HasPrefix(strings.ToLower(trimmed), "done when")
-			if reason, ok := cutFold(trimmed, "blocked:"); ok {
+			if reason, ok := CutFold(trimmed, "blocked:"); ok {
 				reason = strings.TrimSpace(reason)
 				// A formatter wraps a long list after a comma.
-				for strings.HasSuffix(reason, ",") && !strings.Contains(reason, ";") && offset+1 < len(action.Body) && continues(action.Body[offset+1]) {
+				for strings.HasSuffix(reason, ",") && !strings.Contains(reason, ";") && offset+1 < len(action.Body) && Continues(action.Body[offset+1]) {
 					offset++
 					reason += " " + strings.TrimSpace(action.Body[offset])
 				}
@@ -331,7 +342,7 @@ func Parse(content []byte) (Plan, error) {
 					action.Prose = append(action.Prose, reason)
 				}
 			}
-			if value, ok := cutFold(trimmed, "after:"); ok {
+			if value, ok := CutFold(trimmed, "after:"); ok {
 				if !action.After.IsZero() || action.AfterInvalid != "" {
 					return invalid("a second after: on line %d", number)
 				}
@@ -349,6 +360,45 @@ func Parse(content []byte) (Plan, error) {
 		action.Held = !action.Done && (len(action.Blocked) > 0 || !action.After.IsZero() || action.AfterInvalid != "")
 	}
 	return plan, nil
+}
+
+// Continues reports whether an indented line carries on a list a formatter wrapped after a comma.
+// No item name holds a colon, so a line with one, such as a bare after:, is not a wrapped name.
+func Continues(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	if _, doneWhen := CutFold(trimmed, "done when"); doneWhen || strings.Contains(trimmed, ":") {
+		return false
+	}
+	return trimmed != "" && line != trimmed && !strings.HasPrefix(trimmed, "- ") && !OtherList.MatchString(trimmed) && stepFence("", trimmed, 0) == ""
+}
+
+// CutFold cuts a prefix matched in any case, as a body key such as blocked: is read.
+func CutFold(line string, prefix string) (string, bool) {
+	if len(line) < len(prefix) || !strings.EqualFold(line[:len(prefix)], prefix) {
+		return line, false
+	}
+	return line[len(prefix):], true
+}
+
+// Cycle gives the names from start back to itself, or nil when start is in no cycle.
+func Cycle(waits map[string][]string, start string) []string {
+	seen := map[string]bool{}
+	var walk func(name string, path []string) []string
+	walk = func(name string, path []string) []string {
+		for _, next := range waits[name] {
+			if next == start {
+				return append(path, next)
+			}
+			if !seen[next] {
+				seen[next] = true
+				if found := walk(next, append(path, next)); found != nil {
+					return found
+				}
+			}
+		}
+		return nil
+	}
+	return walk(start, []string{start})
 }
 
 func (e Edge) String() string {
@@ -385,6 +435,43 @@ func Heading(line string) (int, string, bool) {
 		return 0, "", false
 	}
 	return len(match[1]), match[2], true
+}
+
+// Inboxed adds entry, a - line, as the last item under ## Inbox, and opens the section at the end of a plan that has
+// none. It finds the section as Parse does: a level-two heading outside a fence, ended by the next heading of that
+// level or above.
+func Inboxed(content []byte, entry string) []byte {
+	lines := strings.Split(string(content), "\n")
+	fenced := Fenced(lines)
+	start, end := -1, len(lines)
+	for at, line := range lines {
+		level, title, ok := Heading(line)
+		if fenced[at] || !ok || level > 2 {
+			continue
+		}
+		if start >= 0 {
+			end = at
+			break
+		}
+		if level == 2 && title == sectionInbox {
+			start = at
+		}
+	}
+	if start < 0 {
+		return []byte(strings.TrimRight(string(content), "\n") + "\n\n## " + sectionInbox + "\n\n" + entry + "\n")
+	}
+	for end > start+1 && strings.TrimSpace(lines[end-1]) == "" {
+		end--
+	}
+	added := []string{entry}
+	if end == start+1 {
+		added = []string{"", entry}
+	}
+	// A blank line keeps the entry apart from a heading that follows it, and ends a file the entry is last in.
+	if end == len(lines) || strings.TrimSpace(lines[end]) != "" {
+		added = append(added, "")
+	}
+	return []byte(strings.Join(slices.Insert(lines, end, added...), "\n"))
 }
 
 func Name(title string) string {
@@ -478,6 +565,11 @@ func (p Plan) Next() (Item, bool) {
 	return Item{}, false
 }
 
+// ProgrammeSpec splits programme: at its first colon; a path may hold more.
+func (p Plan) ProgrammeSpec() (project string, path string, ok bool) {
+	return strings.Cut(p.Programme, ":")
+}
+
 // Resolve works out Held and Flags from blockers and after: dates; a missing blocker holds its item, so a typo cannot release it.
 func (p Plan) Resolve(now time.Time, lookup Lookup) Plan {
 	local := map[string]Blocker{}
@@ -519,7 +611,7 @@ func (p Plan) Resolve(now time.Time, lookup Lookup) Plan {
 			}
 			continue
 		}
-		if path := cycle(waits, action.Name); path != nil {
+		if path := Cycle(waits, action.Name); path != nil {
 			action.Flags = append(action.Flags, fmt.Sprintf("blocked in a cycle, %s, which no tick can free", strings.Join(path, " → ")))
 		}
 		for _, reason := range action.Prose {
@@ -604,43 +696,6 @@ func column(line string) int {
 		}
 	}
 	return width
-}
-
-// No item name holds a colon, so a line with one, such as a bare after:, is not a wrapped name.
-func continues(line string) bool {
-	trimmed := strings.TrimSpace(line)
-	if _, doneWhen := cutFold(trimmed, "done when"); doneWhen || strings.Contains(trimmed, ":") {
-		return false
-	}
-	return trimmed != "" && line != trimmed && !strings.HasPrefix(trimmed, "- ") && !otherList.MatchString(trimmed) && stepFence("", trimmed, 0) == ""
-}
-
-func cutFold(line string, prefix string) (string, bool) {
-	if len(line) < len(prefix) || !strings.EqualFold(line[:len(prefix)], prefix) {
-		return line, false
-	}
-	return line[len(prefix):], true
-}
-
-// The names from start back to itself, or nil when start is in no cycle.
-func cycle(waits map[string][]string, start string) []string {
-	seen := map[string]bool{}
-	var walk func(name string, path []string) []string
-	walk = func(name string, path []string) []string {
-		for _, next := range waits[name] {
-			if next == start {
-				return append(path, next)
-			}
-			if !seen[next] {
-				seen[next] = true
-				if found := walk(next, append(path, next)); found != nil {
-					return found
-				}
-			}
-		}
-		return nil
-	}
-	return walk(start, []string{start})
 }
 
 func daysOld(age time.Duration) string {

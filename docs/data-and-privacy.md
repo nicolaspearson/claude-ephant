@@ -132,6 +132,7 @@ claude-ephant/
   notes.lock       held while ele rewrites, moves or backs up a note
   owner-map.json   owners, path rules and project entries
   plans/           item names of closed plans
+  runs/            each run's ledger, events.jsonl, its lock files, tabs/<tab>.alive, touched when a tab's hook runs, and ended, left once the run has ended
   stop-check/      the Stop hook's state per session
   sync-skipped     files and profiles the last sync could not archive or index, until it skips none
   sync.log         output of background syncs; at 1 MiB it moves to sync.log.1, one kept
@@ -142,6 +143,30 @@ backed up, and you can delete it.
 
 ele never writes its data into a repository. Plans are the exception by design:
 they are files you keep in the repository they describe.
+
+A run's ledger, `runs/<run id>/events.jsonl`, holds one line an event of the
+run: the spec and checkout it was started from, its launcher command and
+plugin directory, the session ids that coordinate it, each with the reason
+its session ended once that is recorded, the text and sender of
+each note filed with `ele run note`, the kind and text of each action added
+with `ele run action add`, each held commit with its reason, each alignment
+verdict, a tab's with its finding and the coordinator's ruling with its
+reason, with the commit it answers for and the plan file's place and sha256,
+and its end. For each tab it holds the plan, item, checkout, peer name and
+session id, the hash and subject of each commit, each question the tab asked
+with its options and its answer, the tab's report with its decisions and keep
+lines, the message of a permission prompt it waited on, and the path of its
+transcript at each stop. It copies no line from a transcript; what a session
+said reaches it only as the notes, actions, hold reasons, verdicts,
+questions, answers, report and permission
+messages above. The file is `0600` and its directories `0700`, and ele only
+appends to it. Beside it are lock files, which hold nothing,
+`tabs/<tab>.alive`, an empty file whose time is when a hook of the tab last
+ran, and `ended`, an empty file `ele run abort` and `ele run done` leave so
+that later sessions pass the run by without reading its ledger; a backup
+copies it with the ledger. `runs/.lock` is held while `ele run start` opens a
+run. `ele run wait` reads a stopped tab's transcript, in place, for the line
+Claude Code writes when a stop's hooks end.
 
 The checkpoint log and the ticket-audit ledger live in `logs/`. Releases before
 1.0 kept them in `~/.claude/logs/`; the first `ele` command after upgrading
@@ -285,9 +310,11 @@ ele backup <dir>
 
 Copies the archive, notes, forgotten notes, each session's hook versions, the
 checkpoint log and ticket-audit ledger, mining data, config, owner map, closed
-plans' item names and a consistent copy of the index into `<dir>`, which must
-be empty or not exist. It refuses a directory inside the data directory or
-inside a git checkout. The index copy is `0600`, as the index is.
+plans' item names, each run's ledger and a consistent copy of the index into
+`<dir>`, which must be empty or not exist. To read a backup, point `ELE_HOME`
+at it: `ele run status --run <id>` then prints a run it carries. It refuses a
+directory inside the data directory or inside a git checkout. The index copy
+is `0600`, as the index is.
 
 ## Options
 
@@ -332,6 +359,7 @@ omp 19.4.9. `ele config list` names the profile it reports on: pass
 | `reminders`        | `true`  | Off, no reminder shows at session start; due plan candidates still do                                                       |
 | `report_voice` | empty | An absolute or `~/` path to your own voice file, which `/ele:write-report` and `/ele:pr` draft from in place of the shipped one; set per owner with `--owner`. `set` refuses a path naming no readable file, and `unset` returns to the shipped one |
 | `review_voice`     | empty   | An absolute or `~/` path to your own voice file, which `/ele:review` drafts comments from in place of the shipped one; set per owner with `--owner`. `set` refuses a path naming no readable file, and `unset` returns to the shipped one |
+| `run_commits`      | `false` | On, a [run](commands.md#specs-and-runs) tab may commit its item with `ele run commit`, after its checkpoint and on your yes in the coordinator or under auto-pilot; off, it refuses. It is your setting, not a security boundary: `set` refuses only where `CLAUDECODE` is set, and a session that drives Rex can run it in a shell tab. [Super-agent](super-agent.md#letting-tabs-commit) has the exception to add to your own Git rule |
 
 A `config.json` that does not parse reads as all defaults, so the checkpoint gate
 stays on; `ele status` says so.

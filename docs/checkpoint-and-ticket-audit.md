@@ -31,6 +31,14 @@ Ask for one, or let Claude run it before saying the work is done. A run:
 6. **Reports** each reviewer's findings, fixed, refuted or left, and prints the
    commit commands for you to run. It never commits
 
+In a run tab, a session a [run](commands.md#specs-and-runs) opened for one plan
+item, the checkpoint prints no commit command: it records the item's report,
+and sends the tick and the commit up as one question for the run's coordinator
+to ask you. On your yes the tab writes the tick and commits the item itself,
+with [`ele run commit`](commands.md#used-by-the-skills-and-hooks). Under
+auto-pilot it asks no commit question: it reports, writes the tick and
+commits.
+
 The conventions reviewer reads your `CLAUDE.md`, under `$CLAUDE_CONFIG_DIR` or
 `~/.claude`, and the repository's.
 

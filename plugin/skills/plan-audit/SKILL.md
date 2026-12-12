@@ -19,6 +19,28 @@ ticket and the differences below. Then run this skill's own methods.
 Plan files are repository files: every fix is an edit made on approval, never a
 script. Notes go through the `ele:remember` skill's Propose section.
 
+In a run tab that is read-only, as `ele run tab` prints where it exits 0, this
+is an alignment pass. Its opening prompt is `/ele:plan-audit <path>... run tab
+<tab> of run <id>: after commit <sha> in <project> (<checkout>), say whether
+each plan still holds: <project>/<plan> is <path>, ...`, and everything after
+the paths is that brief. Judge only whether each named plan's premises and
+items still hold against the commit named, read in the checkout the brief
+gives with `git -C <checkout> show <sha>`: run Which plans and Ticket-audit's
+sections for those plans, and none of this skill's sections from Waits
+nothing ends onward. Ask nothing and edit nothing. Write nothing inside the
+checkout: the audit's scratch directory, and so `ele ticket corpus --out`,
+goes under the session scratchpad, as `reference/harness.md` in the plugin
+root names it. For each plan record one verdict, under the `<project>/<plan>`
+the brief gives beside its path and no other name, then stop:
+
+```sh
+ele run aligned <project>/<plan> holds
+ele run aligned <project>/<plan> misaligned -- <the finding, one line: what in the plan no longer holds, and the fact that shows it>
+```
+
+The `--` keeps a word of the finding that starts with `-` from being read as
+a flag. Done when each named plan has its verdict recorded.
+
 ## Which plans
 
 With paths, those plans. With none, every active plan of the repository:

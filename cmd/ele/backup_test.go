@@ -14,6 +14,7 @@ import (
 
 	"github.com/nicolaspearson/claude-ephant/internal/archive"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 )
 
 func TestBackupCopiesNotesBeforePlans(t *testing.T) {
@@ -22,6 +23,25 @@ func TestBackupCopiesNotesBeforePlans(t *testing.T) {
 	require.NotEqual(t, -1, notesAt)
 	require.NotEqual(t, -1, plansAt)
 	require.Less(t, notesAt, plansAt, "ele plan done stores a plan's names before marking its note closed, so a note copied as closed has whatever names were stored in the plans copied after it")
+}
+
+func TestRunBackupCarriesARunARestoreReads(t *testing.T) {
+	home := recallFixture(t)
+	pinRunClock(t)
+	seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: filepath.Join(home, "w", "corp", "gateway"), Spec: specPath},
+		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Peer: "ele-" + runTestID + "-t1", Plan: "gateway/checkout-flow", Tab: "t1"},
+		ledger.Event{Kind: ledger.EventBind, Session: "s1", Tab: "t1"},
+	)
+	target := filepath.Join(home, "backup")
+	output, code := runCommand(t, "backup", target)
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, ", runs ")
+
+	t.Setenv("ELE_HOME", target)
+	stdout, stderr, code := runSplit(t, "run", "status", "--run", runTestID)
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Run "+runTestID+" of "+runRef+": manual, 1 tab live.\nTabs:\n- t1 gateway/checkout-flow add-endpoint: working, peer ele-"+runTestID+"-t1\n", stdout)
 }
 
 func TestRunBackupCopiesTheDataDirectoryAndTheIndex(t *testing.T) {
@@ -36,6 +56,9 @@ func TestRunBackupCopiesTheDataDirectoryAndTheIndex(t *testing.T) {
 	writeFile(t, filepath.Join(data, "logs", "ticket-audits.jsonl.lock"), "")
 	writeFile(t, filepath.Join(data, "mining", "cache", "checkpoint-runs.jsonl"), "{}\n")
 	writeFile(t, filepath.Join(data, "archive", "claude-mem", "observations.jsonl"), "retired\n")
+	writeFile(t, filepath.Join(data, "runs", runTestID, "ended"), "")
+	writeFile(t, filepath.Join(data, "runs", runTestID, "events.jsonl"), `{"at":"2026-12-11T10:00:00Z","kind":"start","spec":"s.md"}`+"\n"+`{"at":"2026-12-11T11:00:00Z","kind":"done"}`+"\n")
+	writeFile(t, filepath.Join(data, "runs", runTestID, "events.jsonl.lock"), "")
 	target := filepath.Join(home, "backups", "2026-10-17")
 
 	output, code := runCommand(t, "backup", target)
@@ -49,6 +72,8 @@ func TestRunBackupCopiesTheDataDirectoryAndTheIndex(t *testing.T) {
 		filepath.Join("mining", "cache", "checkpoint-runs.jsonl"),
 		filepath.Join("notes", "personal", "20261017-aaaaaa.md"),
 		"owner-map.json",
+		filepath.Join("runs", runTestID, "ended"),
+		filepath.Join("runs", runTestID, "events.jsonl"),
 	} {
 		want, err := os.ReadFile(filepath.Join(data, path))
 		require.NoError(t, err)
@@ -65,6 +90,7 @@ func TestRunBackupCopiesTheDataDirectoryAndTheIndex(t *testing.T) {
 		"last-sync",
 		filepath.Join("logs", "ticket-audits.jsonl.lock"),
 		filepath.Join("notes", "personal", "20261017-aaaaaa.md.123.tmp"),
+		filepath.Join("runs", runTestID, "events.jsonl.lock"),
 		"sync.log",
 	} {
 		require.NoFileExists(t, filepath.Join(target, path))

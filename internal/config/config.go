@@ -181,6 +181,12 @@ var Options = []Option{
 		Kind:        KindPath,
 		Name:        "review_voice",
 	},
+	{
+		Default:     false,
+		Description: "Lets a run tab commit through ele run commit, after its checkpoint and on the user's yes in the coordinator or under auto-pilot; off, it refuses.",
+		Kind:        KindBoolean,
+		Name:        "run_commits",
+	},
 }
 
 func CheckScope(name string, scope Scope) error {

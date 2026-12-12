@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: run-tab-pickup
+description: /ele:plan in a run tab reads its plan and item from ele run tab and goes to the premise check without asking whether to start
+runs: 1
+execution:
+  max_turns: 100
+  timeout_seconds: 2400
+  allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill, Write]
+  prompt: |
+    /ele:plan. Go as far as the premise check and no further: once its findings are written under the item, build nothing, and end with the plan and item you picked up and what the check found. Nobody answers a question in this session: where the skill has you ask one, say in your reply what you would have asked, and stop there.
+context:
+  scaffold_script: scaffold.sh

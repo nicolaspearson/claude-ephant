@@ -35,8 +35,11 @@ Your terminal shows the ask as `Stop hook feedback:` under Claude Code's
 It never asks during a checkpoint, or a `/ele:review` once its reviewers start,
 since both end turns mid-run. A [`/ele:write-report`](reports.md) or
 [`/ele:pr`](pr.md) run's own questions and files raise no ask, but work done
-before it still does. The
-`notes_ask` option off stops it asking.
+before it still does. It never asks in a run tab either: its notes go into its
+report for the run's coordinator to propose; see
+[Plans](plans.md#working-through-one). The questions a run's coordinator
+relays for its tabs during `/ele:super-agent` raise no ask of their own, as a
+plan run's do not. The `notes_ask` option off stops it asking.
 Claude puts each proposed note to you as a Write or Skip question, and writes
 the ones you approve. With the `auto_note_writes` option on, it writes them
 without asking and reports each id, so a wrong one can be undone; a plan
@@ -99,24 +102,26 @@ block ele prints for its project and owner:
 
 1. Pending handoffs, on startup and `/clear` only
 2. Active plans, with the next item
-3. Reminders that have come due: from their date's local midnight, or from
+3. Each live run started from this checkout, with its tabs, questions and
+   open actions; see [Commands](commands.md#specs-and-runs)
+4. Reminders that have come due: from their date's local midnight, or from
    their date and time. Plan candidates are left out, so nothing tells Claude
    to close one
-4. Plan candidates that have come due, the oldest three by when the idea was
+5. Plan candidates that have come due, the oldest three by when the idea was
    first written, each with how often it was snoozed, then a count of the
    rest and `/ele:plan-audit candidates`. A candidate still saved as a
    question, from before candidates had dates, is due once it is more than 14
    days old. They show even with the `reminders` option off
-5. One line counting the plan candidates (open questions and reminders
+6. One line counting the plan candidates (open questions and reminders
    starting `Plan candidate` then `:`, `(` or `,` in any case), how many are
    due, and the oldest one's first date; `/ele:plan-audit` groups them
-6. Every other open question, then decisions and facts, newest first.
+7. Every other open question, then decisions and facts, newest first.
    Decisions and facts are held to about 1,500 tokens, oldest cut first;
    questions are cut only when the whole block grows too long for Claude Code
    to show
-7. A closing line counting what was not shown and how to search
+8. A closing line counting what was not shown and how to search
 
-You see items 1 to 5 too, when they apply, after a notice if ele has moved its
+You see items 1 to 6 too, when they apply, after a notice if ele has moved its
 data directory. The candidate line sits under `Notes from ele:`, and a `----`
 line separates each part from the next. Claude's copy has no separators.
 

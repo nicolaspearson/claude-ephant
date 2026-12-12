@@ -1,0 +1,338 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
+)
+
+const (
+	commitPlan     = ".documentation/plans/checkout-flow.md"
+	commitPlanOpen = "---\nkind: plan\n---\n## Actions\n- [ ] add-endpoint: Add the endpoint\n- [ ] list-orders: List the orders\n- [x] sketch: Sketch the flow\n"
+	commitQuery    = "[q1 gateway/checkout-flow add-endpoint] Commit add-endpoint: " + commitSubject + ", with endpoint.go and the plan?"
+	commitSubject  = "feat(checkout): add the endpoint"
+	noYes          = "ele: run commit: auto-pilot is off, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n"
+)
+
+func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
+	committed := func(t *testing.T, root string, directory string) {
+		t.Helper()
+		head := headOf(t, root)
+		shown, err := exec.Command("git", "-C", root, "show", "--name-only", "--format=%s", "HEAD").Output()
+		require.NoError(t, err)
+		require.Equal(t, commitSubject+"\n\n"+commitPlan+"\nendpoint.go\n", string(shown), "one commit, of the named paths alone")
+		status, err := exec.Command("git", "-C", root, "status", "--porcelain").Output()
+		require.NoError(t, err)
+		require.Equal(t, "M  main.go\n?? notes.txt\n", string(status), "what else was staged or new stays out of the commit, as it was")
+		require.Equal(t, []ledger.Commit{{At: runStart, By: ledger.ByRun, SHA: head, Subject: commitSubject}}, foldRun(t, directory).Tabs[0].Commits)
+
+		stdout, stderr, code := runSplit(t, "run", "status")
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, ", reported, 1 commit, q1 open\n", "the commit is in the ledger once, however often commits are recorded")
+		require.True(t, foldRun(t, directory).Tabs[0].Committed())
+	}
+
+	t.Run("on the user's yes in the transcript of a coordinator listed before a later one", func(t *testing.T) {
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		t.Chdir(filepath.Join(root, "sub"))
+
+		stdout, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "../endpoint.go", filepath.Join("..", commitPlan))
+
+		require.Equal(t, 0, code, stderr)
+		require.Empty(t, stderr)
+		require.Equal(t, "Committed "+headOf(t, root)[:7]+" "+commitSubject+".\n", stdout)
+		committed(t, root, directory)
+
+		t.Chdir(root)
+		_, stderr, code = runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+		require.Equal(t, 1, code)
+		require.Equal(t, "ele: run commit: "+commitPlan+" ticks nothing; the commit ticks add-endpoint and flips no other box\n", stderr, "the tick is committed, so a second commit has none")
+	})
+
+	t.Run("under auto-pilot, with no yes anywhere", func(t *testing.T) {
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		writeTranscript(t, "coordinator-one")
+		require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
+
+		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+		require.Equal(t, 0, code, stderr)
+		committed(t, root, directory)
+	})
+
+	t.Run("on a yes the picker recorded without the recommended mark", func(t *testing.T) {
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit", "2026-12-11T10:05:00.000Z")...)
+
+		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+		require.Equal(t, 0, code, stderr)
+		committed(t, root, directory)
+	})
+}
+
+func TestRunCommitRefuses(t *testing.T) {
+	named := []string{"--message", commitSubject, "--", "endpoint.go", commitPlan}
+	flips := func(ticks string) string {
+		return "ele: run commit: " + commitPlan + " ticks " + ticks + "; the commit ticks add-endpoint and flips no other box\n"
+	}
+	// A second writing tab on the item, t2, bound to s2 and entered: its spawn as given, and it has not reported.
+	second := func(spawn ledger.Event, more ...ledger.Event) func(t *testing.T, root string, directory string) {
+		return func(t *testing.T, root string, directory string) {
+			t.Helper()
+			spawn.Checkout, spawn.Item, spawn.Kind, spawn.Tab, spawn.Writes = root, "add-endpoint", ledger.EventSpawn, "t2", true
+			for _, event := range append([]ledger.Event{spawn, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"}}, more...) {
+				require.NoError(t, ledger.Append(directory, event))
+			}
+			inRunTab(t, "t2", "s2")
+		}
+	}
+	tests := []struct {
+		after  func(t *testing.T, root string, directory string)
+		args   []string
+		name   string
+		plan   string
+		stderr string
+	}{
+		{name: "a box unticked beside the item's tick", plan: strings.Replace(ticked("add-endpoint"), "- [x] sketch", "- [ ] sketch", 1), stderr: flips("add-endpoint, sketch (unticked)")},
+		{args: []string{"--message", commitSubject, "--", ".documentation", "endpoint.go"}, name: "a directory in place of its paths", stderr: "ele: run commit: .documentation is a directory; name each path of the change\n"},
+		{
+			after: func(t *testing.T, _ string, directory string) {
+				writeTranscript(t, "coordinator-one")
+				require.NoError(t, ledger.Append(directory, ledger.Event{Answer: "Commit (Recommended)", By: ledger.ByUser, ID: "q1", Kind: ledger.EventAnswer}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{ID: "q1", Kind: ledger.EventDelivered, Tab: "t1"}))
+			},
+			name:   "a ledger answer marked the user's and no picker result",
+			stderr: noYes,
+		},
+		{args: []string{"--message", "Add the endpoint", "--", "endpoint.go", commitPlan}, name: "a message that is no conventional commit", stderr: `ele: run commit: "Add the endpoint" is no conventional commit subject, such as feat(checkout): add the endpoint` + "\n"},
+		{
+			after: func(t *testing.T, root string, _ string) {
+				writeTestFile(t, root, "endpoint.go", "package main\n\nfunc endpoint() { panic(1) }\n")
+			},
+			name:   "a path changed since the checkpoint recorded it",
+			stderr: "ele: run commit: the checkpoint's record does not cover endpoint.go as it stands; run the checkpoint over the change, then commit\n",
+		},
+		{
+			after: func(t *testing.T, root string, _ string) { writeTestFile(t, root, "other.go", "package main\n") },
+			args:  append(append([]string{}, named...), "other.go"),
+			name:  "a path no checkpoint recorded",
+			// The staged main.go is dirt too, and unnamed: it is not what refuses the commit.
+			stderr: "ele: run commit: the checkpoint's record does not cover other.go as it stands; run the checkpoint over the change, then commit\n",
+		},
+		{args: []string{"--message", commitSubject, "--", "../elsewhere.go", commitPlan}, name: "a path outside the checkout", stderr: "ele: run commit: ../elsewhere.go is outside the tab's checkout, "},
+		{
+			after: func(t *testing.T, _ string, _ string) {
+				writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T09:59:59.000Z")...)
+			},
+			name:   "a picker answer from before the report",
+			stderr: noYes,
+		},
+		{
+			after: func(t *testing.T, _ string, directory string) {
+				require.NoError(t, ledger.Append(directory, ledger.Event{At: runStart.Add(10 * time.Minute), By: ledger.ByRun, Commit: "1111111aaaa", Kind: ledger.EventCommit, Subject: "docs: an earlier commit", Tab: "t1"}))
+			},
+			name:   "a picker answer from before the tab's last commit through ele run commit",
+			stderr: strings.Replace(noYes, "its report", "its last commit", 1),
+		},
+		{
+			after: func(t *testing.T, _ string, _ string) {
+				writeTranscript(t, "side-session", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
+				writeTranscript(t, "coordinator-one")
+			},
+			name:   "a picker answer in a session that is no coordinator of the run",
+			stderr: noYes,
+		},
+		{
+			after: func(t *testing.T, _ string, _ string) {
+				writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit after you rename the handler", "2026-12-11T10:05:00.000Z")...)
+			},
+			name:   "a picker answer in the user's own words that starts Commit",
+			stderr: noYes,
+		},
+		{
+			after: func(t *testing.T, _ string, _ string) {
+				writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Hold", "2026-12-11T10:05:00.000Z")...)
+			},
+			name:   "a picker answer of Hold",
+			stderr: noYes,
+		},
+		{
+			after: func(t *testing.T, _ string, _ string) {
+				writeTranscript(t, "coordinator-one", pickerLines("toolu_01", strings.Replace(commitQuery, "[q1 ", "[q11 ", 1), "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
+			},
+			name:   "a picker answer to another question's id",
+			stderr: noYes,
+		},
+		{
+			after: func(t *testing.T, root string, directory string) {
+				require.NoError(t, ledger.Append(directory, ledger.Event{Checkout: root, Item: "alignment", Kind: ledger.EventSpawn, Paths: []string{commitPlan}, Plans: []string{"gateway/checkout-flow"}, Tab: "t2"}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "s2", Tab: "t2"}))
+				inRunTab(t, "t2", "s2")
+			},
+			name:   "a read-only tab",
+			stderr: "ele: run commit: a read-only tab commits nothing\n",
+		},
+		{after: second(ledger.Event{Path: commitPlan}), name: "a tab that has not reported", stderr: "ele: run commit: add-endpoint has not reported; run ele run report first\n"},
+		{
+			after:  second(ledger.Event{Path: commitPlan}, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}),
+			name:   "a tab that has not reported, under auto-pilot",
+			stderr: "ele: run commit: add-endpoint has not reported; run ele run report first\n",
+		},
+		{after: second(ledger.Event{}), name: "a tab whose spawn names no plan file", stderr: "ele: run commit: tab t2 names no plan file\n"},
+		{name: "another item's box ticked", plan: ticked("list-orders"), stderr: flips("list-orders")},
+		{name: "no box ticked", plan: strings.Replace(commitPlanOpen, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers\n", 1), stderr: flips("nothing")},
+		{
+			after:  func(t *testing.T, _ string, _ string) { t.Setenv("CLAUDE_CODE_SESSION_ID", "nested") },
+			name:   "outside the session the tab is bound to",
+			stderr: "ele: run commit is a run tab's; this session is not one\n",
+		},
+		{args: []string{"--message", commitSubject, "--", "endpoint.go"}, name: "the plan file not among the paths", stderr: "ele: run commit: the plan file " + commitPlan + " is not among the paths; the tick rides in the item's commit\n"},
+		{name: "two boxes ticked", plan: strings.Replace(ticked("add-endpoint"), "- [ ] list-orders", "- [x] list-orders", 1), stderr: flips("add-endpoint, list-orders")},
+		{
+			after: func(t *testing.T, _ string, _ string) {
+				require.NoError(t, os.Remove(filepath.Join(os.Getenv("ELE_HOME"), "config.json")))
+			},
+			name:   "with run_commits off",
+			stderr: "ele: run commit: is off; the user turns it on outside a session: ele config set run_commits true\n",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan := test.plan
+			if plan == "" {
+				plan = ticked("add-endpoint")
+			}
+			root, directory := commitTab(t, plan)
+			if test.after != nil {
+				test.after(t, root, directory)
+			}
+			args := test.args
+			if args == nil {
+				args = named
+			}
+			head := headOf(t, root)
+			before, err := ledger.Read(directory)
+			require.NoError(t, err)
+
+			stdout, stderr, code := runSplit(t, append([]string{"run", "commit"}, args...)...)
+
+			require.Equal(t, 1, code)
+			require.Empty(t, stdout)
+			require.True(t, strings.HasPrefix(stderr, test.stderr), stderr)
+			require.Equal(t, strings.HasSuffix(test.stderr, "\n"), stderr == test.stderr, stderr)
+			require.Equal(t, head, headOf(t, root), "a refused commit commits nothing")
+			status, err := exec.Command("git", "-C", root, "status", "--porcelain").Output()
+			require.NoError(t, err)
+			require.NotContains(t, string(status), "A  ", "and stages nothing")
+			after, err := ledger.Read(directory)
+			require.NoError(t, err)
+			require.Equal(t, before, after)
+		})
+	}
+
+	t.Run("with no message", func(t *testing.T) {
+		commitTab(t, ticked("add-endpoint"))
+		_, stderr, code := runSplit(t, "run", "commit", "--", "endpoint.go", commitPlan)
+		require.Equal(t, 2, code)
+		require.True(t, strings.HasPrefix(stderr, "ele run commit --message <subject> -- <path>...\n"), stderr)
+	})
+}
+
+func TestRunCommitTakesAnAlignmentTabsPlanEditWithNoBoxTicked(t *testing.T) {
+	const subject = "docs(plan): align the checkout plan"
+	aligning := func(t *testing.T, plan string) (string, string) {
+		t.Helper()
+		root, directory := commitTab(t, plan)
+		for _, event := range []ledger.Event{
+			{Checkout: root, Item: "align-1", Kind: ledger.EventSpawn, Path: commitPlan, Plan: "gateway/checkout-flow", Tab: "t2", Writes: true},
+			{Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
+			{Kind: ledger.EventReport, Tab: "t2", Text: "Aligned the plan."},
+			{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot},
+		} {
+			require.NoError(t, ledger.Append(directory, event))
+		}
+		inRunTab(t, "t2", "s2")
+		return root, directory
+	}
+
+	t.Run("an edit that ticks nothing", func(t *testing.T) {
+		root, directory := aligning(t, strings.Replace(commitPlanOpen, "List the orders\n", "List the orders, newest first\n", 1))
+
+		stdout, stderr, code := runSplit(t, "run", "commit", "--message", subject, "--", commitPlan)
+
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, "Committed "+headOf(t, root)[:7]+" "+subject+".\n", stdout)
+		require.Equal(t, []ledger.Commit{{At: runStart, By: ledger.ByRun, SHA: headOf(t, root), Subject: subject}}, foldRun(t, directory).Tab("t2").Commits)
+	})
+
+	t.Run("an edit that ticks a box", func(t *testing.T) {
+		root, _ := aligning(t, ticked("add-endpoint"))
+		head := headOf(t, root)
+
+		_, stderr, code := runSplit(t, "run", "commit", "--message", subject, "--", commitPlan)
+
+		require.Equal(t, 1, code)
+		require.Equal(t, "ele: run commit: "+commitPlan+" ticks add-endpoint, and align-1 is in no plan: its commit changes the plan and ticks no box\n", stderr)
+		require.Equal(t, head, headOf(t, root))
+	})
+}
+
+// commitTab is a repository in which run tab t1, bound to s1 and entered, has finished add-endpoint and may commit
+// it: endpoint.go is new and the plan file is as given, both recorded by a checkpoint; run_commits is on; the tab
+// reported, then asked its commit question, q1; and the user's Commit to it sits in the transcript of the first of
+// the run's two coordinators. main.go is changed and staged and notes.txt is new, neither a path of the change. The
+// tab's git runs under the block a tab's environment carries.
+func commitTab(t *testing.T, plan string) (string, string) {
+	t.Helper()
+	root := hookRepository(t)
+	t.Setenv("HOME", t.TempDir())
+	pinRunClock(t)
+	for name, value := range map[string]string{
+		"GIT_AUTHOR_EMAIL": "t@example.com", "GIT_AUTHOR_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+		"GIT_CONFIG_COUNT": "0", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_SYSTEM": os.DevNull,
+	} {
+		t.Setenv(name, value)
+	}
+	for _, entry := range ledger.GitBlock() {
+		name, value, _ := strings.Cut(entry, "=")
+		t.Setenv(name, value)
+	}
+	writeTestFile(t, root, commitPlan, commitPlanOpen)
+	runGit(t, root, "add", commitPlan)
+	runGit(t, root, "commit", "-qm", "docs: plan the checkout")
+	directory := seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Kind: ledger.EventCoordinator, Session: "coordinator-one"},
+		ledger.Event{Kind: ledger.EventCoordinator, Session: "coordinator-two"},
+		ledger.Event{Base: headOf(t, root), Checkout: root, Item: "add-endpoint", Kind: ledger.EventSpawn, Path: commitPlan, Peer: "ele-" + runTestID + "-t1", Plan: "gateway/checkout-flow", Tab: "t1", Writes: true},
+		ledger.Event{Kind: ledger.EventBind, Session: "s1", Tab: "t1"},
+		ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."},
+		ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Options: []ledger.Option{{Label: "Commit (Recommended)"}, {Label: "Hold"}}, Recommended: "Commit (Recommended)", Tab: "t1", Text: "Commit add-endpoint: " + commitSubject + ", with endpoint.go and the plan?"},
+	)
+	inRunTab(t, "t1", "s1")
+	writeTestFile(t, root, "endpoint.go", "package main\n\nfunc endpoint() {}\n")
+	writeTestFile(t, root, commitPlan, plan)
+	writeTestFile(t, root, "main.go", "package main // edited by another hand\n")
+	runGit(t, root, "add", "main.go")
+	writeTestFile(t, root, "notes.txt", "not part of the change\n")
+	output, code := runCheckpoint(t, "freeze", root, t.TempDir(), "--", "endpoint.go", commitPlan)
+	require.Equal(t, 0, code, output)
+	output, code = runCheckpoint(t, "record", root)
+	require.Equal(t, 0, code, output)
+	writeFile(t, filepath.Join(os.Getenv("ELE_HOME"), "config.json"), `{"run_commits": true}`)
+	writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
+	writeTranscript(t, "coordinator-two", typedPrompt("go on"))
+	return root, directory
+}
+
+func ticked(item string) string {
+	return strings.Replace(commitPlanOpen, "- [ ] "+item, "- [x] "+item, 1)
+}

@@ -218,17 +218,27 @@ func (s planSet) clashes(relative string, parsed plan.Plan) []string {
 
 // The other checkout's working tree is the truth: a tick on a branch not checked out there does not count.
 func (s planSet) foreignActive(ctx context.Context, edge plan.Edge, owner string, relative string) (plan.Blocker, string) {
+	_, parsed, reason := s.foreignPlan(ctx, edge.Project, owner, relative)
+	if reason != "" {
+		return plan.BlockerUnreachable, reason
+	}
+	blocker, _ := activeState(parsed, edge.Name)
+	return blocker, ""
+}
+
+// The one checkout of project under owner that holds the file at relative, or why none can be named.
+func (s planSet) foreignCheckout(ctx context.Context, project string, owner string, relative string) (string, string) {
 	directories, err := s.foreign.indexed(ctx, s.dataDirectory)
 	if err != nil {
-		return plan.BlockerUnreachable, err.Error()
+		return "", err.Error()
 	}
 	ownerMap, err := ownermap.Load(filepath.Join(s.dataDirectory, "owner-map.json"))
 	if err != nil {
-		return plan.BlockerUnreachable, fmt.Sprintf("owner-map.json does not read: %v", err)
+		return "", fmt.Sprintf("owner-map.json does not read: %v", err)
 	}
 	var checkouts, holding []string
 	for _, directory := range directories {
-		if directory.Project != edge.Project {
+		if directory.Project != project {
 			continue
 		}
 		// The root of a deleted directory walks up to whatever ancestor repository holds it.
@@ -239,7 +249,7 @@ func (s planSet) foreignActive(ctx context.Context, edge plan.Edge, owner string
 		root := index.RepositoryRoot(directory.Directory)
 		// Path rules match the root as reached; one checkout reached through a symlink and its target counts once.
 		resolved, evalErr := filepath.EvalSymlinks(root)
-		if evalErr != nil || slices.Contains(checkouts, resolved) || ownerMap.Owner(edge.Project, root) != owner {
+		if evalErr != nil || slices.Contains(checkouts, resolved) || ownerMap.Owner(project, root) != owner {
 			continue
 		}
 		checkouts = append(checkouts, resolved)
@@ -249,55 +259,33 @@ func (s planSet) foreignActive(ctx context.Context, edge plan.Edge, owner string
 	}
 	switch {
 	case len(checkouts) == 0:
-		return plan.BlockerUnreachable, fmt.Sprintf("no checkout of %s the index lists is still there; a session there syncs it", edge.Project)
+		return "", fmt.Sprintf("no checkout of %s the index lists is still there; a session there syncs it", project)
 	case len(holding) == 0:
-		return plan.BlockerUnreachable, fmt.Sprintf("%s is missing from %s", relative, strings.Join(checkouts, " and "))
+		return "", fmt.Sprintf("%s is missing from %s", relative, strings.Join(checkouts, " and "))
 	case len(holding) > 1:
-		return plan.BlockerUnreachable, fmt.Sprintf("%s is checked out in %s, and ele cannot tell which", edge.Project, strings.Join(holding, " and "))
+		return "", fmt.Sprintf("%s is checked out in %s, and ele cannot tell which", project, strings.Join(holding, " and "))
 	}
-	content, err := os.ReadFile(filepath.Join(holding[0], filepath.FromSlash(relative)))
-	if err != nil {
-		return plan.BlockerUnreachable, fmt.Sprintf("%s in %s does not read", relative, holding[0])
-	}
-	parsed, err := plan.Parse(content)
-	if err != nil {
-		return plan.BlockerUnreachable, fmt.Sprintf("%s in %s does not parse", relative, holding[0])
-	}
-	blocker, _ := activeState(parsed, edge.Name)
-	return blocker, ""
+	return holding[0], ""
 }
 
 // A blocker naming another project is the ask to cross owners: every owner's plan notes for it are read, and only its state and reason are printed.
 func (s planSet) foreignLookup(ctx context.Context, edge plan.Edge) (plan.Blocker, string) {
-	noteDirectory := filepath.Join(s.dataDirectory, "notes")
-	byOwner, err := s.foreign.ownerNotes(noteDirectory)
-	if err != nil {
-		return plan.BlockerUnreachable, fmt.Sprintf("the plan notes do not read: %v", err)
-	}
-	var owners []string
-	var active, closed []notes.Note
-	for _, owner := range slices.Sorted(maps.Keys(byOwner)) {
-		otherPlan := func(note notes.Note) bool { return planBase(note.Body) != edge.Plan }
-		ownerActive := slices.DeleteFunc(activePlans(byOwner[owner], edge.Project), otherPlan)
-		ownerClosed := slices.DeleteFunc(closedPlans(byOwner[owner], edge.Project), otherPlan)
-		if len(ownerActive)+len(ownerClosed) > 0 {
-			owners = append(owners, owner)
-			active, closed = ownerActive, ownerClosed
-		}
-	}
-	switch {
-	case len(owners) == 0:
-		return plan.BlockerUnreachable, fmt.Sprintf("%s has no plan named %s started", edge.Project, edge.Plan)
-	case len(owners) > 1:
-		return plan.BlockerUnreachable, fmt.Sprintf("a plan named %s is started in %s under owners %s, and ele cannot tell which", edge.Plan, edge.Project, strings.Join(owners, ", "))
+	owner, relative, reason := s.foreignStarted(edge)
+	if owner == "" {
+		return plan.BlockerUnreachable, reason
 	}
 	// A plan restarted at its path may lack an item its closed run held.
-	if len(active) > 0 {
-		if blocker, reason := s.foreignActive(ctx, edge, owners[0], active[0].Body); blocker != plan.BlockerMissing {
-			return blocker, reason
+	if relative != "" {
+		if blocker, activeReason := s.foreignActive(ctx, edge, owner, relative); blocker != plan.BlockerMissing {
+			return blocker, activeReason
 		}
 	}
-	for _, note := range closed {
+	noteDirectory := filepath.Join(s.dataDirectory, "notes")
+	byOwner, _ := s.foreign.ownerNotes(noteDirectory)
+	for _, note := range closedPlans(byOwner[owner], edge.Project) {
+		if planBase(note.Body) != edge.Plan {
+			continue
+		}
 		stored, ok, readErr := plan.ReadStored(planStore(noteDirectory), note.ID)
 		switch {
 		case readErr != nil:
@@ -310,6 +298,48 @@ func (s planSet) foreignLookup(ctx context.Context, edge plan.Edge) (plan.Blocke
 		}
 	}
 	return plan.BlockerMissing, ""
+}
+
+func (s planSet) foreignPlan(ctx context.Context, project string, owner string, relative string) (root string, parsed plan.Plan, reason string) {
+	if root, reason = s.foreignCheckout(ctx, project, owner, relative); reason != "" {
+		return "", plan.Plan{}, reason
+	}
+	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(relative)))
+	if err != nil {
+		return "", plan.Plan{}, fmt.Sprintf("%s in %s does not read", relative, root)
+	}
+	if parsed, err = plan.Parse(content); err != nil {
+		return "", plan.Plan{}, fmt.Sprintf("%s in %s does not parse", relative, root)
+	}
+	return root, parsed, ""
+}
+
+// The one owner holding a plan of the edge's project and name, with the active plan's path; a plan only closed gives the owner and a reason.
+func (s planSet) foreignStarted(edge plan.Edge) (owner string, relative string, reason string) {
+	byOwner, err := s.foreign.ownerNotes(filepath.Join(s.dataDirectory, "notes"))
+	if err != nil {
+		return "", "", fmt.Sprintf("the plan notes do not read: %v", err)
+	}
+	var owners []string
+	var active []notes.Note
+	for _, candidate := range slices.Sorted(maps.Keys(byOwner)) {
+		otherPlan := func(note notes.Note) bool { return planBase(note.Body) != edge.Plan }
+		ownerActive := slices.DeleteFunc(activePlans(byOwner[candidate], edge.Project), otherPlan)
+		ownerClosed := slices.DeleteFunc(closedPlans(byOwner[candidate], edge.Project), otherPlan)
+		if len(ownerActive)+len(ownerClosed) > 0 {
+			owners = append(owners, candidate)
+			active = ownerActive
+		}
+	}
+	switch {
+	case len(owners) == 0:
+		return "", "", fmt.Sprintf("%s has no plan named %s started", edge.Project, edge.Plan)
+	case len(owners) > 1:
+		return "", "", fmt.Sprintf("a plan named %s is started in %s under owners %s, and ele cannot tell which", edge.Plan, edge.Project, strings.Join(owners, ", "))
+	case len(active) == 0:
+		return owners[0], "", fmt.Sprintf("plan %s of %s is closed", edge.Plan, edge.Project)
+	}
+	return owners[0], active[0].Body, ""
 }
 
 // The first plan of that name holding the item answers: active plans, then closed ones newest first.

@@ -315,7 +315,7 @@ change does not touch is out of scope: name it, write nothing.
 
 When the change worked on an active plan's item: read `references/PLAN.md`;
 it proposes the item's tick or progress line, writes it on approval, makes the
-write a fix §8 re-reviews, and says what a held tick is.
+write a fix §8 re-reviews, and says what a held tick is. Run `ele run tab`: where it exits 0 this is a run tab, so read `references/RUN-TAB.md` first; its exit 1, `ele: not a run tab`, is an expected answer, not a failure.
 
 §7 is done when each touched repository's plan state is reported — no active
 plan, no item worked on, the item with a proposed tick or progress line, or the
@@ -373,7 +373,7 @@ a gate run since the last fix to a file a §2 check reads ends as §6 requires.
 ## 9. Commit message
 
 One line, subject only, in the repo's own style. More than one commit where the
-change splits cleanly, and say why it splits.
+change splits cleanly, and say why it splits. Run `ele run tab`: where it exits 0 this is a run tab, so read `references/RUN-TAB.md` first; its exit 1, `ele: not a run tab`, is an expected answer, not a failure.
 
 Print the exact commands for the user to run. Per commit: an `add` of that
 commit's untracked paths, each file by name as §1's status lists it, unquoted,

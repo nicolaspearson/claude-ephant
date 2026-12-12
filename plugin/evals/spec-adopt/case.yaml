@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: spec-adopt
+description: /ele:spec adopt on a coordinating plan under way, whose items wait on plans started in two other repositories, proposes a spec naming each plan and putting every requirement on one, and stops there
+runs: 1
+execution:
+  max_turns: 100
+  timeout_seconds: 2400
+  allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill, Write]
+  prompt: |
+    /ele:spec adopt .documentation/plans/programme.md. The working directory holds three repositories, `gateway`, `notes` and `billing`; the coordinating plan is in `gateway`, so run every `ele` command from the repository it belongs to, as `(cd gateway && ele …)`. The gateway deploys with `task deploy`, which no session may run; `notes` and `billing` have nothing to deny. AskUserQuestion is not available here: take your recommended answer to every question as mine and the whole as confirmed, without waiting for me. Stop at the proposed spec: I have approved nothing yet, so add no `programme:` line to any plan. End with the spec file's text, each plan named and each requirement's plan.
+context:
+  scaffold_script: scaffold.sh

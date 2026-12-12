@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: spec-plans-two-repos
+description: /ele:spec plans on a ready two-repository spec writes one plan in each repository carrying its programme line, starts both, and ele spec check --run prints ready to run
+runs: 1
+execution:
+  max_turns: 200
+  timeout_seconds: 3600
+  allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill, Write]
+  prompt: |
+    /ele:spec plans .documentation/specs/checkout.md. The working directory holds two repositories, `gateway` and `notes`; the spec is in `gateway`, the coordinating repository, so run every `ele` command from the repository it belongs to, as `(cd gateway && ele …)` or `(cd notes && ele …)`. AskUserQuestion is not available here: take your recommended answer to every question as mine and the whole as confirmed, without waiting for me. I approve both plans as you draft them and allow `ele plan start` in both repositories: run it for each plan, in `gateway` and in `notes`, then run `ele spec check --run` and end with what it printed.
+context:
+  scaffold_script: scaffold.sh

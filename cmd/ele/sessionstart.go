@@ -19,11 +19,13 @@ import (
 
 	"github.com/nicolaspearson/claude-ephant/internal/config"
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
+	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/highlight"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
 	"github.com/nicolaspearson/claude-ephant/internal/redact"
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 )
 
 const (
@@ -40,6 +42,7 @@ const (
 	candidateAgeDays = 14
 	hookInputLimit   = 1 << 20
 	planBodyBudget   = 2000
+	runBodyBudget    = 2000
 	sectionBreak     = "----\n"
 	sessionHint      = "A note's discussion: ele show --note <id>.\n"
 	sessionPrefix    = 8
@@ -192,6 +195,73 @@ func reminderSection(due []notes.Note) string {
 	return section.String()
 }
 
+// A run tab is told nothing: its run reaches it through its own hooks, and it never coordinates one.
+func runSection(dataDirectory string, source string, session string) (section string, instruction string) {
+	if os.Getenv(runVariable) != "" {
+		return "", ""
+	}
+	live, err := allLiveRuns(dataDirectory)
+	if err != nil {
+		return fmt.Sprintf("ele could not read its runs: %s\n", redact.Redact(err.Error())), ""
+	}
+	if len(live) == 0 {
+		return "", ""
+	}
+	root, err := checkoutRoot()
+	if err != nil {
+		return fmt.Sprintf("ele could not find the checkout for %s: %v\n", plural(len(live), "live run", "live runs"), err), ""
+	}
+	// An omp session is neither listed nor told it coordinates: ele run spawn refuses an omp coordinator, and the
+	// extension gives ele sync --background no input, so its end would never be recorded and no session could follow it.
+	claude := harness.Current(os.Getenv) != harness.Omp
+	var out, told strings.Builder
+	for _, resolved := range live {
+		if resolved.state.Root != root {
+			continue
+		}
+		if claude {
+			if resolved, err = succeedCoordinator(resolved, source, session); err != nil {
+				fmt.Fprintf(&out, "ele could not list this session as a coordinator of run %s: %v\n", resolved.id, err)
+			}
+		}
+		state := resolved.state
+		// The run can end while succeedCoordinator waits.
+		if !state.Live() {
+			continue
+		}
+		open := 0
+		for _, question := range state.Questions {
+			if question.Open() {
+				open++
+			}
+		}
+		fmt.Fprintf(&out, "Live run from ele: %s of %s, %s: %s live, %s open", resolved.id, state.Ref, state.Mode, plural(len(liveTabs(state)), "tab", "tabs"), plural(open, "question", "questions"))
+		if awaiting := len(state.Provisional()); awaiting > 0 {
+			fmt.Fprintf(&out, ", %s awaiting you", plural(awaiting, "auto-pilot answer", "auto-pilot answers"))
+		}
+		out.WriteString(".\n")
+		var body strings.Builder
+		if err = writeRunSections(&body, state); err != nil {
+			fmt.Fprintf(&body, "ele could not read the run's spec for alignment: %v\n", err)
+		}
+		if body.Len() > 0 {
+			lines := strings.Split(strings.TrimSuffix(body.String(), "\n"), "\n")
+			written := 0
+			for at, line := range lines {
+				if written += len(line) + 1; written > runBodyBudget {
+					fmt.Fprintf(&out, "[%s of the run not shown; ele run status --run %s prints it whole]\n", plural(len(lines)-at, "line", "lines"), resolved.id)
+					break
+				}
+				out.WriteString(line + "\n")
+			}
+		}
+		if claude && state.Coordinates(session) {
+			fmt.Fprintf(&told, "This session coordinates run %s: the user goes on with it by typing /ele:super-agent %s; say so.\n", resolved.id, state.Spec)
+		}
+	}
+	return redact.Redact(out.String()), told.String()
+}
+
 func sessionCount(ctx context.Context, dataDirectory string, owner string, project string) (int, error) {
 	searchIndex, err := index.OpenChecked(filepath.Join(dataDirectory, "ele.db"))
 	if err != nil {
@@ -224,7 +294,7 @@ func sessionStart(ctx context.Context, args []string, stdin io.Reader, stdout io
 		fmt.Fprintln(&block, notice)
 	}
 	code := 0
-	shown, coloured, err := writeSessionStart(ctx, &block, dataDirectory, now, source)
+	shown, coloured, err := writeSessionStart(ctx, &block, dataDirectory, now, source, session)
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		code = 1
@@ -288,6 +358,46 @@ func rotateSyncLog(path string) error {
 		return err
 	}
 	return nil
+}
+
+// Both transcript checks, the grant of auto-pilot and a commit's yes, read a listed session's transcript, so a session
+// is listed on no weaker ground: a startup's, or one that follows an end for any other reason, is not. Nothing in a
+// hook's input ties the session to the one that ended, so the first session /clear or a compaction starts in the
+// checkout after that end is the one listed.
+func succeedCoordinator(resolved resolvedRun, source string, session string) (resolvedRun, error) {
+	if session == "" || source != "clear" && source != "compact" || resolved.state.Coordinates(session) {
+		return resolved, nil
+	}
+	vacated := func(state ledger.State) bool {
+		ended := lastCoordinator(state).Ended
+		return state.Live() && (ended == "clear" || ended == "compact")
+	}
+	// As of 2026-12-11 (Claude Code 2.1.332) /clear fires SessionEnd and, 0.15 s later, SessionStart, so the end ele
+	// sync --background records can land after this hook has read the ledger.
+	for step := 0; source == "clear" && !vacated(resolved.state) && step < successorSteps; step++ {
+		time.Sleep(successorStep)
+		var err error
+		if resolved, err = reread(resolved); err != nil {
+			return resolved, err
+		}
+	}
+	if !vacated(resolved.state) {
+		return resolved, nil
+	}
+	// Read again under the run's lock, so two sessions starting at once do not both take the one place: the first to
+	// be listed is then the last coordinator, and has not ended.
+	locked, unlock, err := lockRun(resolved)
+	if err != nil {
+		return resolved, err
+	}
+	defer unlock()
+	if !vacated(locked.state) {
+		return locked, nil
+	}
+	if err = ledger.Append(locked.directory, ledger.Event{Kind: ledger.EventCoordinator, Session: session}); err != nil {
+		return locked, err
+	}
+	return reread(locked)
 }
 
 // Plain stdout reaches only the model; a systemMessage reaches the user.
@@ -384,7 +494,7 @@ func writeNotes(stdout io.Writer, owner string, project string, all []notes.Note
 	return candidateLine
 }
 
-func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory string, now time.Time, source string) (string, bool, error) {
+func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory string, now time.Time, source string, session string) (string, bool, error) {
 	written := &unitCounter{writer: stdout}
 	stdout = written
 	syncLog := filepath.Join(dataDirectory, "sync.log")
@@ -458,6 +568,13 @@ func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory stri
 		section, instruction := planSection(ctx, all, project, filepath.Join(dataDirectory, "notes"), source)
 		shown = append(shown, section)
 		fmt.Fprint(stdout, section+instruction+"\n")
+	}
+	// A run outlives its coordinator's /clear, and the ledger is the one record the next session can read.
+	if source == "clear" || source == "compact" || source == "startup" {
+		if run, told := runSection(dataDirectory, source, session); run != "" {
+			shown = append(shown, run)
+			fmt.Fprint(stdout, run+told+"\n")
+		}
 	}
 	if due := dueReminders(all, project, now); remindersOn && len(due) > 0 {
 		section := reminderSection(due)

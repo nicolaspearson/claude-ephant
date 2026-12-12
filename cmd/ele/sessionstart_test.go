@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 )
 
 var notesNow = time.Date(2026, 11, 15, 12, 0, 0, 0, time.Local)
@@ -98,6 +99,141 @@ func TestRunSessionStartKeepsALoneHandoffPendingWithTheOption(t *testing.T) {
 	require.NotContains(t, shown, "20261017-aaaaaa", "off, a lone handoff is marked shown")
 }
 
+func TestRunSessionStartListsTheSessionAfterAClearAsCoordinator(t *testing.T) {
+	step := successorStep
+	t.Cleanup(func() { successorStep = step })
+	successorStep = time.Millisecond
+	const instruction = "This session coordinates run " + runTestID + ": the user goes on with it by typing /ele:super-agent " + specPath + "; say so.\n"
+	cleared, two := ledger.Coordinator{Ended: "clear", Session: "session-one"}, ledger.Coordinator{Session: "session-two"}
+	ended := func(session string, reason string) ledger.Event {
+		return ledger.Event{Kind: ledger.EventCoordinatorEnd, Reason: reason, Session: session}
+	}
+	fresh := func(t *testing.T, events ...ledger.Event) string {
+		t.Helper()
+		gateway, _ := specFixture(t)
+		root, err := filepath.EvalSymlinks(gateway)
+		require.NoError(t, err)
+		return seedRun(t, runTestID, append([]ledger.Event{
+			{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+			{Kind: ledger.EventCoordinator, Session: "session-one"},
+		}, events...)...)
+	}
+	start := func(t *testing.T, input string) string {
+		t.Helper()
+		var output bytes.Buffer
+		code := sessionStart(context.Background(), []string{"--no-sync"}, strings.NewReader(input), &output, &output)
+		require.Equal(t, 0, code, output.String())
+		shown, _ := hookOutput(t, output.String())
+		return shown
+	}
+
+	tests := []struct {
+		events []ledger.Event
+		input  string
+		name   string
+		omp    bool
+		tab    bool
+		told   bool
+		want   []ledger.Coordinator
+	}{
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"session_id":"session-two","source":"clear"}`, name: "a clear after the last coordinator ended with clear", told: true, want: []ledger.Coordinator{cleared, two}},
+		{events: []ledger.Event{ended("session-one", "compact")}, input: `{"session_id":"session-two","source":"clear"}`, name: "a clear after the last coordinator ended with compact", told: true, want: []ledger.Coordinator{{Ended: "compact", Session: "session-one"}, two}},
+		{events: []ledger.Event{ended("session-one", "other")}, input: `{"session_id":"session-two","source":"clear"}`, name: "a clear after the last coordinator ended with other", want: []ledger.Coordinator{{Ended: "other", Session: "session-one"}}},
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"session_id":"session-two","source":"clear"}`, name: "a clear in a run tab", tab: true, want: []ledger.Coordinator{cleared}},
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"session_id":"session-one","source":"clear"}`, name: "a clear in a session already listed", told: true, want: []ledger.Coordinator{cleared}},
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"source":"clear"}`, name: "a clear naming no session", want: []ledger.Coordinator{cleared}},
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"session_id":"session-two","source":"clear"}`, name: "a clear under omp after the last coordinator ended with clear", omp: true, want: []ledger.Coordinator{cleared}},
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"session_id":"session-one","source":"clear"}`, name: "a clear under omp in a session already listed", omp: true, want: []ledger.Coordinator{cleared}},
+		{events: []ledger.Event{ended("session-one", "clear"), {Kind: ledger.EventCoordinator, Session: "session-two"}}, input: `{"session_id":"session-three","source":"clear"}`, name: "a clear whose place another session took", want: []ledger.Coordinator{cleared, two}},
+		{input: `{"session_id":"session-two","source":"clear"}`, name: "a clear with the last coordinator not ended", want: []ledger.Coordinator{{Session: "session-one"}}},
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"session_id":"session-two","source":"compact"}`, name: "a compaction after the last coordinator ended with clear", told: true, want: []ledger.Coordinator{cleared, two}},
+		{events: []ledger.Event{ended("session-one", "compact")}, input: `{"session_id":"session-two","source":"compact"}`, name: "a compaction after the last coordinator ended with compact", told: true, want: []ledger.Coordinator{{Ended: "compact", Session: "session-one"}, two}},
+		{events: []ledger.Event{ended("session-one", "clear")}, input: `{"session_id":"session-two","source":"startup"}`, name: "a startup after the last coordinator ended with clear", want: []ledger.Coordinator{cleared}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory := fresh(t, test.events...)
+			if test.omp {
+				t.Setenv("ELE_HARNESS", "omp")
+			}
+			if test.tab {
+				t.Setenv("ELE_RUN", runTestID)
+			}
+
+			shown := start(t, test.input)
+
+			require.Equal(t, test.want, foldRun(t, directory).Coordinators)
+			require.Equal(t, test.told, strings.Contains(shown, instruction), shown)
+			require.Equal(t, !test.tab, strings.Contains(shown, "Live run from ele: "+runTestID), shown)
+		})
+	}
+
+	interleaved := func(t *testing.T, event ledger.Event) (string, string) {
+		t.Helper()
+		directory := fresh(t, ended("session-one", "clear"))
+		unlock, err := ledger.Lock(directory)
+		require.NoError(t, err)
+		appended := make(chan error, 1)
+		go func() {
+			// By now the hook has read the run and waits on its lock.
+			time.Sleep(200 * time.Millisecond)
+			appended <- ledger.Append(directory, event)
+			unlock()
+		}()
+		shown := start(t, `{"session_id":"session-two","source":"clear"}`)
+		require.NoError(t, <-appended)
+		return directory, shown
+	}
+
+	t.Run("a clear whose place a rival took between the read and the lock", func(t *testing.T) {
+		directory, shown := interleaved(t, ledger.Event{Kind: ledger.EventCoordinator, Session: "session-rival"})
+		require.Equal(t, []ledger.Coordinator{cleared, {Session: "session-rival"}}, foldRun(t, directory).Coordinators)
+		require.NotContains(t, shown, instruction)
+	})
+
+	t.Run("a clear whose run ended between the read and the lock", func(t *testing.T) {
+		directory, shown := interleaved(t, ledger.Event{Kind: ledger.EventAbort})
+		require.Equal(t, []ledger.Coordinator{cleared}, foldRun(t, directory).Coordinators)
+		require.NotContains(t, shown, "Live run from ele", "a run that ended while the hook waited is not shown as live")
+	})
+
+	t.Run("a clear under omp waits for no end", func(t *testing.T) {
+		successorStep = 200 * time.Millisecond
+		fresh(t)
+		t.Setenv("ELE_HARNESS", "omp")
+		started := time.Now()
+
+		start(t, `{"session_id":"session-two","source":"clear"}`)
+
+		require.Less(t, time.Since(started), successorSteps*successorStep)
+	})
+
+	t.Run("a clear whose end is recorded after the next session started", func(t *testing.T) {
+		successorStep = 20 * time.Millisecond
+		directory := fresh(t)
+		recorded := make(chan error, 1)
+		go func() {
+			time.Sleep(50 * time.Millisecond)
+			recorded <- ledger.Append(directory, ended("session-one", "clear"))
+		}()
+
+		shown := start(t, `{"session_id":"session-two","source":"clear"}`)
+
+		require.NoError(t, <-recorded)
+		require.Equal(t, []ledger.Coordinator{cleared, two}, foldRun(t, directory).Coordinators)
+		require.Contains(t, shown, instruction)
+	})
+
+	t.Run("a clear in a checkout the run was not started from", func(t *testing.T) {
+		directory := fresh(t, ended("session-one", "clear"))
+		t.Chdir(filepath.Join(filepath.Dir(os.Getenv("ELE_HOME")), "w", "personal", "notes"))
+
+		start(t, `{"session_id":"session-two","source":"clear"}`)
+
+		require.Equal(t, []ledger.Coordinator{cleared}, foldRun(t, directory).Coordinators)
+	})
+}
+
 func TestRunSessionStartNamesAPlanItCannotReadByItsCheckoutPath(t *testing.T) {
 	home := recallFixture(t)
 	gateway := filepath.Join(home, "w", "corp", "gateway")
@@ -135,6 +271,80 @@ func TestRunSessionStartOutsideAnyOwner(t *testing.T) {
 	output, code := runCommand(t, "session-start", "--no-sync")
 	require.Equal(t, 0, code, output)
 	require.Equal(t, "ele shows no notes here: no owner in owner-map.json covers "+elsewhere+". /ele:setup maps it; /ele:recall needs --owner <name> or --all.\n", output)
+}
+
+func TestRunSessionStartPrintsARunsBlockInItsCheckoutOnly(t *testing.T) {
+	gateway, notesRepository := specFixture(t)
+	root, err := filepath.EvalSymlinks(gateway)
+	require.NoError(t, err)
+	peer := "ele-" + runTestID + "-t1"
+	directory := seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Kind: ledger.EventCoordinator, Session: "session-one"},
+		ledger.Event{Kind: ledger.EventCoordinatorEnd, Reason: "clear", Session: "session-one"},
+		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Peer: peer, Plan: "gateway/checkout-flow", Tab: "t1", Writes: true},
+		ledger.Event{Kind: ledger.EventBind, Session: "s1", Tab: "t1"},
+		ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Tea?"},
+		ledger.Event{Action: "deploy", ID: "a1", Kind: ledger.EventAction, Text: "Deploy the gateway."},
+	)
+	start := func(t *testing.T, session string, source string) (string, string) {
+		t.Helper()
+		var output bytes.Buffer
+		code := sessionStart(context.Background(), []string{"--no-sync"}, strings.NewReader(`{"session_id":"`+session+`","source":"`+source+`"}`), &output, &output)
+		require.Equal(t, 0, code, output.String())
+		return hookOutput(t, output.String())
+	}
+	headline := "Live run from ele: " + runTestID + " of " + runRef + ", manual: 1 tab live, 1 question open.\n"
+	sections := "Tabs:\n- t1 gateway/checkout-flow add-endpoint: working, peer " + peer + ", q1 open\nQuestions:\n- q1 t1: Tea? (open)\nActions:\n- a1 deploy: Deploy the gateway.\n"
+	instruction := "This session coordinates run " + runTestID + ": the user goes on with it by typing /ele:super-agent " + specPath + "; say so.\n"
+
+	shown, message := start(t, "session-two", "clear")
+	require.Contains(t, shown, headline+sections+instruction+"\nele has no notes", "the coordinator's next session reads the run from the ledger")
+	require.Equal(t, headline+strings.TrimSuffix(sections, "\n"), message, "the instruction is the session's, not the user's")
+
+	for _, source := range []string{"compact", "startup"} {
+		shown, _ = start(t, "session-nine", source)
+		require.Contains(t, shown, headline+sections+"\nele has no notes", "a session that does not coordinate the run is shown it and told nothing: %s", source)
+	}
+	shown, _ = start(t, "session-two", "resume")
+	require.NotContains(t, shown, "Live run from ele", "a resumed transcript already holds the block")
+
+	t.Run("not in a run tab", func(t *testing.T) {
+		t.Setenv("ELE_RUN", runTestID)
+		block, _ := start(t, "session-two", "clear")
+		require.NotContains(t, block, "Live run from ele")
+	})
+
+	t.Run("not in another checkout", func(t *testing.T) {
+		t.Chdir(notesRepository)
+		block, _ := start(t, "session-two", "clear")
+		require.NotContains(t, block, "Live run from ele")
+	})
+
+	require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
+	require.NoError(t, ledger.Append(directory, ledger.Event{Answer: "Tea", By: ledger.ByAutoPilot, ID: "q1", Kind: ledger.EventAnswer}))
+	for at := 2; at <= 40; at++ {
+		require.NoError(t, ledger.Append(directory, ledger.Event{ID: fmt.Sprintf("q%d", at), Kind: ledger.EventQuestion, Tab: "t1", Text: strings.Repeat("x", 100)}))
+	}
+	shown, _ = start(t, "session-two", "clear")
+	awaiting := "Live run from ele: " + runTestID + " of " + runRef + ", auto-pilot: 1 tab live, 39 questions open, 1 auto-pilot answer awaiting you.\n"
+	require.Contains(t, shown, awaiting+"Tabs:\n")
+	status, stderr, code := runSplit(t, "run", "status")
+	require.Equal(t, 0, code, stderr)
+	lines := strings.SplitAfter(status, "\n")
+	lines = lines[1 : len(lines)-1]
+	_, rest, _ := strings.Cut(shown, awaiting)
+	body, pointer, cut := strings.Cut(rest, "[")
+	require.True(t, cut, shown)
+	kept := strings.Count(body, "\n")
+	require.Equal(t, strings.Join(lines[:kept], ""), body, "the block's sections are ele run status's, from the first line on")
+	require.LessOrEqual(t, len(body), runBodyBudget)
+	require.Greater(t, len(body)+len(lines[kept]), runBodyBudget, "it is cut at the first line that would pass the budget")
+	require.True(t, strings.HasPrefix(pointer, fmt.Sprintf("%d lines of the run not shown; ele run status --run %s prints it whole]\n", len(lines)-kept, runTestID)+instruction), "the pointer counts the lines left out and names the command that prints them: %s", pointer)
+
+	require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventAbort}))
+	shown, _ = start(t, "session-two", "clear")
+	require.NotContains(t, shown, "Live run from ele", "an ended run is not shown, with no file marking it ended")
 }
 
 func TestRunSessionStartRecordsTheRunningVersion(t *testing.T) {
@@ -392,7 +602,7 @@ func TestRunSessionStartShowsAReminderDueAtATimeOnlyFromThatTime(t *testing.T) {
 
 	start := func(now time.Time) string {
 		var output bytes.Buffer
-		_, _, err := writeSessionStart(context.Background(), &output, dataDirectory, now, "startup")
+		_, _, err := writeSessionStart(context.Background(), &output, dataDirectory, now, "startup", "")
 		require.NoError(t, err)
 		return output.String()
 	}
@@ -808,7 +1018,7 @@ func TestWriteSessionStartFitsHookOutputCap(t *testing.T) {
 	}
 
 	var output bytes.Buffer
-	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup")
+	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup", "")
 	require.NoError(t, err)
 	require.LessOrEqual(t, len(utf16.Encode([]rune(output.String()))), blockBudget)
 	require.Regexp(t, `\d+ older questions not shown, ele context lists them`, output.String())
@@ -825,7 +1035,7 @@ func TestWriteSessionStartKeepsNotesWhenTheIndexFails(t *testing.T) {
 	require.NoError(t, os.Mkdir(database, 0o700))
 
 	var output bytes.Buffer
-	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup")
+	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup", "")
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(output.String(), "ele could not count past sessions: "), output.String())
 	require.True(t, strings.HasSuffix(output.String(), "\n- 2026-10-14 decision 20261014-dddddd: Pin pydantic.\nsearch with /ele:recall.\n"), output.String())
@@ -857,7 +1067,7 @@ func TestWriteSessionStartShowsDueCandidatesInTheirOwnSection(t *testing.T) {
 
 	start := func() (string, string) {
 		var output bytes.Buffer
-		shown, _, err := writeSessionStart(context.Background(), &output, dataDirectory, notesNow, "resume")
+		shown, _, err := writeSessionStart(context.Background(), &output, dataDirectory, notesNow, "resume", "")
 		require.NoError(t, err)
 		return output.String(), shown
 	}
@@ -894,7 +1104,7 @@ func TestWriteSessionStartShowsPlanCandidatesToTheUser(t *testing.T) {
 	_, err := notes.Write(noteDirectory, notes.Note{Body: "Should ele index tool output?", Date: "2026-10-10", ID: "20261010-qqqqqq", Kind: notes.KindQuestion, Owner: "corp", Scope: notes.ScopeGlobal})
 	require.NoError(t, err)
 	var output bytes.Buffer
-	shown, _, err := writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "resume")
+	shown, _, err := writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "resume", "")
 	require.NoError(t, err)
 	require.Empty(t, shown)
 
@@ -902,7 +1112,7 @@ func TestWriteSessionStartShowsPlanCandidatesToTheUser(t *testing.T) {
 	_, err = notes.Write(noteDirectory, notes.Note{Body: "Plan candidate: start-block layout.", Date: candidateDate, ID: "20261114-cccccc", Kind: notes.KindQuestion, Owner: "corp", Scope: notes.ScopeGlobal})
 	require.NoError(t, err)
 	output.Reset()
-	shown, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "resume")
+	shown, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "resume", "")
 	require.NoError(t, err)
 	candidateMessage := "Notes from ele:\n1 plan candidate, 1 due, oldest " + candidateDate + "; /ele:plan-audit groups them, ele context lists them."
 	require.Equal(t, "Plan candidates due from ele, oldest by chain age first:\n- due undated, question 20261114-cccccc: since "+candidateDate+", 0 snoozes: Plan candidate: start-block layout.\n----\n"+candidateMessage, shown)
@@ -910,7 +1120,7 @@ func TestWriteSessionStartShowsPlanCandidatesToTheUser(t *testing.T) {
 	_, err = notes.Write(noteDirectory, notes.Note{Body: "Run the measurement.", Date: "2026-10-01", Due: "2026-10-01", ID: "20261001-rrrrrr", Kind: notes.KindReminder, Owner: "corp", Scope: notes.ScopeGlobal})
 	require.NoError(t, err)
 	output.Reset()
-	shown, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup")
+	shown, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup", "")
 	require.NoError(t, err)
 	require.Contains(t, shown, "Run the measurement.")
 	require.True(t, strings.HasSuffix(shown, "\n----\n"+candidateMessage), shown)
@@ -924,24 +1134,24 @@ func TestWriteSessionStartWarnsWhenSyncIsStale(t *testing.T) {
 	tail := "; " + filepath.Join(dataDirectory, "sync.log") + " holds the background syncs' output, newest last.\n"
 
 	var output bytes.Buffer
-	_, _, err := writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup")
+	_, _, err := writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup", "")
 	require.NoError(t, err)
 	require.NotContains(t, output.String(), "sync")
 
 	output.Reset()
-	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now().Add(25*time.Hour), "startup")
+	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now().Add(25*time.Hour), "startup", "")
 	require.NoError(t, err)
 	require.Regexp(t, `^ele last synced \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ`+regexp.QuoteMeta(tail), output.String())
 
 	writeFile(t, stamp, "garbage\n")
 	output.Reset()
-	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup")
+	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup", "")
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(output.String(), "ele's sync stamp is malformed"+tail), output.String())
 
 	require.NoError(t, os.Remove(stamp))
 	output.Reset()
-	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup")
+	_, _, err = writeSessionStart(context.Background(), &output, dataDirectory, time.Now(), "startup", "")
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(output.String(), "ele has no record of a successful sync"+tail), output.String())
 }

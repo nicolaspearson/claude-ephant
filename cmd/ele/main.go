@@ -70,10 +70,44 @@ const usage = `usage:
   ele reminder list [--all] [--colour] [--owner <name>] [--project <name>]
   ele reminder reopen [--owner <name>] [--project <name>] <id>...
   ele reminder snooze [--owner <name>] [--project <name>] <id> <date>
+  ele run abort [--run <id>]
+  ele run action add [--run <id>] <deploy|message|approval> <text>...
+  ele run action done [--run <id>] <id>
+  ele run align [--run <id>]
+  ele run aligned [--run <id>] <project>/<plan> <holds|misaligned|ruled> [<text>...]
+  ele run answer [--by <user|auto-pilot>] [--cite <id>] [--run <id>] <question> <answer>...
+  ele run close [--run <id>] <tab>
+  ele run commit --message <subject> -- <path>...
+  ele run confirm [--run <id>] <question>...
+  ele run digest [--run <id>]
+  ele run done [--run <id>]
+  ele run hold [--run <id>] <commit> [<reason>...]
+  ele run hook bash < <pre-tool-use-hook.json>
+  ele run hook edit < <pre-tool-use-hook.json>
+  ele run hook end < <session-end-hook.json>
+  ele run hook permission < <notification-hook.json>
+  ele run hook prompt < <prompt-hook.json>
+  ele run hook question < <pre-tool-use-hook.json>
+  ele run hook start < <session-start-hook.json>
+  ele run hook stop < <stop-hook.json>
+  ele run mode <run> <auto-pilot|manual>
+  ele run next [--run <id>]
+  ele run note [--from <sender>] [--run <id>] <text>...
+  ele run overturn [--run <id>] <question> <text>...
+  ele run queue [--push] [--run <id>]
+  ele run release [--run <id>] <commit>
+  ele run report [--decision <text>]... [--keep <line>]... <summary>...
+  ele run spawn [--run <id>] <project>/<plan>
+  ele run start [--launcher <command>] [--plugin-dir <dir>] <spec>
+  ele run status [--run <id>] [--tab <tab>]
+  ele run tab
+  ele run wait [--for <duration>] [--run <id>]
   ele session-start [--no-sync]
   ele show [--around <text> | --at <time>] [--context <n>] <session>
   ele show [--all] [--from <n>] <session>
   ele show --note <id> [--context <n>]
+  ele spec check [--run] [<path>]
+  ele spec show [<path>]
   ele stats
   ele status
   ele stop-check
@@ -111,10 +145,14 @@ var commands = map[string]func(ctx context.Context, args []string, stdout io.Wri
 	"reindex":  reindex,
 	"remember": remember,
 	"reminder": reminderCommand,
+	"run": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+		return runsCommand(ctx, args, os.Stdin, stdout, stderr)
+	},
 	"session-start": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 		return sessionStart(ctx, args, os.Stdin, stdout, stderr)
 	},
 	"show":  show,
+	"spec":  specCommand,
 	"stats": stats,
 	"status": func(_ context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 		return status(args, stdout, stderr)
@@ -125,13 +163,18 @@ var commands = map[string]func(ctx context.Context, args []string, stdout io.Wri
 	"subagent-model": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 		return subagentModel(ctx, args, os.Stdin, stdout, stderr)
 	},
-	"sync":    syncCommand,
+	"sync": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+		return syncCommand(ctx, args, os.Stdin, stdout, stderr)
+	},
 	"ticket":  ticketCommand,
 	"usage":   usageReport,
 	"version": versionCommand,
 }
 
 var errSyncBusy = errors.New("another sync holds the archive lock")
+
+// A hook's input is on stdin when the command starts. Tests shorten it.
+var hookInputWithin = time.Second
 
 type repeatedFlag []string
 
@@ -338,9 +381,9 @@ func syncAll(ctx context.Context, stdout io.Writer, wait bool, rebuild bool) err
 	return nil
 }
 
-func syncCommand(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+func syncCommand(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("sync", stderr)
-	background := flags.Bool("background", false, "start the sync detached and return")
+	background := flags.Bool("background", false, "start the sync detached and return; a SessionEnd hook's JSON on stdin records the end of a session coordinating a run")
 	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
 		return rejectCall(flags, err, stdout, stderr)
 	}
@@ -348,14 +391,36 @@ func syncCommand(ctx context.Context, args []string, stdout io.Writer, stderr io
 		return sync(ctx, stdout, stderr, false)
 	}
 	dataDirectory, err := datadir.Path()
-	if err == nil {
-		err = startSync(dataDirectory)
-	}
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: could not start a background sync: %v\n", err)
 		return 1
 	}
-	return 0
+	code := 0
+	// SessionEnd runs this command, and no other hook of a session outside a run tab says the session ended. The read
+	// is bounded: run from a shell, stdin can be a pipe nobody closes, and the sync must still start.
+	type sessionEnd struct {
+		Reason    string `json:"reason"`
+		SessionID string `json:"session_id"`
+	}
+	read := make(chan sessionEnd, 1)
+	go func() {
+		var hook sessionEnd
+		readHookInput(stdin, &hook)
+		read <- hook
+	}()
+	select {
+	case hook := <-read:
+		if err = endCoordinator(dataDirectory, hook.SessionID, hook.Reason); err != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", err)
+			code = 1
+		}
+	case <-time.After(hookInputWithin):
+	}
+	if err = startSync(dataDirectory); err != nil {
+		fmt.Fprintf(stderr, "ele: could not start a background sync: %v\n", err)
+		return 1
+	}
+	return code
 }
 
 func (values *repeatedFlag) Set(value string) error {

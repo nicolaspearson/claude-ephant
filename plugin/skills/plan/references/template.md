@@ -2,6 +2,7 @@
 kind: plan
 created: <YYYY-MM-DD>
 spec: <path to the spec this plan implements, from the git root; delete the line if none>
+programme: <project>:<path of the cross-repository spec this plan delivers, from that repository's git root; delete the line if none>
 ---
 
 # <Title>

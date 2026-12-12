@@ -24,6 +24,12 @@ line. It writes the file, with what the plan must deliver as `## Requirements`
 in your words, then runs the review loop, and on your approval starts the
 plan.
 
+For work that spans repositories it first names the level above,
+[`/ele:spec new <name>`](specs.md#writing-and-planning-one), and asks whether
+you want a plan here all the same: a spec says which plan in which
+repository delivers each part, and [`/ele:super-agent`](super-agent.md) can
+then run those plans together.
+
 `/ele:plan convert <spec>` turns a spec's open items into plans: it checks each
 item against the code, drafts plans grouped by what ships together, runs the
 review loop over the drafts and proposes them. Its check of the items, and the
@@ -102,10 +108,13 @@ created: 2026-10-23
 ## Out of scope
 ```
 
-- **Front matter** holds `kind: plan`, `created`, and `spec` when the plan
-  implements a spec in the same repository. An unknown key, or a `created`
-  that is not `YYYY-MM-DD`, is ignored and drawn as an `ele plan check`
-  warning naming its line, so one typo hides no item
+- **Front matter** holds `kind: plan`, `created`, `spec` when the plan
+  implements a spec in the same repository, and `programme: <project>:<path>`
+  when it delivers part of a [cross-repository spec](specs.md), naming that
+  spec's repository folder and its path there. An unknown key, a `created`
+  that is not `YYYY-MM-DD`, or a `programme` that is not `<project>:<path>`,
+  is ignored and drawn as an `ele plan check` warning naming its line, so one
+  typo hides no item
 - **`## Requirements`**, optional, lists what the plan must deliver, numbered,
   in your words; the review loop checks the items against it and never edits
   it
@@ -149,9 +158,9 @@ created: 2026-10-23
   its blocked item
 - **A file ele cannot parse** is refused whole by `start`, `show` and
   `check`: a first line that is not `---`, front matter that never closes,
-  holds `created`, `kind` or `spec` twice or a line that is not `key: value`, a
-  `kind` other than `plan`, no `## Actions`, one name on two items, or two
-  `after:` lines on one item
+  holds `created`, `kind`, `programme` or `spec` twice or a line that is not
+  `key: value`, a `kind` other than `plan`, no `## Actions`, one name on two
+  items, or two `after:` lines on one item
 - **Progress** goes in the item's body as dated lines, `as of <date>: …` or
   `next: …`, so a session stopping mid-item needs no handoff. A tick carries
   one line saying what was asserted, at which boundary and at which commit
@@ -188,7 +197,14 @@ tick is written it waits for you to commit it before checking the next item; if
 no tick is proposed, or you decline it, that item is the one in hand. Then it
 shows the item with related notes, and asks to start. Once you say yes, an
 `ele:explorer` agent re-checks what the item claims about the code before
-anything is built on it, and Claude triages the inbox.
+anything is built on it, and Claude triages the inbox. In a run tab, a session
+a [run](commands.md#specs-and-runs) opened for one item, it takes the plan and
+item `ele run tab` prints and asks no start question, and it does not wait for
+your commit: its checkpoint sends the tick and the commit up as one question
+for the run's coordinator to ask you, and on your yes, or under auto-pilot
+without asking, commits the item itself. It is not asked for notes either:
+they go into the item's report, which the coordinator reads and proposes
+from.
 
 Every question `/ele:plan` asks, which plan, whether to start, a reword, a
 settled blocker, is a picker with its recommended answer first, and what you
@@ -212,6 +228,13 @@ ele plan check              # warnings: stale dates, blockers done or missing, c
 other: premises that no longer hold, items that contradict, waits nothing will
 end, inbox items to triage, and plans ready to close. Run it before picking up a
 plan after time away, or when plans feel stuck.
+
+In a read-only run tab, which [`ele run align`](commands.md#specs-and-runs)
+opens after another plan's commit, it is an alignment pass: it judges only
+whether each plan it was given still holds against that commit, asks nothing,
+edits nothing, and records `holds` or `misaligned` with its finding through
+`ele run aligned`. A tab the run opens for an item named `align-<n>` then
+writes a misaligned plan's edits.
 
 `/ele:plan-audit close <path>` runs no audit: it sorts a closing plan's
 Decisions, as [Closing one](#closing-one) says.

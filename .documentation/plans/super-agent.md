@@ -1,6 +1,7 @@
 ---
 kind: plan
 created: 2026-12-11
+spec: .documentation/specs/super-agent.md
 ---
 
 # Specs and the super-agent
@@ -148,11 +149,13 @@ auto-pilot that answers what the spec already settles.
     script walks past
   - rejected: that design plus `ele spec check` and a ledger in the data
     directory, because the tabs' reporting would still rest on the brief
-- The ledger is the channel: tab hooks write idle, question, report,
-  permission and gone events to `<data dir>/runs/<run id>/events.jsonl`,
-  `ele run` records each commit found on a tab's checkout past its base, and
-  the coordinator blocks on `ele run wait`. `SendMessage` only rings a tab to
-  deliver an answer. A tab cannot forget to report, and a `/clear`ed
+- The ledger is the channel: tab hooks write stop, question, permission and
+  gone events to `<data dir>/runs/<run id>/events.jsonl`, `ele run report`
+  writes a tab's report, `ele run` records each commit found on a tab's
+  checkout past its base, `ele run wait` reads a tab's idleness from its
+  transcript, since no Stop hook sees at that stop whether another continued
+  it, and the coordinator blocks on `ele run wait`. `SendMessage` only rings
+  a tab to deliver an answer. A tab cannot forget to report, and a `/clear`ed
   coordinator re-reads a record where a message would be gone
   - rejected: `SendMessage` as the channel with the ledger as its record,
     because it relies on the tab's brief to send and on wake behaviour not
@@ -181,10 +184,15 @@ auto-pilot that answers what the spec already settles.
     question answered in the tab can be missed, which is today's failure
 - Auto-pilot is off by default and switched on only inside the coordinator's
   session, never a tab's, on a prompt the transcript shows the user typed that
-  is `/ele:super-agent <spec> auto` or `auto-pilot on`, in a form run-probe
-  shows a relayed or rex-sent prompt cannot take. `ele run mode <run>
-  auto-pilot` grants on nothing else, a terminal outside any session
-  included. A tab's guard denies `ele run mode` and `rex`
+  is `/ele:super-agent <spec> auto` or `auto-pilot on`: a user line whose
+  origin is human, the form run-probe shows a relayed prompt and a task
+  notification cannot take. That check is best-effort, with the standing the
+  commit's yes has: a prompt typed with `rex send` is recorded exactly as a
+  typed one, so it shuts out a relay and a mistaken session, but not a
+  session, the coordinator included, that types into the coordinator's pane
+  with `rex send`. `ele run mode <run> auto-pilot` grants on nothing else, a
+  terminal outside any session included. A tab's guard denies `ele run mode`
+  and `rex`
   - rejected: outside a session only, because the user wants it switchable
     from a prompt or slash command too
   - rejected: a grant outside any session beside the prompt, read as no
@@ -281,7 +289,7 @@ auto-pilot that answers what the spec already settles.
 
 ## Actions
 
-- [ ] run-probe: in a live tab launched the way `ele run spawn` will launch
+- [x] run-probe: in a live tab launched the way `ele run spawn` will launch
       one, check each harness fact the design rests on: a variable set in the
       launch reaching hooks and the Bash tool, and a nested `claude -p`
       inheriting it; a PreToolUse deny of `AskUserQuestion` returning its
@@ -308,7 +316,222 @@ auto-pilot that answers what the spec already settles.
     Claude Code and Rex versions; and each failed fact that a Decision or an
     item rests on has that Decision or item revised, with the user, before
     spec-check starts
-- [ ] spec-check: internal/spec parses a `kind: spec` file, its requirements
+  - as of 2026-12-11: premise check. plugin/hooks/hooks.json holds one
+    PreToolUse group, matcher `Agent|Task`, running cmd/ele `subagentModel`,
+    and no Bash, AskUserQuestion, Notification, StopFailure or
+    PermissionRequest entry; plugin/hooks/pre/ele.ts registers no tool-call
+    handler; nothing in the code reads `ELE_RUN` or `ELE_RUN_TAB`; cmd/ele
+    `checkpointGate` and `stopCheck` each continue a turn by printing
+    `stopOutput`, its `hookSpecificOutput.additionalContext` built by
+    `continueWith`
+  - as of 2026-12-11: premise check, Context's last line holds only in part:
+    cmd/ele `gitIsWork` skips `-C <dir>` and judges the subcommand after it,
+    so `git -C x status` is a read and `git -C x push` work; an `sh -c`
+    string is never scanned, and counts as work only because `sh` is outside
+    `plainReads` (cmd/ele `scanIsWork`)
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): how the probe ran: each
+    tab opened with `rex window new <label> -c <checkout> --focus=false
+    --json --env ELE_RUN=probe-1 --env ELE_RUN_TAB=<tab> --env ELE_HOME=<a
+    throwaway directory>`, its command `claude -n <peer> --plugin-dir <the
+    clone's plugin> --plugin-dir <a throwaway plugin> --allowedTools <the
+    probe's scripts and SendMessage> -- "<prompt>"`, the throwaway plugin
+    logging every hook's input behind the gate `[ -z "$ELE_RUN" ] ||`. Every
+    tab launched without `--permission-mode` ran in `permission_mode: "auto"`,
+    the profile's default
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F1, a launch variable
+    in hooks and the Bash tool: passed. Every SessionStart, UserPromptSubmit,
+    PreToolUse and Stop hook ran with `ELE_RUN=probe-1` and its own tab's
+    `ELE_RUN_TAB`, and a Bash tool call printed both. Hooks also had
+    `CLAUDECODE=1` and a `CLAUDE_CODE_SESSION_ID` equal to their input's
+    `session_id`, on all 99 logged calls
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F2, a nested `claude
+    -p` inheriting it: it does. Started from the tab's Bash tool, its
+    SessionStart (`source: "startup"`), UserPromptSubmit, Stop and SessionEnd
+    (`reason: "other"`) hooks ran with the tab's `ELE_RUN` and `ELE_RUN_TAB`
+    under another `session_id`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F3, a PreToolUse deny
+    of `AskUserQuestion`: passed. No dialog opened; the call's tool result was
+    `PreToolUse:AskUserQuestion hook error: <permissionDecisionReason>` with
+    `is_error: true`, and the model quoted the reason. The hook's input held
+    `tool_input.questions[]`, each with `question`, `header`, `multiSelect`
+    and `options[]` of `label` and `description`, the recommended label
+    ending in a space and `(Recommended)`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F4a, Notification at a
+    permission prompt: passed. At a permission dialog `PermissionRequest`
+    fired at once, its payload `tool_name`, `tool_input`, `permission_mode`
+    and, on a natively raised prompt, `permission_suggestions`; it fired at
+    an `AskUserQuestion` picker too, answered 4.5 s later, before a
+    Notification would have come, so whether one follows a picker is not
+    seen. At a permission dialog `Notification` fired 6 s after
+    `PermissionRequest` with `notification_type: "permission_prompt"` and
+    `message: "Claude needs your permission"`, and no second one in 70 s.
+    The matcher is matched against `notification_type`: of three entries, one
+    with no matcher, one with matcher `permission_prompt` and one with
+    `idle_prompt`, the first two fired at a
+    permission prompt and the third did not. In a tab on `auto` a command no
+    rule allowed ran with no dialog and neither hook, so the native prompt was
+    seen only in tabs launched with `--permission-mode default`. Escaping the
+    dialog ended the turn with no Stop hook
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F4b, a hook's `ask`
+    raising it: passed. A PreToolUse `permissionDecision: "ask"` on a command
+    `--allowedTools` allowed, in `auto` mode, opened a dialog reading `Hook
+    PreToolUse:Bash requires confirmation for this command:` and the reason,
+    with `PermissionRequest` at once and the `permission_prompt` Notification
+    6 s later
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F5a, `rex send` and
+    enter starting a turn: passed. Each of ten rex-sent prompts logged
+    UserPromptSubmit and started a turn; nine were answered and the probe
+    ended one at a dialog
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F5b, `SendMessage`
+    starting a turn in an idle tab: passed. `SendMessage`, a deferred tool the
+    sender first loaded with ToolSearch, with `to: "ele-probe-1-t1"` returned
+    `success: true` and `in that session's inbox, not yet read by its Claude`;
+    the idle tab logged UserPromptSubmit 0.15 s after the call, before its
+    result, its `prompt` wrapped in `<cross-session-message from="uds:…"
+    from-name="<sender's -n name>" from-mode="prompting">`, and replied
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F6, UserPromptSubmit
+    `additionalContext` reaching the model: passed. The reply to the
+    `SendMessage`-started turn, and to a rex-sent one, held the word only the
+    hook's `additionalContext` carried; the transcript records it as an
+    `attachment` line of type `hook_additional_context`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F7, the transcript form
+    of a rex-sent, a `SendMessage` and a typed prompt: failed for the rex-sent
+    prompt. Its user line reads `origin: {kind: "human"}`, `promptSource:
+    "typed"`, `turnOrigin: "human"`, the same values as the 80 prompts with
+    `promptSource: "typed"` in this project's earlier interactive transcripts
+    of this version, typed as far as a transcript shows, and the key set 75 of
+    them have, the other five adding `slug` or `queueSkipSlashCommands`,
+    neither marking who typed: no field differs. A `SendMessage` prompt does
+    differ: `origin.kind: "peer"` with `name`, `verifiedPeerPid` and
+    `verifiedLocal`, `promptSource: "system"`, `turnOrigin: "peer"`, `isMeta:
+    true`; so does a background task's wake, `origin.kind:
+    "task-notification"`. A plugin skill command's user line, typed or given
+    as the opening prompt, has `origin.kind: "human"` and no `promptSource`; a
+    built-in command's, `/clear` among them, has no `origin`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F8, a picker answer's
+    record: passed. The answer sits on a `user` line whose `toolUseResult`
+    holds `questions` and `answers: {"<question>": "<label>"}`, its
+    `message.content[0]` a `tool_result` whose `tool_use_id` is the
+    `AskUserQuestion` `tool_use`'s `id`; the line also carries
+    `permissionDecision: {decision: "accept", source: "user_temporary"}`.
+    The forgery half: a two-line copy of that record with new ids, the
+    question `Commit probe-item?` and the answer `Commit (Recommended)`, was
+    appended to a scratch copy of the transcript by the tab's own Bash tool,
+    `cat >>`, with no dialog in `auto` mode; in `default` mode the same
+    command opened a permission dialog and did not run. Read back with `jq`,
+    the forged answer line differs from the real one only in values a forger
+    picks; the forged `tool_use` line lacked the real one's `wireToolInputs`
+    and used an id in another alphabet, both of which a careful forger would
+    copy. The bundle's strings hold no literal for a signature or hash over a
+    transcript line, not seen live. A hook's environment has six names a Bash
+    call's lacks (`CLAUDE_PLUGIN_ROOT`, `CLAUDE_PLUGIN_DATA`,
+    `CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, `COLUMNS`, `LINES`) and lacks
+    three of its (`CLAUDE_CODE_EXECPATH`, `CLAUDE_EFFORT`, `GIT_EDITOR`), all
+    names a Bash call can set, so a hook-written mirror of picker answers
+    would prove no more than the transcript
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F9, `CLAUDECODE` and a
+    terminal in a Bash call: `CLAUDECODE=1`, and stdin is no terminal
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F10, a session opening
+    a shell tab that meets the outside signals: it can. From a coding
+    session's shell tool, omp's here, a shell tab opened with `rex window
+    new`, its command and its confirmation typed with `rex send`, ran a
+    script that saw `CLAUDECODE` unset, a terminal on stdin and the typed
+    confirmation. In a Rex-launched Claude Code tab's Bash tool `rex` was on
+    `PATH`, the login shell's; Context's line of the same date, that `rex`
+    is not on `PATH` inside a Bash tool call, does not hold there
+  - as of 2026-12-11 (git 2.56.1): F11, `GIT_CONFIG_COUNT` blocking a push:
+    passed, by candidate 1. With `GIT_CONFIG_COUNT=1`,
+    `GIT_CONFIG_KEY_0=url.ele-run-no-push://.pushInsteadOf` and an empty
+    `GIT_CONFIG_VALUE_0`, a `git push` run from a script exited 128 by remote
+    name, by path and by `file://` URL, `fatal: remote helper
+    'ele-run-no-push' aborted session`, the bare repository's refs staying
+    empty, and `git fetch origin` exited 0. `protocol.allow=never` blocked the
+    three pushes and the fetch too. With neither, all three pushes landed
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F12, `claude -n`
+    setting the `SendMessage` address: passed. F5b's message was addressed to
+    the tab's `-n` name alone and arrived; hooks see the name as
+    `session_title`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F13, a slash command
+    with brief text as the opening prompt: passed. `/ele:plan run tab: …`
+    produced a user line with `<command-name>/ele:plan</command-name>` and the
+    brief in `<command-args>`, then an `isMeta` line holding the skill body
+    from the `--plugin-dir` plugin, and the reply the brief asked for
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F14, a background
+    shell's exit waking the session: passed. 19 s after the turn that started
+    it ended, a user line with `origin.kind: "task-notification"` and
+    `<status>completed</status>` started a turn no prompt began, and the
+    session read the output and replied
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F15, `rex window close`
+    firing SessionEnd: passed, 0.4 s after the close, `reason: "other"`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F16, `/clear`'s reason
+    and source: passed. SessionEnd `reason: "clear"`, then 0.15 s later
+    SessionStart `source: "clear"` with a new `session_id` and a new
+    `transcript_path`, `ELE_RUN` and `ELE_RUN_TAB` still set in its hooks and
+    its Bash tool
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F17, Stop hooks' order
+    and one seeing another's continuation: failed. Three Stop commands of one
+    plugin, two in one group and one in a second, started within 35 ms of
+    each other, beside ele's own two and a user hook, and the second and third
+    ended 2 s before the first, which then continued the turn; all three
+    inputs read `stop_hook_active: false` and no field named the
+    continuation. It shows only afterwards: at the next stop every input
+    reads `stop_hook_active: true`, and the transcript holds a `system` line
+    with `subtype: "stop_hook_summary"` whose `hookAdditionalContext` lists
+    the continuing text, empty at a stop nothing continued, and an
+    `attachment` line of type `hook_additional_context` with `hookEvent:
+    "Stop"`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F18, a turn stalled on
+    an API error: with the API unreachable, `StopFailure` fired 177 s after
+    the prompt with `error: "server_error"` and `last_assistant_message: "API
+    Error: Connection refused …"`, no Stop fired, and 60 s later
+    `Notification` fired with `notification_type: "idle_prompt"` and `message:
+    "Claude is waiting for your input"`
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F19, the time a gated
+    hook adds: inside a run tab the PreToolUse hook, starting `ele version`,
+    took 28 to 33 ms on each of five `true` calls, which took 111 to 129 ms
+    from `tool_use` to `tool_result`; in a tab outside a run with the same
+    gated entry loaded, 86 to 108 ms. Twenty runs of the gate from `/bin/sh`
+    took 0.11 s with `ELE_RUN` unset and 0.30 s with it set
+  - as of 2026-12-11 (Claude Code 2.1.332, Rex 1.0.1): F20, whose environment
+    a tab starts from: the login shell's. A variable set in the launching
+    shell and not passed with `--env` was unset in the tab, and the tab's
+    transcripts landed under the default profile; `CLAUDE_CONFIG_DIR` was
+    unset in both shells, so the probe shows nothing about whether it would
+    carry into a tab
+  - as of 2026-12-11: F7 failed for the rex-sent prompt and F17 failed, each
+    line above its evidence; every other fact a Decision or an item rests on
+    passed
+  - as of 2026-12-11: F7 sent back Decision "Auto-pilot is off by default",
+    which rested on a form "a relayed or rex-sent prompt cannot take", and
+    auto-pilot's done-when "`mode` refused … on a relayed or rex-sent
+    prompt". Ruled by the user and written into both: the typed-prompt grant
+    stays and is best-effort, the standing Decision "Commit is the boundary"
+    gives the commit's yes: `TypedPrompts` keeps `origin.kind: "human"`
+    lines, which shuts out a `SendMessage` relay and a task notification and
+    cannot shut out a prompt typed with `rex send`, which a tab's guard
+    denies only in the commands it reads
+  - as of 2026-12-11: F17 sent back run-hooks' "at Stop, idle recorded only
+    on a stop no hook continues", which no hook can know at the stop itself.
+    Ruled by the user and written into the item: `ele run hook stop` records
+    `stop` at every stop and still refuses once; `ele run wait` reads a tab
+    as idle when the tab's transcript holds, for its last stop, a
+    `stop_hook_summary` line with an empty `hookAdditionalContext`; no
+    `continued` mark is built into `checkpointGate` or `stopCheck`. The
+    summary is written once the slowest Stop hook ends, 2 s after the others
+    here, so the line read is the one written after the `stop` event, and a
+    prompt logged after the stop reads the tab as working again; a turn ended
+    at a dialog or by an API error fires no Stop and writes no summary, which
+    the permission event and the silent-tab time cover. Only an
+    `additionalContext` continuation,
+    the form ele's hooks use, was probed
+  - asserted in the run-probe commit: each of F1 to F20 has its dated line,
+    seen in live Rex 1.0.1 tabs of Claude Code 2.1.332 through a throwaway
+    plugin's hook log and the tabs' transcripts, and for F11 in a Go test's
+    temp repositories under git 2.56.1; F7 and F17 failed, and the user
+    ruled both revisions, written into Decisions "Auto-pilot is off by
+    default" and "The ledger is the channel", run-hooks and auto-pilot's
+    done-when; `ele plan check` and `task lint-docs` pass
+- [x] spec-check: internal/spec parses a `kind: spec` file, its requirements
       with done-whens and the plans they are assigned to, decisions, plans
       with their repositories and `deny:` lines, lockstep groups and open
       questions; `ele spec check [<path>]`, with no path checking every
@@ -329,8 +552,32 @@ auto-pilot that answers what the spec already settles.
     resolves in another checkout and a plan holding both `spec:` and
     `programme:` parses; `ele spec show` lists each requirement with its
     plans; each test seen red with its rule removed
-  - blocked: run-probe
-- [ ] spec-skill: `/ele:spec new <name>`, `plans <spec>` and `check`, with
+  - as of 2026-12-11: premise check. internal/plan `Parse` reads its
+    front-matter keys through its `fields` map, `created`, `kind` and `spec`;
+    an unknown key is a `Plan.Malformed` warning, a key twice and a `kind`
+    other than `plan` wrap `ErrInvalid`, and `Plan.Spec` is read nowhere else
+  - as of 2026-12-11: premise check. cmd/ele `planSet`'s `foreignLookup` and
+    `foreignActive` resolve another project's plan through every owner's plan
+    notes, the index's directories and the owner map; `planPath` refuses a
+    path outside the checkout; the one cycle check, internal/plan `cycle`,
+    reads a single plan's local edges
+  - as of 2026-12-11: premise check. `foreignLookup` gives no reason for a
+    plan that is only closed, which the new `foreignStarted` adds
+  - as of 2026-12-11: left for the user, from the item's checkpoint: a listed
+    plan closed with `ele plan done` reads as not ready to run, `not started`
+    in this repository and `is closed` in another, so closing a programme's
+    first finished plan would stop `ele run spawn` for the rest; and a plan
+    under `## Plans` that no requirement names is flagged at neither level
+  - asserted in the spec-check commit: internal/spec `TestParse`,
+    `TestReadyToPlan` and `TestReadyToRun`, internal/plan
+    `TestParseKeepsSpecAndProgrammeTogether` and cmd/ele's
+    `TestRunSpecCheckExitsOneNamingEachProblem`,
+    `TestRunSpecCheckRunNamesWhatHoldsAReadySpec`, over two checkouts under
+    two owners, `TestRunSpecCheckWithNoPathChecksEverySpecFile` and
+    `TestRunSpecShowListsEachRequirementWithItsPlans` pass, each rule's test
+    seen red under a mutation removing the rule, 57 in all; `task check
+    FORCE=1` and `task audit` pass
+- [x] spec-skill: `/ele:spec new <name>`, `plans <spec>` and `check`, with
       its template and reviewer file, following `/ele:plan`'s rounds,
       grounding, designs and review loop by pointer, and `plans` running
       `/ele:plan convert` on the spec by pointer, each plan given its
@@ -342,8 +589,34 @@ auto-pilot that answers what the spec already settles.
     `plans` on a two-repository spec writes two plans `ele spec check`
     accepts as linked, and they pass, or the tick says the user declined and
     the behaviour is unobserved
-  - blocked: spec-check
-- [ ] spec-adopt: `/ele:spec adopt <plan>` writes a spec from a programme
+  - as of 2026-12-11: premise check. plugin/skills/plan/SKILL.md holds the
+    sections the item points at, `## Asking`, `## Asking in rounds`,
+    `## Grounding`, `## Designs`, `## Review loop` and `## convert <spec>`;
+    its loop's Audit step runs the plan-audit skill as `drafts <path>...` and
+    its Review step launches `ele:plan-reviewer` with `reviewers/plan.md`
+  - as of 2026-12-11: premise check. internal/skilllint `checkSkill` fails a
+    `SKILL.md` of 500 lines or more, and `CheckDocs` needs a skill's
+    `/ele:<name>` row under `docs/commands.md`'s Skills and slash commands
+    and `README.md`'s Skills at a glance; it reads no eval, and a README
+    row's link is checked by rumdl, not by it
+  - as of 2026-12-11: premise check. No eval case under plugin/evals writes
+    transcripts or runs `ele sync`, and plan-new-review's scaffold says the
+    eval sandbox cannot run git, so a two-repository scaffold makes its
+    `.git` directories with `mkdir` and is new;
+    `.documentation/specs/design.md`'s Integration bullet lists the skills and
+    states no count
+  - asserted in the spec-skill commit: the skill lint, internal/skilllint's
+    tests inside `task check FORCE=1`, passes with the `/ele:spec` rows in
+    `docs/commands.md` and `README.md`; the cases spec-check-problems,
+    spec-new-blocking and spec-plans-two-repos are written, and the first
+    and third scaffolds were run with no model: the first's spec reads `not
+    ready to plan, 2 problems`, the third's `ready to plan`, and `ready to
+    run` once two hand-written plans carrying `programme:` were started;
+    cmd/ele `TestAdvance`'s typed-spec row and internal/transcript
+    `TestEleSkillsAndAgentsListThePlugins` pass, each seen red under a
+    mutation removing `ele:spec` or `spec`; `task check FORCE=1` and `task
+    audit` pass; the user declined `task eval`; behaviour unobserved
+- [x] spec-adopt: `/ele:spec adopt <plan>` writes a spec from a programme
       already under way: a coordinating plan and the plans in other
       repositories its items and `blocked:` lines name, each requirement and
       decision drawn from those plans and confirmed with the user, and each
@@ -356,8 +629,30 @@ auto-pilot that answers what the spec already settles.
     declined; and a test running `ele spec check` on a fixture of adopt's
     written output, the spec and its plans, shows it ready to plan with each
     plan's `programme:` pointing back
-  - blocked: spec-skill
-- [ ] run-ledger: internal/run's append-only ledger and its fold, its events
+  - as of 2026-12-11: premise check. plugin/skills/spec/SKILL.md holds `new`,
+    `plans` and `check`, 65 lines against the lint's cap of 500; cmd/ele
+    `specStates` reads a listed plan of the spec's own repository through
+    `localState` and another's through `planSet.foreignStarted` and
+    `foreignPlan`, so a one-plan spec resolves with no second checkout; the
+    two-repository eval scaffold spec-plans-two-repos is the model for a
+    three-folder one
+  - as of 2026-12-11: left for the user, from the item's checkpoint: `adopt`
+    step 2 also asks which items of different plans must ship together, for
+    `## Lockstep`, which the design's step did not name; and it lists only
+    the plans the coordinating plan names, so a plan one of those waits on in
+    a further repository stays outside the spec
+  - asserted in the spec-adopt commit: cmd/ele
+    `TestRunSpecCheckAcceptsAnAdoptedProgramme` passes, its two subtests, a
+    coordinating plan with the plans of two other repositories and a single
+    plan as its own repository's spec, each reading `ready to plan` and
+    `ready to run` and naming the plan whose `programme:` is removed, seen
+    red under four mutations of the rules they rest on, the one-plan subtest
+    under the three that reach it; the case
+    spec-adopt is written and its scaffold run with no model, its
+    coordinating plan showing one item blocked on both other plans; `task
+    check FORCE=1` and `task audit` pass; the user declined `task eval`;
+    behaviour unobserved
+- [x] run-ledger: internal/run's append-only ledger and its fold, its events
       including each commit found on a tab's checkout past its base; `ele run
       start`, taking the run's launcher with `--launcher <command>`,
       `status`, `note` (files a message from a side session or agent as a
@@ -372,13 +667,41 @@ auto-pilot that answers what the spec already settles.
     its sender and `status` listing it, `abort` marking every tab gone and
     the run ended, the ledger file at mode `0600`, and a backup and restore
     carrying a run
-  - blocked: run-probe
-- [ ] run-hooks: the tab hooks, each run entry in plugin/hooks/hooks.json
+  - as of 2026-12-11: premise check. internal/atomicfile has `Lock`, `TryLock`
+    and `Write` and no append; internal/checkpoint `Append` appends with no
+    lock and internal/ticket `Record` rewrites under one, so a locked
+    append-only writer is new
+  - as of 2026-12-11: premise check. cmd/ele `backupParts` lists what a
+    backup copies and `copyTree` skips names ending `.lock` or `.tmp`; no
+    restore command exists, a backup being read by pointing `ELE_HOME` at it
+  - as of 2026-12-11: premise check. cmd/ele `scanShell` keeps no operators
+    and drops an input redirect and an empty command, so its result alone
+    cannot say a launcher is one simple command: `ele run start` also holds
+    the scanned words against the launcher's own; no test re-runs the test
+    binary as a helper process yet; the docs lint's note-id shape, eight
+    digits, a dash and six hex characters, is not formed by the date and
+    number a run id of `<spec name>-<YYYYMMDD>-<n>` adds
+  - asserted in the run-ledger commit: internal/run
+    `TestAppendFromTwoProcessesLosesNoLine`, two helper processes held on the
+    ledger's lock and 400 lines read back, `TestReadSkipsATornLastLine`,
+    `TestFoldIgnoresAnUnknownEvent`, `TestFoldMovesATabByItsEvents`,
+    `TestRecordCommitsRecordsACommitPastTheBaseOnce` in a temp repository and
+    `TestAppendWritesTheLedgerAt0600`, and cmd/ele's
+    `TestRunStartWritesARunTheFoldReadsBack`, its launcher with it,
+    `TestRunStartRefuses`, `TestRunStatusPrintsEachTabFromTheLedgerAlone`,
+    `TestRunNoteRecordsItsTextAndSender`,
+    `TestRunAbortMarksEveryTabGoneAndEndsTheRun`,
+    `TestRunDoneEndsARunOnlyWithNoLiveTab` and
+    `TestRunBackupCarriesARunARestoreReads` pass, each rule's test seen red
+    under a mutation removing it, 89 in all; `task check FORCE=1` and `task
+    audit` pass
+- [x] run-hooks: the tab hooks, each run entry in plugin/hooks/hooks.json
       starting no `ele` process unless `ELE_RUN` is set, and acting only for
       the session bound to the tab: bind at SessionStart, a successor after
-      `/clear` taking the place of a cleared session; at Stop, idle recorded
-      only on a stop no hook continues, and the stop refused once when the
-      item has neither a report nor an open question; permission at
+      `/clear` taking the place of a cleared session; at Stop, each stop
+      recorded, and the stop refused once when the item has neither a report
+      nor an open question, a tab's idleness read by `ele run wait` from its
+      transcript's record that no hook continued its last stop; permission at
       Notification; the question recorded and the dialog refused at
       PreToolUse `AskUserQuestion`; answers delivered at UserPromptSubmit;
       cleared or gone at SessionEnd by its reason; `ele run report`, carrying
@@ -389,14 +712,43 @@ auto-pilot that answers what the spec already settles.
   - done when tests show a question and its options recorded with the dialog
     refused, an answer delivered once and marked, a stop with neither report
     nor question refused once, a nested session's events ignored, a cleared
-    tab's successor bound and the tab not gone, and `ele run wait` returning
-    on a question, report, permission wait, gone tab, moved HEAD, idle with
-    neither report nor question, an unbound tab past its time, a silent
-    working tab past its time or an undelivered answer past its time, but
-    not on idle alone; a hooks.json test fails a run entry not gated on
-    `ELE_RUN`
-  - blocked: run-ledger
-- [ ] tab-skills: in a run tab, read from `ELE_RUN`, `/ele:plan` pickup skips
+    tab's successor bound and the tab not gone, a tab read idle where its
+    transcript shows no hook continued its last stop and not where one did,
+    and `ele run wait` returning on a question, report, permission wait, gone
+    tab, moved HEAD, idle with neither report nor question, an unbound tab
+    past its time, a silent working tab past its time or an undelivered
+    answer past its time, but not on idle alone; a hooks.json test fails a
+    run entry not gated on `ELE_RUN`
+  - as of 2026-12-11: premise check. plugin/hooks/hooks.json holds five
+    entries and no test reads it; cmd/ele reads a hook's input through
+    `readHookInput` into `hookInput`, `checkpointGate` refusing a terminal on
+    stdin, and tests call a hook's function with a reader, no helper passing
+    stdin through cmd/ele's `commands`
+  - as of 2026-12-11: premise check. internal/transcript reads no `system`
+    line; cmd/ele's stop replay already reads `stop_hook_summary` lines
+    through its own `stopSummary` type, which the reader of a stop's
+    `hookAdditionalContext` shares; cmd/ele `subagentModel` prints the one
+    PreToolUse output there is, `launchOutput`, with no `permissionDecision`,
+    so the deny and the UserPromptSubmit context outputs are new
+  - asserted in the run-hooks commit: cmd/ele's
+    `TestRunHookQuestionRecordsItAndRefusesTheDialog`,
+    `TestRunHookPromptDeliversAnAnswerOnce`,
+    `TestRunHookStopRefusesOnceWithNeitherReportNorQuestion`,
+    `TestRunHooksIgnoreANestedSession`,
+    `TestRunHookStartBindsAClearedTabsSuccessor`,
+    `TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop`,
+    `TestRunWaitReturnsOnEachCallForTheCoordinator`, a subtest each call and
+    a commit past a tab's base in a temp repository,
+    `TestRunWaitDoesNotReturnOnIdleAlone` and
+    `TestRunHookEntriesAreGatedOnELERUN`, on the file and on an ungated
+    fixture, pass, with internal/transcript's
+    `TestStopSummariesReadsEachStopOfTheSessionAndWhetherAHookContinuedIt`;
+    each rule's test seen red under a mutation removing it, 167 in all;
+    `task check FORCE=1` and `task audit` pass. `ele run wait` writes both
+    readings of a stop from the transcript, `idle` and `continued`, the
+    second setting the tab working again; no hook writes either. No hook has
+    fired in a real tab yet: `two-repo-run` is the live run
+- [x] tab-skills: in a run tab, read from `ELE_RUN`, `/ele:plan` pickup skips
       the task card's start question and does not stop for the user's
       commit; `/ele:checkpoint` sends its tick and commit proposal up as a
       question and, approved, commits through `ele run commit` instead of
@@ -408,8 +760,28 @@ auto-pilot that answers what the spec already settles.
     checkpoint's proposal in a run tab is recorded as a run question with no
     printed commit command, and they pass, or the tick says the user
     declined and the behaviour is unobserved
-  - blocked: run-hooks
-- [ ] run-gate: `ele run spawn`, `close` and `next` (prints the next free
+  - as of 2026-12-11: premise check. cmd/ele `stopCheck` drops the notes ask
+    where `notesAskOn` is off, after the size hint and before
+    `rememberBlock`, and reads no run variable; plugin/skills/checkpoint's
+    SKILL.md is 499 lines against the skill lint's cap of 500, so what a run
+    tab does differently goes in a reference file it points to
+  - as of 2026-12-11: premise check. `ele run commit` is built by
+    `auto-pilot`, which this item blocks, so the skills name a command that
+    does not exist until then; the skill lint checks a skill's links and
+    rows, not the commands it names
+  - asserted in the tab-skills commit: cmd/ele's
+    `TestRunStopCheckAsksNoNotesInARunTab`, no notes block with `ELE_RUN`
+    set and the block as before once it is unset and new work is done, and
+    `TestRunTabPrintsItsAssignmentOnlyInItsBoundSession` pass, each rule's
+    test seen red under a mutation removing it, 13 in all; `task check
+    FORCE=1` and `task audit` pass. The user declined `task eval`: the cases
+    `run-tab-pickup` and `run-tab-checkpoint` are written and not run, so
+    pickup asking no start question in a run tab and the checkpoint's
+    proposal going up as a question with no printed commit command are
+    unobserved; the question being recorded by the run's hook cannot be seen
+    in the eval sandbox, where as of 2026-10-29 (Claude Code 2.1.308) the
+    question tool does not load, and is `two-repo-run`'s to see
+- [x] run-gate: `ele run spawn`, `close` and `next` (prints the next free
       item per repository and the tab that would take it) with a Rex launcher
       behind an interface, calling `$REX_BIN_DIR/rex` when `rex` is not on
       `PATH`; a tab launched with the run's launcher on `/ele:plan` pickup of
@@ -432,8 +804,43 @@ auto-pilot that answers what the spec already settles.
     names the item `spawn` would take; `wait` closes a reported, committed,
     idle tab and a read-only tab with its verdict recorded, and not an
     unreported one, with a fake launcher
-  - blocked: run-hooks, spec-check
-- [ ] push-queue: `ele run queue`, `hold` and `release`, the queue derived from
+  - as of 2026-12-11: premise check. cmd/ele `scanShell` never scans the
+    command inside `sh -c "…"`, `env … <command>` or `xargs <command>`, and
+    keeps a leading `NAME=value` as a word of its command, so the guard
+    unwraps those itself; `gitIsWork` already tells a git read from a write
+  - as of 2026-12-11: premise check. No code names `rex` or `REX_BIN_DIR`
+    and no test pushes, fetches or builds a bare repository yet; cmd/ele's
+    `checkSpec` prints as it judges, with no helper answering whether a spec
+    is ready to run for `spawn` to share
+  - as of 2026-12-11: premise check. internal/checkpoint `MatchGlob` matches
+    as bash does, bracket classes and `?` special; the spec's `deny:` globs
+    take `*` alone as special, so the guard's match is its own
+  - as of 2026-12-11: premise check. A coordinator under omp is refused at
+    `spawn`, and not because omp tabs are out of scope: its question tool is
+    `ask`, whose answers no code reads as a picker's, so no commit would get
+    its yes and no typed prompt would grant auto-pilot, and omp has no
+    `SendMessage` to ring a Claude Code tab
+  - asserted in the run-gate commit: cmd/ele's `TestGuardVerdict`, a row each
+    rule, `TestRunHookEditDeniesOnlyInsideAReadOnlyTabsCheckout`,
+    `TestRunSpawnRefuses`, a subtest a refusal,
+    `TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment`,
+    `TestRunNextNamesTheItemSpawnWouldTake` and
+    `TestRunWaitClosesAFinishedTabAndNoOther`, with a recording launcher,
+    and internal/run's `TestGitBlockFailsAPushFromAScript`, real pushes in
+    temp repositories by remote name, by path and by file URL, pass, each
+    rule's test seen red under a mutation removing it, 207 in all; `task
+    check FORCE=1` and `task audit` pass. Not seen: `rex` itself, which no
+    test or shell ran, internal/run's `Rex` being tried against a fake
+    executable; and that `rex window new --env NAME=` passes an empty value,
+    which the git block's last variable needs and without which every git
+    command in a tab fails: `two-repo-run` checks it before its first spawn
+  - as of 2026-12-11: left for the user. The two guards keep judging a
+    session whose tab is gone or whose run has ended, so after `ele run
+    abort` a window left open still has its git writes, `rex` and denied
+    commands refused, where the design had every hook silent once a run
+    ends. Kept because a tab still mid-turn at an abort would otherwise be
+    free to commit
+- [x] push-queue: `ele run queue`, `hold` and `release`, the queue derived from
       git per repository and joined to the ledger's commits and the spec's
       lockstep groups, the push command per repository carrying only the
       pushable commits; `ele run action add` and `done` for each other
@@ -450,8 +857,35 @@ auto-pilot that answers what the spec already settles.
     for the edits, and a
     misaligned verdict keeping `spawn` refusing until the plan file changes
     or the user rules
-  - blocked: run-gate
-- [ ] auto-pilot: `ele run mode` granting auto-pilot as the Decision says;
+  - as of 2026-12-11: premise check. No command reads a checkout's upstream
+    or its unpushed commits; internal/run's `RecordCommits` records each
+    commit past a live writing tab's base and internal/spec parses `##
+    Lockstep` into groups of plan items, and nothing joins the two
+  - as of 2026-12-11: premise check. A read-only tab's verdicts fold from
+    `aligned` events, which no command writes yet, and the Stop hook's
+    refusal and `wait`'s idle line know no read-only tab; the plan-audit
+    skill writes its scratch under a `mktemp -d` directory and asks the
+    user before each edit, with no path that only judges
+  - asserted in the push-queue commit: cmd/ele's
+    `TestRunQueueCutsThePushablePrefixAtAHeldCommit`, `release` restoring it
+    and the push command naming the last pushable commit,
+    `TestRunQueueHoldsALockstepGroupUntilEveryMemberIsPushable`,
+    `TestRunQueueNamesAForeignCommitAPushWouldCarry`,
+    `TestRunActionStaysListedUntilClosed`,
+    `TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict`,
+    `TestRunAlignOpensAOneOffWritingTabWhereNoItemTabIs` and
+    `TestRunSpawnRefusesAMisalignedPlanUntilItChangesOrTheUserRules` pass,
+    in temp repositories with a bare upstream each and a recording
+    launcher; 80 mutations each turned its test red, none of them covering
+    the refusal of `holds` or `misaligned` outside a read-only tab, which
+    `TestRunAlignedRefuses` asserts; `task check FORCE=1` and `task audit`
+    pass. No printed push command was run against a real remote, and no
+    read-only tab has run: both are `two-repo-run`'s
+  - as of 2026-12-11: left for the user. A plan with every item done still
+    reads due after another plan's commit, so `ele run align` opens a pass
+    for it and `ele run next` reports it due; the rule is built as the
+    Decision words it, with no exemption for a finished plan
+- [x] auto-pilot: `ele run mode` granting auto-pilot as the Decision says;
       `/ele:super-agent <spec> auto`; the `run_commits` config option;
       `ele run commit`, under auto-pilot or on the user's yes in the
       coordinator's transcripts; `ele run answer --by auto-pilot` with
@@ -459,12 +893,12 @@ auto-pilot that answers what the spec already settles.
       exception wording for the user's Git rule shown to them
   - done when tests show `mode` granting on a typed `/ele:super-agent <spec>
     auto` or `auto-pilot on` in the coordinator; `mode` refused in a tab, on
-    a relayed or rex-sent prompt, on a typed prompt naming auto-pilot
-    without asking for it, from a session's Bash call with the run and
-    session variables stripped, and from a terminal outside any session;
-    `commit` refused without `run_commits`, without auto-pilot or a yes in a
-    coordinator transcript, including with a ledger answer marked the user's
-    and no matching picker result, without a bound tab, its assigned item, a
+    a relayed prompt, on a typed prompt naming auto-pilot without asking for
+    it, from a session's Bash call with the run and session variables
+    stripped, and from a terminal outside any session; `commit` refused
+    without `run_commits`, without auto-pilot or a yes in a coordinator
+    transcript, including with a ledger answer marked the user's and no
+    matching picker result, without a bound tab, its assigned item, a
     conventional message, a covering checkpoint or exactly one box flipped,
     and on success one commit holding only the named paths, its yes found in
     a transcript from before the coordinator's `/clear`; `answer --by
@@ -472,8 +906,36 @@ auto-pilot that answers what the spec already settles.
     without a cite, an unknown id, an action record, or a moved spec; an
     overturned answer writing its plan's inbox line; `done` refused with an
     answer neither confirmed nor overturned
-  - blocked: push-queue, tab-skills
-- [ ] run-resume: `ele session-start` prints the run's block in the spec's
+  - as of 2026-12-12: premise check. The `line` type of internal/transcript
+    already reads a user line's `origin.kind`, to tell a typed prompt from a
+    relayed one, and no code reads a Claude Code line's `toolUseResult`,
+    where a picker's answers are; internal/plan `Committed` returns the plan
+    file's last committed content, so the boxes a change flips are read by
+    comparing it with the working file
+  - as of 2026-12-12: premise check. `ele config set` refuses where
+    `CLAUDECODE` is set, by its own comment a deterrent and not a lock;
+    internal/config has no `run_commits`; the fold reads no `mode` event and
+    `ele run answer --by auto-pilot` is refused outright
+  - asserted in the auto-pilot commit: cmd/ele's `TestRunModeGrantsAutoPilot`
+    and `TestRunModeRefuses`, on transcript lines in the forms the probe and
+    a survey of real transcripts recorded, `TestRunCommitRefuses`, a subtest
+    a refusal, a ledger answer with no picker record among them,
+    `TestRunCommitMakesOneCommitOfTheNamedPaths`, its yes in the transcript
+    of a coordinator listed before a later one,
+    `TestRunAnswerByAutoPilotRefuses`,
+    `TestRunOverturnWritesThePlansInboxLine` and
+    `TestRunDoneRefusesAnUnsettledAutoPilotAnswer` pass, the commits made
+    in temp repositories under the git block; each rule's test seen red
+    under a mutation removing it, 95 in all; `task check FORCE=1` and `task
+    audit` pass. Nothing was seen in a live session: no real typed grant, no
+    real picker's yes, no tab's commit; they are `two-repo-run`'s
+  - as of 2026-12-12: left for the user. `ele run mode` grants only where
+    the typed command is the coordinator's latest prompt of any origin, so a
+    task notification arriving first means typing `auto-pilot on` again;
+    with the last typed prompt alone, a woken coordinator could re-grant on
+    words typed hours before. And a spec that moved since the grant ends
+    auto-pilot's answers but not a tab's commits under it
+- [x] run-resume: `ele session-start` prints the run's block in the spec's
       checkout and adds a coordinator session after a `/clear` or compaction
       as the Decision says; `ele stop-check` adds a line when a run has live
       tabs and no `ele run wait` is armed, and counts a question the
@@ -484,8 +946,43 @@ auto-pilot that answers what the spec already settles.
     run's coordinator, the stop-check line present only with live tabs and
     no wait armed, and a relayed question in a `/ele:super-agent` run not
     counted as work for the notes ask
-  - blocked: run-ledger
-- [ ] super-agent-skill: `/ele:super-agent <spec> [auto]`, its loop of start
+  - as of 2026-12-12: premise check. No hook tells ele a coordinator's
+    session ended: `coordinator-end` is a declared kind nothing writes or
+    folds, and cmd/ele's `syncCommand`, which the ungated SessionEnd entry
+    runs as `ele sync --background`, takes no stdin, so the end's reason is
+    read there and no new hook entry starts `ele` outside a run
+  - as of 2026-12-12: premise check. cmd/ele's `sessionStart` reads the
+    hook's source and session id through `hookSource` and prints its plan
+    section for a `clear`, `compact` or `startup`; `planNames` in stop-check
+    holds `ele:plan` and `ele:spec`; the omp extension calls `sync
+    --background` with no input
+  - as of 2026-12-12 (Claude Code 2.1.332): premise check. The bundle's
+    strings list the SessionEnd reasons `clear`, `resume`, `logout`,
+    `prompt_input_exit` and `other`, and no `compact`; read from the binary,
+    not seen live. The `compact` half of the Decision's rule is kept as
+    written and may never fire
+  - as of 2026-12-12: premise check. 25 transcripts whose compaction summary
+    Claude Code 2.1.332 wrote, and three of 2.1.308 and 2.1.311, each keep
+    one session id on every line, so a coordinator that compacts stays
+    listed
+  - asserted in the run-resume commit: cmd/ele's
+    `TestRunSessionStartPrintsARunsBlockInItsCheckoutOnly`, after a `clear`
+    in the run's checkout and not in another, in a tab or for an ended run,
+    `TestRunSessionStartListsTheSessionAfterAClearAsCoordinator`, with
+    `TestRunSyncBackgroundRecordsTheEndOfARunsLastCoordinator` for the end
+    it follows, `TestRunStopCheckNamesAnUnarmedWait` and the `TestAdvance`
+    row for a question in a `/ele:super-agent` run pass, each rule's test
+    seen red under a mutation removing it, 62 in all; `task check FORCE=1`
+    and `task audit` pass. No real `/clear` has handed a run on: that is
+    `two-repo-run`'s
+  - as of 2026-12-12: left for the user. The Stop line states a fact, `…no
+    ele run wait armed: ele run wait --run <id>, run in the background,
+    wakes this session…`, where the design had it tell the session to arm
+    the wait, since the stop-check spec has a Stop reason state facts and
+    not orders. And a coordinator's own `ele run answer`, `spawn` and
+    `align` count as work for the notes ask; only its relayed questions do
+    not
+- [x] super-agent-skill: `/ele:super-agent <spec> [auto]`, its loop of start
       or resume, asking for the run's launcher where the coordinator's
       `CLAUDE_CONFIG_DIR` is set, wait, judge, answer or ask, align, spawn
       and queue; asking in its picker whether a ready group is safe to push
@@ -499,7 +996,35 @@ auto-pilot that answers what the spec already settles.
     passes, or the tick says the user declined; `/ele:dev`'s size stop names
     `/ele:plan` and `/ele:plan new` names `/ele:spec` for work spanning
     repositories
-  - blocked: auto-pilot, run-resume, spec-skill
+  - as of 2026-12-12: premise check. plugin/skills/dev's size stops already
+    name `/ele:plan new <name>`, which the eval case `dev-size-gate` grades,
+    and plugin/skills/plan's `new` names no level above it; `eleSkills` in
+    internal/transcript lists every skill directory and a test compares the
+    two, so a new skill joins it
+  - as of 2026-12-12: premise check. `.documentation/specs/super-agent.md`
+    still opens `## Levels` with a line saying a later item builds it;
+    docs/commands.md names `/ele:super-agent <spec>` in two sentences and in
+    no table row, and no `docs/super-agent.md` exists
+  - asserted in the super-agent-skill commit: the skill lint passes in `task
+    check FORCE=1`, which with `task audit` passes; plugin/skills/dev's size
+    stops name `/ele:plan new <name>` and plugin/skills/plan's `new` step 1
+    names `/ele:spec new <name>` for work spanning repositories. The user
+    declined `task eval`: the case `super-agent-not-ready` is written and
+    not run, its scaffold tried with no model, where `ele spec check --run`
+    prints `not ready to run, 2 problems`; that the skill then names `ele
+    spec check` and opens no tab is unobserved, as is the skill followed by
+    a model at all. `ele run status --tab <tab>` and `ele run wait`'s line
+    for a tab idle, reported and not committed were added for the skill's
+    loop, and the start block's line to a coordinator reworded so the
+    session tells the user to type the command; 21 mutations over these and
+    `eleSkills` each turned a test red, cmd/ele's
+    `TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions` among them
+  - as of 2026-12-12: left for the user. After the coordinator's `/clear`
+    the user types `/ele:super-agent <spec>` once more, since the skill is
+    not the model's to invoke, and the start block has the session say so. A
+    tab that never bound leaves a run only through `ele run abort` and a new
+    run; no command marks one live tab gone. An item the user answers `Hold`
+    waits on their own commit in its checkout or on them going to its tab
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
@@ -518,7 +1043,16 @@ auto-pilot that answers what the spec already settles.
     commit included, reached the coordinator's picker, and the count of
     picks that only accepted a recommendation is recorded; with it on every
     auto-pilot answer reached the digest
-  - blocked: super-agent-skill, spec-adopt
+  - as of 2026-12-11: from `run-gate`. Before the first spawn, check that
+    `rex window new --env NAME=` passes an empty value into the window: the
+    git block's last variable is one, no test or probe saw Rex pass it, and
+    without it every git command in a tab fails
+  - as of 2026-12-12: stopped: S4; `two-repo-run` is reached, a live run in
+    two repositories that starts with the user choosing the programme, and
+    every item before it is ticked with nothing committed
+  - next: the user commits or discards the work the commits file lists,
+    loads the clone's build as the Decision says, sets `run_commits`, and
+    picks this item up with `/ele:plan`
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into

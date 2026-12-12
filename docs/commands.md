@@ -41,6 +41,8 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | `/ele:remember`         | Save a decision, question, fact or reminder; see [Saving one](notes-and-recall.md#saving-one)     |
 | `/ele:review`           | Review an MR, PR, branch or commit and publish the findings you pick, major ones first; see [Review](review.md) |
 | `/ele:setup`            | Map a directory no owner covers to an owner, proposing the `ele owner` commands and running them once approved; see [Owners](owners.md#setting-up) |
+| `/ele:spec`             | Write a cross-repository spec, check it ready, and turn it into a plan per repository, or adopt a programme already under way with `adopt <plan>`; see [Specs](specs.md) |
+| `/ele:super-agent`      | Run a ready spec's plans, one Rex tab an item, with every question, commit and push decision brought to the session you type it in; `auto` switches auto-pilot on; see [Super-agent](super-agent.md) |
 | `/ele:ticket-audit`     | Audit a tracker's ticket map against the code; see [Ticket-audit](checkpoint-and-ticket-audit.md#ticket-audit) |
 | `/ele:ticket-claims`    | Flag open GitHub tickets mistyped as a task or granting themselves execution; see [Ticket claims](checkpoint-and-ticket-audit.md#ticket-claims) |
 | `/ele:wrap`             | At a session's end, ask what to keep, a recipe included, what to do with each open question, which reminders to close and whether to hand off; see [Wrapping up](handoffs-and-reminders.md#wrapping-up) |
@@ -155,6 +157,316 @@ item is done; it closes a plan with items still open.
 Given a closed plan with no readable record of its names, `done` stores one from
 the plan's file or last commit.
 
+## Specs and runs
+
+```text
+ele spec check [--run] [<path>]
+ele spec show [<path>]
+```
+
+`check` says whether a [spec](specs.md) is ready to plan: it has a
+requirement, every requirement has a `done when` line and a plan listed under
+`## Plans`, every open question is ruled `blocks: none`, no id repeats and no
+line is malformed. With `--run`, a spec ready to plan is also
+checked ready to run: each plan started with its `programme:` naming the spec,
+each repository's `deny:` lines or `deny: none`, no cross-plan blocker that
+cannot resolve, no lockstep member that does not exist, no blocker cycle
+among its plans, and no started plan naming the spec without being listed.
+With no path it checks every `kind: spec` file under `.documentation/specs/`
+of the checkout. It prints each problem, with its line where it has one, and
+exits 1 when any spec has one, does not parse or cannot be read, so a gate can
+fail on it.
+
+`show` prints a spec's counts, then each requirement with the plans it is
+assigned to, or `(no plan)`; with no path, the checkout's one spec, and with
+several it names them and exits 1.
+
+```text
+ele run start [--launcher <command>] [--plugin-dir <dir>] <spec>
+ele run status [--run <id>] [--tab <tab>]
+ele run mode <run> <auto-pilot|manual>
+ele run wait [--for <duration>] [--run <id>]
+ele run answer [--by <user|auto-pilot>] [--cite <id>] [--run <id>] <question> <answer>...
+ele run digest [--run <id>]
+ele run confirm [--run <id>] <question>...
+ele run overturn [--run <id>] <question> <text>...
+ele run next [--run <id>]
+ele run spawn [--run <id>] <project>/<plan>
+ele run close [--run <id>] <tab>
+ele run align [--run <id>]
+ele run aligned [--run <id>] <project>/<plan> <holds|misaligned|ruled> [<text>...]
+ele run queue [--push] [--run <id>]
+ele run hold [--run <id>] <commit> [<reason>...]
+ele run release [--run <id>] <commit>
+ele run action add [--run <id>] <deploy|message|approval> <text>...
+ele run action done [--run <id>] <id>
+ele run note [--from <sender>] [--run <id>] <text>...
+ele run abort [--run <id>]
+ele run done [--run <id>]
+```
+
+A run works a spec's plans, one tab an item, and keeps its record in a ledger
+under the data directory; see
+[Data and privacy](data-and-privacy.md#storage). `start` opens a run of
+a `kind: spec` file in this checkout, with the calling session as its
+coordinator, and prints the run's id, made of the spec's file name, the date
+and a number. `--launcher` names the command every tab of the run starts its
+session with, `claude` by default. It is one command and its arguments, split
+at white space: a second command, a redirect, a substitution, quoting, any
+other shell syntax and a leading assignment are refused, and so are a
+variable, `~` and a glob, because nothing expands them. `env NAME=value
+claude` sets a variable, and an argument holding a space or a quote needs a
+wrapper script. `--plugin-dir` names a plugin directory each tab loads. Where
+the spec already has a live run, `start` resumes it instead, listing the
+session as one of its coordinators, and refuses a `--launcher` whose words
+are not the run's. It also refuses in a run tab, with no session id, on a
+path outside the checkout, on a file that does not parse as a spec, and in a
+directory no owner covers.
+
+A run outlives its coordinator's `/clear`. A session that starts in the
+checkout a live run was started from, at startup, after `/clear` or after a
+compaction, opens with the run in the block ele prints: its id, spec, mode
+and counts, then its tabs, questions, actions and alignment as `status`
+prints them, cut with a pointer to `ele run status` when they run long. The
+session a `/clear` starts in the coordinator's place is listed as a
+coordinator in its turn, and told to tell you that you go on with the run by
+typing `/ele:super-agent <spec>`: the skill runs only when you type it.
+ele lists it only where the coordinator listed last ended with a `/clear` or
+a compaction; a session started any other way coordinates the run once
+`start` has resumed it there. A run tab is shown none of this.
+
+`status`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`,
+`close`, `align`, `queue`, `hold`, `release`, `action`, `note`, `abort` and
+`done`, and `aligned` where it records `ruled`, take the run from `--run`,
+else from `ELE_RUN`, which a run's tab carries, else the one live run started
+from this checkout; with none, or several, they say so and exit 1, except
+`status`, which prints one line for each of several. A tab recording `holds`
+or `misaligned` with `aligned` takes the tab's own run. `mode` names its run
+as its first argument.
+
+`status` prints the run's spec, mode and number of live tabs, its launcher
+where it is not `claude` and how it ended. Then it prints each tab with its
+plan, item, state, peer name, whether it reported, its commits and its open
+questions; each question with its tab and its answer, or `open`, an answer
+the tab has not been given marked `undelivered`, and an auto-pilot answer
+marked `provisional`, `confirmed` or `overturned`; each action still open;
+each plan due an alignment pass or misaligned, read from the run's spec once
+a commit is recorded, a spec that cannot be read named on stderr; then the
+notes. A tab is
+`spawned` until its session starts, then `working`, `permission` while it
+waits on a permission prompt, and `stopped` when its turn stops. From there
+`wait` reads the session's transcript: the tab is `idle` once no hook kept
+that turn going, and `working` again where one did. It is `cleared` between
+a `/clear` and the next session's start, and at the end `gone` or `closed`.
+`status` first records each commit past the base of a live tab that writes; a
+checkout git cannot read is named on stderr and the rest still printed.
+
+`status --tab <tab>` prints one tab instead, and records no commit: its plan,
+item, state and peer name; its report whole, under `Report:`, with its
+`Decisions:` and `Keep lines:`; and under `Questions:` each question the tab
+asked, with its answer or `open`, its `header:` and an `option:` line for
+each option, in the order and the words the tab gave them, an option's
+description indented under it. It is what the coordinator reads to put a
+tab's question to you with the tab's own options, and to propose its keep
+lines as notes. A tab the run never had is refused, and so is `--tab` where
+several runs are live here and `--run` names none.
+
+`wait` blocks until the run has something for its coordinator, prints it, one
+line each, and exits 0. It returns on what was recorded since the last `wait`
+returned: a question, a report, a tab waiting on a permission prompt, a tab
+gone other than by `abort`, a commit, and a `misaligned` verdict. It also
+returns, once for each, on:
+
+- a writing tab idle with no report, or a read-only tab idle with a plan it
+  was opened for and has recorded no verdict on, and in either case no
+  question awaiting an answer or its delivery
+- a writing tab idle with its item reported, no commit recorded since, and
+  no question awaiting an answer or its delivery: the item is short of done
+  and the tab asked for no commit, its commit was held, or `ele run commit`
+  refused. It stays so until a commit is made in its checkout
+- a tab whose session has not started within 2 minutes of its spawn or of a
+  `/clear`
+- a working tab none of whose hooks has run for 15 minutes, or a stopped one
+  whose transcript records no end to that stop for 15 minutes
+- an answer its tab has not been given for 5 minutes
+
+The three times are fixed. A tab idle with a question awaiting its answer is
+not something `wait` returns on. After its lines it
+prints the notes filed since the last `wait` returned; a note alone does not
+end a wait. `--for` takes a time such as `90s` or `10m` and returns after
+that long with `Nothing new`; without it `wait` goes on until there is
+something, or the run ends. Each second it reads the ledger and each stopped
+tab's transcript, and closes each tab `close` would close, printing `closed:
+<tab>` with its plan and item, which also ends the wait; every fifth second
+it records new commits. A window Rex does not close leaves its tab live:
+`wait` prints `stale: <tab> is finished and its window would not close` with
+Rex's error once, tries that window no more until the next `wait`, and goes
+on telling everything else. Only one `wait` runs for a run at a time: a
+second is refused, as `wait` is in a run tab and on a run that has ended.
+Where a coordinator's turn ends with tabs live and no `wait` running, ele's
+Stop hook says so, once a turn, naming the `ele run wait --run <id>` that
+wakes it: without one, nothing a tab records reaches the coordinator.
+
+`mode` switches a run between `manual`, where every question a tab asks comes
+to you, and `auto-pilot`, where the coordinator may answer for you within the
+bounds `answer` holds it to. Auto-pilot is switched on one way: by a prompt
+you type in the coordinator's session, `/ele:super-agent <spec> auto` for the
+run's spec, or `auto-pilot on`. `mode <run> auto-pilot` reads the calling
+session's transcript, and grants only where that session is one of the run's
+coordinators and its latest prompt, of any origin, is that typed one. A turn
+a message from another session or a background task started grants nothing,
+whatever you typed before it; neither does a run tab, a terminal outside any
+session, or a prompt that only mentions auto-pilot. The check is best-effort:
+text sent into the coordinator's pane with `rex send` is recorded exactly as
+a typed prompt, so it stops a session that is mistaken, not one set on
+switching auto-pilot on. A grant prints the wording of an exception you may
+add to your own Git rule, and records the spec file as it stands: once the
+spec changes, auto-pilot answers are refused until you grant again. `mode
+<run> manual` switches back, from anywhere but a run tab.
+
+`answer` records the answer to a question a tab asked, named by its id, such
+as `q1`. The tab is given it as context of its next prompt, so the
+coordinator then sends the tab a prompt, and `answer` prints the tab's peer
+name for that. `--by` says who answers, `user` unless given. `answer` is
+refused in a run tab, on a run that has ended, for an id that is an action's
+or no question of the run, for a question already answered, and for one whose
+tab is gone or closed.
+
+With `--by auto-pilot` the coordinator answers without asking you. It is
+refused while the run's mode is `manual`; unless the answer is the option the
+tab marked recommended or, with `--cite <id>`, another of the question's
+options, the id being a requirement or decision of the run's spec, such as
+`R2` or `D1`; and once the spec file differs from the one auto-pilot was
+granted against. Such an answer is provisional. `digest` lists each
+provisional answer with its question, tab, item and what settled it, the
+recommendation or the id cited. `confirm <question>...` marks the ones you
+accept. `overturn <question> <text>...` marks one you reject, and adds a
+dated line under `## Inbox` of the plan of the tab that asked, in its
+checkout: the question, the answer, the item, your reason and the tab's first
+commit recorded after the answer, so what was built on it is found again.
+Work does not wait on the digest; `done` does. `digest`, `confirm` and
+`overturn` are the coordinator's, refused in a run tab and on a run that has
+ended, and `confirm` and `overturn` for an answer that is not auto-pilot's or
+is already settled.
+
+`next` prints, for each plan the run's spec lists, the item a new tab would
+take, the tab's id and the checkout, or why `spawn` would open none for it:
+
+- another live run has a live tab in the checkout
+- a tab of this run that writes is live there: one writing tab a checkout
+- the checkout has changed paths, and the last tab that wrote there reported
+  its item with no commit since, or is gone
+- the plan is due an alignment pass after another plan's commit, which `align`
+  opens, or is misaligned, until its plan file changes or `aligned ... ruled`
+  is recorded
+- every item is done, every open item is blocked, or the next item has no
+  name, as a plan's closing action has none
+
+`spawn` opens a tab for the next free item of one plan, named as the spec
+lists it. The tab is a Rex window in the plan's checkout, running the run's
+launcher with `-n <peer>`, the name the coordinator rings it by,
+`--plugin-dir` where the run has one, and the opening prompt
+`/ele:plan run tab <tab> of run <id>: pick up <item> in <plan path>.` Its
+environment carries `ELE_RUN`, `ELE_RUN_TAB`, `ELE_RUN_DENY`, the spec's
+`deny:` globs for the repository as a JSON array, git settings under which
+every push fails, and `ELE_HOME` where the coordinator has it set. `spawn`
+then records the tab with the checkout's `HEAD` as its base, and prints its
+id and peer name. It finds Rex as `rex` on `PATH`, else as `rex` in
+`$REX_BIN_DIR`; a launch Rex fails records nothing.
+
+`spawn` and `next` are refused in a run tab, on a run that has ended, under
+omp, with a launcher whose command is `omp`, outside the checkout the run's
+spec is in, and on a spec that is not ready to run, which `ele spec check
+--run` explains. `spawn` is also refused for a plan the spec does not list,
+and wherever `next` says why no tab opens for the plan.
+
+`close` closes a tab's window and records the tab closed. It takes a writing
+tab that is idle with its item reported and a commit recorded at or after the
+report, and a read-only tab that is idle with a verdict recorded for each plan
+it was opened for; `wait` closes the same tabs by itself. `close` is refused
+for any other tab, for one with a question whose answer it has not been
+given, for a tab that is not a live tab of the run, in a run tab and on a run
+that has ended, and fails where Rex does not close the window, the tab
+staying live.
+
+`align` and `aligned` keep each plan true to what the other plans commit. A
+commit recorded for one plan of the spec makes every other plan of the spec
+due an alignment pass, and `spawn` opens no tab for a plan that is due.
+`align` records new commits, then opens one read-only tab for each checkout
+holding a due plan with no verdict yet. The tab runs `/ele:plan-audit` over
+the checkout's due plans, under `ELE_RUN_READONLY=1`; its prompt names the
+commit, the checkout the commit is in, and each plan as `<project>/<plan>`
+beside its path. For each plan it records `aligned <project>/<plan> holds`,
+or `aligned <project>/<plan> misaligned -- <finding>`, where the `--` lets
+the finding hold a word that starts with `-`. A verdict answers for the
+commits recorded before its tab was opened: `holds` clears the plan of those,
+and a commit recorded while the tab read leaves the plan due a new pass.
+`misaligned` leaves it due until its plan file changes or the coordinator, on
+your word, records `aligned <project>/<plan> ruled`, with the reason as its
+text. Where a read-only tab is already live in the checkout `align` opens no
+second one: it prints each due plan as being read by that tab, where the tab
+was opened after the commit to judge it and has not yet, and otherwise as
+waiting for that tab to close. For a misaligned plan `align` opens a one-off
+writing tab, its item `align-<n>`, to apply the findings to the plan and
+nothing else; where a tab is already writing in the plan's checkout it opens
+none, and that tab is given the finding as context of its next prompt, so the
+coordinator sends it one. `align` prints a line for each plan, or
+`Nothing is due.`, and is refused where `spawn` is. `holds` and `misaligned`
+are recorded only by a read-only tab's own session, for a plan it was opened
+to judge; `ruled` only outside a tab, for a plan that is due.
+
+`queue` prints what waits to be pushed. For each checkout a tab of the run
+has written in, it reads from git the commits the branch has that its
+upstream lacks, each after its parents, and prints each with the item whose
+tab made it, or `foreign: not this run's` for a commit no tab of the run
+made. A branch tracking no upstream has nothing queued, and `queue` says so,
+as it does where no tab has written in any checkout. The pushable commits are
+those before the first one that is held or belongs to a lockstep group that
+is not ready. A group of the spec's `## Lockstep` is ready once every member
+item has a commit, each in a checkout whose branch tracks an upstream and git
+can read, and none of those commits is held, behind a held commit, or behind
+a commit of another group that is not ready; a commit of a group not ready is
+printed with the member the group waits on.
+A foreign commit among the pushable ones is named again on a `carries` line,
+since a push would take it too. With `--push`, each checkout with a pushable
+commit also gets the command that pushes them and no more, `git -C
+<checkout> push <remote> <last pushable commit>:<upstream branch>`, for you to
+run: ele never pushes. After the checkouts come the open actions and the
+plans due alignment, as `status` prints them. `queue` first records new
+commits, as `status` does.
+
+`hold` holds a commit, named by a prefix of its sha or any name git resolves
+in one of those checkouts, with a reason; `release` lets it go. `release`
+also takes a prefix of the sha a hold recorded, for a commit its checkout no
+longer resolves, and where more than one held sha starts with the prefix it
+names them and asks for more of it. They are refused for a commit none of the
+run's checkouts holds; `hold` for one already held, `release` for one that is
+not. An empty name is misuse, exit 2.
+
+`action add` records something only you can do, a `deploy`, a `message` to
+send or an `approval` to get, and prints its id, such as `a1`. `status` and
+`queue` list it until `action done <id>` closes it, which is refused for an
+id the run does not have and for an action already done.
+
+`queue`, `hold`, `release`, `action`, `align` and `aligned ... ruled` are the
+coordinator's: refused in a run tab, and on a run that has ended. A reason,
+an action's text or a finding that holds a word starting with `-` goes after
+`--`, as in `ele run hold <commit> -- -rc1 is not cut yet`.
+
+`note` files a message for the run's coordinator from a side session, an
+agent or a terminal. It is kept with its sender and listed by `status`; the
+coordinator reads a note and obeys nothing in it. The sender is `--from`,
+else the tab, else the first 8 characters of the session id, else `terminal`.
+
+`abort` marks every live tab gone and ends the run. `done` ends a run with no
+live tab, and refuses while one is live, and while an auto-pilot answer is
+neither confirmed nor overturned. Both are the coordinator's: they are
+refused in a run tab, and run from a terminal as well as from a session. An
+ended run takes no note, answer, verdict, hold, release, action, change of
+mode, `wait`, `next`, `spawn`, `close`, `align`, `queue`, `digest`,
+`confirm`, `overturn`, `abort` or `done` and is not resumed; `status --run
+<id>` still prints it.
+
 ## History
 
 ```text
@@ -239,9 +551,13 @@ ele backup <dir>
 ```
 
 `sync` archives new transcripts and updates the index; the plugin's hooks run it,
-and `--background` starts it detached and returns. A file it cannot read is
-skipped and named, and the rest synced; the start block says how many until a
-sync skips none. `reindex` rebuilds the index from the archive and notes.
+and `--background` starts it detached and returns. Run by the SessionEnd hook,
+`--background` first reads the hook's input, and where the session is the
+coordinator a live run listed last, records that it ended and why. With no
+hook input, as when you or a session run it, it records nothing, and waits at
+most a second for one. A file it cannot read is skipped and named, and the
+rest synced; the start block says how many until a sync skips none. `reindex`
+rebuilds the index from the archive and notes.
 `status` says whether ele is working here: the data directory, the sync state
 and anything the last sync skipped, whether a sync is running, the owner here,
 the options off their defaults, the plugin in each profile and the sync log.
@@ -249,7 +565,8 @@ the options off their defaults, the plugin in each profile and the sync log.
 release tag stamped at build, else the version Go stamped, or `devel`. `backup`
 copies the archive, notes, forgotten notes, each session's hook versions, the
 checkpoint log and ticket-audit ledger, mining runs, config, owner map, closed
-plans' item names and the index into a new or empty directory; see
+plans' item names, each run's ledger and the index into a new or empty
+directory; see
 [Data and privacy](data-and-privacy.md#backup).
 
 ```text
@@ -300,9 +617,17 @@ each.
 | Command                                         | Called by                                          |
 | ----------------------------------------------- | -------------------------------------------------- |
 | `ele session-start`                             | SessionStart hook: the block a session opens with  |
-| `ele stop-check`                                | Stop hook: the notes ask and the context size hint; `--replay` replays it, under [History](#history) |
+| `ele stop-check`                                | Stop hook: the notes ask, the context size hint and a run coordinator's unarmed `wait`; `--replay` replays it, under [History](#history) |
 | `ele checkpoint gate`, `ele checkpoint snapshot` | Stop and UserPromptSubmit hooks: the checkpoint gate |
 | `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
+| `ele run hook start`, `prompt`, `question`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
+| `ele run hook bash`, `edit`                     | PreToolUse hooks, in a run tab only: the guard on its Bash calls and its file edits |
+| `ele run report`                                | a run tab's session, before it stops               |
+| `ele run commit`                                | `/ele:checkpoint` in a run tab: the item's one commit |
+| `ele run tab`                                   | `/ele:plan`, `/ele:plan-audit` and `/ele:checkpoint`: whether the session is a run tab |
+| `ele run aligned`                               | `/ele:plan-audit` in a read-only run tab: its verdict on each plan |
+| `ele spec check`                                | `/ele:spec`, for both readiness levels; `/ele:super-agent`, with `--run`, before it starts or resumes a run |
+| `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
 | `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
 | `ele checkpoint check`                          | `/ele:checkpoint`, `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
 | `ele checkpoint close`, `density`, `freeze`, `hash`, `optout`, `record` | `/ele:checkpoint` |
@@ -316,6 +641,17 @@ each.
 ele session-start [--no-sync]
 ele stop-check
 ele subagent-model
+ele run hook bash < <pre-tool-use-hook.json>
+ele run hook edit < <pre-tool-use-hook.json>
+ele run hook end < <session-end-hook.json>
+ele run hook permission < <notification-hook.json>
+ele run hook prompt < <prompt-hook.json>
+ele run hook question < <pre-tool-use-hook.json>
+ele run hook start < <session-start-hook.json>
+ele run hook stop < <stop-hook.json>
+ele run report [--decision <text>]... [--keep <line>]... <summary>...
+ele run commit --message <subject> -- <path>...
+ele run tab
 ele checkpoint base [<root>]
 ele checkpoint check [<root>]
 ele checkpoint close [<root>]
@@ -341,13 +677,121 @@ ele mine --report [--no-sync] [--share]
 ```
 
 `session-start` prints the block a session opens with and starts a background
-sync, which `--no-sync` skips. `stop-check` is the Stop hook's notes ask and
-context size hint. `subagent-model` is the PreToolUse hook before a subagent
-launch: for an `ele:` agent whose `model_` option is set for the session's
-profile, it prints the launch's input with that model, and nothing otherwise.
+sync, which `--no-sync` skips. `stop-check` is the Stop hook's notes ask,
+context size hint and a run coordinator's unarmed `wait`. `subagent-model` is
+the PreToolUse hook before a subagent launch: for an `ele:` agent whose
+`model_` option is set for the session's profile, it prints the launch's
+input with that model, and nothing otherwise.
 It sets a model only on a launch naming none, but for `ele:review-reader` only
 on one naming a model, as `/ele:review`'s Conventions and Spec reviewers do;
 its Bugs reviewer follows the session's model.
+
+The `run hook` commands are a run tab's hooks. The plugin starts none of them
+unless `ELE_RUN` is set, and each exits 0 having done nothing where
+`ELE_RUN_TAB` is unset, or the run or the tab is unknown.
+
+Six keep the run's ledger for the tab `ELE_RUN_TAB` names. They also do
+nothing where their input names no session, the run has ended, or the tab is
+gone or closed, and all but `start` do nothing in a session other than the
+one the tab is bound to, such as a nested session.
+
+- `start` binds the tab to its first session, and after `/clear` to the
+  session that follows the cleared one, for which it waits up to 2 seconds
+  for that session's end to be recorded. It waits as long for a tab `ele run
+  spawn` has not recorded yet
+- `prompt` records the prompt, and prints each answer the tab has not been
+  given as context for the prompt, marking it delivered. A tab that writes is
+  given the same way each `misaligned` verdict that still stands on a plan in
+  its checkout
+- `question` records each question an `AskUserQuestion` call asks, with its
+  header and options, and refuses the call, so no dialog opens in a tab: the
+  coordinator asks the user. A question the tab already has unanswered is not
+  recorded twice. Where the hook fails the call is refused too
+- `permission` records that the tab waits on a permission prompt
+- `stop` records the stop and the session's transcript path. Once for a tab,
+  where the stop is not itself a continuation, the item has no report and the
+  tab has no question awaiting an answer or its delivery, it instead keeps
+  the turn going with a line asking for a report or a question. A read-only
+  tab owes no report: it is asked once, the same way, for the verdict it has
+  not recorded on a plan it was opened for
+- `end` records the tab's session cleared after `/clear`, and the tab gone
+  with the reason after any other end
+
+Two guard the tab's tool calls. They record nothing, judge every session in
+the tab, a nested one too, and still judge once the tab is gone or closed or
+the run has ended. Neither ever allows a call: what they pass is left to your
+own permission rules. Where either fails, the call does not run.
+
+- `bash`, before a Bash call, refuses a git write, `rex`, `ele run mode` and
+  a command matching one of the spec's `deny:` globs for the repository, in
+  which `*` stands for any run of characters. A git write is any git command
+  but `blame`, `diff`, `for-each-ref`, `log`, `ls-files`, `rev-parse`, `show`,
+  `status` and `branch --show-current`, and any of those given `-c` or an
+  `--output` argument. It reads the string handed to `sh`, `bash`, `zsh` or
+  `dash` with `-c` among its options, the command under `env`, `command`,
+  `exec`, `nohup`, `time` and `xargs`, the command line in `env -S`, and a
+  command substitution. A command it cannot parse, and an `eval`, it puts to
+  you as a permission prompt in the tab
+- In a read-only tab `bash` also refuses `ele run commit`, and a write it can
+  place inside the tab's checkout: an output redirect, `rm`, `touch`, `mkdir`,
+  `tee`, a `sed` that writes, a `mv` from or to it, and the destination of
+  `cp`. A path that starts with a variable is not placed, and a write
+  elsewhere passes
+- `edit`, before an Edit, MultiEdit, NotebookEdit or Write, refuses a file
+  inside a read-only tab's checkout, and nothing else
+
+The guard reads the command line and no further: a script's own commands, an
+alias, and a command whose name a variable supplies pass unread. A push from
+one of those fails on the git settings `ele run spawn` gives the tab, unless
+the command unsets them first: the guard and the settings stop a session that
+errs, not one set on pushing.
+
+`run report` is how a tab's session says what it did, before it stops: the
+summary, each `--decision` it took and each `--keep` line worth a note. `ele
+run wait` then tells the coordinator. It is refused anywhere but in the
+session a live tab of a live run is bound to.
+
+`run commit` is how a tab's session commits its item, since nobody types a
+commit in a tab. It makes one commit of the named paths as they stand, and
+leaves out everything else that is staged. A named path git does not track
+yet, and does not ignore, is added first, and unstaged again where the commit
+fails, as on a hook. It pushes nothing. It is refused anywhere but in the
+session a live tab that writes is bound to, and then, in this order:
+
+- while the `run_commits` option is off; see
+  [Options](data-and-privacy.md#options)
+- for a message that is not a conventional commit subject, such as
+  `feat(checkout): add the endpoint`
+- for a path outside the tab's checkout, for a directory, and for a path
+  whose bytes the checkpoint's record does not cover, so a change edited
+  after its review is not committed
+- unless the tab's plan file is among the paths and, against the plan as
+  last committed, ticks the tab's item and flips no other box. The commit of
+  an `align-<n>` tab, whose item is in no plan, changes the plan and flips
+  none
+- for a tab that has not recorded its report with `ele run report`
+- while the run's mode is `manual`, unless you said yes: a picker answer that
+  is one of the commit question's own options starting `Commit`, to a
+  question holding `[<qid>` of the tab's commit question and the item's name,
+  in the transcript of a session the run lists as a coordinator, written at
+  or after the tab's report and its last commit through `ele run commit`. An
+  answer in your own words that starts `Commit` is not a yes, and neither is
+  an answer recorded with `ele run answer` by itself
+
+Under auto-pilot the yes is not needed. Where it is, it is read from the
+coordinator's transcript, a file of yours that a session's shell can write
+to, so the check stops a session that is mistaken, not one that forges an
+answer; a commit is local and can be undone.
+
+`run tab` prints the tab's assignment, `Run <id> tab <tab>: <plan path> <item>;
+<mode>`, and exits 0. A read-only tab, one that changes nothing in its
+checkout, prints the plan paths it was opened for, space-separated, in the
+plan path's place, and `; read-only` after the mode. In any other session it
+prints `ele: not a run tab` and exits 1: one with `ELE_RUN` or `ELE_RUN_TAB`
+unset, an unknown or ended run, a tab that is not a live one of the run, or a
+session the tab is not bound to.
+`/ele:plan` and `/ele:checkpoint` read from the exit code whether they run in a
+run tab.
 
 Where a `checkpoint` command's `<root>` is optional, it defaults to the working
 directory's repository. `base` prints the merge-base a branch checkpoint diffs

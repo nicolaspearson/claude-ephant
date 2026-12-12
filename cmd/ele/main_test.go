@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 	"github.com/nicolaspearson/claude-ephant/internal/store"
 )
 
@@ -69,6 +71,10 @@ func TestLastSyncAndStopStateAreReplacedRatherThanWrittenInto(t *testing.T) {
 
 // A test that forgets its own HOME or ELE_HOME must not reach the real data dir: a background sync there runs this test binary again.
 func TestMain(m *testing.M) {
+	// startSync runs this binary as ele sync: for a test that starts a background sync, that child ends here.
+	if len(os.Args) == 2 && os.Args[1] == "sync" && os.Getenv(backgroundSyncVariable) != "" {
+		os.Exit(0)
+	}
 	home, err := os.MkdirTemp("", "ele-test-")
 	if err != nil {
 		panic(err)
@@ -76,8 +82,8 @@ func TestMain(m *testing.M) {
 	if err = os.Setenv("HOME", home); err == nil {
 		err = os.Setenv("ELE_HOME", filepath.Join(home, "data"))
 	}
-	// A profile or session the test's own shell runs under would leak into every run.
-	for _, variable := range []string{"CLAUDE_CONFIG_DIR", "ELE_HARNESS", "PI_CODING_AGENT_DIR", "PI_CONFIG_DIR", "PI_SESSION_FILE", "PI_SESSION_ID", "XDG_DATA_HOME"} {
+	// A profile, session or run tab the test's own shell runs under would leak into every test.
+	for _, variable := range []string{"CLAUDE_CONFIG_DIR", "ELE_HARNESS", "ELE_RUN", "ELE_RUN_TAB", "PI_CODING_AGENT_DIR", "PI_CONFIG_DIR", "PI_SESSION_FILE", "PI_SESSION_ID", "XDG_DATA_HOME"} {
 		if err == nil {
 			err = os.Unsetenv(variable)
 		}
@@ -86,6 +92,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	planClock = func() time.Time { return time.Date(2026, 10, 21, 12, 0, 0, 0, time.Local) }
+	// No test opens or closes a Rex window: one that forgets its own launcher records into this one.
+	runLauncher = &fakeLauncher{}
 	code := m.Run()
 	_ = os.RemoveAll(home)
 	os.Exit(code)
@@ -157,6 +165,112 @@ func TestRunSyncArchivesTheConfigDirectoryProfileOutsideHome(t *testing.T) {
 	require.Equal(t, 0, code, output)
 	require.Equal(t, "Archived 86 B from 1 transcripts; indexed 1 entries from 1 files.\n", output)
 	require.FileExists(t, filepath.Join(dataDirectory, "archive", "transcripts", "scratch", "-repo", "s.jsonl.gz"))
+}
+
+func TestRunSyncBackgroundRecordsTheEndOfARunsLastCoordinator(t *testing.T) {
+	root := runHome(t)
+	started := []ledger.Event{
+		{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		{Kind: ledger.EventCoordinator, Session: "session-one"},
+		{Kind: ledger.EventCoordinator, Session: "session-two"},
+	}
+	live := seedRun(t, runTestID, started...)
+	over := seedRun(t, "checkout-20261211-2", append(started[:len(started):len(started)], ledger.Event{Kind: ledger.EventDone})...)
+	elsewhere := seedRun(t, "checkout-20261211-3", append([]ledger.Event{{Kind: ledger.EventStart, Ref: runRef, Root: filepath.Join(root, "elsewhere"), Spec: specPath}}, started[1:]...)...)
+	ends := func(directory string) []string {
+		events, err := ledger.Read(directory)
+		require.NoError(t, err)
+		var recorded []string
+		for _, event := range events {
+			if event.Kind == ledger.EventCoordinatorEnd {
+				recorded = append(recorded, event.Session+" "+event.Reason)
+			}
+		}
+		return recorded
+	}
+	end := func(t *testing.T, input string) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		code := syncCommand(context.Background(), []string{"--background"}, strings.NewReader(input), &stdout, &stderr)
+		require.Equal(t, 0, code, stderr.String())
+		require.Empty(t, stdout.String()+stderr.String())
+	}
+
+	tests := []struct {
+		input string
+		name  string
+		tab   bool
+	}{
+		{input: `{"session_id":"session-one","reason":"clear"}`, name: "a coordinator listed before the last"},
+		{input: `{"session_id":"session-nine","reason":"clear"}`, name: "a session the run does not list"},
+		{input: `{"session_id":"session-two"}`, name: "an end naming no reason"},
+		{input: "not json", name: "input that is not JSON"},
+		{input: "", name: "no hook input"},
+		{input: `{"session_id":"session-two","reason":"clear"}`, name: "the id of the last coordinator in a run tab", tab: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if test.tab {
+				t.Setenv("ELE_RUN", runTestID)
+			}
+			end(t, test.input)
+			require.Empty(t, ends(live))
+		})
+	}
+
+	end(t, `{"session_id":"session-two","reason":"clear"}`)
+	require.Equal(t, []string{"session-two clear"}, ends(live))
+	require.Equal(t, []ledger.Coordinator{{Session: "session-one"}, {Ended: "clear", Session: "session-two"}}, foldRun(t, live).Coordinators)
+	require.Equal(t, []string{"session-two clear"}, ends(elsewhere), "each live run that lists the session last records its end, whatever checkout it was started from")
+	require.Empty(t, ends(over), "a run that has ended records no coordinator's end")
+	require.FileExists(t, filepath.Join(os.Getenv("ELE_HOME"), "sync.log"), "the background sync is still started")
+}
+
+func TestRunSyncBackgroundReturnsWhereItsInputNeverArrives(t *testing.T) {
+	within := hookInputWithin
+	t.Cleanup(func() { hookInputWithin = within })
+	hookInputWithin = 20 * time.Millisecond
+	root := runHome(t)
+	live := seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Kind: ledger.EventCoordinator, Session: "session-one"},
+	)
+	reader, writer := io.Pipe()
+	t.Cleanup(func() { writer.Close() })
+	var stdout, stderr bytes.Buffer
+	returned := make(chan int, 1)
+	go func() {
+		returned <- syncCommand(context.Background(), []string{"--background"}, reader, &stdout, &stderr)
+	}()
+
+	select {
+	case code := <-returned:
+		require.Equal(t, 0, code, stderr.String())
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "ele sync --background waits on a stdin nobody writes or closes")
+	}
+	require.Empty(t, stdout.String()+stderr.String())
+	events, err := ledger.Read(live)
+	require.NoError(t, err)
+	require.Len(t, events, 2, "nothing is recorded with no hook input")
+	require.FileExists(t, filepath.Join(os.Getenv("ELE_HOME"), "sync.log"), "the background sync is still started")
+}
+
+func TestRunSyncBackgroundStartsTheSyncWhereTheEndCannotBeRecorded(t *testing.T) {
+	root := runHome(t)
+	seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Kind: ledger.EventCoordinator, Session: "session-one"},
+	)
+	require.NoError(t, os.MkdirAll(filepath.Join(ledger.Directory(os.Getenv("ELE_HOME"), "broken-20261211-1"), "events.jsonl"), 0o700))
+	var stdout, stderr bytes.Buffer
+
+	code := syncCommand(context.Background(), []string{"--background"}, strings.NewReader(`{"session_id":"session-one","reason":"clear"}`), &stdout, &stderr)
+
+	require.Equal(t, 1, code)
+	require.Empty(t, stdout.String())
+	require.Regexp(t, `^ele: read \S+events\.jsonl: is a directory\n$`, stderr.String())
+	require.FileExists(t, filepath.Join(os.Getenv("ELE_HOME"), "sync.log"))
 }
 
 func TestRunSyncBuildsANewIndexWithoutRebuilding(t *testing.T) {

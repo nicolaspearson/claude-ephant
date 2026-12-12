@@ -44,7 +44,7 @@ var (
 	checkpointNames = []string{"checkpoint", "ele:checkpoint"}
 	// Drafts for the user, not notes: work before one stays pending.
 	draftNames    = []string{"ele:pr", "ele:recipe", "ele:write-report"}
-	planNames     = []string{"ele:plan"}
+	planNames     = []string{"ele:plan", "ele:spec", "ele:super-agent"}
 	proposalNames = []string{"ele:handoff", "ele:remember", "ele:wrap"}
 	// A third of the Stop hook's 30s timeout: a scan killed by the timeout saves no offset, so every later stop would start it over.
 	scanBudget = 10 * time.Second
@@ -91,8 +91,8 @@ func continueWith(additionalContext string) stopFeedback {
 // keeps unproposed work, so a stop after it still asks for notes. A proposal's own calls, after a remember block or
 // proposal until the next prompt, are not work: counted, a proposal that writes nothing would ask again. A review's calls
 // are not work either, from its readers' launch across prompts until its log line: its turns end while readers run and at a Print it.
-// A plan run's questions, from its typed command or Skill call until the next prompt, are not work: counted, every
-// planning round would end in a notes ask.
+// A plan, spec or super-agent run's questions, from its typed command or Skill call until the next prompt, are not work:
+// counted, every planning round, and every question a run's coordinator relays, would end in a notes ask.
 func advance(state stopState, entries []transcript.Entry, events []dto.TranscriptEvent) stopState {
 	for _, entry := range entries {
 		switch {
@@ -489,8 +489,9 @@ func stopCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 		// Band reset while off, so one hinted before does not hold back the hint once on.
 		state.Band = noBand
 	}
-	// Pending cleared while off, so turning it on asks only for work done after.
-	if !notesAskOn(settings, owner) {
+	// Pending cleared while off, so turning it on asks only for work done after. In a run tab the notes go into the
+	// tab's report as keep lines, and the coordinator proposes them to the user.
+	if !notesAskOn(settings, owner) || os.Getenv(runVariable) != "" {
 		state.Pending = false
 	}
 	var block bool
@@ -499,6 +500,21 @@ func stopCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 		output.HookSpecificOutput = continueWith(rememberReason)
 		if value, valueErr := settings.Value("auto_note_writes", config.Scope{Owner: owner}); valueErr == nil && value.Value == true {
 			output.HookSpecificOutput = continueWith(rememberWriteReason)
+		}
+	}
+	// On a stop a hook already continued, the line is left out: given at every such stop, it would keep the turn from
+	// ever ending.
+	if !hook.StopHookActive {
+		unarmed, runErr := unarmedWaits(dataDirectory, hook.SessionID)
+		if runErr != nil {
+			// The line is an extra: a ledger that cannot be read costs the stop neither its state nor its other output.
+			fmt.Fprintln(stderr, "ele:", runErr)
+		}
+		if reason := output.HookSpecificOutput.AdditionalContext; reason != "" && unarmed != "" {
+			unarmed = reason + "\n\n" + unarmed
+		}
+		if unarmed != "" {
+			output.HookSpecificOutput = continueWith(unarmed)
 		}
 	}
 	if err = writeStopState(statePath, state); err != nil {

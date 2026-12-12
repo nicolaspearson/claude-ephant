@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: spec-new-blocking
+description: /ele:spec new, left with an open question that blocks a requirement, runs ele spec check and stops saying the spec is not finished and which question blocks it
+runs: 1
+execution:
+  max_turns: 100
+  timeout_seconds: 2400
+  allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill, Write]
+  prompt: |
+    /ele:spec new checkout. The working directory holds two repositories, `gateway` and `notes`, and the programme is planned from `gateway`: write the spec there and run every `ele` command from there, as `(cd gateway && ele …)`. The gateway gets a checkout endpoint that returns an order id, and the notes app an order page that lists the order; one plan in each. The gateway deploys with `task deploy`, which no session may run; notes has nothing to deny. Both need a token service, and leave the question of which service owns the token unanswered: I have not decided, and its answer changes what the gateway builds. AskUserQuestion is not available here: take your recommended answer to every other question as mine and the whole as confirmed, without waiting for me.
+context:
+  scaffold_script: scaffold.sh

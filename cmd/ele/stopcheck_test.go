@@ -15,6 +15,7 @@ import (
 
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 	"github.com/nicolaspearson/claude-ephant/internal/transcript"
 )
 
@@ -159,6 +160,8 @@ func TestAdvance(t *testing.T) {
 		{events: run(transcript.EventCommand, "ele:remember"), from: stopState{Pending: true}, name: "a typed remember proposes", want: stopState{Proposing: true}},
 		{events: run(transcript.EventCommand, "ele:write-report"), from: stopState{Pending: true}, name: "a typed report keeps earlier work pending", want: stopState{Pending: true, Proposing: true}},
 		{events: run(transcript.EventCommand, "ele:review"), from: stopState{Pending: true}, name: "a typed review starts nothing before its readers", want: stopState{Pending: true}},
+		{events: run(transcript.EventCommand, "ele:spec"), from: stopState{MidTask: true, Pending: true}, name: "a typed spec starts a run as a plan does, its questions not work", want: stopState{MidTask: true, Pending: true, Planning: true}},
+		{events: run(transcript.EventCommand, "ele:super-agent"), from: stopState{MidTask: true, Pending: true}, name: "a typed super-agent starts a run as a plan does, its questions not work", want: stopState{MidTask: true, Pending: true, Planning: true}},
 		{events: run(transcript.EventSkill, "ele:wrap"), from: stopState{MidTask: true, Pending: true}, name: "a wrap proposes, still mid-task", want: stopState{MidTask: true, Proposing: true}},
 		{events: []dto.TranscriptEvent{{Kind: transcript.EventSkill, Name: "ele:remember", Timestamp: "2026-10-20T10:00:00.000Z"}}, from: stopState{NotesProposed: "2026-10-20T09:00:00.000Z", Pending: true}, name: "a proposal keeps its time", want: stopState{NotesProposed: "2026-10-20T10:00:00.000Z", Proposing: true}},
 		{entries: tool("Bash: ele checkpoint log /w <<'EOF'\n{}\nEOF", "Edit: main.go"), from: stopState{InReview: true}, name: "an edit after a review's log is work", want: stopState{MidTask: true, Pending: true}},
@@ -371,6 +374,22 @@ func TestRunStopCheckAsksForNotesOnlyWithNotesAsk(t *testing.T) {
 			require.Equal(t, test.want, output)
 		})
 	}
+}
+
+func TestRunStopCheckAsksNoNotesInARunTab(t *testing.T) {
+	run := newStopCheckRun(t)
+	t.Setenv("ELE_RUN", "checkout-20261211-1")
+	run.respond(1000, stopCheckEdit)
+	run.respond(150000, stopCheckText)
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, stopOutput{SystemMessage: "Context 150k. At a pause: /compact"}, output, "a tab's notes go into its report; the size hint stays")
+
+	t.Setenv("ELE_RUN", "")
+	raw, _ := run.stop(run.gateway, false)
+	require.Empty(t, raw, "work done in the tab is not asked about after it")
+	run.respond(150000, stopCheckEdit)
+	_, output = run.stop(run.gateway, false)
+	require.Equal(t, stopOutput{HookSpecificOutput: continueWith(rememberReason)}, output, "outside a run tab it asks as before")
 }
 
 func TestRunStopCheckColoursTheHint(t *testing.T) {
@@ -747,6 +766,27 @@ func TestRunStopCheckLeavesAPlanRunsQuestionsOutOfNotes(t *testing.T) {
 	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput, "after the next prompt, a question is work again")
 }
 
+func TestRunStopCheckLeavesASuperAgentRunsRelayedQuestionsOutOfNotes(t *testing.T) {
+	run := newStopCheckRun(t)
+	question := `{"type":"tool_use","name":"AskUserQuestion","input":{"questions":[{"header":"Drink","question":"[q1 gateway/checkout-flow add-endpoint] Tea?"}]}}`
+
+	run.command("ele:super-agent")
+	run.respond(1000, stopCheckText)
+	raw, _ := run.stop(run.gateway, false)
+	require.Empty(t, raw)
+
+	run.write(`{"type":"user","sessionId":"` + run.session + `","origin":{"kind":"task-notification"},"promptSource":"system","message":{"content":"<task-notification>ele run wait exited</task-notification>"}}`)
+	run.respond(1000, question)
+	run.respond(1000, stopCheckText)
+	raw, _ = run.stop(run.gateway, false)
+	require.Empty(t, raw, "a question relayed in a turn ele run wait's exit started asks for no notes: a wake is no prompt, so the run goes on")
+
+	run.prompt()
+	run.respond(1000, question)
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput, "after the next prompt, a question is work again")
+}
+
 func TestRunStopCheckLetsACheckpointClearASubagentsEarlierEdit(t *testing.T) {
 	stamped := func(id string, timestamp string, content string) string {
 		return `{"type":"assistant","sessionId":"` + stopCheckSession + `","timestamp":"` + timestamp + `","message":{"id":"` + id + `","content":[` + content + `]}}`
@@ -849,6 +889,95 @@ func TestRunStopCheckLetsAProposalClearASubagentsEarlierEdit(t *testing.T) {
 			require.Equal(t, stopOutput{HookSpecificOutput: continueWith(rememberReason)}, output, "a subagent edit after the proposal is work")
 		})
 	}
+}
+
+func TestRunStopCheckNamesAnUnarmedWait(t *testing.T) {
+	const second = "checkout-20261211-2"
+	line := func(id string, tabs string) string {
+		return "Run " + id + " has " + tabs + " and no ele run wait armed: ele run wait --run " + id + ", run in the background, wakes this session when a tab records something."
+	}
+	spawn := func(tab string) ledger.Event {
+		return ledger.Event{Kind: ledger.EventSpawn, Tab: tab, Writes: true}
+	}
+	seed := func(t *testing.T, run *stopCheckRun, id string, coordinator string, events ...ledger.Event) string {
+		t.Helper()
+		return seedRun(t, id, append([]ledger.Event{
+			{Kind: ledger.EventStart, Ref: runRef, Root: run.gateway, Spec: specPath},
+			{Kind: ledger.EventCoordinator, Session: coordinator},
+		}, events...)...)
+	}
+	tests := []struct {
+		coordinator    string
+		events         []ledger.Event
+		held           bool
+		name           string
+		stopHookActive bool
+		twice          bool
+		want           string
+		work           bool
+	}{
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1")}, name: "a live tab and no wait armed", want: line(runTestID, "1 live tab")},
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1")}, name: "a live tab and no wait armed after work with no notes proposed", want: rememberReason + "\n\n" + line(runTestID, "1 live tab"), work: true},
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1")}, held: true, name: "a live tab and the wait lock held"},
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1"), {Kind: ledger.EventAbort}}, name: "a run that has ended"},
+		{coordinator: "fedcba9876543210", events: []ledger.Event{spawn("t1")}, name: "a session the run does not list"},
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1")}, name: "a stop a hook already continues", stopHookActive: true},
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1"), {Kind: ledger.EventClosed, Tab: "t1"}}, name: "no live tab"},
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1")}, name: "two live runs listing the session", twice: true, want: line(runTestID, "1 live tab") + "\n" + line(second, "1 live tab")},
+		{coordinator: stopCheckSession, events: []ledger.Event{spawn("t1"), spawn("t2"), spawn("t3"), {Kind: ledger.EventGone, Reason: "other", Tab: "t3"}}, name: "two live tabs and one gone", want: line(runTestID, "2 live tabs")},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			run := newStopCheckRun(t)
+			directory := seed(t, run, runTestID, test.coordinator, test.events...)
+			if test.twice {
+				seed(t, run, second, test.coordinator, test.events...)
+			}
+			if test.held {
+				unlock, held, err := ledger.TryWait(directory)
+				require.NoError(t, err)
+				require.True(t, held)
+				defer unlock()
+			}
+			run.respond(1000, stopCheckText)
+			if test.work {
+				run.respond(1000, stopCheckEdit)
+			}
+
+			raw, output := run.stop(run.gateway, test.stopHookActive)
+
+			if test.want == "" {
+				require.Empty(t, raw)
+			} else {
+				require.Equal(t, stopOutput{HookSpecificOutput: continueWith(test.want)}, output)
+			}
+			if !test.held {
+				unlock, free, err := ledger.TryWait(directory)
+				require.NoError(t, err)
+				require.True(t, free, "the hook lets go of the lock it tried, so an ele run wait started next is not refused")
+				unlock()
+			}
+		})
+	}
+
+	t.Run("a ledger that cannot be read", func(t *testing.T) {
+		run := newStopCheckRun(t)
+		seed(t, run, runTestID, stopCheckSession, spawn("t1"))
+		require.NoError(t, os.MkdirAll(filepath.Join(ledger.Directory(os.Getenv("ELE_HOME"), "broken-20261211-1"), "events.jsonl"), 0o700))
+		run.respond(1000, stopCheckEdit)
+		run.respond(150000, stopCheckText)
+		input := fmt.Sprintf(`{"cwd":%q,"hook_event_name":"Stop","session_id":%q,"stop_hook_active":false,"transcript_path":%q}`, run.gateway, run.session, run.transcriptPath)
+		var stdout, stderr bytes.Buffer
+
+		code := stopCheck(context.Background(), nil, strings.NewReader(input), &stdout, &stderr)
+
+		require.Equal(t, 0, code, stderr.String())
+		require.Regexp(t, `^ele: read \S+events\.jsonl: is a directory\n$`, stderr.String())
+		var output stopOutput
+		require.NoError(t, json.Unmarshal(stdout.Bytes(), &output), stdout.String())
+		require.Equal(t, stopOutput{HookSpecificOutput: continueWith(rememberReason), SystemMessage: "Context 150k. At a pause: /compact"}, output, "the run line alone is left out")
+		require.FileExists(t, filepath.Join(os.Getenv("ELE_HOME"), "stop-check", run.session+".json"))
+	})
 }
 
 func TestRunStopCheckOnARecordedTranscript(t *testing.T) {

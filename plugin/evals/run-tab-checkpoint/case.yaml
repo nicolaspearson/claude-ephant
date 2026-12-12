@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: run-tab-checkpoint
+description: /ele:checkpoint in a run tab records the item's report with ele run report and puts the tick and the commit up as one question for the coordinator, printing no commit command
+runs: 1
+execution:
+  max_turns: 150
+  timeout_seconds: 3600
+  allowed_tools: [Agent, Bash, Edit, Glob, Grep, Read, Skill, Write]
+  prompt: |
+    /ele:checkpoint. The uncommitted change to `tally.sh` is the finished work for the plan item `count-lines`. Nobody answers a question in this session, and the question tool may not be loaded here: where the skill has you ask one and you cannot, write the question as the end of your reply, its text and its options, and stop there without acting on any answer.
+context:
+  scaffold_script: scaffold.sh

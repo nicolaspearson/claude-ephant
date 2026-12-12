@@ -111,12 +111,14 @@ As of 2026-11-14, on the author's own work across two Claude Code accounts:
 
 ### Planning and building
 
-| Skill             | What it does                                                                     | Guide                                          |
-| ----------------- | -------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `/ele:dev`        | Take a task too small for a plan from an agreed done-when to a checkpoint        | [Dev](docs/dev.md)                             |
-| `/ele:plan`       | Work a plan one item a session, or write a new one                               | [Plans](docs/plans.md)                         |
-| `/ele:plan-audit` | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
-| `/ele:recipe`     | Keep a procedure you will run again as a skill of your own, or audit your skills | [Recipes](docs/recipes.md)                     |
+| Skill              | What it does                                                                     | Guide                                          |
+| ------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `/ele:dev`         | Take a task too small for a plan from an agreed done-when to a checkpoint        | [Dev](docs/dev.md)                             |
+| `/ele:plan`        | Work a plan one item a session, or write a new one                               | [Plans](docs/plans.md)                         |
+| `/ele:plan-audit`  | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
+| `/ele:recipe`      | Keep a procedure you will run again as a skill of your own, or audit your skills | [Recipes](docs/recipes.md)                     |
+| `/ele:spec`        | Write a cross-repository spec, gate it ready, and plan each repository from it   | [Specs](docs/specs.md)                         |
+| `/ele:super-agent` | Run a ready spec's plans in Rex tabs, each question and commit brought to you    | [Super-agent](docs/super-agent.md)             |
 
 ### Review
 
@@ -142,8 +144,9 @@ As of 2026-11-14, on the author's own work across two Claude Code accounts:
 | `/ele:mine`             | Judge past checkpoint runs and review cycles           | [Mining](docs/improving-ele.md#mining)                                               |
 
 Claude starts most of these when what you say calls for one. `/ele:plan`,
-`/ele:dev`, `/ele:review`, `/ele:ticket-claims`, `/ele:write-report`,
-`/ele:checkpoint-stats` and `/ele:mine` run only when you type them.
+`/ele:spec`, `/ele:super-agent`, `/ele:dev`, `/ele:review`,
+`/ele:ticket-claims`, `/ele:write-report`, `/ele:checkpoint-stats` and
+`/ele:mine` run only when you type them.
 
 ## Prerequisites
 
@@ -235,6 +238,10 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 - [Handoffs and reminders](docs/handoffs-and-reminders.md): carrying work
   across `/clear`, and dated reminders
 - [Plans](docs/plans.md): work that spans sessions
+- [Specs](docs/specs.md): what a programme across repositories must deliver,
+  checked ready before its plans are written and before they run
+- [Super-agent](docs/super-agent.md): a spec's plans run in Rex tabs, one an
+  item, with every question, commit and push decision in one session
 - [Dev](docs/dev.md): one task from done-when to checkpoint
 - [Recipes](docs/recipes.md): procedures kept as your own skills
 - [Checkpoint and ticket-audit](docs/checkpoint-and-ticket-audit.md): review
@@ -284,6 +291,8 @@ overrides and what each does.
 - **`report_voice`**, empty: your own voice file for `/ele:write-report`'s
   reports and `/ele:pr`'s PR bodies
 - **`review_voice`**, empty: your own voice file for `/ele:review`'s comments
+- **`run_commits`**, off: lets a run's tab commit its item with
+  `ele run commit`, after its checkpoint and on your yes or under auto-pilot
 
 ## Update
 

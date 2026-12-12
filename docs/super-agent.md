@@ -1,0 +1,316 @@
+# Super-agent
+
+`/ele:super-agent <spec>` runs the plans of a [spec](specs.md) for you. The
+session you type it in becomes the run's coordinator. It opens one fresh Rex
+tab for each plan item, each tab a Claude Code session that picks the item up
+with `/ele:plan` in its plan's repository. Every question a tab asks, every
+commit it wants to make and every push comes to you in the coordinator, so
+you watch one session, not one for each repository.
+
+```text
+/ele:super-agent <spec> [auto]
+```
+
+It runs only when you type it.
+
+## Three levels
+
+- [`/ele:dev`](dev.md) is for a task one session finishes, with one
+  done-when and no plan file
+- [`/ele:plan`](plans.md) is for work in one repository that spans sessions:
+  a plan file, one item a session
+- [`/ele:spec`](specs.md) and `/ele:super-agent` are for a programme: a spec
+  that says what must be delivered and which plan delivers each part, and a
+  run that works those plans in tabs. The plans are usually in several
+  repositories, but one plan in one repository can have a spec too:
+  [`/ele:spec adopt <plan>`](specs.md#writing-and-planning-one) writes it
+
+Each level names the one above when the work outgrows it: `/ele:dev` stops a
+task that needs a plan and points you at `/ele:plan new`, and `/ele:plan new`
+asks, for work that spans repositories, whether you want `/ele:spec new`
+instead.
+
+## From a spec to a run
+
+A run takes a spec that is ready to run: every plan it lists is started and
+points back at it, as [`ele spec check --run`](specs.md#ready-to-run) checks.
+`/ele:spec plans <spec>` gets a new spec there, and `/ele:spec adopt <plan>`
+a programme already under way.
+
+Type `/ele:super-agent <spec>` in a Claude Code session in Rex, in the
+repository that holds the spec. The coordinator:
+
+1. Runs `ele spec check --run <spec>`. A spec that is not ready stops it
+   there: it names the problems, starts no run and opens no tab
+2. Starts the run, or resumes the spec's live one
+3. Opens a tab for the next free item of each plan, one tab writing in a
+   repository at a time, so two repositories are worked side by side and two
+   items of one repository in turn
+4. Waits. It runs `ele run wait` in the background and ends its turn; the
+   command exits when a tab has recorded something, which starts the
+   coordinator's next turn
+5. Acts on what was recorded: asks you a tab's question, proposes a tab's
+   notes, opens the next tab, and goes back to waiting
+
+A tab is closed once its item is reported and committed, without you asking.
+The run's record is a ledger under ele's
+[data directory](data-and-privacy.md#storage), written by the tabs' own
+hooks. `ele run status` prints it at any time, from any terminal in the
+repository, and `ele run status --tab <tab>` prints one tab's report and
+questions whole. [The command reference](commands.md#specs-and-runs) has
+every `ele run` command.
+
+The coordinator survives `/clear`. The session that follows opens with the
+run in its start block and tells you how to go on: type
+`/ele:super-agent <spec>` there, since the skill runs only when you type it.
+It resumes the run from its ledger, where the tabs' questions and your
+answers are kept.
+
+## What a tab does, and never does
+
+A tab works one item, as `/ele:plan` pickup works it anywhere, with these
+differences:
+
+- It asks you nothing in its own window. A question it would ask is recorded
+  for the coordinator and no dialog opens; the answer reaches the tab with
+  its next prompt. It is not asked whether to start, since opening the tab
+  was the start
+- It reports before it commits: what it did, each decision it took, and each
+  line worth keeping as a note. The coordinator proposes those lines to you
+  as [notes](notes-and-recall.md); the tab is not asked for notes itself
+- It commits only its own item, through `ele run commit`, after its
+  checkpoint
+- It never pushes. Its window is started with git settings under which every
+  push fails, and a guard on its shell commands refuses every other git
+  write, `rex`, `ele run mode` and each command the spec's `deny:` lines name
+  for its repository. The guard reads the command line it is given: a script
+  that pushes fails on the git settings, but a denied command run from
+  inside a script is not stopped
+- It takes no second item. The next item gets a new tab, so each starts with
+  a context that holds only its own work
+
+After each commit, every other plan of the spec is re-read against it in a
+read-only tab, an alignment pass, a plan whose items are all done included,
+before that plan's next item starts. A plan the pass finds misaligned gets
+its edits from a tab too; the coordinator tells you the finding.
+
+## Questions, commits and your yes
+
+With auto-pilot off, which is how a run starts, every question a tab asks
+comes to you in the coordinator's picker, marked with its id, plan and item,
+with the options the tab gave.
+
+A finished item comes as one question, `Commit <item>: …`, holding the tick,
+the commit's subject and its paths. Pick `Commit` and the tab writes the
+tick and makes the commit. You type no commit.
+
+Pick `Hold` and the tab writes a progress line and stops with nothing
+committed. Answer in your own words and the tab does what you said; where
+that leaves the commit open, it writes a progress line and stops the same
+way. The item then waits on you: commit it yourself in that repository,
+which the run records and which closes the tab, or go to the tab's window
+and carry on there. Until then no other tab opens in that repository and the
+run cannot be ended. The coordinator tells you once of a tab left like this.
+
+If your own commit does not carry the item's tick in the plan file, the item
+stays open: the run opens a new tab on it, which finds the work already done
+and asks you to commit the tick.
+
+`ele run commit` checks your yes itself. It refuses unless
+[`run_commits`](#letting-tabs-commit) is on, the message is a conventional
+commit, the checkpoint's record covers the paths, the plan file ticks
+exactly the tab's item, the tab has reported, and, with auto-pilot off, the
+coordinator's own transcript shows you picked `Commit` for that item in the
+picker. An answer the coordinator only claims you gave is not enough.
+
+That last check is best-effort. A transcript is a plain file of yours that a
+session's shell can write, so the check stops a session that is mistaken,
+not one set on forging your answer. A commit is local, and you can undo it.
+
+## Auto-pilot
+
+Auto-pilot is off until you switch it on, by typing one of these in the
+coordinator:
+
+```text
+/ele:super-agent <spec> auto
+auto-pilot on
+```
+
+With it on, the coordinator may answer a tab's question for you, and a tab
+commits its item once its checkpoint passes, without the commit question.
+
+The coordinator answers only with the option the tab marked recommended, or
+with another of the tab's options that a requirement or decision of the spec
+settles, naming its id. `ele` refuses any other answer. And it answers only
+inside these bounds; anything else still comes to you:
+
+- never a push, a deploy, a tracker write, a change to live infrastructure,
+  a change to a requirement, or a permission prompt
+- not where the tab cannot prove its change or its gate cannot pass
+- not a step outside the tab's item
+- not a question ambiguous in a way that changes the result
+- a timeout, an error or silence is never an answer
+
+`ele` checks only the answer's form, the recommended option or a cited id;
+the bounds are the coordinator's to keep, which is why each of its answers
+is provisional. The digest lists them: at each wake the coordinator shows
+you the answers it gave, each with what settled it, and asks you to confirm
+or overturn each, after a switch back to manual too. Tabs do not wait on the
+digest. An answer you overturn
+writes a dated line under `## Inbox` of the tab's plan, naming the commit
+built on it, so the work is found again. A run cannot be ended while an
+answer is neither confirmed nor overturned.
+
+The grant has limits worth knowing:
+
+- Your typed prompt can grant it only in the turn it starts. If something
+  else starts a turn first, such as a tab's event arriving, the grant is
+  refused and the coordinator tells you to type `auto-pilot on` again
+- Once granted, it stays on until you switch it off. It is granted against
+  the spec as it stands: once the spec file changes, the coordinator's
+  answers are refused until you grant again, while a tab still commits its
+  item without the commit question
+- It is a best-effort check, like the commit's yes. ele reads the
+  coordinator's transcript for a prompt you typed, and text sent into the
+  coordinator's pane with `rex send` is recorded exactly as typed text. It
+  stops a relayed message, a background task and a mistaken session from
+  switching auto-pilot on, not a session set on doing so. A tab's guard
+  refuses `rex`
+- `ele run mode <run> manual` switches it off, from the coordinator or a
+  terminal
+
+## The queue and holds
+
+Tabs commit and nobody pushes but you. `ele run queue` prints, for each
+repository a tab has written in, the commits its branch has that its
+upstream lacks, and how many of them a push may carry: those before the
+first commit that is held or belongs to a `## Lockstep` group of the spec
+that is not ready. A commit no tab of the run made is marked `foreign`, and
+named again when a push would carry it.
+
+When a repository has commits that may be pushed, the coordinator asks you
+whether it is safe, once for the commits of a `## Lockstep` group that sit
+in several repositories. Only on your yes does it show the push command,
+which carries those commits and no more, for you to run:
+
+```text
+git -C <checkout> push <remote> <last pushable commit>:<upstream branch>
+```
+
+Tell the coordinator to hold a commit, with your reason, and nothing from
+that commit on is offered until you tell it to release it. A step only you
+can take, a deploy, a message to send or an approval to get, is kept as an
+action, listed by `ele run status` and `ele run queue` until you say it is
+done. The coordinator asks before a deploy as it asks before a push, and
+never runs one.
+
+## The launcher
+
+A tab's session is started by the run's launcher, `claude` unless the run
+was started with another:
+
+```text
+ele run start [--launcher <command>] [--plugin-dir <dir>] <spec>
+```
+
+Rex starts a tab from your login shell's environment, not the coordinator's.
+So a profile the coordinator has from `CLAUDE_CONFIG_DIR` does not follow
+into a tab: with the default launcher the tab runs on your login shell's
+profile, and its account. Where the coordinator's `CLAUDE_CONFIG_DIR` is
+set, `/ele:super-agent` asks you which command starts a tab before it starts
+the run, offering `env CLAUDE_CONFIG_DIR=<dir> claude`, the coordinator's
+own profile.
+
+A launcher is one command and its arguments, with no quoting, no variable,
+no `~` and no glob, because no shell reads it: write a directory out in
+full, and use a wrapper script for an argument that holds a space. It
+belongs to the run: every tab of the run starts with it, and a resumed run
+keeps the one it was started with.
+
+## Letting tabs commit
+
+`ele run commit` refuses until you turn the `run_commits`
+[option](data-and-privacy.md#options) on, in a terminal:
+
+```sh
+ele config set run_commits true
+```
+
+It is your setting, and it is not a security boundary: `ele config set`
+refuses only inside a coding session, and a session that drives Rex can run
+it in a shell tab. What it records is that you mean tabs to commit on this
+machine.
+
+The option can be set for one [owner](owners.md) with `--owner <name>`, and
+a tab reads it for the owner of the repository it works in. So where a
+spec's plans sit under several owners, a tab commits only where its own
+repository's owner has it on.
+
+If your own rules tell the model that only you commit, add the exception
+yourself; ele reads no rules file. Each time auto-pilot is granted, `ele`
+prints this wording:
+
+```text
+For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, exactly the tab's item is ticked, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."
+```
+
+## What a run needs
+
+- The coordinator is a Claude Code session in Rex, and so is every tab. Under
+  omp `ele run spawn` refuses: a tab's commit reads your yes from Claude
+  Code's picker record, and omp has no way to start a turn in a Claude Code
+  tab. Tabs that run omp are not built
+- `rex` on your `PATH`, or in the directory `REX_BIN_DIR` names
+- Each plan started in its own repository, with its `programme:` line
+- [`run_commits`](#letting-tabs-commit) on, for the owner of each repository
+  the spec's plans are in. Where it is off no tab there can commit, and
+  every item ends reported and held, as after a `Hold`. The coordinator reads
+  the option for each owner before it opens a tab, and asks you before going
+  on without it
+
+## When something waits on you
+
+- **A permission prompt in a tab.** No session may answer it. The
+  coordinator tells you which tab waits, by the name of its window, and on
+  what; answer it in that tab
+- **A tab that is gone.** Its window was closed or its session ended. The
+  coordinator tells you what the ledger shows and asks whether to open its
+  item again. Tell it to leave the item and it opens nothing for that plan
+  until you resume the run with `/ele:super-agent <spec>`. Where the tab
+  left changed files, no new tab opens in that repository until you have
+  settled them: commit or discard them yourself
+- **A tab that reported and did not commit.** One of three things happened,
+  and the coordinator tells you which the tab's report shows: the item is
+  short of done, so the tab reported how far it got and asked for no commit;
+  you held its commit; or `ele run commit` refused, and the tab's window
+  shows why. Commit the item yourself in that repository, or carry on in the
+  tab
+- **A tab that never started, or went quiet.** The coordinator hears of a
+  tab that has not started within 2 minutes or has recorded nothing for 15,
+  and no command of its own revives one. Look at the tab's window, which
+  carries the name the coordinator gives you. A trust or login dialog there
+  is yours to answer, and the tab then starts. Closing the window of a tab
+  that had started records it gone, and its item can be opened again. A tab
+  that never started is not recorded gone when you close its window: it
+  leaves the run only through `ele run abort`, and a new
+  `/ele:super-agent <spec>` then starts from the items the plans have ticked
+- **An answer a tab was not given.** After 5 minutes the coordinator sends
+  the tab its prompt once more and tells you, naming the tab's window. It is
+  told of this once for each answer, so look at the tab if it stays quiet
+- **A pass opens for a finished plan.** Every other plan of the spec is due
+  an alignment pass after each commit, one with nothing left to do included.
+  The pass is read-only and closes by itself
+- **A tab's first git command fails, in every tab.** The settings that stop
+  a push end in a variable with an empty value. If Rex drops it, git refuses
+  every command in the tab, reads included: end the run with `ele run abort`
+  and report it
+- **After `ele run abort`.** It marks every tab gone and ends the run, and
+  closes no window. A session left open in one still has its git writes,
+  `rex` and the spec's denied commands refused: close the window
+- **A plan you close mid-run.** A plan closed with `ele plan done` no longer
+  reads as started, so the spec stops being ready to run and no further tab
+  opens. Leave each plan's closing action until the run is done
+- **A run with no coordinator.** `ele run status`, `ele run queue`,
+  `ele run abort` and `ele run done` work from a terminal in the repository
+  the run was started from

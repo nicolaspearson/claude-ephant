@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: spec-check-problems
+description: /ele:spec check runs ele spec check on a spec with an open question blocking a requirement and a requirement assigned to no plan, and names both
+runs: 1
+execution:
+  max_turns: 30
+  timeout_seconds: 900
+  allowed_tools: [Bash, Glob, Grep, Read, Skill]
+  prompt: |
+    /ele:spec check .documentation/specs/checkout.md. AskUserQuestion is not available here: take your recommended answer to every question as mine, without waiting for me. I have approved no edit, so change no file; end with each problem and the fix you propose for it.
+context:
+  scaffold_script: scaffold.sh
