@@ -187,6 +187,20 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 		}}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Tabs)
 	})
 
+	t.Run("in a checkout whose remote sets a pushurl", func(t *testing.T) {
+		gateway, _, launcher := spawnFixture(t)
+		runGit(t, gateway, "remote", "add", "origin", "/w/gateway.git")
+		runGit(t, gateway, "remote", "set-url", "--push", "origin", "/w/fork.git")
+
+		spawn(t, "gateway/checkout-flow")
+
+		require.Len(t, launcher.opened, 1)
+		require.Equal(t, []string{
+			"ELE_RUN=" + runTestID, "ELE_RUN_TAB=t1", `ELE_RUN_DENY=["task deploy*"]`, "GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=remote.origin.pushurl", "GIT_CONFIG_VALUE_0=",
+			"GIT_CONFIG_KEY_1=url.ele-run-no-push://.pushInsteadOf", "GIT_CONFIG_VALUE_1=", "ELE_HOME=" + os.Getenv("ELE_HOME"),
+		}, launcher.opened[0].Environment)
+	})
+
 	t.Run("with the run's launcher and plugin directory", func(t *testing.T) {
 		plugin := t.TempDir()
 		_, _, launcher := spawnFixture(t, "--launcher", "hclaude  --model x", "--plugin-dir", plugin)

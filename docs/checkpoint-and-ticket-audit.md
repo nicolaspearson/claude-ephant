@@ -26,7 +26,11 @@ Ask for one, or let Claude run it before saying the work is done. A run:
 4. **Runs the project's checks**, the ones its CI runs, beside the reviews.
    Fixes start without waiting for that run to end, and afterwards only the
    checks that read a file the fixes or mutations touched run again, past any
-   test cache, with any the first run never reached; a fix to a file that
+   test cache, with any the first run never reached. A fix to comments alone
+   reruns no test that compiles or runs the code, unless the compiler or
+   interpreter reads the comment, as it does `//go:build` or a shebang; a
+   comment a linter reads, such as `// eslint-disable`, reruns that linter. A fix
+   to a file that
    decides what the build or the checks do, such as `go.mod`, CI config or a
    task file, runs them all again. A red test is fixed in the code, never
    changed to pass; what a test asserts changes only for a behaviour change the

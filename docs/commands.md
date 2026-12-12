@@ -729,22 +729,36 @@ own permission rules. Where either fails, the call does not run.
   `status` and `branch --show-current`, and any of those given `-c` or an
   `--output` argument. It reads the string handed to `sh`, `bash`, `zsh` or
   `dash` with `-c` among its options, the command under `env`, `command`,
-  `exec`, `nohup`, `time` and `xargs`, the command line in `env -S`, and a
-  command substitution. A command it cannot parse, and an `eval`, it puts to
+  `exec`, `nice`, `nohup`, `stdbuf`, `time`, `timeout` and `xargs`, the
+  command line in `env -S`, the command each `find -exec`, `-execdir`, `-ok`
+  or `-okdir` runs, and a command substitution. A command it cannot parse, an
+  `eval`, and a shell or `node`, `perl`, `python` or `ruby` reading its
+  commands on stdin, as `echo … | sh` or `python3 - <<'EOF'` does, it puts to
   you as a permission prompt in the tab
 - In a read-only tab `bash` also refuses `ele run commit`, and a write it can
   place inside the tab's checkout: an output redirect, `rm`, `touch`, `mkdir`,
   `tee`, a `sed` that writes, a `mv` from or to it, and the destination of
-  `cp`. A path that starts with a variable is not placed, and a write
-  elsewhere passes
+  `cp`, the directory `-t` or `--target-directory` names included. A path
+  under `$PWD` or `$(pwd)` is placed in the directory the command runs in; one
+  that starts with any other variable is not placed, and a write elsewhere
+  passes
 - `edit`, before an Edit, MultiEdit, NotebookEdit or Write, refuses a file
   inside a read-only tab's checkout, and nothing else
 
 The guard reads the command line and no further: a script's own commands, an
-alias, and a command whose name a variable supplies pass unread. A push from
-one of those fails on the git settings `ele run spawn` gives the tab, unless
-the command unsets them first: the guard and the settings stop a session that
-errs, not one set on pushing.
+interpreter's inline code, an alias, a wrapper it does not list, such as
+`sudo`, and a command whose name a variable supplies pass unread. A push from
+one of those fails on the git settings `ele run spawn` gives the tab, a
+remote's `pushurl` included, unless the command unsets them first: the guard
+and the settings stop a session that errs, not one set on pushing. A checkout
+whose remote sets a `pushurl` needs git 2.46 or later, which can clear it for
+the tab; under an older git no tab opens there, from `ele run spawn` or
+`ele run align`.
+
+A coordinator's own `ele run` commands are bookkeeping: none of them but
+`overturn`, which writes a plan's inbox, raises the notes ask or the
+checkpoint gate. While one of the run's tabs writes in the coordinator's
+checkout, the gate holds the coordinator only to the files its own edits name.
 
 `run report` is how a tab's session says what it did, before it stops: the
 summary, each `--decision` it took and each `--keep` line worth a note. `ele

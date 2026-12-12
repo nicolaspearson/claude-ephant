@@ -632,6 +632,24 @@ func tabRun(subcommand string) (resolvedRun, ledger.Tab, error) {
 	return resolved, *tab, nil
 }
 
+// tabWritesIn is whether a live writing tab of a live run the session coordinates works in the checkout at root; where
+// the data directory or any ledger of a run not marked ended cannot be read, false.
+func tabWritesIn(session string, root string) bool {
+	dataDirectory, err := datadir.Path()
+	if err != nil {
+		return false
+	}
+	live, err := allLiveRuns(dataDirectory)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(live, func(resolved resolvedRun) bool {
+		return resolved.state.Coordinates(session) && slices.ContainsFunc(resolved.state.Tabs, func(tab ledger.Tab) bool {
+			return tab.Writes && tab.Live() && tab.Checkout == root
+		})
+	})
+}
+
 // With no wait armed, nothing a tab records reaches the coordinator.
 func unarmedWaits(dataDirectory string, session string) (string, error) {
 	live, err := allLiveRuns(dataDirectory)

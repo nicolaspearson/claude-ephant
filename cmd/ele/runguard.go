@@ -14,12 +14,22 @@ const (
 	guardAsk      = "ask"
 	guardDeny     = "deny"
 	guardReadOnly = "a read-only tab changes nothing in its checkout"
+	guardStdin    = "a shell or interpreter reading its commands on stdin runs text the guard does not read, so the user must allow it"
 )
 
 var (
+	findRuns = []string{"-exec", "-execdir", "-ok", "-okdir"}
+	// Keyed by the name with any version after it trimmed, as python3.12 is python.
+	guardInterpreters = map[string]interpreterOptions{
+		"node":   {ends: []string{"--eval", "--print", "--run", "--test", "--v8-options"}, inline: "ep", quits: "hv", valued: "Cr"},
+		"perl":   {inline: "eE", quits: "hvV", valued: "IMm"},
+		"python": {inline: "cm", quits: "?hV", valued: "WX"},
+		"ruby":   {inline: "e", quits: "hv", valued: "CEIr"},
+	}
 	guardShells = []string{"bash", "dash", "sh", "zsh"}
-	// A wrapper runs the words after its options; the letters are its options that take a value.
-	guardWrappers = map[string]string{"command": "", "env": "CSu", "exec": "a", "nohup": "", "time": "fo", "xargs": "EIJLPRSdns"}
+	// A wrapper runs the words after its options; the letters are its options that take a value. timeout's first
+	// word after them is its duration.
+	guardWrappers = map[string]string{"command": "", "env": "CSu", "exec": "a", "nice": "n", "nohup": "", "stdbuf": "eio", "time": "fo", "timeout": "ks", "xargs": "EIJLPRSdns"}
 	// Each changes every path it is given, mv its sources too.
 	guardWriters = []string{"mkdir", "mv", "rm", "tee", "touch"}
 )
@@ -31,18 +41,27 @@ type guardRules struct {
 	readOnly  bool
 }
 
+// An interpreter's short options are letters: inline hands it its program, quits has it print and exit, as -h and -v
+// do, and valued takes the rest of its cluster as its value, else the next word. ends are its long options that hand
+// it a program or run something other than stdin, beside --help and --version, which every one has.
+type interpreterOptions struct {
+	ends   []string
+	inline string
+	quits  string
+	valued string
+}
+
 // guardVerdict judges a Bash command a run tab is about to run: deny, ask, or an empty decision for neither. It never
 // allows, so the user's own permission rules still judge what passes. It reads the command line and no further: a
-// script's own commands, an alias, and a command whose name a variable or a substitution supplies pass unread.
+// script's own commands, an interpreter's inline code, an alias, a wrapper it does not list, and a command whose name
+// a variable or a substitution supplies pass unread.
 func guardVerdict(command string, rules guardRules) (decision string, reason string) {
 	scan, ok := scanShell(command)
 	if !ok {
 		return guardAsk, "this command does not parse, so the user must allow it"
 	}
 	take := func(found string, why string) {
-		if found == guardDeny && decision != guardDeny || found == guardAsk && decision == "" {
-			decision, reason = found, why
-		}
+		decision, reason = firmer(decision, reason, found, why)
 	}
 	for _, body := range scan.nested {
 		take(guardVerdict(body, rules))
@@ -65,10 +84,41 @@ func denied(glob string, command string) bool {
 	return err == nil && matched
 }
 
+// The commands find's -exec, -execdir, -ok and -okdir actions run, each its words up to the ; or + that ends it.
+func findCommands(args []string) [][]string {
+	var commands [][]string
+	for at := 0; at < len(args); at++ {
+		if !slices.Contains(findRuns, args[at]) {
+			continue
+		}
+		end := at + 1
+		for end < len(args) && args[end] != ";" && args[end] != "+" {
+			end++
+		}
+		commands = append(commands, args[at+1:end])
+		at = end
+	}
+	return commands
+}
+
+// The firmer of two verdicts, deny beating ask beating none, the first kept where they are as firm.
+func firmer(decision string, reason string, found string, why string) (string, string) {
+	if found == guardDeny && decision != guardDeny || found == guardAsk && decision == "" {
+		return found, why
+	}
+	return decision, reason
+}
+
 // holds is whether the path is inside the tab's checkout, a relative one taken against the directory the command
-// runs in. A path opening with a variable, or an fd duplicate the scan marks &n, names nothing the scan can place,
-// and is outside; a substitution is already gone from the path.
+// runs in. $PWD, which the scan also writes for a pwd substitution, is that directory. A path opening with any other
+// variable, or an fd duplicate the scan marks &n, names nothing the scan can place, and is outside; any other
+// substitution is already gone from the path.
 func (rules guardRules) holds(path string) bool {
+	for _, name := range []string{"$PWD", "${PWD}"} {
+		if rest, ok := strings.CutPrefix(path, name); ok {
+			path = cmp.Or(rules.directory, rules.checkout) + rest
+		}
+	}
 	if rules.checkout == "" || path == "" || strings.ContainsAny(path[:1], "$&") {
 		return false
 	}
@@ -110,17 +160,27 @@ func (rules guardRules) judge(words []string) (decision string, reason string) {
 	var written []string
 	switch {
 	case !rules.readOnly:
+	case name == "cp":
+		if target := targetDirectory(args); target != "" {
+			written = []string{target}
+		} else if len(operands) > 0 {
+			written = operands[len(operands)-1:]
+		}
 	case slices.Contains(guardWriters, name):
 		written = operands
+		if name == "mv" {
+			if target := targetDirectory(args); target != "" {
+				written = append(written, target)
+			}
+		}
 	case name == "sed" && sedIsWork(args):
 		written = sedFiles(args)
-	case name == "cp" && len(operands) > 0:
-		written = operands[len(operands)-1:]
 	}
 	if slices.ContainsFunc(written, rules.holds) {
 		return guardDeny, guardReadOnly
 	}
 	_, wraps := guardWrappers[name]
+	interpreter, interprets := guardInterpreters[strings.TrimRight(name, "0123456789.")]
 	switch {
 	case name == "eval":
 		return guardAsk, "eval runs text the guard does not read, so the user must allow it"
@@ -131,13 +191,67 @@ func (rules guardRules) judge(words []string) (decision string, reason string) {
 		if line != "" {
 			return guardVerdict(line, rules)
 		}
-		return rules.judge(command)
-	case slices.Contains(guardShells, name):
-		if text, handed := shellString(args); handed {
-			return guardVerdict(text, rules)
+		if name == "timeout" && len(command) > 0 {
+			command = command[1:]
 		}
+		judged, why := rules.judge(command)
+		// xargs hands what it runs the words it reads as arguments, and no commands on stdin.
+		if name == "xargs" && why == guardStdin {
+			return "", ""
+		}
+		return judged, why
+	case name == "find":
+		for _, command := range findCommands(args) {
+			judged, why := rules.judge(command)
+			decision, reason = firmer(decision, reason, judged, why)
+		}
+		return decision, reason
+	case slices.Contains(guardShells, name):
+		text, handed, stdin := shellString(args)
+		switch {
+		case handed:
+			return guardVerdict(text, rules)
+		case stdin:
+			return guardAsk, guardStdin
+		}
+	case interprets && interpreter.readsStdin(args):
+		return guardAsk, guardStdin
 	}
 	return "", ""
+}
+
+// readsStdin is whether the interpreter reads its program from stdin: no option hands it one inline, has it quit or
+// run something else, and no word names its file; or the word naming it is -. Any other long option is passed over
+// with no value.
+func (options interpreterOptions) readsStdin(args []string) bool {
+	for at := 0; at < len(args); at++ {
+		arg := args[at]
+		long, _, _ := strings.Cut(arg, "=")
+		switch {
+		case arg == "-":
+			return true
+		case arg == "--":
+			return at+1 == len(args) || args[at+1] == "-"
+		case long == "--version" || strings.HasPrefix(long, "--help") || slices.Contains(options.ends, long):
+			return false
+		case strings.HasPrefix(arg, "--"):
+		case strings.HasPrefix(arg, "-"):
+			for index, letter := range arg[1:] {
+				if strings.ContainsRune(options.inline+options.quits, letter) {
+					return false
+				}
+				if strings.ContainsRune(options.valued, letter) {
+					if index == len(arg)-2 {
+						at++
+					}
+					break
+				}
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // The path with its symlinks resolved as far as it exists, so /tmp and /private/tmp name one place.
@@ -177,10 +291,11 @@ func sedFiles(args []string) []string {
 	return files
 }
 
-// The string a shell runs, and whether -c handed it one: with -c in any of its options, alone or in a cluster such
-// as -lc, the string is the first word that is no option, as bash reads it. Each o or O in a cluster takes the next
-// word as its value, as --rcfile and --init-file do; -- is passed over like any long option.
-func shellString(args []string) (text string, handed bool) {
+// The string a shell runs, whether -c handed it one, and whether it reads its commands on stdin: with -c in any of its
+// options, alone or in a cluster such as -lc, the string is the first word that is no option, as bash reads it; a
+// shell given -s and no -c, or given no word that is no option at all, reads stdin. Each o or O in a cluster takes the
+// next word as its value, as --rcfile and --init-file do; -- is passed over like any long option.
+func shellString(args []string) (text string, handed bool, stdin bool) {
 	for at := 0; at < len(args); at++ {
 		switch arg := args[at]; {
 		case arg == "--rcfile" || arg == "--init-file":
@@ -188,12 +303,44 @@ func shellString(args []string) (text string, handed bool) {
 		case strings.HasPrefix(arg, "--"):
 		case strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "+"):
 			handed = handed || arg[0] == '-' && strings.Contains(arg, "c")
+			stdin = stdin || arg[0] == '-' && strings.Contains(arg, "s")
 			at += strings.Count(arg, "o") + strings.Count(arg, "O")
 		default:
-			return arg, handed
+			return arg, handed, stdin && !handed
 		}
 	}
-	return "", false
+	return "", false, true
+}
+
+// The directory cp's or mv's -t or --target-directory names, or "" for none. The long form is taken by any prefix
+// down to --t, as GNU getopt takes an unambiguous one. In a cluster t takes the rest of it as its value, else the next
+// word, unless an S before it took the rest as the backup suffix, which may hold a t.
+func targetDirectory(args []string) string {
+	for at := 0; at < len(args); at++ {
+		arg := args[at]
+		long, value, valued := strings.Cut(arg, "=")
+		switch {
+		case arg == "--":
+			return ""
+		case len(long) > 2 && strings.HasPrefix("--target-directory", long):
+			if valued {
+				return value
+			}
+			if at+1 < len(args) {
+				return args[at+1]
+			}
+		case len(arg) > 1 && arg[0] == '-' && arg[1] != '-':
+			index := strings.IndexAny(arg, "St")
+			switch {
+			case index < 0 || arg[index] == 'S':
+			case index < len(arg)-1:
+				return arg[index+1:]
+			case at+1 < len(args):
+				return args[at+1]
+			}
+		}
+	}
+	return ""
 }
 
 // The command a wrapper runs: the words after its options. In a cluster the first of its valued letters takes the

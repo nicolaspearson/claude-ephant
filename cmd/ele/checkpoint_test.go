@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
+	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 )
 
 const (
@@ -175,6 +177,55 @@ func TestRunCheckpointGateFollowsTheRunTheRecordAndTheOptout(t *testing.T) {
 	runGit(t, root, "checkout", "-q", "--", ".")
 	require.Empty(t, turn(func() { writeTestFile(t, root, "deck/one.md", "slide\n") }), "every moved path exempted")
 	require.Contains(t, turn(func() { writeTestFile(t, root, "deck/one.md", "slide 2\n"); dirty(t, root) }), `"hookSpecificOutput"`, "a moved path outside the exemption")
+}
+
+func TestRunCheckpointGateLeavesAWritingTabsPathsToTheTab(t *testing.T) {
+	overturn := "BASH:ele run overturn q1 no after all"
+	bashWork, both := []string{"PROMPT:go", overturn, doneClaim}, "Changed: main.go theirs.go\n"
+	longTurn := append(append([]string{"PROMPT:go", overturn}, slices.Repeat([]string{"Reading."}, 400)...), doneClaim)
+	tests := []struct {
+		block       string
+		coordinator string
+		entries     []string
+		gone        bool
+		name        string
+		reads       bool
+	}{
+		{block: both, coordinator: "another-session", entries: bashWork, name: "Bash work beside another coordinator's writing tab"},
+		{block: both, entries: bashWork, name: "a coordinator's Bash work beside a tab that only reads", reads: true},
+		{entries: bashWork, name: "a coordinator's Bash work beside its writing tab"},
+		{block: both, entries: bashWork, gone: true, name: "a coordinator's Bash work once its tab is gone"},
+		{block: "Changed: main.go\n", entries: []string{"PROMPT:go", editMain, doneClaim}, name: "a coordinator's own edit beside its writing tab"},
+		{entries: longTurn, name: "a coordinator's turn past the transcript's tail beside its writing tab"},
+		{block: both, entries: longTurn, gone: true, name: "a coordinator's turn past the transcript's tail once its tab is gone"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			root := hookRepository(t)
+			events := []ledger.Event{
+				{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+				{Kind: ledger.EventCoordinator, Session: cmp.Or(test.coordinator, hookSession)},
+				{Checkout: root, Kind: ledger.EventSpawn, Tab: "t1", Writes: !test.reads},
+			}
+			if test.gone {
+				events = append(events, ledger.Event{Kind: ledger.EventGone, Reason: "other", Tab: "t1"})
+			}
+			seedRun(t, runTestID, events...)
+			snapshotHook(t)
+			dirty(t, root)
+			writeTestFile(t, root, "theirs.go", "package main\n")
+
+			output := gateHook(t, transcriptFile(t, test.entries...), false)
+
+			if test.block == "" {
+				require.Empty(t, output)
+				return
+			}
+			var block stopOutput
+			require.NoError(t, json.Unmarshal([]byte(output), &block), output)
+			require.Contains(t, block.HookSpecificOutput.AdditionalContext, test.block)
+		})
+	}
 }
 
 func TestRunCheckpointGateNamesWhatMovedAndLogsTheBlock(t *testing.T) {

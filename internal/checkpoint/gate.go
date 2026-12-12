@@ -39,9 +39,12 @@ var (
 
 type GateInput struct {
 	// IsWork says whether a Bash command may write; nil counts every one as work.
-	IsWork         func(command string) bool
-	Root           string
-	Session        string
+	IsWork  func(command string) bool
+	Root    string
+	Session string
+	// Shared is whether another writer works in Root, as a run's writing tab does beside its coordinator: what moved
+	// is then the turn's own only where its edits name it, even after Bash work or where the tail cut the turn's start.
+	Shared         bool
 	StopHookActive bool
 	TranscriptPath string
 }
@@ -76,7 +79,7 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 		slices.Sort(moved)
 		moved = slices.Compact(moved)
 	}
-	moved = ownPaths(moved, turn, input.Root, input.IsWork)
+	moved = ownPaths(moved, turn, input.Root, input.IsWork, input.Shared)
 	if len(moved) == 0 || Covered(ctx, input.Root, now, moved) || Open(ctx, input.Root, input.Session) || OptedOut(ctx, input.Root, input.Session, moved) {
 		return ""
 	}
@@ -225,15 +228,16 @@ func lastTurn(path string) string {
 }
 
 // ownPaths is the moved paths this turn's repository edits named, since sessions share the tree; with none, every
-// moved path if a Bash command may have written, since Bash names no path, else none.
-func ownPaths(moved []string, turn string, root string, isWork func(string) bool) []string {
+// moved path if a Bash command may have written, since Bash names no path, else none. In a shared tree only the
+// named ones count.
+func ownPaths(moved []string, turn string, root string, isWork func(string) bool, shared bool) []string {
 	// The tail cut the turn's start, and with it edits this turn made.
-	if !strings.HasPrefix(turn, "\x1eTURN") {
+	if !strings.HasPrefix(turn, "\x1eTURN") && !shared {
 		return moved
 	}
 	paths, bashWork := turnEdits(turn, root, isWork)
 	if len(paths) == 0 {
-		if bashWork {
+		if bashWork && !shared {
 			return moved
 		}
 		return nil

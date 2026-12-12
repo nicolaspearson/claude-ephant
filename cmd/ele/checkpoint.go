@@ -177,7 +177,8 @@ func checkpointGate(ctx context.Context, args []string, stdin io.Reader, stdout 
 		return 0
 	}
 	stopHookActive := hookActive(input.StopHookActive)
-	reason := checkpoint.Gate(ctx, checkpoint.GateInput{IsWork: commandIsWork, Root: root, Session: input.SessionID, StopHookActive: stopHookActive, TranscriptPath: input.TranscriptPath}, stateFile)
+	shared := tabWritesIn(input.SessionID, root)
+	reason := checkpoint.Gate(ctx, checkpoint.GateInput{IsWork: commandIsWork, Root: root, Shared: shared, Session: input.SessionID, StopHookActive: stopHookActive, TranscriptPath: input.TranscriptPath}, stateFile)
 	if reason == "" {
 		return 0
 	}

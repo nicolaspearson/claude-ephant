@@ -38,6 +38,7 @@ type tabOpening struct {
 	deny     []string
 	item     string
 	path     string
+	remotes  []string
 }
 
 // A tab still owed an answer stays open, whatever else it has finished: closing it would lose the question.
@@ -179,7 +180,11 @@ func openGate(ctx context.Context, subcommand string, id string) (tabGate, error
 
 // openTab launches the tab the event describes and records it, the event's window, block, peer and kind filled in.
 func openTab(ctx context.Context, resolved resolvedRun, event ledger.Event, prompt string) (ledger.Event, error) {
-	launch, err := tabLaunch(resolved, event.Tab, tabOpening{checkout: event.Checkout, deny: event.Deny}, event.Writes, prompt)
+	remotes, err := ledger.Remotes(ctx, event.Checkout)
+	if err != nil {
+		return event, err
+	}
+	launch, err := tabLaunch(resolved, event.Tab, tabOpening{checkout: event.Checkout, deny: event.Deny, remotes: remotes}, event.Writes, prompt)
 	if err != nil {
 		return event, err
 	}
@@ -326,7 +331,7 @@ func tabLaunch(resolved resolvedRun, tab string, opening tabOpening, writes bool
 	launch := ledger.Launch{
 		Arguments:   append(strings.Fields(resolved.state.Launcher), "-n", peer),
 		Directory:   opening.checkout,
-		Environment: append([]string{runVariable + "=" + resolved.id, runTabVariable + "=" + tab, runDenyVariable + "=" + string(denied)}, ledger.GitBlock()...),
+		Environment: append([]string{runVariable + "=" + resolved.id, runTabVariable + "=" + tab, runDenyVariable + "=" + string(denied)}, ledger.GitBlock(opening.remotes...)...),
 		Label:       peer,
 	}
 	if !writes {

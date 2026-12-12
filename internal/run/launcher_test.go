@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"os/exec"
@@ -11,17 +12,43 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestClearsPushURL(t *testing.T) {
+	tests := []struct {
+		clears  bool
+		version string
+	}{
+		{version: "git version 2.39.5 (Apple Git-154)\n"},
+		{version: "git version 2.45.2\n"},
+		{clears: true, version: "git version 2.46.0\n"},
+		{clears: true, version: "git version 2.56.1\n"},
+		{clears: true, version: "git version 3.0.0\n"},
+		{version: "not git\n"},
+	}
+	for _, test := range tests {
+		require.Equal(t, test.clears, clearsPushURL(test.version), test.version)
+	}
+}
+
 func TestGitBlockFailsAPushFromAScript(t *testing.T) {
 	clearGitBlock(t)
 	root := t.TempDir()
 	origin, work, script := filepath.Join(root, "origin.git"), filepath.Join(root, "work"), filepath.Join(root, "push.sh")
 	require.NoError(t, os.WriteFile(script, []byte("git push \"$1\" HEAD:refs/heads/main\n"), 0o600))
+	// A pushurl the script sets itself, after the tab's block was built, taken out again for the next case.
+	later := filepath.Join(root, "later.sh")
+	require.NoError(t, os.WriteFile(later, []byte("git config remote.origin.pushurl \"$1\"\ngit push origin HEAD:refs/heads/main\nstatus=$?\ngit config --unset remote.origin.pushurl\nexit $status\n"), 0o600))
 	require.NoError(t, os.Mkdir(work, 0o700))
 	runGit(t, work, "init", "-q")
 	require.NoError(t, os.WriteFile(filepath.Join(work, "a.md"), []byte("a\n"), 0o600))
 	runGit(t, work, "add", "a.md")
 	runGit(t, work, "commit", "-q", "-m", "feat: add a")
 	runGit(t, work, "remote", "add", "origin", origin)
+	// A fork's layout: fetch from upstream, push to the pushurl.
+	runGit(t, work, "remote", "add", "fork", filepath.Join(root, "upstream.git"))
+	runGit(t, work, "remote", "set-url", "--push", "fork", origin)
+	remotes, listErr := Remotes(context.Background(), work)
+	require.NoError(t, listErr)
+	require.Equal(t, []string{"fork", "origin"}, remotes)
 	in := func(directory string, environment []string, name string, args ...string) (string, error) {
 		command := exec.Command(name, args...)
 		command.Dir, command.Env = directory, append(os.Environ(), environment...)
@@ -35,9 +62,12 @@ func TestGitBlockFailsAPushFromAScript(t *testing.T) {
 	}
 	tests := []struct {
 		name   string
+		script string
 		target string
 	}{
 		{name: "by a file URL", target: "file://" + origin},
+		{name: "by a pushurl the script sets", script: later, target: origin},
+		{name: "by a remote whose pushurl names it", target: "fork"},
 		{name: "by path", target: origin},
 		{name: "by remote name", target: "origin"},
 	}
@@ -47,18 +77,18 @@ func TestGitBlockFailsAPushFromAScript(t *testing.T) {
 			output, err := in(root, nil, "git", "init", "-q", "--bare", origin)
 			require.NoError(t, err, output)
 
-			output, err = in(work, GitBlock(), "sh", script, test.target)
+			output, err = in(work, GitBlock(remotes...), "sh", cmp.Or(test.script, script), test.target)
 			require.Error(t, err, output)
 			require.Contains(t, output, "ele-run-no-push")
 			require.Empty(t, refs(), "a push the block failed left a ref behind")
 
-			output, err = in(work, nil, "sh", script, test.target)
+			output, err = in(work, nil, "sh", cmp.Or(test.script, script), test.target)
 			require.NoError(t, err, "with no block the same push lands: %s", output)
 			require.Contains(t, refs(), "refs/heads/main")
 		})
 	}
 
-	output, err := in(work, GitBlock(), "git", "fetch", "origin")
+	output, err := in(work, GitBlock(remotes...), "git", "fetch", "origin")
 	require.NoError(t, err, "a tab still fetches: %s", output)
 }
 
@@ -68,6 +98,10 @@ func TestGitBlockKeepsTheCallersOwnEntries(t *testing.T) {
 		t.Setenv("GIT_CONFIG_COUNT", count)
 		require.Equal(t, block, GitBlock(), "a count of %q", count)
 	}
+	require.Equal(t, []string{
+		"GIT_CONFIG_COUNT=3", "GIT_CONFIG_KEY_0=remote.fork.pushurl", "GIT_CONFIG_VALUE_0=", "GIT_CONFIG_KEY_1=remote.origin.pushurl", "GIT_CONFIG_VALUE_1=",
+		"GIT_CONFIG_KEY_2=url.ele-run-no-push://.pushInsteadOf", "GIT_CONFIG_VALUE_2=",
+	}, GitBlock("fork", "origin"))
 
 	t.Setenv("GIT_CONFIG_COUNT", "2")
 	t.Setenv("GIT_CONFIG_KEY_0", "user.name")
@@ -75,9 +109,9 @@ func TestGitBlockKeepsTheCallersOwnEntries(t *testing.T) {
 	t.Setenv("GIT_CONFIG_KEY_1", "core.pager")
 	t.Setenv("GIT_CONFIG_VALUE_1", "")
 	require.Equal(t, []string{
-		"GIT_CONFIG_COUNT=3", "GIT_CONFIG_KEY_0=user.name", "GIT_CONFIG_VALUE_0=ele-test", "GIT_CONFIG_KEY_1=core.pager", "GIT_CONFIG_VALUE_1=",
-		"GIT_CONFIG_KEY_2=url.ele-run-no-push://.pushInsteadOf", "GIT_CONFIG_VALUE_2=",
-	}, GitBlock())
+		"GIT_CONFIG_COUNT=4", "GIT_CONFIG_KEY_0=user.name", "GIT_CONFIG_VALUE_0=ele-test", "GIT_CONFIG_KEY_1=core.pager", "GIT_CONFIG_VALUE_1=",
+		"GIT_CONFIG_KEY_2=remote.origin.pushurl", "GIT_CONFIG_VALUE_2=", "GIT_CONFIG_KEY_3=url.ele-run-no-push://.pushInsteadOf", "GIT_CONFIG_VALUE_3=",
+	}, GitBlock("origin"))
 
 	// A tab's environment is the login shell's, with none of the caller's entries, plus the block.
 	command := exec.Command("git", "config", "--get-regexp", `^(user\.name|url\..*)$`)
@@ -85,6 +119,33 @@ func TestGitBlockKeepsTheCallersOwnEntries(t *testing.T) {
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, string(output))
 	require.Equal(t, "user.name ele-test\nurl.ele-run-no-push://.pushinsteadof \n", string(output))
+}
+
+func TestRemotesRefusesAPushURLAnOlderGitCannotClear(t *testing.T) {
+	clearGitBlock(t)
+	work := t.TempDir()
+	runGit(t, work, "init", "-q")
+	runGit(t, work, "remote", "add", "origin", "/w/upstream.git")
+	// git itself, but for git version, which names one too old to clear a pushurl.
+	bin := t.TempDir()
+	gitPath, err := exec.LookPath("git")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n[ \"$3\" = version ] && { echo 'git version 2.45.2'; exit 0; }\nexec "+gitPath+" \"$@\"\n"), 0o700))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	remotes, err := Remotes(context.Background(), work)
+	require.NoError(t, err, "with no pushurl the version is not asked")
+	require.Equal(t, []string{"origin"}, remotes)
+
+	runGit(t, work, "remote", "set-url", "--push", "origin", "/w/fork.git")
+	_, err = Remotes(context.Background(), work)
+	require.EqualError(t, err, work+" sets remote.origin.pushurl; git version 2.45.2 cannot clear a pushurl for a tab, so a tab's push would land; git 2.46 or later can")
+
+	runGit(t, work, "config", "--add", "remote.origin.pushurl", "/w/mirror.git")
+	runGit(t, work, "remote", "add", "fork", "/w/fork.git")
+	runGit(t, work, "remote", "set-url", "--push", "fork", "/w/fork-push.git")
+	_, err = Remotes(context.Background(), work)
+	require.EqualError(t, err, work+" sets remote.fork.pushurl, remote.origin.pushurl; git version 2.45.2 cannot clear a pushurl for a tab, so a tab's push would land; git 2.46 or later can", "a key with two values is named once")
 }
 
 func TestRexFindsRexOnPATHElseInREXBINDIR(t *testing.T) {
