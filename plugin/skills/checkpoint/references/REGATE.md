@@ -25,19 +25,33 @@ Add each deletion `git status` shows since. Then the checks that read each file:
 - **A check that cannot be split by package**, such as `rumdl check .`, a
   linter or vet over `./...`, a dead-code or `go mod tidy` check: it reads every
   file it matches.
-- **Go source**: the tests of every package whose `go list -test -f
+- **A comment-only edit**, in any language: every added and removed line a
+  comment to the language's parser, so neither commented-out code nor a `//` or
+  `#` line inside a string counts, and none a directive. A docstring is a
+  string, not a comment. It reruns the checks over its text alone: each lint or
+  formatter check over it, as §2's CI config shows, and each test naming its
+  path or directory; finding none, no test reruns, since a comment no compiler,
+  interpreter or test runner reads changes nothing a test sees. A directive is a
+  comment a tool reads: Go's `//go:build`, `// +build`, `//go:generate`,
+  `//go:embed`, `//go:linkname`, cgo's preamble and `//export`, and an example's
+  `// Output:` line; `/// <reference>`, JSDoc types under `checkJs`, `//
+  @ts-ignore`, `// eslint-disable`, `//nolint`, `# type: ignore`, `# noqa`; an
+  encoding line or a shebang. It reruns the checks of the tool reading it, and
+  one a compiler, interpreter or test runner reads, as each Go directive,
+  JSDoc type, shebang and encoding line is, the tests too.
+- **Go source**, any other edit: the tests of every package whose `go list -test -f
   '{{.ImportPath}} {{join .Deps " "}}' ./...` line lists the edited file's
   package, its own included; an `X.test` or `X [X.test]` entry means package
   X's tests. Without `-test`, a package importing it only from a test file is
   missed. Where the test run feeds a coverage threshold over the whole module,
-  such as a profile written with `-coverpkg=./...`, any Go edit reruns the whole
+  such as a profile written with `-coverpkg=./...`, any such edit reruns the whole
   covered run and the threshold check: a per-package run leaves the profile the
   threshold reads stale.
 - **Markdown or other data**: each lint or formatter check over it, as §2's CI
   config shows, and each test reading it, found by searching the test sources
   for its path or directory. A test globbing or walking a directory reads every
   file in it. A file whose reading tests cannot be found runs the whole suite.
-- **Other source**: the checks over its package or module, as the project's
+- **Other source**, any other edit: the checks over its package or module, as the project's
   build defines them.
 
 Run the full gate instead when an edited file's readers cannot be bounded: one

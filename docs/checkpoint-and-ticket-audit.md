@@ -63,11 +63,10 @@ those files alone, and passes once a checkpoint has recorded them as they
 stand. A turn that edited nothing is judged on everything that moved only when
 it ran a Bash command that may write, except in a run's coordinator while one
 of its tabs writes in the same checkout: what moved there is the tab's. The
-gate never weighs ele's own data
-directory, even when `ELE_HOME` puts it inside the checkout. Offering a commit
-counts as saying the work is done, unless the commit is offered for later, as
-in "once the suite passes, you can commit". "Now done; two are left" reports
-progress, not done work.
+gate never weighs ele's own data directory, even when `ELE_HOME` puts it
+inside the checkout. Offering a commit counts as saying the work is done,
+unless the commit is offered for later, as in "once the suite passes, you can
+commit". "Now done; two are left" reports progress, not done work.
 
 When you say a change needs no checkpoint, Claude exempts its paths for the
 session with `ele checkpoint optout`. To turn the gate off entirely, in a
