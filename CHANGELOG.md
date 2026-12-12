@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.7.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.6.0...v1.7.0) (2026-12-12)
+
+
+### Features
+
+* **checkpoint:** rerun only the gate checks a fix reaches ([69a4da2](https://github.com/nicolaspearson/claude-ephant/commit/69a4da237bbddb36eab792c44febc6f7ede15e2a))
+* **checkpoint:** skip tests on a comment-only fix ([46cb0d6](https://github.com/nicolaspearson/claude-ephant/commit/46cb0d697ec852054bef66cc95cf670b8f6059d1))
+* **omp:** /ele:&lt;skill&gt; runs the skill under omp ([8ea9006](https://github.com/nicolaspearson/claude-ephant/commit/8ea9006a3deb47f37982820a2bfaa3cb00d40d7a))
+* **plan:** ask through the question tool, and a plan run's questions raise no notes ask ([f675292](https://github.com/nicolaspearson/claude-ephant/commit/f6752928deee7be219a298630baed9805256affd))
+* **plugin:** add /ele:super-agent, its user page and ele run status --tab ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** a run's block at session start, the coordinator's successor and the unarmed-wait line ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** add auto-pilot, ele run commit and the digest ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** add ele run spawn, next and close, the tab guards and the git block ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** add the push queue, holds, actions and the alignment pass ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** add the run ledger and ele run start, status, note, abort and done ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** add the tab hooks and ele run report, answer and wait ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** run tabs work a plan item through pickup and checkpoint without the user ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **run:** specs, runs and the super-agent ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **self-audit:** repository skill auditing ele from its own records ([c2ae5f8](https://github.com/nicolaspearson/claude-ephant/commit/c2ae5f8adadd30dc5e3a87bfb23ffdb4b7c9d8e7))
+* **self-audit:** sort checkpoint-gate blocks into real and false, retiring the attribution recipe ([0f2734d](https://github.com/nicolaspearson/claude-ephant/commit/0f2734d6c3ecf0154fd97200004f0aaf4a1fc5b4))
+* **spec:** add /ele:spec adopt for a programme already under way ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **spec:** add ele spec check and show over kind: spec files ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **spec:** add the /ele:spec skill, its template, reviewer file and eval cases ([e06c8cc](https://github.com/nicolaspearson/claude-ephant/commit/e06c8cc1b85e4cfde3721437b11530c1e2486d90))
+* **wrap:** ask open questions as grill, note or plan candidate ([3c1b167](https://github.com/nicolaspearson/claude-ephant/commit/3c1b167369db33cd3f342c1f53d145cf497dbe5d))
+* **wrap:** name a pull before a diverged push and a gone upstream apart ([8faa463](https://github.com/nicolaspearson/claude-ephant/commit/8faa4631f366a9be7e14a940d9351f888b96d40f))
+* **wrap:** name actions waiting on the user before /clear ([caf9d24](https://github.com/nicolaspearson/claude-ephant/commit/caf9d247ddfd504c25bbc87056ab869394e70499))
+* **wrap:** name one push or gone action per branch, an unborn push only after a commit ([31e058c](https://github.com/nicolaspearson/claude-ephant/commit/31e058c805636616f8faba86fbbe396f2d0c074d))
+
+
+### Bug Fixes
+
+* **run:** harden the git block, the tab guard and the coordinator's hooks ([8642cb6](https://github.com/nicolaspearson/claude-ephant/commit/8642cb69f54433ada1ddb46077033f39b085f0b2))
+* **run:** harden the git block, the tab guard and the coordinator's hooks ([7de4fea](https://github.com/nicolaspearson/claude-ephant/commit/7de4fea4f050296e400eedd9b6dd789d92af8922))
+* **run:** read a tab waiting on its own background work as working, and write every ledger time in UTC ([a6c0006](https://github.com/nicolaspearson/claude-ephant/commit/a6c00066d09503d2acb8d7b408ffcd8566f04eac))
+* **wrap:** name an empty clone's branch push -u after a commit, never gone ([5a25083](https://github.com/nicolaspearson/claude-ephant/commit/5a250837c01f52bcd8e53c882f0b20e1f1c9f60e))
+* **wrap:** read the upstream itself to name a push nobody mentioned ([539e5bf](https://github.com/nicolaspearson/claude-ephant/commit/539e5bf64936674a344eb6ac95cd953eb8d88f68))
+
 ## [1.6.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.5.0...v1.6.0) (2026-12-08)
 
 
