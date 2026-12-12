@@ -1099,6 +1099,15 @@ auto-pilot that answers what the spec already settles.
   the run's ledger, questions, auto-pilot, commits and push queue; today a
   run needs a `kind: spec` file ready to run, and no requirement or done-when
   covers a one-plan run
+- 2026-12-12, from the one-shot's checkpoints: findings left open that no
+  item or dated line carries: the ledger records no `multiSelect` for a
+  tab's question; `ele run close` can race the tab's SessionEnd and end it
+  gone; internal/run `Rex.Open` erroring on a missing window id may leave a
+  window open; a working tab silent 15 minutes reads stale until its next
+  Bash hook touches the alive file; a stale misaligned verdict still wakes
+  `ele run wait`, and a one-off align tab can lose its finding to a later
+  commit; and two interleaved session-start subtests rest on a 200 ms sleep
+  to reach the lock
 
 ## Out of scope
 
