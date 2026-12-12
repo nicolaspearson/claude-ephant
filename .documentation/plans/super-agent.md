@@ -1054,6 +1054,28 @@ auto-pilot that answers what the spec already settles.
     unchecked; `ele run wait` re-reads a stopped tab's whole transcript
     every second while no summary is written; `overturnRun` dates a commit
     by when the ledger found it, not when it was made
+  - as of 2026-12-12, premise check at 4f8d39f, read from the code, no probe
+    run: internal/run `GitBlock` sets only `gitBlockKey`,
+    `url.ele-run-no-push://.pushInsteadOf`, empty, and nothing handles
+    `pushurl`; that git skips it for a remote with a `pushurl` is not
+    checked here. cmd/ele `guardWrappers` holds command, env, exec, nohup,
+    time and xargs; `judge` has no case for `timeout`, `nice`, `stdbuf` or
+    `find`, judges a shell only through `shellString`'s `-c`, and handles
+    no `python`, `perl` or `node`; a quoted heredoc leaves `[bash]`, while
+    an unquoted `<<EOF` or `<<<` already fails `scanShell` and asks.
+    `judge`'s `written` switch takes `cp`'s last operand, so `cp -t DIR src`
+    places `src`, and drops `--target-directory=DIR` as a flag;
+    `guardRules.holds` refuses a `$` path, and `"$(pwd)/x"` reaches it as
+    `/x`. `eleNotWork`'s `run` entry is digest, next, queue, status, tab and
+    wait, so abort, action, aligned, close, done, hold, note, overturn and
+    release set the ask too, beyond the six named. internal/checkpoint
+    `ownPaths` keeps every moved path when a turn has no Edit or Write and
+    any Bash command is work, which is how a tab's edits land on the
+    coordinator; no test covers `ownPaths`. plugin/hooks/hooks.json gives
+    the Bash guard a 5 s timeout; what Claude Code does on a timeout is not
+    checked. cmd/ele `waitRun` passes every `waitPass`, one second, and
+    internal/run `StopOutcome` reads the whole transcript each pass.
+    `RecordCommits` appends with no `At`, so `Append` stamps the time found
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set

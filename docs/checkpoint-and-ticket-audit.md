@@ -23,10 +23,14 @@ Ask for one, or let Claude run it before saying the work is done. A run:
    gets its own verdict
 3. **Verifies** each finding against the code before fixing it, and breaks the
    code each new or changed test covers to watch the test fail
-4. **Runs the project's checks**, the ones its CI runs, again after the fixes. A
-   red test is fixed in the code, never changed to pass; what a test asserts
-   changes only for a behaviour change the work sets out to make, and the report
-   names it
+4. **Runs the project's checks**, the ones its CI runs, beside the reviews.
+   Fixes start without waiting for that run to end, and afterwards only the
+   checks that read a file the fixes or mutations touched run again, past any
+   test cache, with any the first run never reached; a fix to a file that
+   decides what the build or the checks do, such as `go.mod`, CI config or a
+   task file, runs them all again. A red test is fixed in the code, never
+   changed to pass; what a test asserts changes only for a behaviour change the
+   work sets out to make, and the report names it
 5. **Re-reviews** the fixes, and proposes a plan tick or progress line
 6. **Reports** each reviewer's findings, fixed, refuted or left, and prints the
    commit commands for you to run. It never commits
@@ -57,7 +61,9 @@ The gate weighs only what the turn itself wrote, so another session editing
 the same checkout does not block a turn that edited files. A turn that edited files is judged on
 those files alone, and passes once a checkpoint has recorded them as they
 stand. A turn that edited nothing is judged on everything that moved only when
-it ran a Bash command that may write. The gate never weighs ele's own data
+it ran a Bash command that may write, except in a run's coordinator while one
+of its tabs writes in the same checkout: what moved there is the tab's. The
+gate never weighs ele's own data
 directory, even when `ELE_HOME` puts it inside the checkout. Offering a commit
 counts as saying the work is done, unless the commit is offered for later, as
 in "once the suite passes, you can commit". "Now done; two are left" reports
