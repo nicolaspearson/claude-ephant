@@ -731,20 +731,22 @@ Claude Code 2.1.332, where either times out.
   which `*` stands for any run of characters. A git write is any git command
   but `blame`, `cat-file`, `describe`, `diff`, `for-each-ref`, `grep`, `log`,
   `ls-files`, `merge-base`, `name-rev`, `rev-list`, `rev-parse`, `show`,
-  `show-ref`, `status`, and `branch` and `tag` listing; any of those given
-  `-c` or an `--output` argument, and `grep` opening files in a pager. A
-  `branch` or `tag` lists only with no flag outside its listing ones, such
-  as `--list`, `--contains` and `--sort`, and a name beside them only with
-  one that implies `--list`, so `git tag v1` and `git branch -a x` are
-  writes; `--format`, `--sort`, and `branch`'s `--points-at` and `--forked`,
-  given no `=`, take the next word as their value, so `git branch --format
-  --list x` is one too. It also refuses any git command behind a variable
-  assignment, as `GIT_EXTERNAL_DIFF=x git diff` or `LC_ALL=C git status`,
-  an `export`, `declare`, `local`, `readonly` or `typeset` of a `GIT_`
-  variable or `PAGER`, a `for` over one and a bare assignment to one, since
-  such a variable can make a
-  read run a command or write a file, and tells the tab to run git without
-  it. It reads the string handed to `sh`, `bash`, `zsh` or `dash` with `-c`
+  `show-ref`, `status`, `branch` and `tag` listing, `stash list` and `stash
+  show`, and `archive` to stdout; any of those given `-c` or an `--output`
+  argument, `grep` opening files in a pager, and `archive` writing a file or
+  reaching a remote, through `-o`, `--output`, `--remote` or `--exec`, an
+  abbreviation or a cluster included. A `branch` or `tag` lists only with
+  no flag outside its listing ones, such as `--list`, `--contains` and
+  `--sort`, and a name beside them only with one that implies `--list`, so
+  `git tag v1` and `git branch -a x` are writes; `--format`, `--sort`, and
+  `branch`'s `--points-at` and `--forked`, given no `=`, take the next word
+  as their value, so `git branch --format --list x` is one too. It also
+  refuses any git command behind a variable assignment, as
+  `GIT_EXTERNAL_DIFF=x git diff` or `LC_ALL=C git status`, an `export`,
+  `declare`, `local`, `readonly` or `typeset` of a `GIT_` variable or
+  `PAGER`, a `for` over one and a bare assignment to one, since such a
+  variable can make a read run a command or write a file, and tells the tab
+  to run git without it. It reads the string handed to `sh`, `bash`, `zsh` or `dash` with `-c`
   among its options, the command under `env`, `command`, `exec`, `nice`,
   `nohup`, `stdbuf`, `time`, `timeout` and `xargs`, the command line in
   `env -S`, the command each `find -exec`, `-execdir`, `-ok` or `-okdir`

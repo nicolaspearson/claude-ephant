@@ -75,6 +75,14 @@ type shellScan struct {
 	targets  []string
 }
 
+// git takes a unique prefix of a long option, --o, --r and --e being archive's shortest, and a short one in a cluster.
+func archiveWritesFileOrRemote(arg string) bool {
+	if name, _, _ := strings.Cut(arg, "="); strings.HasPrefix(name, "--") {
+		return len(name) > 2 && (strings.HasPrefix("--output", name) || strings.HasPrefix("--remote", name) || strings.HasPrefix("--exec", name))
+	}
+	return strings.HasPrefix(arg, "-") && strings.Contains(arg, "o")
+}
+
 // Whether a note's command runs anything beside its ele remember and cd calls, and whether any of it is work.
 func besideNotes(command string) (other bool, work bool) {
 	work = scanIsWork(command, func(words []string) bool {
@@ -143,17 +151,23 @@ globals:
 	if len(args) == 0 {
 		return true
 	}
+	writesOutput := func(arg string) bool { return strings.HasPrefix(arg, "--output") }
 	switch args[0] {
+	case "archive":
+		return slices.ContainsFunc(args[1:], archiveWritesFileOrRemote)
 	case "branch":
 		return !branchFlags.lists(args[1:])
 	case "grep":
 		if slices.ContainsFunc(args[1:], grepOpensPager) {
 			return true
 		}
+	// A bare stash, or options before its subcommand, pushes.
+	case "stash":
+		return len(args) < 2 || args[1] != "list" && args[1] != "show" || slices.ContainsFunc(args[2:], writesOutput)
 	case "tag":
 		return !tagFlags.lists(args[1:])
 	}
-	return !slices.Contains(gitReads, args[0]) || slices.ContainsFunc(args[1:], func(arg string) bool { return strings.HasPrefix(arg, "--output") })
+	return !slices.Contains(gitReads, args[0]) || slices.ContainsFunc(args[1:], writesOutput)
 }
 
 // git takes any unambiguous abbreviation of --open-files-in-pager.

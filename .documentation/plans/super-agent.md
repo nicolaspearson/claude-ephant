@@ -1446,8 +1446,16 @@ auto-pilot that answers what the spec already settles.
     these red under a mutation removing its check, but `ls > >(rm x)`,
     which two checks each hold. A reviewer saw bash, zsh and sh join a
     backslash-newline in an unquoted body before matching its delimiter
-- [ ] guard-git-reads: a run tab's guard lets git stash's and git
+- [x] guard-git-reads: a run tab's guard lets git stash's and git
       archive's reads through
+  - asserted in the guard-git-reads commit, at the unit boundary: cmd/ele
+    `TestCommandIsWork` and `TestGuardVerdict` read `git stash list`, `git
+    stash show` (bare and `-p`) and `git archive HEAD` to stdout as no
+    work, `TestGuardVerdict` passing `git archive HEAD | tar -x`, and bare
+    `git stash`, `stash -m`, `push`, `pop`, `stash show --output`, `git
+    archive -o f`, `-vof`, `--output=f`, `--o=f`, `--out=f`, `--remote=`,
+    `--rem=` and `--exec=` as work; each of those rows red under a
+    mutation. git's option behaviour came from its man pages, not a run
   - done when a cmd/ele test, seen red, has `gitIsWork` read
     `git stash list`, `git stash show` and `git archive HEAD` (to
     stdout) as no work, and still read `git stash`, `git stash push`,
@@ -1458,6 +1466,25 @@ auto-pilot that answers what the spec already settles.
     `git archive HEAD | tar -x -C <scratchpad>`, a HEAD export, as git
     writes, because cmd/ele `gitIsWork` takes every subcommand outside
     `gitReads` as work
+  - as of 2026-12-13 (premise check, at 9fe255a): holds; neither `stash`
+    nor `archive` is in cmd/ele `gitReads`. `gitIsWork` is called by the
+    guard's `judge` and by `simpleCommandIsWork`, so the checkpoint gate
+    and the Stop check read the change too; no `TestGitIsWork` exists, so
+    rows go in `TestCommandIsWork` and `TestGuardVerdict`. Its `--output`
+    check is a prefix match, so `git archive -o f HEAD`, `-of` and an
+    abbreviation such as `--out=f` would pass as reads unless archive gets
+    its own case; gitcli(7) takes unique long-option prefixes and attached
+    short values. Per the man pages: `stash list` takes log options and
+    `stash show` diff options, as reads; bare `stash`, options before a
+    subcommand, and every other subcommand write, `create` and `export
+    --print` building objects; archive writes stdout unless `-o`/`--output`,
+    and reaches elsewhere with `--remote`/`--exec`; a `--format` naming a
+    configured `tar.<format>.command` runs a shell command, the trust the
+    `diff.external` reads already carry. A `tar -x` after it is no write to
+    the guard, read-only tabs included. The super-agent spec's Bash guard
+    table and docs/commands.md's `bash` bullet hold the read list;
+    plugin/skills/checkpoint/references/HEAD-EXPORT.md prescribes the
+    refused `git archive HEAD | tar -x` export
 - [ ] report-background: a tab with its own background work out reads as
       background, at its stop hook and after its report
   - done when tests show `ele run hook stop` letting a tab's first
