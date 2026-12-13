@@ -1,8 +1,11 @@
 package run
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +36,17 @@ type Wake struct {
 	Lines []string
 	Marks []Event
 	Notes []Note
+}
+
+// StopReader keeps, for each transcript one wait has read, how far it read and what those lines held.
+type StopReader struct {
+	read map[string]*transcriptRead
+}
+
+type transcriptRead struct {
+	background transcript.Background
+	offset     int64
+	summaries  []transcript.StopSummary
 }
 
 // Alive is when a hook of the tab last ran, whether or not it recorded an event; zero where none has.
@@ -118,6 +132,10 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 			if alive := Alive(directory, tab.ID); alive.After(since) {
 				since = alive
 			}
+			// No hook fires while a turn reads, thinks or waits on an agent, but its transcript grows.
+			if info, err := os.Stat(tab.Transcript); err == nil && info.ModTime().After(since) {
+				since = info.ModTime()
+			}
 			if now.Sub(since) > silentAfter {
 				once(Event{Reason: staleSilent, Tab: tab.ID}, since, fmt.Sprintf("stale: %s has recorded nothing for %s while working", tab.ID, minutes(silentAfter)))
 			}
@@ -133,28 +151,68 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 
 // StopOutcome reads the transcript the tab's last stop named for whether that stop has ended, and gives the event that
 // records how: idle; continued where a hook kept the turn going, at the time the transcript gives; or background where
-// a launch of the tab's own is still out and the tab has not reported, or given each verdict. A transcript it cannot
+// a launch of the tab's own is still out and the tab owes work or, writing, has not committed. A transcript it has never
 // read holds no end yet. As of 2026-12-11 (Claude Code 2.1.332) the stop's summary is written once its slowest Stop
 // hook ends, so no hook can see it, and is stamped to the millisecond, so a summary in the stop event's own millisecond
-// is that stop's; as of 2026-12-12 an agent's hand-back starts the tab's next turn, a command's end not seen.
-func StopOutcome(tab Tab) (Event, bool) {
-	raw, _ := os.ReadFile(tab.Transcript)
+// is that stop's; as of 2026-12-12 an agent's hand-back starts the tab's next turn, a command's end not seen. Each call
+// reads only what was appended since the reader's last call on that transcript.
+func (reader *StopReader) StopOutcome(tab Tab) (Event, bool) {
+	read := reader.advance(tab.Transcript)
 	since := tab.Stopped.Truncate(time.Millisecond)
-	for _, summary := range transcript.StopSummaries(raw) {
+	for _, summary := range read.summaries {
 		// A timestamp that does not parse reads as the zero time, before any stop.
 		at, _ := time.Parse(time.RFC3339Nano, summary.Timestamp)
 		switch {
 		case at.Before(since):
 		case summary.Continued:
 			return Event{At: at, Kind: EventContinued, Stopped: tab.Stopped, Tab: tab.ID}, true
-		// A tab that has reported owes nothing more, and a launch such as a dev server may never end.
-		case tab.owesWork() && len(transcript.PendingBackground(raw)) > 0:
+		// A committed tab, or a read-only one with each verdict in, owes nothing more, and a launch such as a dev server
+		// may never end.
+		case (tab.owesWork() || tab.Writes && !tab.Committed()) && len(read.background.Pending()) > 0:
 			return Event{Kind: EventBackground, Stopped: tab.Stopped, Tab: tab.ID}, true
 		default:
 			return Event{Kind: EventIdle, Stopped: tab.Stopped, Tab: tab.ID}, true
 		}
 	}
 	return Event{}, false
+}
+
+// A last line with no newline is taken only once it is whole JSON: the session may be writing it. A file shorter than
+// what was read is a new one, read from its start.
+func (reader *StopReader) advance(path string) *transcriptRead {
+	if reader.read == nil {
+		reader.read = map[string]*transcriptRead{}
+	}
+	read := reader.read[path]
+	if read == nil {
+		read = &transcriptRead{}
+		reader.read[path] = read
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return read
+	}
+	defer file.Close()
+	if info, statErr := file.Stat(); statErr == nil && info.Size() < read.offset {
+		*read = transcriptRead{}
+	}
+	if _, err = file.Seek(read.offset, io.SeekStart); err != nil {
+		return read
+	}
+	raw, _ := io.ReadAll(file)
+	for len(raw) > 0 {
+		line, rest, whole := bytes.Cut(raw, []byte("\n"))
+		if !whole && !json.Valid(line) {
+			break
+		}
+		if summary, ok := transcript.StopSummaryLine(line); ok {
+			read.summaries = append(read.summaries, summary)
+		}
+		read.background.Read(line)
+		read.offset += int64(len(raw) - len(rest))
+		raw = rest
+	}
+	return read
 }
 
 func Touch(directory string, tab string) error {

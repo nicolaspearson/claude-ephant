@@ -1519,8 +1519,16 @@ auto-pilot that answers what the spec already settles.
     `-C`, GNU tar
   - as of 2026-12-13 (review): the user ruled `bsdtar` and `gtar` judged
     as `tar`, and abbreviated long options a stated limit
-- [ ] report-background: a tab with its own background work out reads as
+- [x] report-background: a tab with its own background work out reads as
       background, at its stop hook and after its report
+  - asserted in the tab-state commit, at the unit boundary: cmd/ele
+    stop-hook tests let a writing tab's first unreported stop pass with its
+    own agent or command out, and a read-only tab's first stop short of a
+    verdict with its own agent out, and still refuse a writing tab whose
+    agent was handed back; internal/run `StopOutcome` and
+    `ele run wait` rows read a reported, uncommitted writing tab with a
+    launch out as background and a committed one idle; each red under a
+    mutation
   - done when tests show `ele run hook stop` letting a tab's first
     unreported stop pass while a background agent or background command of
     its own is out, and a reported, uncommitted writing tab with either out
@@ -1533,8 +1541,20 @@ auto-pilot that answers what the spec already settles.
     before its checkpoint's re-review, as the tab skill's order has it, read
     as idle, five of them waiting on a background gate command, each
     costing the user a question
-- [ ] commit-after-report: a tab that commits, then reports again, reads as
+  - as of 2026-12-13 (premise check, at d263a14): holds; background is an
+    event `ele run wait` appends from internal/run `StopOutcome`, gated on
+    `Tab.owesWork`, which for a writing tab ends at the report; cmd/ele
+    `stopHook` copies that gate inline and never reads
+    `transcript.PendingBackground`, though its input carries the
+    transcript path. A reported, committed tab with a launch out, such as
+    a dev server, still reads idle and closes
+- [x] commit-after-report: a tab that commits, then reports again, reads as
       committed
+  - asserted in the tab-state commit, at the unit boundary: internal/run
+    `TestTabClosableOnlyOnceItsWorkIsOver` reads a tab that committed after
+    its first report and then reported again as closable, cmd/ele
+    `TestRunCloseClosesATabThatReportedAgainAfterItsCommit` closes it, and
+    the fold keeps the first report's time; each red under a mutation
   - done when a test shows a tab that committed and then reported again
     reading as committed, and `ele run close` closing it
   - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
@@ -1542,6 +1562,11 @@ auto-pilot that answers what the spec already settles.
     report; `ele run close` refused two such tabs, and one held its
     checkout, so that repository's next item could not start until the
     user closed the window
+  - as of 2026-12-13 (premise check, at d263a14): holds; each `report`
+    event overwrites `Tab.Report`, so `Committed` compares with the latest.
+    The user ruled a commit counts from the first report on, as `ele run
+    commit` needs a report first; a tab that commits, works on and reports
+    again uncommitted then reads committed
 - [ ] start-launcher: `ele run start` with `CLAUDE_CONFIG_DIR` set needs a
       launcher
   - done when a test shows `ele run start` refusing, with
@@ -1619,12 +1644,25 @@ auto-pilot that answers what the spec already settles.
     its `multiSelect` flag and the coordinator's view of it saying so
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
-- [ ] close-race: `ele run close` and a tab's SessionEnd cannot leave the
+- [x] close-race: `ele run close` and a tab's SessionEnd cannot leave the
       tab recorded gone
+  - asserted in the tab-state commit, at the unit boundary: cmd/ele
+    `TestRunCloseLeavesATabClosedWhereverItsSessionEndLands` runs the end
+    hook while the window closes and after the close, each leaving the tab
+    closed with no `gone`, the first red under a mutation closing the
+    window before recording `closed`; a window Rex will not close leaves
+    the tab recorded closed
   - done when a test, seen red, runs `ele run close` and the tab's
     SessionEnd hook in both orders and each leaves the tab closed, not gone
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
+  - as of 2026-12-13 (premise check, at d263a14): only one order fails.
+    cmd/ele `closeRun` and the wait's auto-close close the Rex window, then
+    append `closed`; SessionEnd fires about 0.4 s after the close, and a
+    `gone` landing first wins the fold, as does a Rex error after the
+    window closed, which skips `closed`. A `closed` landing first makes the
+    end hook silent. The user ruled `closed` recorded before the window
+    closes
 - [ ] open-window-leak: a failed internal/run `Rex.Open` leaves no window
       open
   - done when a test, seen red, has `Rex.Open` fail on a missing window id
@@ -1632,12 +1670,28 @@ auto-pilot that answers what the spec already settles.
     naming it for the caller to close
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
-- [ ] quiet-alive: a working tab silent for 15 minutes does not read stale
+- [x] quiet-alive: a working tab silent for 15 minutes does not read stale
+  - asserted in the tab-state commit, at the unit boundary: a cmd/ele wait
+    test reads a working tab no hook has run for in 20 minutes, its
+    transcript written 10 minutes before, as not stale, and the start
+    hook's test sees the bind record the transcript path; each red under a
+    mutation. Not checked live: that SessionStart carries
+    `transcript_path` at startup
   - done when a test, seen red, shows a tab with no Bash hook for over 15
     minutes but a live session reading as working, not stale
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints): the alive file is touched only by a Bash hook; not
     re-checked
+  - as of 2026-12-13 (premise check, at d263a14): the premise is wrong as
+    put: cmd/ele `runHook` touches the alive file for every run hook, but
+    mid-turn only the Bash, edit and AskUserQuestion PreToolUse hooks and
+    the permission Notification fire, so a turn that reads, thinks, waits
+    on agents or runs one long command goes stale. A working tab's
+    transcript path reaches the ledger only at its first stop. The user
+    ruled alive read as the later of the alive file and the transcript's
+    mtime, the path recorded when the session binds. Not checked: that
+    SessionStart's input carries `transcript_path` at startup, not only
+    after `/clear`
 - [ ] stale-misaligned: a superseded misaligned verdict neither wakes `ele
       run wait` nor drops an align tab's finding
   - done when tests, seen red, show `ele run wait` not woken by a
@@ -1651,14 +1705,25 @@ auto-pilot that answers what the spec already settles.
     on a signal, not a 200 ms sleep, and pass under `-count=20`
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
-- [ ] wait-offset: `ele run wait` reads a stopped tab's transcript from
+- [x] wait-offset: `ele run wait` reads a stopped tab's transcript from
       where it left off
+  - asserted in the tab-state commit, at the unit boundary: internal/run
+    `TestStopReaderReadsOnlyWhatWasAppendedSinceItsLastCall` keeps a launch
+    read on the first call after its bytes are overwritten in place, takes
+    no half-written line, takes a whole last line with no newline, and
+    rereads a shorter file; each red under a mutation
   - done when a test, seen red, shows internal/run `StopOutcome` resuming
     from a kept offset, so a second call reads only bytes appended since
     the first
   - as of 2026-12-13: from the inbox (2026-12-12, from run-hardening's
     pickup): `ele run wait` re-reads the whole transcript every second
     while no summary is written
+  - as of 2026-12-13 (premise check, at d263a14): holds; `StopOutcome`
+    reads the whole file with no state, and no offset reader exists in
+    internal/transcript (cmd/ele's stop check keeps one). `PendingBackground`
+    needs launches from before the stop, so the offset carries the pending
+    launches and handed-back ids too. The user ruled it kept in memory per
+    `ele run wait` process, keyed by transcript path
 - [x] commit-env: a tab's `ele run commit` runs git without a `GIT_`
       environment the tab set
   - asserted in the guard-batch commit, at the unit boundary: cmd/ele
@@ -1737,9 +1802,8 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: report-background, commit-after-report, start-launcher,
-    start-wording, closed-delivered, push-hold, align-scope,
-    commit-short-of-done
+  - blocked: start-launcher, start-wording, closed-delivered, push-hold,
+    align-scope, commit-short-of-done
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was

@@ -267,11 +267,14 @@ type Tab struct {
 	Plans   []string
 	Refused bool
 	Report  *Report
-	Session string
-	Spawned time.Time
-	State   string
-	Stopped time.Time
-	// Transcript is the path its last stop named, where ele run wait reads whether that stop ended the turn.
+	// Reported is when the tab first reported: a commit from then on is its own, though it reports again after.
+	Reported time.Time
+	Session  string
+	Spawned  time.Time
+	State    string
+	Stopped  time.Time
+	// Transcript is the path its bind or last stop named: ele run wait reads it for whether a stop ended the turn and
+	// whether a quiet turn is alive.
 	Transcript string
 	// Verdicts are the plans of Plans the tab has recorded a verdict for.
 	Verdicts []string
@@ -600,9 +603,9 @@ func (t Tab) Closable() bool {
 	return t.Committed()
 }
 
-// Committed is whether the tab reported and a commit was recorded on its checkout at or after the report.
+// Committed is whether the tab reported and a commit was recorded on its checkout at or after its first report.
 func (t Tab) Committed() bool {
-	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return !commit.At.Before(t.Report.At) })
+	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return !commit.At.Before(t.Reported) })
 }
 
 func (t Tab) Live() bool {
@@ -748,6 +751,9 @@ func (s *State) applyToTab(event Event) bool {
 		}
 	case EventBind:
 		tab.Session, tab.State = event.Session, TabWorking
+		if event.Transcript != "" {
+			tab.Transcript = event.Transcript
+		}
 	case EventCleared:
 		// The cleared session is over, so no later hook of it is the tab's.
 		tab.Session, tab.State = "", TabCleared
@@ -798,6 +804,9 @@ func (s *State) applyToTab(event Event) bool {
 		tab.Refused, tab.State = true, TabWorking
 	case EventReport:
 		tab.Report = &Report{At: event.At, Decisions: event.Decisions, Keeps: event.Keeps, Text: event.Text}
+		if tab.Reported.IsZero() {
+			tab.Reported = event.At
+		}
 	case EventStop:
 		tab.State, tab.Stopped, tab.Transcript = TabStopped, event.At, event.Transcript
 	}

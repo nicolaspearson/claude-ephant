@@ -340,6 +340,7 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventStop, Tab: "t1"}, {At: later.Add(time.Second), Kind: EventBackground, Stopped: at, Tab: "t1"}}, name: "a background launch read for an earlier stop changes nothing", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabStopped, later })},
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventBackground, Stopped: at, Tab: "t1"}}, name: "a background launch still out at the stop sets it working", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at })},
 		{events: []Event{{At: later, Kind: EventBind, Session: "s1", Tab: "t1"}}, name: "a bind gives the session and working", tab: with(func(tab *Tab) { tab.Session, tab.State = "s1", TabWorking })},
+		{events: []Event{{At: later, Kind: EventBind, Session: "s1", Tab: "t1", Transcript: "/p/s1.jsonl"}}, name: "a bind names its transcript", tab: with(func(tab *Tab) { tab.Session, tab.State, tab.Transcript = "s1", TabWorking, "/p/s1.jsonl" })},
 		{events: []Event{{At: at, Kind: EventBind, Session: "s1", Tab: "t1"}, {At: later, Kind: EventCleared, Tab: "t1"}}, name: "a clear ends the session and leaves the tab live", tab: with(func(tab *Tab) { tab.State = TabCleared })},
 		{events: []Event{{At: later, Kind: EventClosed, Tab: "t1"}, {At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"}}, name: "a closed tab takes no later event", tab: with(func(tab *Tab) { tab.State = TabClosed })},
 		{
@@ -381,6 +382,14 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 			name:   "a report",
 			tab: with(func(tab *Tab) {
 				tab.Report = &Report{At: later, Decisions: []string{"Kept the old route."}, Keeps: []string{"Order ids are cached 5m."}, Text: "Added the endpoint."}
+				tab.Reported = later
+			}),
+		},
+		{
+			events: []Event{{At: at, Kind: EventReport, Tab: "t1", Text: "First."}, {At: later, Kind: EventReport, Tab: "t1", Text: "Second."}},
+			name:   "a second report keeps the first one's time",
+			tab: with(func(tab *Tab) {
+				tab.LastEvent, tab.Report, tab.Reported = later, &Report{At: later, Text: "Second."}, at
 			}),
 		},
 		{events: []Event{{At: later, Kind: EventStop, Tab: "t1", Transcript: "/p/s1.jsonl"}}, name: "a stop names its time and transcript", tab: with(func(tab *Tab) { tab.State, tab.Stopped, tab.Transcript = TabStopped, later, "/p/s1.jsonl" })},
@@ -656,7 +665,7 @@ func TestRecordCommitsRecordsACommitPastTheBaseOnce(t *testing.T) {
 	require.ErrorContains(t, RecordCommits(ctx, directory, Fold(events)), "absent")
 }
 
-func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWork(t *testing.T) {
+func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWorkOrACommit(t *testing.T) {
 	stopped := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "s1.jsonl")
 	launch := `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"launched"}]},"toolUseResult":{"status":"async_launched","agentId":"a1b2c3"}}`
@@ -669,17 +678,56 @@ func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWork(t *testing.T) {
 	}{
 		{kind: EventBackground, name: "a read-only tab short of a verdict", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
 		{kind: EventIdle, name: "a read-only tab with each verdict in", tab: Tab{Plans: []string{"notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
-		{kind: EventIdle, name: "a writing tab reported", tab: Tab{Report: &Report{At: stopped}, Writes: true}},
+		{kind: EventIdle, name: "a writing tab reported and committed", tab: Tab{Commits: []Commit{{At: stopped}}, Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
+		{kind: EventBackground, name: "a writing tab reported and not committed", tab: Tab{Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
 		{kind: EventBackground, name: "a writing tab yet to report", tab: Tab{Writes: true}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			test.tab.ID, test.tab.Stopped, test.tab.Transcript = "t1", stopped, path
-			outcome, ended := StopOutcome(test.tab)
+			var reader StopReader
+			outcome, ended := reader.StopOutcome(test.tab)
 			require.True(t, ended)
 			require.Equal(t, test.kind, outcome.Kind)
 		})
 	}
+}
+
+func TestStopReaderReadsOnlyWhatWasAppendedSinceItsLastCall(t *testing.T) {
+	stopped := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "s1.jsonl")
+	launch := `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"launched"}]},"toolUseResult":{"status":"async_launched","agentId":"a1b2c3"}}` + "\n"
+	summary := `{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-12-11T10:00:02.400Z","hookAdditionalContext":[]}`
+	tab := Tab{ID: "t1", Stopped: stopped, Transcript: path, Writes: true}
+	var reader StopReader
+	require.NoError(t, os.WriteFile(path, []byte(launch), 0o600))
+
+	_, ended := reader.StopOutcome(tab)
+	require.False(t, ended, "no summary yet")
+
+	// The launch line overwritten in place: a reader that read the file again would find no launch.
+	require.NoError(t, os.WriteFile(path, []byte(strings.Repeat(" ", len(launch)-1)+"\n"+summary[:20]), 0o600))
+	_, ended = reader.StopOutcome(tab)
+	require.False(t, ended, "a half-written line is not taken")
+
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString(summary[20:] + "\n")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+	outcome, ended := reader.StopOutcome(tab)
+	require.True(t, ended)
+	require.Equal(t, EventBackground, outcome.Kind, "the launch read on the first call is kept")
+
+	require.NoError(t, os.WriteFile(path, []byte(summary+"\n"), 0o600))
+	outcome, ended = reader.StopOutcome(tab)
+	require.True(t, ended)
+	require.Equal(t, EventIdle, outcome.Kind, "a shorter file is a new one, read from its start")
+
+	var unterminated StopReader
+	require.NoError(t, os.WriteFile(path, []byte(summary), 0o600))
+	_, ended = unterminated.StopOutcome(tab)
+	require.True(t, ended, "a last line with no newline is taken once it is whole")
 }
 
 func TestTabClosableOnlyOnceItsWorkIsOver(t *testing.T) {
@@ -694,11 +742,12 @@ func TestTabClosableOnlyOnceItsWorkIsOver(t *testing.T) {
 		{name: "a read-only tab still working", tab: Tab{Plans: []string{"notes/order-page"}, State: TabWorking, Verdicts: []string{"notes/order-page"}}},
 		{closable: true, name: "a read-only tab with each verdict in", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, State: TabIdle, Verdicts: []string{"notes/order-page", "gateway/checkout-flow"}}},
 		{name: "a read-only tab with one verdict of two", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, State: TabIdle, Verdicts: []string{"notes/order-page"}}},
-		{name: "a writing tab committed before its report", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second)}}, Report: reported, State: TabIdle, Writes: true}},
+		{closable: true, name: "a writing tab committed after its first report, then reported again", tab: Tab{Commits: []Commit{{At: at.Add(time.Second)}}, Report: &Report{At: at.Add(2 * time.Second)}, Reported: at, State: TabIdle, Writes: true}},
+		{name: "a writing tab committed before its report", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second)}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
 		{name: "a writing tab committed with no report", tab: Tab{Commits: []Commit{{At: at}}, State: TabIdle, Writes: true}},
-		{name: "a writing tab reported and committed, stopped and not yet idle", tab: Tab{Commits: []Commit{{At: at}}, Report: reported, State: TabStopped, Writes: true}},
-		{name: "a writing tab reported and not committed", tab: Tab{Report: reported, State: TabIdle, Writes: true}},
-		{closable: true, name: "a writing tab reported, committed and idle", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second)}, {At: at}}, Report: reported, State: TabIdle, Writes: true}},
+		{name: "a writing tab reported and committed, stopped and not yet idle", tab: Tab{Commits: []Commit{{At: at}}, Report: reported, Reported: at, State: TabStopped, Writes: true}},
+		{name: "a writing tab reported and not committed", tab: Tab{Report: reported, Reported: at, State: TabIdle, Writes: true}},
+		{closable: true, name: "a writing tab reported, committed and idle", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second)}, {At: at}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
 		{name: "a writing tab with a read-only tab's verdicts", tab: Tab{Plans: []string{"notes/order-page"}, State: TabIdle, Verdicts: []string{"notes/order-page"}, Writes: true}},
 	}
 	for _, test := range tests {

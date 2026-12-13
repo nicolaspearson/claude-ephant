@@ -25,16 +25,6 @@ type stopSummaryLine struct {
 	UUID                  string   `json:"uuid"`
 }
 
-func StopSummaries(raw []byte) []StopSummary {
-	var summaries []StopSummary
-	for line := range bytes.SplitSeq(raw, []byte("\n")) {
-		if summary, ok := StopSummaryLine(line); ok {
-			summaries = append(summaries, summary)
-		}
-	}
-	return summaries
-}
-
 // StopSummaryLine reads the line a session's own stop leaves; a subagent's, on a sidechain, is not one.
 func StopSummaryLine(raw []byte) (StopSummary, bool) {
 	if !bytes.Contains(raw, []byte(`"`+StopSummarySubtype+`"`)) {

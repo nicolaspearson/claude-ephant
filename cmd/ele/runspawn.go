@@ -75,14 +75,24 @@ func closeRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	case !closable(state, *tab):
 		return failRun(stderr, fmt.Errorf("%s has a question whose answer it has not been given", tab.ID))
 	}
-	if err = closeWindow(ctx, *tab); err != nil {
-		return failRun(stderr, fmt.Errorf("closing %s: %w", tab.ID, err))
-	}
-	if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventClosed, Tab: tab.ID}); err != nil {
+	windowErr, err := closeTab(ctx, resolved.directory, *tab)
+	if err != nil {
 		return failRun(stderr, err)
+	}
+	if windowErr != nil {
+		return failRun(stderr, fmt.Errorf("%s is recorded closed, but its window would not close: %w", tab.ID, windowErr))
 	}
 	fmt.Fprintf(stdout, "Closed %s.\n", tab.ID)
 	return 0
+}
+
+// Recorded closed first: closing the window fires the session's SessionEnd, which then finds the tab not live and
+// records no gone.
+func closeTab(ctx context.Context, directory string, tab ledger.Tab) (windowErr error, err error) {
+	if err = ledger.Append(directory, ledger.Event{Kind: ledger.EventClosed, Tab: tab.ID}); err != nil {
+		return nil, err
+	}
+	return closeWindow(ctx, tab), nil
 }
 
 // A tab with no window, which only a ledger written by hand holds, has none to close.

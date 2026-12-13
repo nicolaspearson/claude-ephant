@@ -13,6 +13,7 @@ import (
 
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
+	"github.com/nicolaspearson/claude-ephant/internal/transcript"
 )
 
 const (
@@ -302,7 +303,7 @@ func startHook(hook tabHook, _ io.Writer) error {
 		}
 	}
 	if tab.State == ledger.TabSpawned && hook.input.Source == "startup" || tab.State == ledger.TabCleared && hook.input.Source == "clear" {
-		return ledger.Append(hook.directory, ledger.Event{Kind: ledger.EventBind, Session: hook.input.SessionID, Tab: tab.ID})
+		return ledger.Append(hook.directory, ledger.Event{Kind: ledger.EventBind, Session: hook.input.SessionID, Tab: tab.ID, Transcript: hook.input.TranscriptPath})
 	}
 	return nil
 }
@@ -316,7 +317,7 @@ func stopHook(hook tabHook, stdout io.Writer) error {
 		owes = unjudged != ""
 		ask = fmt.Sprintf("ele run: %s has no verdict on %s and no open question. For each plan named, run ele run aligned <plan> holds, or ele run aligned <plan> misaligned -- <finding>; then stop.", hook.tab.ID, unjudged)
 	}
-	if hookActive(hook.input.StopHookActive) || hook.tab.Refused || !owes || hook.state.Awaiting(hook.tab.ID) {
+	if hookActive(hook.input.StopHookActive) || hook.tab.Refused || !owes || hook.state.Awaiting(hook.tab.ID) || waitsOnItsOwn(hook.input.TranscriptPath) {
 		return ledger.Append(hook.directory, ledger.Event{Kind: ledger.EventStop, Tab: hook.tab.ID, Transcript: hook.input.TranscriptPath})
 	}
 	if err := ledger.Append(hook.directory, ledger.Event{Kind: ledger.EventRefused, Tab: hook.tab.ID}); err != nil {
@@ -327,4 +328,10 @@ func stopHook(hook tabHook, stdout io.Writer) error {
 
 func (hook tabHook) rules() guardRules {
 	return guardRules{checkout: hook.tab.Checkout, deny: hook.tab.Deny, directory: hook.input.Directory, readOnly: !hook.tab.Writes}
+}
+
+// A tab with a launch of its own still out is not refused yet: an agent's hand-back starts its next turn.
+func waitsOnItsOwn(path string) bool {
+	raw, err := os.ReadFile(path)
+	return err == nil && len(transcript.PendingBackground(raw)) > 0
 }

@@ -8,8 +8,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -24,17 +26,44 @@ const (
 type fakeLauncher struct {
 	closed  []string
 	failure error
+	onClose func()
 	opened  []ledger.Launch
 }
 
 func (f *fakeLauncher) Close(_ context.Context, window string) error {
 	f.closed = append(f.closed, window)
+	if f.onClose != nil {
+		f.onClose()
+	}
 	return f.failure
 }
 
 func (f *fakeLauncher) Open(_ context.Context, launch ledger.Launch) (ledger.Launched, error) {
 	f.opened = append(f.opened, launch)
 	return ledger.Launched{Block: fmt.Sprintf("b%d", len(f.opened)), Window: fmt.Sprintf("w%d", len(f.opened))}, f.failure
+}
+
+func TestRunCloseClosesATabThatReportedAgainAfterItsCommit(t *testing.T) {
+	root := runHome(t)
+	second := func(count int) time.Time { return runStart.Add(time.Duration(count) * time.Second) }
+	directory := seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
+		ledger.Event{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
+		ledger.Event{At: second(1), Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."},
+		ledger.Event{At: second(2), Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+		ledger.Event{At: second(3), Kind: ledger.EventReport, Tab: "t1", Text: "Committed it."},
+		ledger.Event{At: second(4), Kind: ledger.EventStop, Tab: "t1"},
+		ledger.Event{At: second(4), Kind: ledger.EventIdle, Stopped: second(4), Tab: "t1"},
+	)
+	launcher := useLauncher(t)
+
+	stdout, stderr, code := runSplit(t, "run", "close", "t1")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Closed t1.\n", stdout)
+	require.Equal(t, []string{"w1"}, launcher.closed)
+	require.Equal(t, ledger.TabClosed, foldRun(t, directory).Tab("t1").State)
 }
 
 func TestRunCloseClosesOnlyAFinishedTab(t *testing.T) {
@@ -45,6 +74,7 @@ func TestRunCloseClosesOnlyAFinishedTab(t *testing.T) {
 		environment map[string]string
 		failure     error
 		name        string
+		recorded    bool
 		stderr      string
 		tab         string
 	}{
@@ -55,7 +85,7 @@ func TestRunCloseClosesOnlyAFinishedTab(t *testing.T) {
 		{code: 1, name: "a tab reported and committed, still working", stderr: "ele: t5" + unfinished, tab: "t5"},
 		{code: 1, name: "a tab reported and not committed", stderr: "ele: t4" + unfinished, tab: "t4"},
 		{code: 1, name: "a tab the run does not have", stderr: "ele: run " + runTestID + " has no live tab t9\n", tab: "t9"},
-		{closed: []string{"w1"}, code: 1, failure: errors.New("no Rex session"), name: "a window Rex does not close", stderr: "ele: closing t1: no Rex session\n", tab: "t1"},
+		{closed: []string{"w1"}, code: 1, failure: errors.New("no Rex session"), name: "a window Rex does not close", recorded: true, stderr: "ele: t1 is recorded closed, but its window would not close: no Rex session\n", tab: "t1"},
 		{closed: []string{"w1"}, name: "a writing tab reported, committed and idle", tab: "t1"},
 		{name: "a writing tab with no window", tab: "t8"},
 		{code: 1, environment: map[string]string{"ELE_RUN_TAB": "t3"}, name: "in a run tab", stderr: "ele: run close is the coordinator's; a tab reports and asks\n", tab: "t1"},
@@ -75,6 +105,12 @@ func TestRunCloseClosesOnlyAFinishedTab(t *testing.T) {
 			require.Equal(t, test.stderr, stderr)
 			require.Equal(t, test.closed, launcher.closed)
 			live := liveTabs(foldRun(t, directory))
+			if test.recorded {
+				require.Empty(t, stdout)
+				require.Len(t, live, before-1)
+				require.Equal(t, ledger.TabClosed, foldRun(t, directory).Tab(test.tab).State, "a tab is recorded closed before its window is")
+				return
+			}
 			if test.code != 0 {
 				require.Empty(t, stdout)
 				require.Len(t, live, before, "a refused close closes nothing")
@@ -83,6 +119,44 @@ func TestRunCloseClosesOnlyAFinishedTab(t *testing.T) {
 			require.Equal(t, "Closed "+test.tab+".\n", stdout)
 			require.Len(t, live, before-1)
 			require.Equal(t, ledger.TabClosed, foldRun(t, directory).Tab(test.tab).State)
+		})
+	}
+}
+
+func TestRunCloseLeavesATabClosedWhereverItsSessionEndLands(t *testing.T) {
+	sessionEnd := func(t *testing.T) {
+		t.Helper()
+		t.Setenv("ELE_RUN", runTestID)
+		t.Setenv("ELE_RUN_TAB", "t1")
+		defer os.Unsetenv("ELE_RUN_TAB")
+		_, stderr, code := callHook(t, "end", `{"session_id":"s-t1","reason":"other"}`)
+		require.Equal(t, 0, code, stderr)
+	}
+	tests := []struct {
+		during bool
+		name   string
+	}{
+		{name: "after the close"},
+		{during: true, name: "while the window closes"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory, launcher := seedFinishing(t)
+			if test.during {
+				launcher.onClose = func() { sessionEnd(t) }
+			}
+
+			_, stderr, code := runSplit(t, "run", "close", "t1")
+			if !test.during {
+				sessionEnd(t)
+			}
+
+			require.Equal(t, 0, code, stderr)
+			state := foldRun(t, directory)
+			require.Equal(t, ledger.TabClosed, state.Tab("t1").State)
+			events, err := ledger.Read(directory)
+			require.NoError(t, err)
+			require.False(t, slices.ContainsFunc(events, func(event ledger.Event) bool { return event.Kind == ledger.EventGone }), "the session's end finds the tab closed and records nothing")
 		})
 	}
 }

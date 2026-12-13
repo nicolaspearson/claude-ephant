@@ -702,8 +702,7 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 	defer unlock()
 	started := time.Now()
 	var events []ledger.Event
-	// A window that would not close is tried once a wait: Rex down would otherwise be asked every second.
-	unclosed := map[string]bool{}
+	var reader ledger.StopReader
 	for pass := 0; ; pass++ {
 		if events, err = ledger.Read(resolved.directory); err != nil {
 			return failRun(stderr, err)
@@ -722,7 +721,7 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 			if tab.State != ledger.TabStopped {
 				continue
 			}
-			outcome, ended := ledger.StopOutcome(tab)
+			outcome, ended := reader.StopOutcome(tab)
 			if !ended {
 				continue
 			}
@@ -740,18 +739,18 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 		var closed []string
 		var marks []ledger.Event
 		for _, tab := range state.Tabs {
-			if !closable(state, tab) || unclosed[tab.ID] {
+			if !closable(state, tab) {
 				continue
 			}
-			if closeErr := closeWindow(ctx, tab); closeErr != nil {
-				unclosed[tab.ID] = true
+			var closeErr error
+			if closeErr, err = closeTab(ctx, resolved.directory, tab); err != nil {
+				return failRun(stderr, err)
+			}
+			if closeErr != nil {
 				if line, mark, tell := ledger.Unclosed(state, tab, closeErr, ledger.Clock()); tell {
 					closed, marks = append(closed, line), append(marks, mark)
 				}
 				continue
-			}
-			if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventClosed, Tab: tab.ID}); err != nil {
-				return failRun(stderr, err)
 			}
 			closed = append(closed, fmt.Sprintf("closed: %s (%s)", tab.ID, strings.TrimSpace(tab.Plan+" "+tab.Item)))
 		}

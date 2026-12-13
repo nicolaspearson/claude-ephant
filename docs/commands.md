@@ -258,7 +258,7 @@ waits on a permission prompt, and `stopped` when its turn stops. From there
 `wait` reads the session's transcript: the tab is `idle` once no hook kept
 that turn going, and `working` again where one did, or where an agent or a
 command it started in the background is still running and it has not yet
-reported, or, read-only, given each verdict. It is `cleared` between a
+committed, or, read-only, given each verdict. It is `cleared` between a
 `/clear` and the next session's start, and at the end `gone` or `closed`.
 `status` first records each commit past the base of a live tab that writes; a
 checkout git cannot read is named on stderr and the rest still printed.
@@ -282,14 +282,17 @@ returns, once for each, on:
 - a writing tab idle with no report, or a read-only tab idle with a plan it
   was opened for and has recorded no verdict on, and in either case no
   question awaiting an answer or its delivery
-- a writing tab idle with its item reported, no commit recorded since, and
-  no question awaiting an answer or its delivery: the item is short of done
-  and the tab asked for no commit, its commit was held, or `ele run commit`
-  refused. It stays so until a commit is made in its checkout
+- a writing tab idle with its item reported, no commit recorded since its
+  first report, no agent or command of its own still running in the
+  background, and no question awaiting an answer or its delivery: the item
+  is short of done and the tab asked for no commit, its commit was held, or
+  `ele run commit` refused. It stays so until a commit is made in its
+  checkout
 - a tab whose session has not started within 2 minutes of its spawn or of a
   `/clear`
-- a working tab none of whose hooks has run for 15 minutes, or a stopped one
-  whose transcript records no end to that stop for 15 minutes
+- a working tab none of whose hooks has run, and whose transcript has not
+  grown, for 15 minutes, or a stopped one whose transcript records no end to
+  that stop for 15 minutes
 - an answer its tab has not been given for 5 minutes
 
 The three times are fixed. A tab idle with a question awaiting its answer is
@@ -300,11 +303,13 @@ that long with `Nothing new`; without it `wait` goes on until there is
 something, or the run ends. Each second it reads the ledger and each stopped
 tab's transcript, and closes each tab `close` would close, printing `closed:
 <tab>` with its plan and item, which also ends the wait; every fifth second
-it records new commits. A window Rex does not close leaves its tab live:
-`wait` prints `stale: <tab> is finished and its window would not close` with
-Rex's error once, tries that window no more until the next `wait`, and goes
-on telling everything else. Only one `wait` runs for a run at a time: a
-second is refused, as `wait` is in a run tab and on a run that has ended.
+it records new commits; within one `wait` it reads only what each
+transcript gained since its last look. A tab is recorded closed before its
+window is, so its session's end finds it closed; a window Rex does not close
+leaves its tab closed all the same, and `wait` prints `stale: <tab> is
+finished and its window would not close` with Rex's error once and goes on
+telling everything else. Only one `wait` runs for a run at a time: a second
+is refused, as `wait` is in a run tab and on a run that has ended.
 Where a coordinator's turn ends with tabs live and no `wait` running, ele's
 Stop hook says so, once a turn, naming the `ele run wait --run <id>` that
 wakes it: without one, nothing a tab records reaches the coordinator.
@@ -382,14 +387,14 @@ spec is in, and on a spec that is not ready to run, which `ele spec check
 --run` explains. `spawn` is also refused for a plan the spec does not list,
 and wherever `next` says why no tab opens for the plan.
 
-`close` closes a tab's window and records the tab closed. It takes a writing
-tab that is idle with its item reported and a commit recorded at or after the
-report, and a read-only tab that is idle with a verdict recorded for each plan
-it was opened for; `wait` closes the same tabs by itself. `close` is refused
-for any other tab, for one with a question whose answer it has not been
-given, for a tab that is not a live tab of the run, in a run tab and on a run
-that has ended, and fails where Rex does not close the window, the tab
-staying live.
+`close` records the tab closed and closes its window. It takes a writing tab
+that is idle with its item reported and a commit recorded at or after its
+first report, and a read-only tab that is idle with a verdict recorded for
+each plan it was opened for; `wait` closes the same tabs by itself. `close`
+is refused for any other tab, for one with a question whose answer it has
+not been given, for a tab that is not a live tab of the run, in a run tab
+and on a run that has ended, and fails where Rex does not close the window,
+the tab recorded closed all the same.
 
 `align` and `aligned` keep each plan true to what the other plans commit. A
 commit recorded for one plan of the spec makes every other plan of the spec
@@ -698,9 +703,10 @@ gone or closed, and all but `start` do nothing in a session other than the
 one the tab is bound to, such as a nested session.
 
 - `start` binds the tab to its first session, and after `/clear` to the
-  session that follows the cleared one, for which it waits up to 2 seconds
-  for that session's end to be recorded. It waits as long for a tab `ele run
-  spawn` has not recorded yet
+  session that follows the cleared one, each with its transcript path, which
+  `wait` reads to tell a quiet turn from a stalled one. After `/clear` it
+  waits up to 2 seconds for the cleared session's end to be recorded. It
+  waits as long for a tab `ele run spawn` has not recorded yet
 - `prompt` records the prompt, and prints each answer the tab has not been
   given as context for the prompt, marking it delivered. A tab that writes is
   given the same way each `misaligned` verdict that still stands on a plan in
@@ -712,8 +718,9 @@ one the tab is bound to, such as a nested session.
   Claude Code 2.1.332, where it times out
 - `permission` records that the tab waits on a permission prompt
 - `stop` records the stop and the session's transcript path. Once for a tab,
-  where the stop is not itself a continuation, the item has no report and the
-  tab has no question awaiting an answer or its delivery, it instead keeps
+  where the stop is not itself a continuation, the item has no report, the
+  tab has no question awaiting an answer or its delivery, and no agent or
+  command it started in the background is still running, it instead keeps
   the turn going with a line asking for a report or a question. A read-only
   tab owes no report: it is asked once, the same way, for the verdict it has
   not recorded on a plan it was opened for

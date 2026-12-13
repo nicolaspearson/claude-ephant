@@ -484,13 +484,14 @@ func TestRunHookStartWaitsForATabNotYetSpawned(t *testing.T) {
 		recorded <- ledger.Append(directory, ledger.Event{Kind: ledger.EventSpawn, Tab: "t1", Writes: true})
 	}()
 
-	stdout, stderr, code := callHook(t, "start", `{"session_id":"s1","source":"startup"}`)
+	stdout, stderr, code := callHook(t, "start", `{"session_id":"s1","source":"startup","transcript_path":"/p/s1.jsonl"}`)
 
 	require.Equal(t, 0, code, stderr)
 	require.Empty(t, stdout+stderr)
 	require.NoError(t, <-recorded)
 	tab := foldRun(t, directory).Tabs[0]
 	require.Equal(t, []string{"s1", ledger.TabWorking}, []string{tab.Session, tab.State}, "a session that starts before its spawn is recorded is still bound")
+	require.Equal(t, "/p/s1.jsonl", tab.Transcript, "its bind names the transcript, read for whether a quiet turn is alive")
 
 	t.Setenv("ELE_RUN_TAB", "t2")
 	started := time.Now()
@@ -506,14 +507,16 @@ func TestRunHookStopRefusesAReadOnlyTabOnceWithAVerdictOwed(t *testing.T) {
 		return ledger.Event{Kind: ledger.EventAligned, Plan: ref, Tab: "t2", Verdict: ledger.VerdictHolds}
 	}
 	tests := []struct {
-		events  []ledger.Event
-		name    string
-		refused string
+		events     []ledger.Event
+		name       string
+		refused    string
+		transcript string
 	}{
 		{events: []ledger.Event{verdict("gateway/checkout-flow"), verdict("notes/order-page")}, name: "a verdict on each of its plans"},
 		{events: []ledger.Event{verdict("gateway/checkout-flow"), {Kind: ledger.EventRefused, Tab: "t2"}}, name: "a verdict owed by a tab already refused"},
 		{events: []ledger.Event{verdict("gateway/checkout-flow")}, name: "a verdict still owed on one plan", refused: "notes/order-page"},
 		{name: "no verdict at all", refused: "gateway/checkout-flow, notes/order-page"},
+		{name: "no verdict at all, its own agent still out", transcript: backgroundAgentLaunch + "\n"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -522,8 +525,13 @@ func TestRunHookStopRefusesAReadOnlyTabOnceWithAVerdictOwed(t *testing.T) {
 				{Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
 			}, test.events...)...)
 			inRunTab(t, "t2", "s2")
+			path := "/p/s2.jsonl"
+			if test.transcript != "" {
+				path = filepath.Join(t.TempDir(), "s2.jsonl")
+				writeFile(t, path, test.transcript)
+			}
 
-			stdout, stderr, code := callHook(t, "stop", `{"session_id":"s2","stop_hook_active":false,"transcript_path":"/p/s2.jsonl"}`)
+			stdout, stderr, code := callHook(t, "stop", `{"session_id":"s2","stop_hook_active":false,"transcript_path":"`+path+`"}`)
 
 			require.Equal(t, 0, code, stderr)
 			tab := foldRun(t, directory).Tab("t2")
@@ -544,14 +552,18 @@ func TestRunHookStopRefusesOnceWithNeitherReportNorQuestion(t *testing.T) {
 	question := ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Tea?"}
 	answer := ledger.Event{Answer: "Tea", By: "user", ID: "q1", Kind: ledger.EventAnswer}
 	tests := []struct {
-		active  string
-		events  []ledger.Event
-		name    string
-		refused bool
+		active     string
+		events     []ledger.Event
+		name       string
+		refused    bool
+		transcript string
 	}{
 		{active: "true", name: "a continuation"},
 		{active: `"true"`, name: "a continuation told as a string"},
 		{active: "false", name: "a first stop with neither", refused: true},
+		{active: "false", name: "a first stop with neither, its agent handed back", refused: true, transcript: backgroundAgentLaunch + "\n" + `{"type":"queue-operation","operation":"enqueue","content":"<task-notification>\n<task-id>a1b2c3</task-id>\n<status>completed</status>\n</task-notification>"}` + "\n"},
+		{active: "false", name: "a first stop with neither, its own agent still out", transcript: backgroundAgentLaunch + "\n"},
+		{active: "false", name: "a first stop with neither, its own command still out", transcript: backgroundCommandLaunch + "\n"},
 		{name: "a stop that does not say whether it continues", refused: true},
 		{active: "false", events: []ledger.Event{{Kind: ledger.EventRefused, Tab: "t1"}}, name: "a tab already refused"},
 		{active: "false", events: []ledger.Event{question, answer, {ID: "q1", Kind: ledger.EventDelivered, Tab: "t1"}}, name: "a tab given its answer, with no report", refused: true},
@@ -568,7 +580,12 @@ func TestRunHookStopRefusesOnceWithNeitherReportNorQuestion(t *testing.T) {
 			if test.active == "" {
 				active = ""
 			}
-			stdout, stderr, code := callHook(t, "stop", `{"session_id":"s1",`+active+`"transcript_path":"/p/s1.jsonl"}`)
+			path := "/p/s1.jsonl"
+			if test.transcript != "" {
+				path = filepath.Join(t.TempDir(), "s1.jsonl")
+				writeFile(t, path, test.transcript)
+			}
+			stdout, stderr, code := callHook(t, "stop", `{"session_id":"s1",`+active+`"transcript_path":"`+path+`"}`)
 
 			require.Equal(t, 0, code, stderr)
 			require.Empty(t, stderr)
@@ -577,7 +594,7 @@ func TestRunHookStopRefusesOnceWithNeitherReportNorQuestion(t *testing.T) {
 			tab := ledger.Fold(events).Tabs[0]
 			if !test.refused {
 				require.Empty(t, stdout)
-				require.Equal(t, ledger.Event{At: runStart, Kind: ledger.EventStop, Tab: "t1", Transcript: "/p/s1.jsonl"}, events[len(events)-1])
+				require.Equal(t, ledger.Event{At: runStart, Kind: ledger.EventStop, Tab: "t1", Transcript: path}, events[len(events)-1])
 				require.Equal(t, ledger.TabStopped, tab.State)
 				return
 			}
@@ -1236,6 +1253,7 @@ func TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop(t
 	earlier := stopSummaryLine("2026-12-11T09:59:58.120Z", `"hasOutput":false,"hookAdditionalContext":[]`)
 	tests := []struct {
 		appended   string
+		committed  bool
 		name       string
 		prompted   bool
 		state      string
@@ -1248,7 +1266,8 @@ func TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop(t
 		{appended: ledger.EventIdle, name: "a stop no hook continued, its agent handed back", state: ledger.TabIdle, transcript: earlier + backgroundAgentLaunch + "\n" + `{"type":"queue-operation","operation":"enqueue","content":"<task-notification>\n<task-id>a1b2c3</task-id>\n<status>completed</status>\n</task-notification>"}` + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`), unreported: true},
 		{appended: ledger.EventBackground, name: "a stop no hook continued, its own agent still out", state: ledger.TabWorking, transcript: earlier + backgroundAgentLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`), unreported: true},
 		{appended: ledger.EventBackground, name: "a stop no hook continued, its own command still out", state: ledger.TabWorking, transcript: earlier + backgroundCommandLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`), unreported: true},
-		{appended: ledger.EventIdle, name: "a stop no hook continued, its own command still out once reported", state: ledger.TabIdle, transcript: earlier + backgroundCommandLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`)},
+		{appended: ledger.EventIdle, committed: true, name: "a stop no hook continued, its own command still out once reported and committed", state: ledger.TabIdle, transcript: earlier + backgroundCommandLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`)},
+		{appended: ledger.EventBackground, name: "a stop no hook continued, its own command still out once reported and not committed", state: ledger.TabWorking, transcript: earlier + backgroundCommandLaunch + "\n" + stopSummaryLine("2026-12-11T10:00:02.400Z", `"hasOutput":false,"hookAdditionalContext":[]`)},
 		{name: "a stop whose summary is not written yet", state: ledger.TabStopped, transcript: earlier},
 		{name: "a subagent's stop after it", state: ledger.TabStopped, transcript: earlier + stopSummaryLine("2026-12-11T10:00:02.400Z", `"isSidechain":true,"hookAdditionalContext":[]`)},
 		{appended: ledger.EventIdle, name: "a summary in the stop's own millisecond", state: ledger.TabIdle, stopped: 700 * time.Microsecond, transcript: earlier + stopSummaryLine("2026-12-11T10:00:00.000Z", `"hasOutput":false,"hookAdditionalContext":[]`)},
@@ -1265,12 +1284,16 @@ func TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop(t
 			if test.unreported {
 				report = ledger.Event{From: "terminal", Kind: ledger.EventNote, Text: "Staging is down."}
 			}
-			directory := seedTab(t,
-				report,
+			seeded := []ledger.Event{report}
+			if test.committed {
+				seeded = append(seeded, ledger.Event{Commit: "abc1234def", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"})
+			}
+			seeded = append(seeded,
 				ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Commit add-endpoint: feat: add the endpoint"},
-				ledger.Event{Kind: ledger.EventWaited, Through: 5},
+				ledger.Event{Kind: ledger.EventWaited, Through: 4 + len(seeded)},
 				ledger.Event{At: runStart.Add(test.stopped), Kind: ledger.EventStop, Tab: "t1", Transcript: path},
 			)
+			directory := seedTab(t, seeded...)
 			if test.prompted {
 				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventPrompt, Tab: "t1"}))
 			}
@@ -1428,6 +1451,7 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 	t.Run("a stop a hook continued, silent past its time", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "s1.jsonl")
 		writeFile(t, path, stopSummaryLine("2026-12-11T10:00:02.400Z", `"hookAdditionalContext":["Checkpoint the change first."]`))
+		require.NoError(t, os.Chtimes(path, runStart.Add(2400*time.Millisecond), runStart.Add(2400*time.Millisecond)))
 		seedTab(t, ledger.Event{Kind: ledger.EventStop, Tab: "t1", Transcript: path})
 		ledger.Clock = func() time.Time { return runStart.Add(15*time.Minute + 3*time.Second) }
 
@@ -1435,6 +1459,19 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 
 		require.Equal(t, 0, code, stderr)
 		require.Equal(t, "stale: t1 has recorded nothing for 15m while working\n", stdout)
+	})
+
+	t.Run("a working tab no hook has run for, its transcript written since", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "s1.jsonl")
+		writeFile(t, path, `{"type":"assistant","message":{"role":"assistant","content":"Reading."}}`+"\n")
+		require.NoError(t, os.Chtimes(path, runStart.Add(10*time.Minute), runStart.Add(10*time.Minute)))
+		seedTab(t, ledger.Event{Kind: ledger.EventBind, Session: "s1", Tab: "t1", Transcript: path})
+		ledger.Clock = func() time.Time { return runStart.Add(20 * time.Minute) }
+
+		stdout, stderr, code := shortWait(t, "--for", "30ms")
+
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, "Nothing new in 30ms.\n", stdout)
 	})
 }
 
@@ -1516,23 +1553,12 @@ func TestRunWaitTellsOnceOfAWindowThatWouldNotClose(t *testing.T) {
 		"stale: t1 is finished and its window would not close: no Rex session\nstale: t2 is finished and its window would not close: no Rex session\n"+
 		"closed: t8 (notes/order-page show-order)\n", stdout, "another tab's question is still told")
 	require.Equal(t, []string{"w1", "w2"}, launcher.closed)
-	require.Equal(t, []string{"t1", "t2", "t3", "t4", "t5", "t6", "t7"}, liveTabs(foldRun(t, directory)), "a tab whose window is still open stays live")
+	require.Equal(t, []string{"t3", "t4", "t5", "t6", "t7"}, liveTabs(foldRun(t, directory)), "a tab is recorded closed before its window is")
 
 	stdout, _, code = shortWait(t, "--for", "20ms")
 	require.Equal(t, 0, code)
 	require.Equal(t, "Nothing new in 20ms.\n", stdout, "it is told once")
-	require.Equal(t, []string{"w1", "w2", "w1", "w2"}, launcher.closed, "and tried once a wait, however many times the wait looks")
-
-	later := ledger.Clock().Add(time.Minute)
-	for _, event := range []ledger.Event{{Kind: ledger.EventPrompt}, {Kind: ledger.EventStop}, {Kind: ledger.EventIdle, Stopped: later}} {
-		event.At, event.Tab = later, "t1"
-		require.NoError(t, ledger.Append(directory, event))
-	}
-
-	stdout, _, code = shortWait(t)
-	require.Equal(t, 0, code)
-	require.Equal(t, "stale: t1 is finished and its window would not close: no Rex session\n", stdout,
-		"a tab that has recorded an event since is told again, and no other")
+	require.Equal(t, []string{"w1", "w2"}, launcher.closed, "and not tried again")
 }
 
 func callHook(t *testing.T, name string, input string) (string, string, int) {
