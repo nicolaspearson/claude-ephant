@@ -1485,6 +1485,17 @@ auto-pilot that answers what the spec already settles.
     table and docs/commands.md's `bash` bullet hold the read list;
     plugin/skills/checkpoint/references/HEAD-EXPORT.md prescribes the
     refused `git archive HEAD | tar -x` export
+- [ ] readonly-tar: a read-only tab's guard refuses a `tar` extract into
+      its checkout
+  - done when a cmd/ele `TestGuardVerdict` row, seen red, has a read-only
+    tab refused `tar -x` or `--extract` whose target, from `-C` or
+    `--directory` or else the directory the command runs in, is inside its
+    checkout, as `git archive HEAD | tar -x` there is, and an extract into
+    the scratchpad passed
+  - as of 2026-12-13: from guard-git-reads' review: once `git archive` read
+    as a read, the guard passed `git archive HEAD | tar -x` whole, since
+    `tar` is not among its writers; a `tar -xf x.tar` into the checkout
+    already passed before
 - [ ] report-background: a tab with its own background work out reads as
       background, at its stop hook and after its report
   - done when tests show `ele run hook stop` letting a tab's first
