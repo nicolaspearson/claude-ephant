@@ -1313,7 +1313,7 @@ auto-pilot that answers what the spec already settles.
     guard row and docs/commands.md's `bash` bullet list the reads. git's flag behaviour came from the installed man
     pages and was not run, since the session's write guard blocks git
     probes
-- [ ] guard-assignments: the run tab guard judges a git command behind an
+- [x] guard-assignments: the run tab guard judges a git command behind an
       assignment
   - done when a `TestGuardVerdict` case, seen red, denies
     `GIT_EXTERNAL_DIFF=x git diff` and a `GIT_CONFIG_*` prefix before a git
@@ -1342,8 +1342,22 @@ auto-pilot that answers what the spec already settles.
     `export`, `declare` or `typeset` of a `GIT_` name or `PAGER`. Review
     added `+=`, `local -x`, and a bare assignment to a `GIT_` name, which a
     later git reads since a tab's window exports the `GIT_CONFIG_COUNT`
-    pairs. Left uncovered: `set -a` before a plain assignment, a sourced
-    file, and an exporter's name taken from a variable
+    pairs; then, on the user's ruling, `readonly`, `builtin` as a wrapper
+    and a `for` over a `GIT_` name. Left uncovered: `read`, `printf -v`,
+    `mapfile` or `getopts` into one, a `declare -n` nameref, `set -a`
+    before a plain assignment, a sourced file, and an exporter's name
+    taken from a variable
+  - asserted in the guard-assignments commit, at the unit boundary: cmd/ele
+    `TestGuardVerdict` denies, with the git-variable reason,
+    `GIT_EXTERNAL_DIFF=./x.sh git diff`, a `GIT_CONFIG_COUNT` prefix before
+    `git log -p`, `LC_ALL=C git status`, a `+=` append, a git read after an
+    assignment under `env` and in a `sh -c` string, a bare
+    `GIT_CONFIG_KEY_0=…;` before a git read and a bare `PAGER=`, a `for`
+    over a `GIT_` name, and an `export`, `declare -x`, `local -x`,
+    `readonly` or `typeset -x` of a `GIT_` name or `PAGER`, under `builtin`
+    too, `+=` included; `export FOO=1` still passes; each red under a
+    mutation removing its check. git's variable behaviour came from the man
+    pages, not run
 - [ ] guard-deny-unread: a run tab's guard denies, not asks, a command it
       cannot read
   - done when a test shows the guard in a run tab denying a command it
@@ -1472,10 +1486,9 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: guard-assignments, guard-deny-unread,
-    scan-shell-gaps, report-background, commit-after-report, start-launcher,
-    start-wording, closed-delivered, push-hold, align-scope,
-    commit-short-of-done
+  - blocked: guard-deny-unread, scan-shell-gaps, report-background,
+    commit-after-report, start-launcher, start-wording, closed-delivered,
+    push-hold, align-scope, commit-short-of-done
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was

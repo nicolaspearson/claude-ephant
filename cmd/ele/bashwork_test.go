@@ -13,6 +13,8 @@ func TestCommandIsWork(t *testing.T) {
 		work    bool
 	}{
 		{command: "", name: "an empty command", work: true},
+		{command: "A+=1", name: "an append alone"},
+		{command: "A+=1 git status", name: "an append before a command", work: true},
 		{command: "A=1 B=2", name: "assignments alone"},
 		{command: "GIT_EXTERNAL_DIFF=./x.sh git diff", name: "an assignment before a command", work: true},
 		{command: "S=/private/tmp/s; grep -rn x . > \"$S/hits.txt\" 2>&1", name: "a redirect to an assigned scratch directory"},

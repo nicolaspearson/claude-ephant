@@ -9,7 +9,7 @@ import (
 )
 
 var (
-	assignment  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	assignment  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*\+?=`)
 	branchFlags = refFlags{
 		listing: []string{"--contains", "--forked", "--list", "--merged", "--no-contains", "--no-merged", "-l"},
 		options: []string{"--abbrev", "--all", "--color", "--column", "--format", "--ignore-case", "--no-abbrev", "--no-color", "--no-column", "--omit-empty", "--points-at", "--remotes", "--show-current", "--sort", "--verbose", "-a", "-i", "-r", "-v", "-vv"},

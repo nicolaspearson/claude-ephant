@@ -13,12 +13,14 @@ import (
 const (
 	guardAsk      = "ask"
 	guardDeny     = "deny"
+	guardGitEnv   = "a variable set or exported for git, as GIT_EXTERNAL_DIFF or GIT_CONFIG_COUNT is, can make a read run a command or write a file; run git without it"
 	guardReadOnly = "a read-only tab changes nothing in its checkout"
 	guardStdin    = "a shell or interpreter reading its commands on stdin runs text the guard does not read, so the user must allow it"
 )
 
 var (
-	findRuns = []string{"-exec", "-execdir", "-ok", "-okdir"}
+	findRuns       = []string{"-exec", "-execdir", "-ok", "-okdir"}
+	guardExporters = []string{"declare", "export", "local", "readonly", "typeset"}
 	// Keyed by the name with any version after it trimmed, as python3.12 is python.
 	guardInterpreters = map[string]interpreterOptions{
 		"node":   {ends: []string{"--eval", "--print", "--run", "--test", "--v8-options"}, inline: "ep", quits: "hv", valued: "Cr"},
@@ -29,7 +31,7 @@ var (
 	guardShells = []string{"bash", "dash", "sh", "zsh"}
 	// A wrapper runs the words after its options; the letters are its options that take a value. timeout's first
 	// word after them is its duration.
-	guardWrappers = map[string]string{"command": "", "env": "CSu", "exec": "a", "nice": "n", "nohup": "", "stdbuf": "eio", "time": "fo", "timeout": "ks", "xargs": "EIJLPRSdns"}
+	guardWrappers = map[string]string{"builtin": "", "command": "", "env": "CSu", "exec": "a", "nice": "n", "nohup": "", "stdbuf": "eio", "time": "fo", "timeout": "ks", "xargs": "EIJLPRSdns"}
 	// Each changes every path it is given, mv its sources too.
 	guardWriters = []string{"mkdir", "mv", "rm", "tee", "touch"}
 )
@@ -109,6 +111,13 @@ func firmer(decision string, reason string, found string, why string) (string, s
 	return decision, reason
 }
 
+// git reads PAGER when GIT_PAGER and core.pager are unset.
+func gitVariable(arg string) bool {
+	name, _, _ := strings.Cut(arg, "=")
+	name = strings.TrimSuffix(name, "+")
+	return strings.HasPrefix(name, "GIT_") || name == "PAGER"
+}
+
 // holds is whether the path is inside the tab's checkout, a relative one taken against the directory the command
 // runs in. $PWD, which the scan also writes for a pwd substitution, is that directory. A path opening with any other
 // variable, or an fd duplicate the scan marks &n, names nothing the scan can place, and is outside; any other
@@ -133,15 +142,27 @@ func (rules guardRules) holds(path string) bool {
 }
 
 func (rules guardRules) judge(words []string) (decision string, reason string) {
+	assigned, assignedGit := false, false
 	for len(words) > 0 && (assignment.MatchString(words[0]) || slices.Contains(loopWords, words[0])) {
+		if assignment.MatchString(words[0]) {
+			assigned, assignedGit = true, assignedGit || gitVariable(words[0])
+		}
 		words = words[1:]
 	}
 	if len(words) == 0 {
+		// A run tab's window exports the GIT_CONFIG_ pairs, so a later git reads a bare assignment to one of them.
+		if assignedGit {
+			return guardDeny, guardGitEnv
+		}
 		return "", ""
 	}
 	name, args := filepath.Base(words[0]), words[1:]
 	ele := name == "ele" && len(args) > 1 && args[0] == "run"
 	switch {
+	case name == "git" && assigned,
+		slices.Contains(guardExporters, name) && slices.ContainsFunc(args, gitVariable),
+		name == "for" && len(args) > 0 && gitVariable(args[0]):
+		return guardDeny, guardGitEnv
 	case name == "git" && gitIsWork(args):
 		return guardDeny, "git writes go through ele run commit; push and deploy are the user's"
 	case name == "rex":
@@ -344,9 +365,8 @@ func targetDirectory(args []string) string {
 }
 
 // The command a wrapper runs: the words after its options. In a cluster the first of its valued letters takes the
-// rest of the cluster as its value, else the next word. An assignment after the options is dropped as any command's
-// leading one is. env's -S and --split-string hand it a command line of its own instead, the option's value and the
-// words after it.
+// rest of the cluster as its value, else the next word. An assignment after the options stays in the command. env's
+// -S and --split-string hand it a command line of its own instead, the option's value and the words after it.
 func wrapped(name string, args []string) (command []string, line string) {
 	for len(args) > 0 {
 		arg, rest := args[0], args[1:]
