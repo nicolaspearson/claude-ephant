@@ -114,9 +114,11 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 					line = fmt.Sprintf("idle: %s is idle with no verdict on %s", tab.ID, strings.Join(unjudged, ", "))
 				}
 				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastEvent, line)
+			} else if tab.Writes && tab.CommittedShort() && !tab.Committed() && !state.Awaiting(tab.ID) {
+				// Not closed by the wait: the item is left unticked, and whether to leave it is the user's.
+				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastEvent, fmt.Sprintf("idle: %s is idle, committed short of done", tab.ID))
 			} else if tab.Writes && !tab.Committed() && !state.Awaiting(tab.ID) {
-				// Reported and never committed: an item short of done, which asks no commit question, a Hold, or a
-				// refused ele run commit. No other line tells it.
+				// Reported, not committed since: a held commit question or a refused ele run commit. No other line tells it.
 				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastEvent, fmt.Sprintf("idle: %s is idle, reported and not committed", tab.ID))
 			}
 		case TabSpawned:
@@ -166,9 +168,9 @@ func (reader *StopReader) StopOutcome(tab Tab) (Event, bool) {
 		case at.Before(since):
 		case summary.Continued:
 			return Event{At: at, Kind: EventContinued, Stopped: tab.Stopped, Tab: tab.ID}, true
-		// A committed tab, or a read-only one with each verdict in, owes nothing more, and a launch such as a dev server
-		// may never end.
-		case (tab.owesWork() || tab.Writes && !tab.Committed()) && len(read.background.Pending()) > 0:
+		// A committed tab, one committed short of done, or a read-only one with each verdict in, owes nothing more, and a
+		// launch such as a dev server may never end.
+		case (tab.owesWork() || tab.Writes && !tab.Committed() && !tab.CommittedShort()) && len(read.background.Pending()) > 0:
 			return Event{Kind: EventBackground, Stopped: tab.Stopped, Tab: tab.ID}, true
 		default:
 			return Event{Kind: EventIdle, Stopped: tab.Stopped, Tab: tab.ID}, true

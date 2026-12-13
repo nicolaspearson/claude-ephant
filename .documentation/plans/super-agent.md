@@ -1608,8 +1608,18 @@ auto-pilot that answers what the spec already settles.
     auto-pilot): one commit made all 16 of the spec's plans due; by 17
     commits the run had opened 97 alignment tabs for 226 holds and 5
     misaligned, 4 of those 5 in the committing repository's own plans
-- [ ] commit-short-of-done: a writing tab commits, through `ele run commit`,
+- [x] commit-short-of-done: a writing tab commits, through `ele run commit`,
       work that stops short of its tick
+  - asserted in the commit-group commit, at the unit boundary: cmd/ele
+    `TestRunCommitMakesOneCommitOfTheNamedPaths` commits a change ticking
+    nothing for a tab reported `--short`, marked short and not counted as
+    committed, refuses it under auto-pilot until the user's yes, and
+    commits an already-ticked tab's alignment fix on a fresh yes;
+    `TestRunCommitRefuses` still refuses another item's box for a short
+    tab; the wait tells `committed short of done` and leaves the tab, and
+    `ele run close` takes it and refuses one still owed an answer; each red
+    under a mutation. The user ruled that a commit ticking nothing needs a
+    yes on auto-pilot too
   - done when a cmd/ele run test, seen red, commits through `ele run commit`
     a change that flips no box, for a tab whose report says its item stops
     short, under the same checkpoint cover and approval as a ticked commit,
@@ -1619,7 +1629,28 @@ auto-pilot that answers what the spec already settles.
     committed by hand an item's code whose done-when needs staging first,
     and an alignment fix delivered to a writing tab whose own item was
     already committed
-- [ ] commit-time: a recorded commit carries its git commit time
+  - as of 2026-12-13 (premise check, at e8d3620): holds; cmd/ele
+    `tickRefusal` needs the plan file among the paths and exactly the
+    item's box flipped, and no report field marks short of done; under
+    manual mode a short tab asks no `Commit <item>` question, so
+    `saidCommit` refuses too. A short commit would make `Tab.Committed`
+    true and wait would close the tab, its item unticked. The user ruled:
+    `ele run report --short` marks a report short of done; `ele run commit`
+    then takes a change flipping no box, under the same cover and yes, and
+    RUN-TAB.md has a short tab ask its commit question; a short commit
+    does not count for closing: wait tells it and the coordinator asks,
+    `ele run close` taking such a tab; and a tab whose item is already
+    ticked in the committed plan may commit a no-flip change, the
+    alignment-fix case
+- [x] commit-time: a recorded commit carries its git commit time
+  - asserted in the commit-group commit, at the unit boundary: internal/run
+    `TestRecordCommitsRecordsACommitPastTheBaseOnce` records a commit at
+    git's commit time, `ele run commit` stamps git's time, cmd/ele
+    `TestRunOverturnWritesThePlansInboxLine` names the earliest commit made
+    at or after the answer, not one made before it nor the first recorded,
+    and `Tab.Closable` reads a commit in its report's second as after it;
+    each red under a mutation. Not covered by a row of their own:
+    overturn's truncation of the answer time and `--no-show-signature`
   - done when a test, seen red, has internal/run `RecordCommits` stamp each
     commit with its git commit time and cmd/ele `overturnRun` not name a
     commit made before the overturned answer
@@ -1627,6 +1658,14 @@ auto-pilot that answers what the spec already settles.
     pickup): `RecordCommits` appends with no `At`, so `overturnRun` dates a
     commit by when the ledger found it and can name one made before the
     overturned answer
+  - as of 2026-12-13 (premise check, at e8d3620): holds; `overturnRun`
+    calls `RecordCommits` itself and takes the first commit in record
+    order at or after the answer, so one found in that call is dated now.
+    `ele run commit`'s own event has no `At` either. Git commit time has
+    one-second precision while report and answer times have nanoseconds.
+    The user ruled both appends stamp git commit time, comparisons against
+    report and answer times be made at the second, and overturn name the
+    earliest such commit
 - [ ] onfailure-floor: the README's Claude Code floor is checked against the
       hooks' `onFailure`
   - done when the README's supported Claude Code version is one where a
@@ -1803,7 +1842,7 @@ auto-pilot that answers what the spec already settles.
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
   - blocked: start-launcher, start-wording, closed-delivered, push-hold,
-    align-scope, commit-short-of-done
+    align-scope
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was

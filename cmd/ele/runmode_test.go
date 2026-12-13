@@ -257,16 +257,20 @@ func TestRunOverturnWritesThePlansInboxLine(t *testing.T) {
 	require.Equal(t, 0, code, stderr)
 	require.Equal(t, "Overturned q2; "+commitPlan+" in "+root+" has the inbox line.\n", stdout)
 
-	// The answers were recorded at the pinned clock's time: one commit before it, two after.
-	for at, sha := range []string{"1111111aaaa", "2222222bbbb", "3333333cccc"} {
-		require.NoError(t, ledger.Append(directory, ledger.Event{At: runStart.Add(time.Duration(at*2-1) * time.Minute), Commit: sha, Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}))
+	// The answers were recorded at the pinned clock's time: one commit made before it, two after, the later recorded
+	// first, as a commit found late is.
+	for _, commit := range []struct {
+		minutes int
+		sha     string
+	}{{minutes: -1, sha: "1111111aaaa"}, {minutes: 3, sha: "3333333cccc"}, {minutes: 1, sha: "2222222bbbb"}} {
+		require.NoError(t, ledger.Append(directory, ledger.Event{At: runStart.Add(time.Duration(commit.minutes) * time.Minute), Commit: commit.sha, Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}))
 	}
 	_, stderr, code = runSplit(t, "run", "overturn", "q1", "--", "-decaf", "only,", "as R1 says")
 	require.Equal(t, 0, code, stderr)
 
 	content, err := os.ReadFile(file)
 	require.NoError(t, err)
-	require.Equal(t, specGatewayPlan+"\n## Inbox\n\n"+milk+"\n"+tea+"\n\n## Out of scope\n", string(content), "the line names the tab's first commit after the answer")
+	require.Equal(t, specGatewayPlan+"\n## Inbox\n\n"+milk+"\n"+tea+"\n\n## Out of scope\n", string(content), "the line names the tab's earliest commit made after the answer")
 	parsed, err := plan.Parse(content)
 	require.NoError(t, err)
 	require.Len(t, parsed.Inbox, 2)

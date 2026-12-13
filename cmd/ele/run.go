@@ -369,6 +369,7 @@ func reportRun(_ context.Context, args []string, stdout io.Writer, stderr io.Wri
 	var decisions, keeps repeatedFlag
 	flags.Var(&decisions, "decision", "a decision the tab took, with its reason; once for each")
 	flags.Var(&keeps, "keep", "a line worth keeping as a note; once for each")
+	short := flags.Bool("short", false, "the item stops short of done: its commit may leave its box unticked")
 	arguments, err := parseInterspersed(flags, args)
 	summary := strings.TrimSpace(strings.Join(arguments, " "))
 	if err != nil || summary == "" {
@@ -376,7 +377,7 @@ func reportRun(_ context.Context, args []string, stdout io.Writer, stderr io.Wri
 	}
 	resolved, tab, err := tabRun("report")
 	if err == nil {
-		err = ledger.Append(resolved.directory, ledger.Event{Decisions: decisions, Keeps: keeps, Kind: ledger.EventReport, Tab: tab.ID, Text: summary})
+		err = ledger.Append(resolved.directory, ledger.Event{Decisions: decisions, Keeps: keeps, Kind: ledger.EventReport, Short: *short, Tab: tab.ID, Text: summary})
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)

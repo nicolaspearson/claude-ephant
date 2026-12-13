@@ -105,7 +105,10 @@ with the options the tab gave.
 
 A finished item comes as one question, `Commit <item>: …`, holding the tick,
 the commit's subject and its paths. Pick `Commit` and the tab writes the
-tick and makes the commit. You type no commit.
+tick and makes the commit. You type no commit. An item short of done asks
+the same question holding its progress line, and `Commit` commits the work
+so far with the item left unticked; so does a change after the item's
+tick, such as an alignment fix. Both ask even on auto-pilot.
 
 Pick `Hold` and the tab writes a progress line and stops with nothing
 committed. Answer in your own words and the tab does what you said; where
@@ -255,7 +258,7 @@ yourself; ele reads no rules file. Each time auto-pilot is granted, `ele`
 prints this wording:
 
 ```text
-For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, exactly the tab's item is ticked, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."
+For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, the plan ticks exactly the tab's item, or nothing where the item stops short or is already ticked, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."
 ```
 
 ## What a run needs
@@ -283,12 +286,15 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
   until you resume the run with `/ele:super-agent <spec>`. Where the tab
   left changed files, no new tab opens in that repository until you have
   settled them: commit or discard them yourself
-- **A tab that reported and did not commit.** One of three things happened,
-  and the coordinator tells you which the tab's report shows: the item is
-  short of done, so the tab reported how far it got and asked for no commit;
-  you held its commit; or `ele run commit` refused, and the tab's window
-  shows why. Commit the item yourself in that repository, or carry on in the
-  tab
+- **A tab that reported and did not commit.** You held its commit, or
+  `ele run commit` refused and the tab's window shows why; the coordinator
+  tells you which. Commit the item yourself in that repository, or carry on
+  in the tab
+- **A tab that committed short of done.** The tab reported how far it got
+  and, on your yes, which auto-pilot does not skip here, committed that
+  work with the item left unticked. The
+  coordinator tells you what is left and asks whether to close the tab and
+  leave the item for now, or go on in it
 - **A finished tab whose window would not close.** The tab is recorded
   closed already; the coordinator gives you Rex's error and the window's
   name. Close the window yourself

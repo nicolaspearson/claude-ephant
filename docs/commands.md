@@ -284,10 +284,12 @@ returns, once for each, on:
   question awaiting an answer or its delivery
 - a writing tab idle with its item reported, no commit recorded since its
   first report, no agent or command of its own still running in the
-  background, and no question awaiting an answer or its delivery: the item
-  is short of done and the tab asked for no commit, its commit was held, or
-  `ele run commit` refused. It stays so until a commit is made in its
-  checkout
+  background, and no question awaiting an answer or its delivery: its commit
+  was held, or `ele run commit` refused. It stays so until a commit is made
+  in its checkout
+- a writing tab idle with its item committed short of done, its box
+  unticked, and no question awaiting an answer or its delivery. `wait` does
+  not close it: whether to leave the item is yours, and `close` takes it
 - a tab whose session has not started within 2 minutes of its spawn or of a
   `/clear`
 - a working tab none of whose hooks has run, and whose transcript has not
@@ -301,15 +303,16 @@ prints the notes filed since the last `wait` returned; a note alone does not
 end a wait. `--for` takes a time such as `90s` or `10m` and returns after
 that long with `Nothing new`; without it `wait` goes on until there is
 something, or the run ends. Each second it reads the ledger and each stopped
-tab's transcript, and closes each tab `close` would close, printing `closed:
-<tab>` with its plan and item, which also ends the wait; every fifth second
-it records new commits; within one `wait` it reads only what each
-transcript gained since its last look. A tab is recorded closed before its
-window is, so its session's end finds it closed; a window Rex does not close
-leaves its tab closed all the same, and `wait` prints `stale: <tab> is
-finished and its window would not close` with Rex's error once and goes on
-telling everything else. Only one `wait` runs for a run at a time: a second
-is refused, as `wait` is in a run tab and on a run that has ended.
+tab's transcript, and closes each finished tab `close` takes, but one
+committed short of done, printing `closed: <tab>` with its plan and item,
+which also ends the wait; every fifth second it records new commits; within
+one `wait` it reads only what each transcript gained since its last look. A
+tab is recorded closed before its window is, so its session's end finds it
+closed; a window Rex does not close leaves its tab closed all the same, and
+`wait` prints `stale: <tab> is finished and its window would not close` with
+Rex's error once and goes on telling everything else. Only one `wait` runs
+for a run at a time: a second is refused, as `wait` is in a run tab and on a
+run that has ended.
 Where a coordinator's turn ends with tabs live and no `wait` running, ele's
 Stop hook says so, once a turn, naming the `ele run wait --run <id>` that
 wakes it: without one, nothing a tab records reaches the coordinator.
@@ -349,8 +352,9 @@ provisional answer with its question, tab, item and what settled it, the
 recommendation or the id cited. `confirm <question>...` marks the ones you
 accept. `overturn <question> <text>...` marks one you reject, and adds a
 dated line under `## Inbox` of the plan of the tab that asked, in its
-checkout: the question, the answer, the item, your reason and the tab's first
-commit recorded after the answer, so what was built on it is found again.
+checkout: the question, the answer, the item, your reason and the tab's
+earliest commit made at or after the answer, by git's commit time, so what
+was built on it is found again.
 Work does not wait on the digest; `done` does. `digest`, `confirm` and
 `overturn` are the coordinator's, refused in a run tab and on a run that has
 ended, and `confirm` and `overturn` for an answer that is not auto-pilot's or
@@ -389,12 +393,13 @@ and wherever `next` says why no tab opens for the plan.
 
 `close` records the tab closed and closes its window. It takes a writing tab
 that is idle with its item reported and a commit recorded at or after its
-first report, and a read-only tab that is idle with a verdict recorded for
-each plan it was opened for; `wait` closes the same tabs by itself. `close`
-is refused for any other tab, for one with a question whose answer it has
-not been given, for a tab that is not a live tab of the run, in a run tab
-and on a run that has ended, and fails where Rex does not close the window,
-the tab recorded closed all the same.
+first report, a writing tab idle with its item committed short of done, and
+a read-only tab that is idle with a verdict recorded for each plan it was
+opened for; `wait` closes the same tabs by itself, but the short-committed
+one. `close` is refused for any other tab, for one with a question whose
+answer it has not been given, for a tab that is not a live tab of the run,
+in a run tab and on a run that has ended, and fails where Rex does not close
+the window, the tab recorded closed all the same.
 
 `align` and `aligned` keep each plan true to what the other plans commit. A
 commit recorded for one plan of the spec makes every other plan of the spec
@@ -656,7 +661,7 @@ ele run hook prompt < <prompt-hook.json>
 ele run hook question < <pre-tool-use-hook.json>
 ele run hook start < <session-start-hook.json>
 ele run hook stop < <stop-hook.json>
-ele run report [--decision <text>]... [--keep <line>]... <summary>...
+ele run report [--decision <text>]... [--keep <line>]... [--short] <summary>...
 ele run commit --message <subject> -- <path>...
 ele run tab
 ele checkpoint base [<root>]
@@ -802,9 +807,10 @@ checkpoint gate. While one of the run's tabs writes in the coordinator's
 checkout, the gate holds the coordinator only to the files its own edits name.
 
 `run report` is how a tab's session says what it did, before it stops: the
-summary, each `--decision` it took and each `--keep` line worth a note. `ele
-run wait` then tells the coordinator. It is refused anywhere but in the
-session a live tab of a live run is bound to.
+summary, each `--decision` it took and each `--keep` line worth a note, and
+`--short` where its item stops short of done. `ele run wait` then tells the
+coordinator. It is refused anywhere but in the session a live tab of a live
+run is bound to.
 
 `run commit` is how a tab's session commits its item, since nobody types a
 commit in a tab. It makes one commit of the named paths as they stand, and
@@ -823,9 +829,14 @@ session a live tab that writes is bound to, and then, in this order:
 - unless the tab's plan file is among the paths and, against the plan as
   last committed, ticks the tab's item and flips no other box. The commit of
   an `align-<n>` tab, whose item is in no plan, changes the plan and flips
-  none
+  none. A change that flips no box, the plan file among the paths or not, is
+  taken from a tab whose report is `--short`, leaving its item unticked, and
+  from a tab whose item is already ticked, as for an alignment fix after its
+  commit. A short commit does not close the tab: `wait` tells the
+  coordinator, and `close` takes it
 - for a tab that has not recorded its report with `ele run report`
-- while the run's mode is `manual`, unless you said yes: a picker answer that
+- while the run's mode is `manual`, or in either mode for a commit short of
+  done or after the item's tick, unless you said yes: a picker answer that
   is one of the commit question's own options starting `Commit`, to a
   question holding `[<qid>` of the tab's commit question and the item's name,
   in the transcript of a session the run lists as a coordinator, written at
@@ -833,10 +844,13 @@ session a live tab that writes is bound to, and then, in this order:
   answer in your own words that starts `Commit` is not a yes, and neither is
   an answer recorded with `ele run answer` by itself
 
-Under auto-pilot the yes is not needed. Where it is, it is read from the
-coordinator's transcript, a file of yours that a session's shell can write
-to, so the check stops a session that is mistaken, not one that forges an
-answer; a commit is local and can be undone.
+Under auto-pilot the yes is not needed for a commit that ticks the item: a
+commit short of done, or after the item's tick, still needs it, since
+auto-pilot's grant rests on the item being judged done. Where it is needed,
+it is read from the coordinator's transcript, a file of yours that a
+session's shell can write to, so the check stops a session that is
+mistaken, not one that forges an answer; a commit is local and can be
+undone.
 
 `run tab` prints the tab's assignment, `Run <id> tab <tab>: <plan path> <item>;
 <mode>`, and exits 0. A read-only tab, one that changes nothing in its

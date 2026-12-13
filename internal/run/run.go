@@ -114,9 +114,11 @@ type Alignment struct {
 }
 
 type Commit struct {
-	At      time.Time
-	By      string
-	SHA     string
+	At  time.Time
+	By  string
+	SHA string
+	// Short marks a commit ele run commit made of an item its tab reported short of done, its box left unticked.
+	Short   bool
 	Subject string
 }
 
@@ -161,6 +163,7 @@ type Event struct {
 	Ref         string    `json:"ref,omitempty"`
 	Root        string    `json:"root,omitempty"`
 	Session     string    `json:"session,omitempty"`
+	Short       bool      `json:"short,omitempty"`
 	Spec        string    `json:"spec,omitempty"`
 	Stopped     time.Time `json:"stopped,omitzero"`
 	Subject     string    `json:"subject,omitempty"`
@@ -213,6 +216,7 @@ type Report struct {
 	At        time.Time
 	Decisions []string
 	Keeps     []string
+	Short     bool
 	Text      string
 }
 
@@ -352,6 +356,21 @@ func Changed(ctx context.Context, checkout string) (int, error) {
 		return 0, err
 	}
 	return strings.Count(listed, "\n"), nil
+}
+
+// CommitInfo gives a commit's git commit time, to the second, and its subject.
+func CommitInfo(ctx context.Context, checkout string, sha string) (time.Time, string, error) {
+	// A user's log.showSignature would print the signature check before the line asked for.
+	output, err := git(ctx, checkout, "log", "-1", "--no-show-signature", "--format=%ct%x00%s", sha)
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	stamp, subject, _ := strings.Cut(strings.TrimSpace(output), "\x00")
+	seconds, err := strconv.ParseInt(stamp, 10, 64)
+	if err != nil {
+		return time.Time{}, "", fmt.Errorf("commit %s: time %q: %w", sha, stamp, err)
+	}
+	return time.Unix(seconds, 0).UTC(), subject, nil
 }
 
 // CommitPaths commits the named paths as they stand in the working tree and nothing else the index holds, adding
@@ -503,9 +522,9 @@ func RecordCommits(ctx context.Context, directory string, state State) error {
 			if slices.ContainsFunc(tab.Commits, func(commit Commit) bool { return commit.SHA == sha }) {
 				continue
 			}
-			subject, err := git(ctx, tab.Checkout, "log", "-1", "--format=%s", sha)
+			at, subject, err := CommitInfo(ctx, tab.Checkout, sha)
 			if err == nil {
-				err = Append(directory, Event{Checkout: tab.Checkout, Commit: sha, Kind: EventCommit, Subject: strings.TrimSpace(subject), Tab: tab.ID})
+				err = Append(directory, Event{At: at, Checkout: tab.Checkout, Commit: sha, Kind: EventCommit, Subject: subject, Tab: tab.ID})
 			}
 			if err != nil {
 				failed = append(failed, err)
@@ -603,9 +622,15 @@ func (t Tab) Closable() bool {
 	return t.Committed()
 }
 
-// Committed is whether the tab reported and a commit was recorded on its checkout at or after its first report.
+// Committed is whether the tab reported and a commit, not a short one, was made on its checkout at or after its first
+// report.
 func (t Tab) Committed() bool {
-	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return !commit.At.Before(t.Reported) })
+	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return !commit.Short && t.since(commit) })
+}
+
+// CommittedShort is whether the tab committed, through ele run commit, an item it reported short of done.
+func (t Tab) CommittedShort() bool {
+	return t.Report != nil && t.Report.Short && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return commit.Short && t.since(commit) })
 }
 
 func (t Tab) Live() bool {
@@ -628,6 +653,11 @@ func (t Tab) owesWork() bool {
 		return t.Report == nil
 	}
 	return len(t.Unjudged()) > 0
+}
+
+// A commit carries git's time, to the second, so the first report's is taken to the second too.
+func (t Tab) since(commit Commit) bool {
+	return !commit.At.Before(t.Reported.Truncate(time.Second))
 }
 
 func (s *State) action(id string) *Action {
@@ -766,10 +796,10 @@ func (s *State) applyToTab(event Event) bool {
 			if tab.Commits[at].By != "" || event.By == "" {
 				return false
 			}
-			tab.Commits[at].By = event.By
+			tab.Commits[at].By, tab.Commits[at].Short = event.By, event.Short
 			return true
 		}
-		tab.Commits = append(tab.Commits, Commit{At: event.At, By: event.By, SHA: event.Commit, Subject: event.Subject})
+		tab.Commits = append(tab.Commits, Commit{At: event.At, By: event.By, SHA: event.Commit, Short: event.Short, Subject: event.Subject})
 		if tab.Plan != "" {
 			s.Landed = append(s.Landed, Landed{Checkout: tab.Checkout, Plan: tab.Plan, SHA: event.Commit})
 		}
@@ -803,7 +833,7 @@ func (s *State) applyToTab(event Event) bool {
 	case EventRefused:
 		tab.Refused, tab.State = true, TabWorking
 	case EventReport:
-		tab.Report = &Report{At: event.At, Decisions: event.Decisions, Keeps: event.Keeps, Text: event.Text}
+		tab.Report = &Report{At: event.At, Decisions: event.Decisions, Keeps: event.Keeps, Short: event.Short, Text: event.Text}
 		if tab.Reported.IsZero() {
 			tab.Reported = event.At
 		}

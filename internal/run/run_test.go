@@ -627,6 +627,7 @@ func TestRecordCommitsRecordsACommitPastTheBaseOnce(t *testing.T) {
 	}
 	runGit(t, checkout, "init", "--quiet")
 	base := commit("a.md", "docs: the base")
+	t.Setenv("GIT_COMMITTER_DATE", "2026-12-10T08:30:00Z")
 	added := commit("b.md", "feat: add the endpoint")
 	directory := filepath.Join(t.TempDir(), "runs", "checkout-1")
 	for _, event := range []Event{
@@ -652,11 +653,10 @@ func TestRecordCommitsRecordsACommitPastTheBaseOnce(t *testing.T) {
 	var commits []Event
 	for _, event := range events {
 		if event.Kind == EventCommit {
-			event.At = time.Time{}
 			commits = append(commits, event)
 		}
 	}
-	require.Equal(t, []Event{{Checkout: checkout, Commit: added, Kind: EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, commits, "the base itself, a read-only tab and a gone tab record none")
+	require.Equal(t, []Event{{At: time.Date(2026, 12, 10, 8, 30, 0, 0, time.UTC), Checkout: checkout, Commit: added, Kind: EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, commits, "the base itself, a read-only tab and a gone tab record none; a commit is dated as git dates it, not when it was found")
 	require.Len(t, Fold(events).Tabs[0].Commits, 1)
 
 	require.NoError(t, Append(directory, Event{Base: base, Checkout: filepath.Join(checkout, "absent"), Kind: EventSpawn, Tab: "t4", Writes: true}))
@@ -679,6 +679,7 @@ func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWorkOrACommit(t *test
 		{kind: EventBackground, name: "a read-only tab short of a verdict", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
 		{kind: EventIdle, name: "a read-only tab with each verdict in", tab: Tab{Plans: []string{"notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
 		{kind: EventIdle, name: "a writing tab reported and committed", tab: Tab{Commits: []Commit{{At: stopped}}, Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
+		{kind: EventIdle, name: "a writing tab reported and committed short of done", tab: Tab{Commits: []Commit{{At: stopped, Short: true}}, Report: &Report{At: stopped, Short: true}, Reported: stopped, Writes: true}},
 		{kind: EventBackground, name: "a writing tab reported and not committed", tab: Tab{Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
 		{kind: EventBackground, name: "a writing tab yet to report", tab: Tab{Writes: true}},
 	}
@@ -744,6 +745,8 @@ func TestTabClosableOnlyOnceItsWorkIsOver(t *testing.T) {
 		{name: "a read-only tab with one verdict of two", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, State: TabIdle, Verdicts: []string{"notes/order-page"}}},
 		{closable: true, name: "a writing tab committed after its first report, then reported again", tab: Tab{Commits: []Commit{{At: at.Add(time.Second)}}, Report: &Report{At: at.Add(2 * time.Second)}, Reported: at, State: TabIdle, Writes: true}},
 		{name: "a writing tab committed before its report", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second)}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
+		{closable: true, name: "a writing tab committed in its report's second, git's time having no fraction", tab: Tab{Commits: []Commit{{At: at}}, Report: &Report{At: at.Add(700 * time.Millisecond)}, Reported: at.Add(700 * time.Millisecond), State: TabIdle, Writes: true}},
+		{name: "a writing tab committed short of done", tab: Tab{Commits: []Commit{{At: at, Short: true}}, Report: &Report{At: at, Short: true}, Reported: at, State: TabIdle, Writes: true}},
 		{name: "a writing tab committed with no report", tab: Tab{Commits: []Commit{{At: at}}, State: TabIdle, Writes: true}},
 		{name: "a writing tab reported and committed, stopped and not yet idle", tab: Tab{Commits: []Commit{{At: at}}, Report: reported, Reported: at, State: TabStopped, Writes: true}},
 		{name: "a writing tab reported and not committed", tab: Tab{Report: reported, Reported: at, State: TabIdle, Writes: true}},

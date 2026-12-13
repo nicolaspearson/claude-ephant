@@ -43,6 +43,34 @@ func (f *fakeLauncher) Open(_ context.Context, launch ledger.Launch) (ledger.Lau
 	return ledger.Launched{Block: fmt.Sprintf("b%d", len(f.opened)), Window: fmt.Sprintf("w%d", len(f.opened))}, f.failure
 }
 
+func TestRunCloseClosesATabThatCommittedShortOfDoneWhichWaitLeaves(t *testing.T) {
+	root := runHome(t)
+	directory := seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
+		ledger.Event{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
+		ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."},
+		ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true, Subject: "feat: add the endpoint", Tab: "t1"},
+		ledger.Event{Kind: ledger.EventStop, Tab: "t1"},
+		ledger.Event{Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"},
+		ledger.Event{Kind: ledger.EventWaited, Through: 7},
+	)
+	launcher := useLauncher(t)
+
+	stdout, stderr, code := shortWait(t, "--for", "30ms")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "idle: t1 is idle, committed short of done\n", stdout)
+	require.Empty(t, launcher.closed, "the wait leaves a short commit's tab for the user")
+
+	stdout, stderr, code = runSplit(t, "run", "close", "t1")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Closed t1.\n", stdout)
+	require.Equal(t, []string{"w1"}, launcher.closed)
+	require.Equal(t, ledger.TabClosed, foldRun(t, directory).Tab("t1").State)
+}
+
 func TestRunCloseClosesATabThatReportedAgainAfterItsCommit(t *testing.T) {
 	root := runHome(t)
 	second := func(count int) time.Time { return runStart.Add(time.Duration(count) * time.Second) }
@@ -181,6 +209,27 @@ func TestRunCloseRecordsACommitNotYetInTheLedger(t *testing.T) {
 	tab := foldRun(t, directory).Tabs[0]
 	require.Equal(t, ledger.TabClosed, tab.State)
 	require.Equal(t, []string{"feat: add the endpoint"}, []string{tab.Commits[0].Subject}, "a commit made since the last status or wait counts")
+}
+
+func TestRunCloseRefusesAShortCommittedTabOwedAnAnswer(t *testing.T) {
+	root := runHome(t)
+	seedRun(t, runTestID,
+		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
+		ledger.Event{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
+		ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."},
+		ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true, Subject: "feat: add the endpoint", Tab: "t1"},
+		ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Stage it now?"},
+		ledger.Event{Kind: ledger.EventStop, Tab: "t1"},
+		ledger.Event{Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"},
+	)
+	launcher := useLauncher(t)
+
+	_, stderr, code := runSplit(t, "run", "close", "t1")
+
+	require.Equal(t, 1, code)
+	require.Equal(t, "ele: t1 has a question whose answer it has not been given\n", stderr)
+	require.Empty(t, launcher.closed)
 }
 
 func TestRunNextNamesTheItemSpawnWouldTake(t *testing.T) {
@@ -450,6 +499,21 @@ func TestRunSpawnRefuses(t *testing.T) {
 			opened: 1,
 			stderr: func(gateway string) string {
 				return "ele: add-endpoint is reported and not committed in " + gateway + "\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true, Subject: "feat: add the endpoint", Tab: "t1"}))
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
+			},
+			name:   "an item committed short of done with a path left uncommitted",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint was committed short of done, and 1 changed path is left uncommitted in " + gateway + "; settle them first\n"
 			},
 		},
 		{

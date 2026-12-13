@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/harness"
 	"github.com/nicolaspearson/claude-ephant/internal/plan"
@@ -23,7 +24,7 @@ import (
 const (
 	autoPilotOn = "auto-pilot on"
 	// gitRuleWording is shown to the user on a grant: ele reads no Git rule, so the exception is theirs to write.
-	gitRuleWording    = `For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, exactly the tab's item is ticked, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."`
+	gitRuleWording    = `For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, the plan ticks exactly the tab's item, or nothing where the item stops short or is already ticked, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."`
 	superAgentCommand = "/ele:super-agent"
 )
 
@@ -230,11 +231,11 @@ func overturnRun(ctx context.Context, args []string, stdout io.Writer, stderr io
 	if tab == nil || tab.Checkout == "" || tab.Path == "" {
 		return failRun(stderr, fmt.Errorf("tab %s, which asked %s, names no plan file to write the inbox line in", question.Tab, question.ID))
 	}
-	built := "no commit yet"
+	// Commit time is whole seconds, and record order is not commit order: a commit found late is recorded after later ones.
+	built, earliest := "no commit yet", time.Time{}
 	for _, commit := range tab.Commits {
-		if !commit.At.Before(question.Answered) {
-			built = short(commit.SHA)
-			break
+		if !commit.At.Before(question.Answered.Truncate(time.Second)) && (earliest.IsZero() || commit.At.Before(earliest)) {
+			built, earliest = short(commit.SHA), commit.At
 		}
 	}
 	entry := fmt.Sprintf("- %s, from run %s's auto-pilot: \"%s\" was answered %s for %s and the user overturned it: %s; built on it: %s",

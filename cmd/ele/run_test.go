@@ -768,7 +768,7 @@ func TestRunReportRefuses(t *testing.T) {
 	}{
 		{args: []string{"Done."}, code: 1, environment: map[string]string{"ELE_RUN_TAB": "t2"}, name: "a gone tab", stderr: notATab},
 		{args: []string{"Done."}, code: 1, environment: map[string]string{"ELE_RUN": "order-20261211-7"}, name: "a run that is unknown", stderr: "ele: no run order-20261211-7\n"},
-		{args: []string{"--keep", "A line.", " "}, code: 2, name: "a summary of white space", stderr: "ele run report [--decision <text>]... [--keep <line>]... <summary>...\n"},
+		{args: []string{"--keep", "A line.", " "}, code: 2, name: "a summary of white space", stderr: "ele run report [--decision <text>]... [--keep <line>]... [--short] <summary>...\n"},
 		{args: []string{"Done."}, code: 1, environment: map[string]string{"ELE_RUN_TAB": "t3", "CLAUDE_CODE_SESSION_ID": ""}, name: "a tab not yet bound, with no session", stderr: notATab},
 		{args: []string{"Done."}, code: 1, environment: map[string]string{"ELE_RUN_TAB": "t9"}, name: "a tab the run does not have", stderr: notATab},
 		{args: []string{"Done."}, code: 1, environment: map[string]string{"CLAUDE_CODE_SESSION_ID": "nested"}, name: "another session than the tab's", stderr: notATab},
@@ -808,6 +808,16 @@ func TestRunReportRefuses(t *testing.T) {
 		require.Equal(t, 1, code)
 		require.Equal(t, "ele: run "+runTestID+" has ended\n", stderr)
 	})
+}
+
+func TestRunReportShortMarksTheItemShortOfDone(t *testing.T) {
+	directory := seedTab(t)
+	inRunTab(t, "t1", "s1")
+
+	_, stderr, code := runSplit(t, "run", "report", "--short", "Added the endpoint; staging is next.")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, &ledger.Report{At: runStart, Short: true, Text: "Added the endpoint; staging is next."}, foldRun(t, directory).Tabs[0].Report)
 }
 
 func TestRunStartRefuses(t *testing.T) {
