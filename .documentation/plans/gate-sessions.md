@@ -280,6 +280,12 @@ hold when two or more sessions, Claude Code or omp, work one repository.
 
 ## Inbox
 
+- 2026-12-13, from super-agent's inbox-triage checkpoint: `ele checkpoint
+  record` takes a path's bytes whole, so where another session edited the
+  same file between freeze and record, its lines are recorded as reviewed
+  though no reviewer read them, and that session's own checkpoint then
+  reviews only what changed since
+
 ## Out of scope
 
 - Hunk-level freeze, record and commit of a file two sessions both edit: a
