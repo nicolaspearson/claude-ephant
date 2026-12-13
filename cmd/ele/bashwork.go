@@ -9,7 +9,12 @@ import (
 )
 
 var (
-	assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	assignment  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
+	branchFlags = refFlags{
+		listing: []string{"--contains", "--forked", "--list", "--merged", "--no-contains", "--no-merged", "-l"},
+		options: []string{"--abbrev", "--all", "--color", "--column", "--format", "--ignore-case", "--no-abbrev", "--no-color", "--no-column", "--omit-empty", "--points-at", "--remotes", "--show-current", "--sort", "--verbose", "-a", "-i", "-r", "-v", "-vv"},
+		valued:  []string{"--forked", "--format", "--points-at", "--sort"},
+	}
 	// Reads, or ele's own bookkeeping, which changes no repository file. Nil takes any subcommand.
 	eleNotWork = map[string][]string{
 		"checkpoint": {"base", "check", "density", "hash", "log", "record", "stats"},
@@ -31,7 +36,7 @@ var (
 		"version": nil,
 	}
 	findWrites = []string{"-delete", "-exec", "-execdir", "-fls", "-fprint", "-fprint0", "-fprintf", "-ok", "-okdir"}
-	gitReads   = []string{"blame", "diff", "for-each-ref", "log", "ls-files", "rev-parse", "show", "status"}
+	gitReads   = []string{"blame", "cat-file", "describe", "diff", "for-each-ref", "grep", "log", "ls-files", "merge-base", "name-rev", "rev-list", "rev-parse", "show", "show-ref", "status"}
 	// A quoted delimiter keeps the body literal; anything after it on the line is an argument or redirect.
 	heredocHead = regexp.MustCompile(`^cat <<-? *('[^'\n]+'|"[^"\n]+") *$`)
 	loopWords   = []string{"!", "do", "done", "elif", "else", "fi", "if", "then", "until", "while", "{", "}"}
@@ -40,12 +45,25 @@ var (
 	pwdCommand  = regexp.MustCompile(`^pwd( -[LP])?$`)
 	// Prints, deletes from the output, quits or substitutes with / and no w or e flag; sed's w and e write and run.
 	sedPrint = regexp.MustCompile(`^(((\d+|\$|/[^/]*/)(,(\d+|\$|/[^/]*/))?)?[dpq=]|s/([^/\\]|\\.)*/([^/\\]|\\.)*/[gpiI0-9]*)$`)
+	tagFlags = refFlags{
+		listing: []string{"--contains", "--list", "--no-contains", "--points-at", "-l", "-n"},
+		options: []string{"--color", "--column", "--format", "--ignore-case", "--merged", "--no-column", "--no-merged", "--omit-empty", "--sort", "-i"},
+		valued:  []string{"--format", "--sort"},
+	}
 	variable = regexp.MustCompile(`^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?`)
 )
 
 type pendingHeredoc struct {
 	delimiter string
 	strip     bool
+}
+
+type refFlags struct {
+	// Imply --list: beside one, a bare word is a pattern or commit, not a ref to create.
+	listing []string
+	options []string
+	// git takes the next word as the value even when it starts with -.
+	valued []string
 }
 
 type shellScan struct {
@@ -123,10 +141,25 @@ globals:
 	if len(args) == 0 {
 		return true
 	}
-	if args[0] == "branch" {
-		return !slices.Equal(args[1:], []string{"--show-current"})
+	switch args[0] {
+	case "branch":
+		return !branchFlags.lists(args[1:])
+	case "grep":
+		if slices.ContainsFunc(args[1:], grepOpensPager) {
+			return true
+		}
+	case "tag":
+		return !tagFlags.lists(args[1:])
 	}
 	return !slices.Contains(gitReads, args[0]) || slices.ContainsFunc(args[1:], func(arg string) bool { return strings.HasPrefix(arg, "--output") })
+}
+
+// git takes any unambiguous abbreviation of --open-files-in-pager.
+func grepOpensPager(arg string) bool {
+	if strings.HasPrefix(arg, "--") {
+		return strings.HasPrefix(arg, "--op")
+	}
+	return strings.HasPrefix(arg, "-") && strings.Contains(arg, "O")
 }
 
 // A cat of a heredoc whose delimiter is quoted, so its body is literal text: the usual way to pass a multi-line note.
@@ -170,6 +203,29 @@ func heredocEnd(runes []rune, start int) (int, bool) {
 		return 0, false
 	}
 	return delimiterLine(runes, index+newline+1, string(delimiter), strip)
+}
+
+func (flags refFlags) lists(args []string) bool {
+	lists, named := false, false
+	for index := 0; index < len(args); index++ {
+		arg := args[index]
+		if !strings.HasPrefix(arg, "-") {
+			named = true
+			continue
+		}
+		flag, _, attached := strings.Cut(arg, "=")
+		flag = strings.TrimRight(flag, "0123456789")
+		switch {
+		case slices.Contains(flags.listing, flag):
+			lists = true
+		case !slices.Contains(flags.options, flag):
+			return false
+		}
+		if !attached && slices.Contains(flags.valued, flag) {
+			index++
+		}
+	}
+	return lists || !named
 }
 
 func logsCheckpoint(command string) bool {

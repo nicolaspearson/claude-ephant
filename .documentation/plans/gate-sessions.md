@@ -242,6 +242,9 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   as reads, for the gate and stop-check's notes ask alike
   - done when cmd/ele `bashwork_test.go`'s table holds both as reads, each
     seen red without its entry
+  - as of 2026-12-13: `git merge-base` is delivered by
+    super-agent/guard-reads, which widens cmd/ele `gitReads`, read by both
+    the run tab guard and `commandIsWork`; `cmp` stays this item's
 - [ ] disputed-foreign: internal/index `disputingReply` matches a reply
   saying the files are another session's; design.md's `disputed` list, under
   its attributes added at query time, says so

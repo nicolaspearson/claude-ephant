@@ -729,9 +729,16 @@ Claude Code 2.1.332, where either times out.
 - `bash`, before a Bash call, refuses a git write, `rex`, `ele run mode` and
   a command matching one of the spec's `deny:` globs for the repository, in
   which `*` stands for any run of characters. A git write is any git command
-  but `blame`, `diff`, `for-each-ref`, `log`, `ls-files`, `rev-parse`, `show`,
-  `status` and `branch --show-current`, and any of those given `-c` or an
-  `--output` argument. It reads the string handed to `sh`, `bash`, `zsh` or
+  but `blame`, `cat-file`, `describe`, `diff`, `for-each-ref`, `grep`, `log`,
+  `ls-files`, `merge-base`, `name-rev`, `rev-list`, `rev-parse`, `show`,
+  `show-ref`, `status`, and `branch` and `tag` listing; any of those given
+  `-c` or an `--output` argument, and `grep` opening files in a pager. A
+  `branch` or `tag` lists only with no flag outside its listing ones, such
+  as `--list`, `--contains` and `--sort`, and a name beside them only with
+  one that implies `--list`, so `git tag v1` and `git branch -a x` are
+  writes; `--format`, `--sort`, and `branch`'s `--points-at` and `--forked`,
+  given no `=`, take the next word as their value, so `git branch --format
+  --list x` is one too. It reads the string handed to `sh`, `bash`, `zsh` or
   `dash` with `-c` among its options, the command under `env`, `command`,
   `exec`, `nice`, `nohup`, `stdbuf`, `time`, `timeout` and `xargs`, the
   command line in `env -S`, the command each `find -exec`, `-execdir`, `-ok`

@@ -1222,15 +1222,73 @@ auto-pilot that answers what the spec already settles.
     docs/commands.md, design.md and super-agent.md now match the probe. Not
     run: the real `ele run hook bash` under block, an interactive session,
     Claude Code before 2.1.332 (inbox)
-- [ ] guard-reads: the run tab guard reads more read-only git as reads
-  - done when a test shows the guard allowing `git merge-base`, `describe`,
-    `tag --list` and `--contains`, `branch --contains`, `rev-list`,
-    `cat-file`, `show-ref`, `name-rev` and `grep` in a run tab
+- [ ] guard-timing: the run tab guard stays well inside its timeout on a
+      long run's ledger
+  - done when the bash and edit guards are timed on a ledger the size of a
+    long run's (the console run's 17 commits and 97 alignment tabs as the
+    yardstick), the slowest run dated here, and the bash and edit entries'
+    timeouts are at least five times it, with a test that fails on one
+    below that floor
+  - as of 2026-12-13: from a side note on guard-timeout's change. With
+    `onFailure` `block`, a guard that outruns its 5 s timeout refuses the
+    call rather than letting it run, so a slow guard stalls every tab; each
+    call reads and folds the whole run ledger (cmd/ele `resolveRun`), which
+    grows through a run, and nothing times it
+- [x] guard-reads: the run tab guard reads more read-only git as reads
+  - done when cmd/ele `TestGuardVerdict` shows the guard passing (no
+    verdict) and `TestCommandIsWork` reading as no work, each case seen red:
+    `git merge-base`, `describe`, `rev-list`, `cat-file`, `show-ref`,
+    `name-rev`, `grep`, and `tag` and `branch` in list mode (`--list`, `-l`,
+    `--contains` and the like); while `git tag <name>`, `tag -d`, `branch
+    <name>`, `branch -d`, `-m` or `-f`, and `grep -O` or
+    `--open-files-in-pager` still deny and read as work; and super-agent.md's
+    Bash guard row and docs/commands.md's `bash` bullet list the new reads
   - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
     auto-pilot): the guard denies read-only git outside cmd/ele `gitReads`
     (blame, diff, for-each-ref, log, ls-files, rev-parse, show, status); a
     tab checking which release held a commit was refused `git merge-base
     --is-ancestor` and `git describe`
+  - as of 2026-12-13 (premise check): `gitReads` (cmd/ele, bashwork.go)
+    held exactly those eight at pickup and is read only by `gitIsWork`,
+    which both the guard (`guardRules.judge`, a `deny` with the git reason)
+    and `simpleCommandIsWork` call; the latter feeds `commandIsWork`, so the
+    checkpoint gate (internal/checkpoint `turnEdits`) and the stop-check
+    read the same list. Widening it changes all three, which is what
+    gate-sessions/read-commands asks for `git merge-base`
+  - as of 2026-12-13: `branch` reads only as exactly `--show-current`, and
+    `tag` has no case; adding either to `gitReads` as is would pass `git tag
+    v1` and `git branch -d x`, so each needs a list-mode flag allowlist, and
+    `grep` needs `-O` and `--open-files-in-pager` read as work, which the
+    `--output` prefix test misses. merge-base, describe, rev-list,
+    cat-file, show-ref and name-rev have no write mode, not checked against
+    git's help; `describe --dirty` may refresh the index, not checked
+  - as of 2026-12-13: the guard never allows; a pass is an empty verdict
+    left to the user's permission rules. Tests: cmd/ele `TestGuardVerdict`
+    and `TestCommandIsWork`. Docs listing the reads: super-agent.md's Bash
+    guard row and docs/commands.md's `bash` bullet
+  - asserted in the guard-reads commit, at the unit boundary: cmd/ele
+    `TestGuardVerdict` passes (no verdict) and `TestCommandIsWork` reads as
+    no work `git merge-base`, `describe`, `rev-list`, `cat-file`,
+    `show-ref`, `name-rev`, `grep`, and `branch` and `tag` with `--list`,
+    `-l`, `--contains`, `-a` and `-n3`; `TestCommandIsWork` also bare, in a
+    format and sorted; each red against the previous `gitIsWork`. Both deny
+    or read as work `git tag v1`, `tag -d`, `tag --list -f`, `branch
+    <name>`, `-d`, `-m`, `-f`, a ref behind `--format`'s value, and `grep
+    -O`, `-nO`, `--open` and `--open-files-in-pager`; `TestCommandIsWork`
+    also `-D`, a name beside `-a` or `--points-at`'s value and a ref behind
+    `--sort`'s value; each red under a mutation. super-agent.md's Bash
+    guard row and docs/commands.md's `bash` bullet list the reads. git's flag behaviour came from the installed man
+    pages and was not run, since the session's write guard blocks git
+    probes
+- [ ] guard-assignments: the run tab guard judges a git command behind an
+      assignment
+  - done when a `TestGuardVerdict` case, seen red, denies
+    `GIT_EXTERNAL_DIFF=x git diff` and a `GIT_CONFIG_*` prefix before a git
+    read, as `gitIsWork` denies `-c`
+  - as of 2026-12-13: from guard-reads' premise check: cmd/ele
+    `guardRules.judge` drops leading assignments before judging, so such a
+    prefix passes the guard and git runs the command it names, while
+    `simpleCommandIsWork` calls any command behind an assignment work
 - [ ] guard-deny-unread: a run tab's guard denies, not asks, a command it
       cannot read
   - done when a test shows the guard in a run tab denying a command it
@@ -1329,9 +1387,9 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: guard-reads, guard-deny-unread, scan-shell-gaps,
-    report-background, commit-after-report, start-launcher, start-wording,
-    closed-delivered, push-hold, align-scope
+  - blocked: guard-timing, guard-assignments, guard-deny-unread,
+    scan-shell-gaps, report-background, commit-after-report, start-launcher,
+    start-wording, closed-delivered, push-hold, align-scope
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
