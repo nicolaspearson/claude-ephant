@@ -18,11 +18,7 @@ func TestGuardVerdict(t *testing.T) {
 	require.NoError(t, err)
 	linked := filepath.Join(elsewhere, "link")
 	require.NoError(t, os.Symlink(checkout, linked))
-	const (
-		eval     = "eval runs text the guard does not read, so the user must allow it"
-		git      = "git writes go through ele run commit; push and deploy are the user's"
-		unparsed = "this command does not parse, so the user must allow it"
-	)
+	const git = "git writes go through ele run commit; push and deploy are the user's"
 	denies := guardRules{deny: []string{"./deploy.sh*", "task deploy*", "terraform apply"}}
 	reads := guardRules{checkout: checkout, directory: checkout, readOnly: true}
 	writes := guardRules{checkout: checkout, directory: checkout}
@@ -199,56 +195,57 @@ func TestGuardVerdict(t *testing.T) {
 		{command: "mktemp -d", name: "a read-only tab's mktemp", rules: reads},
 		{command: "ls | tee a.md", decision: guardDeny, name: "a read-only tab's tee into its checkout", reason: guardReadOnly, rules: reads},
 		{command: "rex window new", decision: guardDeny, name: "a rex command", reason: "a run tab does not drive Rex"},
-		{command: "sh - < cmds", decision: guardAsk, name: "a shell given - for stdin", reason: guardStdin},
-		{command: "cat cmds | bash -s -- one two", decision: guardAsk, name: "a shell given -s and arguments", reason: guardStdin},
-		{command: "cat cmds | bash -xs one", decision: guardAsk, name: "a shell given -s in a cluster", reason: guardStdin},
-		{command: "bash <<'EOF'\ngit commit -am x\nEOF", decision: guardAsk, name: "a shell reading a heredoc", reason: guardStdin},
-		{command: "echo 'git commit -am x' | sh", decision: guardAsk, name: "a shell reading a pipe", reason: guardStdin},
-		{command: "bash <<EOF\nls\nEOF", decision: guardAsk, name: "a shell reading an unquoted heredoc", reason: guardStdin},
+		{command: "sh - < cmds", decision: guardDeny, name: "a shell given - for stdin", reason: guardStdin},
+		{command: "cat cmds | bash -s -- one two", decision: guardDeny, name: "a shell given -s and arguments", reason: guardStdin},
+		{command: "cat cmds | bash -xs one", decision: guardDeny, name: "a shell given -s in a cluster", reason: guardStdin},
+		{command: "bash <<'EOF'\ngit commit -am x\nEOF", decision: guardDeny, name: "a shell reading a heredoc", reason: guardStdin},
+		{command: "echo 'git commit -am x' | sh", decision: guardDeny, name: "a shell reading a pipe", reason: guardStdin},
+		{command: "echo ls | sh; git push", decision: guardDeny, name: "a shell reading a pipe before a git push", reason: git},
+		{command: "bash <<EOF\nls\nEOF", decision: guardDeny, name: "a shell reading an unquoted heredoc", reason: guardStdin},
 		{command: `sh publish.sh -c "git push"`, name: "a shell running a script"},
-		{command: `sh -c "cat <<<x"`, decision: guardAsk, name: "a shell string that does not parse", reason: unparsed},
-		{command: "env FOO=1 bash < cmds", decision: guardAsk, name: "a shell under env reading a redirect", reason: guardStdin},
+		{command: `sh -c "cat <<<x"`, decision: guardDeny, name: "a shell string that does not parse", reason: guardUnparsed},
+		{command: "env FOO=1 bash < cmds", decision: guardDeny, name: "a shell under env reading a redirect", reason: guardStdin},
 		{command: "find . -name '*.sh' | xargs -n 1 sh", name: "a shell under xargs, given its scripts as arguments"},
-		{command: `echo "$(cat <<<x)"`, decision: guardAsk, name: "a substitution that does not parse", reason: unparsed},
+		{command: `echo "$(cat <<<x)"`, decision: guardDeny, name: "a substitution that does not parse", reason: guardUnparsed},
 		{command: "timeout 30 go test ./...", name: "a test run under timeout"},
-		{command: "echo 'import os' | python3.12", decision: guardAsk, name: "a versioned python reading a pipe", reason: guardStdin},
+		{command: "echo 'import os' | python3.12", decision: guardDeny, name: "a versioned python reading a pipe", reason: guardStdin},
 		{command: "echo x > notes.md && rm docs/a.md", name: "a writing tab changing its checkout", rules: writes},
 		{command: `ele run commit --message "docs: x" -- a.md`, name: "a writing tab's ele run commit", rules: writes},
 		{command: "TMPDIR=/tmp", name: "an assignment alone"},
 		{command: "ele run mode checkout-1 auto-pilot", decision: guardDeny, name: "an ele run mode", reason: "the user switches a run's mode"},
 		{command: "ele run status", name: "an ele run status"},
-		{command: `eval "$command"`, decision: guardAsk, name: "an eval", reason: eval},
+		{command: `eval "$command"`, decision: guardDeny, name: "an eval", reason: guardEval},
 		{command: "eval git push; git push", decision: guardDeny, name: "an eval beside a git push", reason: git},
 		{command: "export FOO=1", name: "an export of another variable"},
-		{command: "cat <<<x", decision: guardAsk, name: "an unparseable command", reason: unparsed},
+		{command: "cat <<<x", decision: guardDeny, name: "an unparseable command", reason: guardUnparsed},
 		{command: "node --version", name: "node printing its version"},
 		{command: "node -v", name: "node printing its version with -v"},
-		{command: "node < x.js", decision: guardAsk, name: "node reading a redirect", reason: guardStdin},
-		{command: "node -C dev < x.js", decision: guardAsk, name: "node reading a redirect past a condition", reason: guardStdin},
-		{command: "node --input-type=module < x.mjs", decision: guardAsk, name: "node reading a redirect past a long option", reason: guardStdin},
-		{command: "node -r ts-node/register < x.ts", decision: guardAsk, name: "node reading a redirect past a required module", reason: guardStdin},
+		{command: "node < x.js", decision: guardDeny, name: "node reading a redirect", reason: guardStdin},
+		{command: "node -C dev < x.js", decision: guardDeny, name: "node reading a redirect past a condition", reason: guardStdin},
+		{command: "node --input-type=module < x.mjs", decision: guardDeny, name: "node reading a redirect past a long option", reason: guardStdin},
+		{command: "node -r ts-node/register < x.ts", decision: guardDeny, name: "node reading a redirect past a required module", reason: guardStdin},
 		{command: "node --eval='console.log(1)'", name: "node running --eval="},
 		{command: "node --test", name: "node running its tests"},
 		{command: "perl -v", name: "perl printing its version"},
-		{command: "echo 'print 1' | perl", decision: guardAsk, name: "perl reading a pipe", reason: guardStdin},
-		{command: "echo 'print 1' | perl -I lib", decision: guardAsk, name: "perl reading a pipe past -I and its value", reason: guardStdin},
-		{command: "echo 'print Dumper(1)' | perl -MData::Dumper", decision: guardAsk, name: "perl reading a pipe past -M and its attached module", reason: guardStdin},
+		{command: "echo 'print 1' | perl", decision: guardDeny, name: "perl reading a pipe", reason: guardStdin},
+		{command: "echo 'print 1' | perl -I lib", decision: guardDeny, name: "perl reading a pipe past -I and its value", reason: guardStdin},
+		{command: "echo 'print Dumper(1)' | perl -MData::Dumper", decision: guardDeny, name: "perl reading a pipe past -M and its attached module", reason: guardStdin},
 		{command: "perl -e 'print 1'", name: "perl running inline code"},
 		{command: "perl -le'print 1'", name: "perl running inline code attached in a cluster"},
 		{command: "python3 --help-all", name: "python printing its help"},
 		{command: "python3 -V", name: "python printing its version"},
-		{command: "python3 - <<'EOF'\nprint(1)\nEOF", decision: guardAsk, name: "python reading a heredoc through -", reason: guardStdin},
-		{command: "python3 -W ignore < x.py", decision: guardAsk, name: "python reading a redirect past a valued option", reason: guardStdin},
-		{command: "python3 -Wignore < x.py", decision: guardAsk, name: "python reading a redirect past an attached value", reason: guardStdin},
-		{command: "python3 - one two < x.py", decision: guardAsk, name: "python reading stdin through - with arguments", reason: guardStdin},
+		{command: "python3 - <<'EOF'\nprint(1)\nEOF", decision: guardDeny, name: "python reading a heredoc through -", reason: guardStdin},
+		{command: "python3 -W ignore < x.py", decision: guardDeny, name: "python reading a redirect past a valued option", reason: guardStdin},
+		{command: "python3 -Wignore < x.py", decision: guardDeny, name: "python reading a redirect past an attached value", reason: guardStdin},
+		{command: "python3 - one two < x.py", decision: guardDeny, name: "python reading stdin through - with arguments", reason: guardStdin},
 		{command: "python3 -m pytest", name: "python running a module"},
 		{command: "python3 -c 'print(1)'", name: "python running inline code"},
 		{command: "python3 -c'print(1)'", name: "python running inline code attached"},
 		{command: "ls *.py | xargs python3", name: "python under xargs, given its files as arguments"},
 		{command: "ruby --version", name: "ruby printing its version"},
-		{command: "echo 'puts 1' | ruby -E UTF-8", decision: guardAsk, name: "ruby reading a pipe past -E and its value", reason: guardStdin},
-		{command: "ruby -I lib < x.rb", decision: guardAsk, name: "ruby reading a redirect past a valued option", reason: guardStdin},
-		{command: "ruby -- - < x.rb", decision: guardAsk, name: "ruby reading stdin after --", reason: guardStdin},
+		{command: "echo 'puts 1' | ruby -E UTF-8", decision: guardDeny, name: "ruby reading a pipe past -E and its value", reason: guardStdin},
+		{command: "ruby -I lib < x.rb", decision: guardDeny, name: "ruby reading a redirect past a valued option", reason: guardStdin},
+		{command: "ruby -- - < x.rb", decision: guardDeny, name: "ruby reading stdin after --", reason: guardStdin},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -274,7 +271,7 @@ func TestRunHookBashPrintsTheGuardsVerdictForAnySessionOfTheTab(t *testing.T) {
 		stdout      string
 		untouched   bool
 	}{
-		{command: "cat <<<x", name: "a command that does not parse", session: "s1", stdout: verdict(guardAsk, "this command does not parse, so the user must allow it")},
+		{command: "cat <<<x", name: "a command that does not parse", session: "s1", stdout: verdict(guardDeny, "the guard cannot parse this command; split it into simpler commands, edit files with the Edit tool, or write a script file and run that")},
 		{command: "task deploy prod", name: "a command the tab's spec denies", session: "s1", stdout: verdict(guardDeny, "the spec denies task deploy* in this repository")},
 		{command: "git push", ended: true, name: "a git push after the run has ended", session: "s1", stdout: git},
 		{command: "git push", environment: map[string]string{"ELE_RUN_TAB": "t3"}, name: "a git push in a tab already gone", session: "s3", stdout: git},
@@ -285,8 +282,11 @@ func TestRunHookBashPrintsTheGuardsVerdictForAnySessionOfTheTab(t *testing.T) {
 		{command: "echo x > notes.md", elsewhere: true, environment: map[string]string{"ELE_RUN_TAB": "t2"}, name: "a read-only tab's write in another directory", session: "s2"},
 		{command: "echo x > notes.md", environment: map[string]string{"ELE_RUN_TAB": "t2"}, name: "a read-only tab's write in its checkout", session: "s2", stdout: verdict(guardDeny, guardReadOnly)},
 		{command: "git push", environment: map[string]string{"ELE_RUN": "order-20261211-7"}, name: "a run that is unknown", session: "s1", untouched: true},
+		{command: "echo ls | sh", name: "a shell reading a pipe", session: "s1", stdout: verdict(guardDeny, "a shell or interpreter reading its commands on stdin runs text the guard does not read; edit files with the Edit tool, or write the program to a script file and run that")},
 		{command: "git push", environment: map[string]string{"ELE_RUN_TAB": "t9"}, name: "a tab the run does not have", session: "s1", untouched: true},
 		{command: "echo x > notes.md", name: "a writing tab's write in its checkout", session: "s1"},
+		{command: `eval "$command"`, name: "an eval", session: "s1", stdout: verdict(guardDeny, "eval runs text the guard does not read; write the command out, or put it in a script file and run that")},
+		{command: "python3 - <<'EOF'\nprint(1)\nEOF", name: "an interpreter reading a heredoc", session: "s1", stdout: verdict(guardDeny, "a shell or interpreter reading its commands on stdin runs text the guard does not read; edit files with the Edit tool, or write the program to a script file and run that")},
 		{command: "git push", environment: map[string]string{"ELE_RUN": ""}, name: "outside a run", session: "s1", untouched: true},
 	}
 	for _, test := range tests {

@@ -11,11 +11,13 @@ import (
 )
 
 const (
-	guardAsk      = "ask"
-	guardDeny     = "deny"
-	guardGitEnv   = "a variable set or exported for git, as GIT_EXTERNAL_DIFF or GIT_CONFIG_COUNT is, can make a read run a command or write a file; run git without it"
-	guardReadOnly = "a read-only tab changes nothing in its checkout"
-	guardStdin    = "a shell or interpreter reading its commands on stdin runs text the guard does not read, so the user must allow it"
+	guardDeny       = "deny"
+	guardEval       = "eval runs text the guard does not read; write the command out, or put it in a script file and run that"
+	guardGitEnv     = "a variable set or exported for git, as GIT_EXTERNAL_DIFF or GIT_CONFIG_COUNT is, can make a read run a command or write a file; run git without it"
+	guardReadOnly   = "a read-only tab changes nothing in its checkout"
+	guardStdin      = "a shell or interpreter reading its commands on stdin runs text the guard does not read; edit files with the Edit tool, or write the program to a script file and run that"
+	guardUnparsed   = "the guard cannot parse this command; split it into simpler commands, edit files with the Edit tool, or write a script file and run that"
+	guardUnreadable = "unreadable"
 )
 
 var (
@@ -53,20 +55,28 @@ type interpreterOptions struct {
 	valued string
 }
 
-// guardVerdict judges a Bash command a run tab is about to run: deny, ask, or an empty decision for neither. It never
-// allows, so the user's own permission rules still judge what passes. It reads the command line and no further: a
-// script's own commands, an interpreter's inline code, an alias, a wrapper it does not list, and a command whose name
-// a variable or a substitution supplies pass unread.
-func guardVerdict(command string, rules guardRules) (decision string, reason string) {
+// guardVerdict judges a Bash command a run tab is about to run: deny, or an empty decision. It never allows, so the
+// user's own permission rules still judge what passes, and never asks, since nobody may be watching the tab. It reads
+// the command line and no further: a script's own commands, an interpreter's inline code, an alias, a wrapper it does
+// not list, and a command whose name a variable or a substitution supplies pass unread.
+func guardVerdict(command string, rules guardRules) (string, string) {
+	decision, reason := rules.read(command)
+	if decision == guardUnreadable {
+		decision = guardDeny
+	}
+	return decision, reason
+}
+
+func (rules guardRules) read(command string) (decision string, reason string) {
 	scan, ok := scanShell(command)
 	if !ok {
-		return guardAsk, "this command does not parse, so the user must allow it"
+		return guardUnreadable, guardUnparsed
 	}
 	take := func(found string, why string) {
 		decision, reason = firmer(decision, reason, found, why)
 	}
 	for _, body := range scan.nested {
-		take(guardVerdict(body, rules))
+		take(rules.read(body))
 	}
 	if rules.readOnly && slices.ContainsFunc(scan.targets, rules.holds) {
 		take(guardDeny, guardReadOnly)
@@ -103,9 +113,9 @@ func findCommands(args []string) [][]string {
 	return commands
 }
 
-// The firmer of two verdicts, deny beating ask beating none, the first kept where they are as firm.
+// A readable deny outranks an unreadable one: its reason still holds once the unreadable part is rewritten.
 func firmer(decision string, reason string, found string, why string) (string, string) {
-	if found == guardDeny && decision != guardDeny || found == guardAsk && decision == "" {
+	if found == guardDeny && decision != guardDeny || found == guardUnreadable && decision == "" {
 		return found, why
 	}
 	return decision, reason
@@ -204,13 +214,13 @@ func (rules guardRules) judge(words []string) (decision string, reason string) {
 	interpreter, interprets := guardInterpreters[strings.TrimRight(name, "0123456789.")]
 	switch {
 	case name == "eval":
-		return guardAsk, "eval runs text the guard does not read, so the user must allow it"
+		return guardUnreadable, guardEval
 	// command -v and -V name a command and run none.
 	case name == "command" && len(args) > 0 && (args[0] == "-v" || args[0] == "-V"):
 	case wraps:
 		command, line := wrapped(name, args)
 		if line != "" {
-			return guardVerdict(line, rules)
+			return rules.read(line)
 		}
 		if name == "timeout" && len(command) > 0 {
 			command = command[1:]
@@ -231,12 +241,12 @@ func (rules guardRules) judge(words []string) (decision string, reason string) {
 		text, handed, stdin := shellString(args)
 		switch {
 		case handed:
-			return guardVerdict(text, rules)
+			return rules.read(text)
 		case stdin:
-			return guardAsk, guardStdin
+			return guardUnreadable, guardStdin
 		}
 	case interprets && interpreter.readsStdin(args):
-		return guardAsk, guardStdin
+		return guardUnreadable, guardStdin
 	}
 	return "", ""
 }

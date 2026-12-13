@@ -1358,8 +1358,18 @@ auto-pilot that answers what the spec already settles.
     too, `+=` included; `export FOO=1` still passes; each red under a
     mutation removing its check. git's variable behaviour came from the man
     pages, not run
-- [ ] guard-deny-unread: a run tab's guard denies, not asks, a command it
+- [x] guard-deny-unread: a run tab's guard denies, not asks, a command it
       cannot read
+  - asserted in the guard-deny-unread commit, at the unit boundary: cmd/ele
+    `TestRunHookBashPrintsTheGuardsVerdictForAnySessionOfTheTab` shows `ele
+    run hook bash` in a run tab printing `permissionDecision` `deny`, never
+    `ask`, for a command the scan cannot parse, an `eval`, `echo ls | sh` and
+    `python3 - <<'EOF'`, each reason naming a split, the Edit tool or a
+    script file; `TestGuardVerdict`'s unparsed, eval and stdin rows deny, and
+    a readable deny keeps its reason beside an unreadable one (`git push $(ls
+    >&f)`, `echo ls | sh; git push`); each red under a mutation. No live tab
+    was run, so whether Claude Code shows the deny reason to the model was
+    not observed
   - done when a test shows the guard in a run tab denying a command it
     cannot read (a shell or interpreter on stdin, a command that does not
     parse) with a reason the tab can act on, naming the Edit tool, a script
@@ -1367,6 +1377,29 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
     auto-pilot): the `ask` dialog opens in a tab nobody watches; one tab's
     three `python3 - <<'EOF'` edits each waited on the user
+  - as of 2026-12-13 (premise check, at e485f4c): holds. cmd/ele
+    `guardVerdict` asks on a failed `scanShell`, at every depth (nested
+    bodies, `-c` strings, `env -S`), and `guardRules.judge` asks on `eval`
+    and, with reason `guardStdin`, on a `guardShells` shell whose
+    `shellString` reads stdin and a `guardInterpreters` interpreter whose
+    `readsStdin` holds; `python3 - <<'EOF'` parses and asks with
+    `guardStdin`. No reason names the Edit tool, a script or a split.
+    `bashHook` prints the decision through `guardOutput` as
+    `permissionDecision`, so the string is the only wire change; the guard
+    runs only in a run tab (hooks.json's `ELE_RUN` test, `runHook`'s
+    `ELE_RUN`/`ELE_RUN_TAB` check) and omp has no run guard. `judge`'s
+    `xargs` case drops a stdin verdict by comparing `why == guardStdin`,
+    so a reworded reason must stay that constant. `TestGuardVerdict`'s
+    unparsed and stdin rows and the run-hook test's `cat <<<x` row flip;
+    the `git push $(ls >&f)` row, whose nested body does not parse and is
+    judged first, would keep deny but take the unparsed reason, `firmer`
+    keeping the first of equal verdicts (from reading, not run). The
+    super-agent spec's Bash guard table and bullets and docs/commands.md's
+    `bash` bullet state today's `ask`; `eval` is not named by the item.
+    scan-shell-gaps' note on the `cat <(ls)` rows predates e485f4c, which
+    moved them to `cat <<<x`
+  - as of 2026-12-13: the user ruled `eval` in scope: it is denied too, its
+    reason saying to write the command out or put it in a script file
 - [x] scan-shell-gaps: cmd/ele `scanShell` parses the shapes run tabs
       gave it
   - done when cmd/ele `scanShell` tests parse `echo "cmp=$?"` followed by
@@ -1519,6 +1552,61 @@ auto-pilot that answers what the spec already settles.
     checkpoint): the README supports Claude Code 2.1.292 or later, but
     `onFailure` was seen only on 2.1.332; whether 2.1.292 to 2.1.331
     honour, ignore or reject it on a plugin hook is not checked
+- [ ] question-multiselect: the ledger records whether a tab's question
+      was `multiSelect`
+  - done when a test, seen red, shows a tab's recorded question carrying
+    its `multiSelect` flag and the coordinator's view of it saying so
+  - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
+    checkpoints), not re-checked
+- [ ] close-race: `ele run close` and a tab's SessionEnd cannot leave the
+      tab recorded gone
+  - done when a test, seen red, runs `ele run close` and the tab's
+    SessionEnd hook in both orders and each leaves the tab closed, not gone
+  - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
+    checkpoints), not re-checked
+- [ ] open-window-leak: a failed internal/run `Rex.Open` leaves no window
+      open
+  - done when a test, seen red, has `Rex.Open` fail on a missing window id
+    after the window was made and shows the window closed, or the error
+    naming it for the caller to close
+  - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
+    checkpoints), not re-checked
+- [ ] quiet-alive: a working tab silent for 15 minutes does not read stale
+  - done when a test, seen red, shows a tab with no Bash hook for over 15
+    minutes but a live session reading as working, not stale
+  - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
+    checkpoints): the alive file is touched only by a Bash hook; not
+    re-checked
+- [ ] stale-misaligned: a superseded misaligned verdict neither wakes `ele
+      run wait` nor drops an align tab's finding
+  - done when tests, seen red, show `ele run wait` not woken by a
+    misaligned verdict a later commit superseded, and a one-off align tab
+    keeping its finding when a later commit lands before it applies it
+  - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
+    checkpoints), not re-checked
+- [ ] lock-sleep: the interleaved session-start subtests reach the lock
+      without a sleep
+  - done when the two interleaved session-start subtests order themselves
+    on a signal, not a 200 ms sleep, and pass under `-count=20`
+  - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
+    checkpoints), not re-checked
+- [ ] wait-offset: `ele run wait` reads a stopped tab's transcript from
+      where it left off
+  - done when a test, seen red, shows internal/run `StopOutcome` resuming
+    from a kept offset, so a second call reads only bytes appended since
+    the first
+  - as of 2026-12-13: from the inbox (2026-12-12, from run-hardening's
+    pickup): `ele run wait` re-reads the whole transcript every second
+    while no summary is written
+- [ ] commit-env: a tab's `ele run commit` runs git without a `GIT_`
+      environment the tab set
+  - done when a test, seen red, shows a `GIT_CONFIG_COUNT`/`core.hooksPath`
+    set before `ele run commit` not reaching the git internal/run
+    `CommitPaths` runs, by the guard denying it or `CommitPaths` dropping
+    it
+  - as of 2026-12-13: from the inbox (2026-12-13, from guard-assignments'
+    premise check): `CommitPaths` runs git with the caller's environment;
+    whether the prefix is reachable past the guard is not checked
 - [ ] spec-pickup: `/ele:spec` with no argument picks up a spec, as
       `/ele:plan` does a plan
   - done when the spec skill with no argument finds the repository's specs,
@@ -1532,9 +1620,9 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: guard-deny-unread, report-background,
-    commit-after-report, start-launcher, start-wording, closed-delivered,
-    push-hold, align-scope, commit-short-of-done
+  - blocked: report-background, commit-after-report, start-launcher,
+    start-wording, closed-delivered, push-hold, align-scope,
+    commit-short-of-done
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -1584,24 +1672,6 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-12, from the one-shot's checkpoints: findings left open that no
-  item or dated line carries: the ledger records no `multiSelect` for a
-  tab's question; `ele run close` can race the tab's SessionEnd and end it
-  gone; internal/run `Rex.Open` erroring on a missing window id may leave a
-  window open; a working tab silent 15 minutes reads stale until its next
-  Bash hook touches the alive file; a stale misaligned verdict still wakes
-  `ele run wait`, and a one-off align tab can lose its finding to a later
-  commit; and two interleaved session-start subtests rest on a 200 ms sleep
-  to reach the lock
-- 2026-12-12, from run-hardening's pickup: `ele run wait` re-reads a stopped
-  tab's whole transcript every second while no summary is written, internal/run
-  `StopOutcome` keeping no offset
-- 2026-12-13, from guard-assignments' premise check: internal/run
-  `CommitPaths` runs git with the caller's environment, so a
-  `GIT_CONFIG_COUNT` prefix before `ele run commit`, as one setting
-  `core.hooksPath`, might change what a tab's commit runs; not checked
-  whether it is reachable or matters beside the repository's own hooks
 
 ## Out of scope
 

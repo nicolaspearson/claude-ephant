@@ -749,10 +749,13 @@ Claude Code 2.1.332, where either times out.
   `nohup`, `stdbuf`, `time`, `timeout` and `xargs`, the command line in
   `env -S`, the command each `find -exec`, `-execdir`, `-ok` or `-okdir`
   runs, a command or process substitution, and each substitution in an
-  unquoted heredoc's body. A command it cannot parse, an
+  unquoted heredoc's body. It refuses what it cannot read rather than
+  prompting in a tab nobody may be watching: a command it cannot parse, an
   `eval`, and a shell or `node`, `perl`, `python` or `ruby` reading its
-  commands on stdin, as `echo … | sh` or `python3 - <<'EOF'` does, it puts to
-  you as a permission prompt in the tab
+  commands on stdin, as `echo … | sh` or `python3 - <<'EOF'` does, each with
+  a reason saying how to rewrite it: in a script file, with the Edit tool for
+  an edit, as simpler commands where it does not parse, or written out in
+  place of an `eval`
 - In a read-only tab `bash` also refuses `ele run commit`, and a write it can
   place inside the tab's checkout: an output redirect, `rm`, `touch`, `mkdir`,
   `tee`, a `sed` that writes, a `mv` from or to it, and the destination of
