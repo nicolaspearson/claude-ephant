@@ -708,7 +708,8 @@ one the tab is bound to, such as a nested session.
 - `question` records each question an `AskUserQuestion` call asks, with its
   header and options, and refuses the call, so no dialog opens in a tab: the
   coordinator asks the user. A question the tab already has unanswered is not
-  recorded twice. Where the hook fails the call is refused too
+  recorded twice. Where the hook fails the call is refused too, and, as of
+  Claude Code 2.1.332, where it times out
 - `permission` records that the tab waits on a permission prompt
 - `stop` records the stop and the session's transcript path. Once for a tab,
   where the stop is not itself a continuation, the item has no report and the
@@ -722,7 +723,8 @@ one the tab is bound to, such as a nested session.
 Two guard the tab's tool calls. They record nothing, judge every session in
 the tab, a nested one too, and still judge once the tab is gone or closed or
 the run has ended. Neither ever allows a call: what they pass is left to your
-own permission rules. Where either fails, the call does not run.
+own permission rules. Where either fails, the call does not run, nor, as of
+Claude Code 2.1.332, where either times out.
 
 - `bash`, before a Bash call, refuses a git write, `rex`, `ele run mode` and
   a command matching one of the spec's `deny:` globs for the repository, in

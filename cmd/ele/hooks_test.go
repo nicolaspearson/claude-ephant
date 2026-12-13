@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +12,36 @@ import (
 )
 
 const runHookGate = `[ -z "$ELE_RUN" ] || `
+
+type hookCommand struct {
+	Command   string `json:"command"`
+	OnFailure string `json:"onFailure"`
+}
+
+type hookGroup struct {
+	Hooks   []hookCommand `json:"hooks"`
+	Matcher string        `json:"matcher"`
+}
+
+func TestFailClosedHooksBlockOnTimeout(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("..", "..", "plugin", "hooks", "hooks.json"))
+	require.NoError(t, err)
+
+	commands, failOpen := failClosedHooks(t, content)
+	require.Equal(t, []string{
+		runHookGate + "ELE_HARNESS=claude ele run hook bash || exit 2",
+		runHookGate + "ELE_HARNESS=claude ele run hook edit || exit 2",
+		runHookGate + "ELE_HARNESS=claude ele run hook question || exit 2",
+	}, commands)
+	require.Empty(t, failOpen, "a timed-out hook with onFailure continue lets its call run")
+
+	_, failOpen = failClosedHooks(t, []byte(`{"hooks": {"PreToolUse": [{"hooks": [
+		{"command": "ele run hook bash || exit 2"},
+		{"command": "ele run hook edit || exit 2", "onFailure": "block"},
+		{"command": "ele subagent-model || exit 1"}
+	]}]}}`))
+	require.Equal(t, []string{"ele run hook bash || exit 2"}, failOpen)
+}
 
 func TestRunHookEntriesAreGatedOnELERUN(t *testing.T) {
 	content, err := os.ReadFile(filepath.Join("..", "..", "plugin", "hooks", "hooks.json"))
@@ -43,20 +74,41 @@ func TestRunHookEntriesAreGatedOnELERUN(t *testing.T) {
 	require.Equal(t, []string{"ELE_HARNESS=claude ele run hook stop || exit 1", `[ -n "$ELE_RUN" ] || ele run hook stop`}, ungated)
 }
 
-func runHookEntries(t *testing.T, content []byte) (map[string]string, []string) {
+func failClosedHooks(t *testing.T, content []byte) ([]string, []string) {
+	t.Helper()
+	var commands, failOpen []string
+	for _, groups := range hookGroups(t, content) {
+		for _, group := range groups {
+			for _, hook := range group.Hooks {
+				if !strings.HasSuffix(hook.Command, "|| exit 2") {
+					continue
+				}
+				commands = append(commands, hook.Command)
+				if hook.OnFailure != "block" {
+					failOpen = append(failOpen, hook.Command)
+				}
+			}
+		}
+	}
+	slices.Sort(commands)
+	slices.Sort(failOpen)
+	return commands, failOpen
+}
+
+func hookGroups(t *testing.T, content []byte) map[string][]hookGroup {
 	t.Helper()
 	var file struct {
-		Hooks map[string][]struct {
-			Hooks []struct {
-				Command string `json:"command"`
-			} `json:"hooks"`
-			Matcher string `json:"matcher"`
-		} `json:"hooks"`
+		Hooks map[string][]hookGroup `json:"hooks"`
 	}
 	require.NoError(t, json.Unmarshal(content, &file))
+	return file.Hooks
+}
+
+func runHookEntries(t *testing.T, content []byte) (map[string]string, []string) {
+	t.Helper()
 	entries := map[string]string{}
 	var ungated []string
-	for event, groups := range file.Hooks {
+	for event, groups := range hookGroups(t, content) {
 		for _, group := range groups {
 			for _, hook := range group.Hooks {
 				if !strings.Contains(hook.Command, "ele run") {

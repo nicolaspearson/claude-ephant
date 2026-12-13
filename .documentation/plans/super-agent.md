@@ -1165,24 +1165,173 @@ auto-pilot that answers what the spec already settles.
     at each stop, the two stops that read idle in the run read a reviewer
     still out and the last stop none; nothing ran live, which two-repo-run
     does
-- [ ] guard-timeout: what a run tab's PreToolUse guard does when it times
+- [x] guard-timeout: what a run tab's PreToolUse guard does when it times
       out, and a guard that cannot be outrun
-  - done when a live probe in a throwaway Claude Code session shows whether
-    a PreToolUse command hook that times out lets its tool run, the result
-    dated here; and, where it does, the run tab guard's `timeout` in
-    plugin/hooks/hooks.json is raised well past its slowest measured run,
-    with a test that fails on a guard entry whose timeout is below it
+  - done when a live probe in a throwaway Claude Code session shows, for a
+    plugin hooks.json PreToolUse command hook that times out, whether its
+    tool runs with no `onFailure` and with `"onFailure": "block"`, the
+    results dated here; where block refuses it, every entry ending `|| exit
+    2` (the Bash and edit guards, the question hook) sets it, with a test
+    that fails on one that does not; where it does not, each such entry's
+    `timeout` is raised well past the guard's slowest measured run, with a
+    test that fails on one below it; and the fail-closed claims in
+    hooks.json's description, docs/commands.md, design.md and
+    super-agent.md match what the probe saw
   - as of 2026-12-12: from the inbox, read from the Claude Code 2.1.332
     bundle's strings, not seen live: a command hook that times out is
     recorded as `hook_cancelled` with `timedOut: true`, counted apart from
     a block, so the guard's 5 s timeout may let the tool run unchecked
+  - as of 2026-12-12 (premise check, Claude Code 2.1.332, strings only):
+    two guard entries in plugin/hooks/hooks.json, `Bash` (`ele run hook
+    bash || exit 2`) and `Edit|MultiEdit|NotebookEdit|Write` (`ele run hook
+    edit || exit 2`), both `timeout` 5; the `AskUserQuestion` entry also
+    ends `|| exit 2`, timeout 10, though cmd/ele `runHooks` marks it no
+    guard. omp's plugin/hooks/pre/ele.ts registers no guard
+  - as of 2026-12-12: the command-hook schema has `onFailure`: `continue`
+    by default, the action going ahead on a timeout or a non-0/2 exit;
+    `block` counts the failure as exit 2. Nothing in the repository sets
+    it. The bundle's handling blocks a cancelled hook only under that
+    setting, a restricted personal config or Windows, plus a PreToolUse
+    refusal path ("a call is refused when one of its PreToolUse hooks times
+    out") behind session state and a feature gate; whether a plugin
+    hook's `onFailure` is honoured is not checked
+  - as of 2026-12-12: the guard path (cmd/ele `runHook`, `resolveRun`,
+    `bashHook`, `editHook`) starts no subprocess, takes no lock and makes no
+    network call, but reads and folds the whole run ledger every call;
+    nothing times it. cmd/ele `TestRunHookEntriesAreGatedOnELERUN` is the
+    only test reading hooks.json and decodes no `timeout`
+  - as of 2026-12-12: claims of fail-closed to correct if a timeout lets
+    the call run: the hooks.json description, docs/commands.md's run hooks
+    ("Where either fails, the call does not run"), design.md's Hooks bullet
+    and super-agent.md's Tab hooks section
+  - as of 2026-12-13 (Claude Code 2.1.332, headless `claude -p`, live): a
+    `--plugin-dir` plugin whose PreToolUse `Bash` command hook sleeps 8 s
+    then exits 2, `timeout` 2: with no `onFailure` the hook was killed and
+    the Bash call ran, its marker file written; with `"onFailure":
+    "block"` the call was refused, the tool result reading `PreToolUse:Bash
+    hook error: [...]: timed out; blocking because onFailure is "block"`.
+    An interactive session was not probed
+  - asserted in the guard-timeout commit: on Claude Code 2.1.332 a live
+    `claude -p` probe saw a `--plugin-dir` PreToolUse Bash hook killed at
+    its timeout let its call run with no `onFailure`, and with
+    `"onFailure": "block"` refuse it; plugin/hooks/hooks.json's three `||
+    exit 2` entries (bash, edit, question) set block; cmd/ele
+    `TestFailClosedHooksBlockOnTimeout` went red on each of four mutations
+    (one entry without block, all three set to continue, either helper
+    check removed) and green on the change; the fail-closed claims in hooks.json,
+    docs/commands.md, design.md and super-agent.md now match the probe. Not
+    run: the real `ele run hook bash` under block, an interactive session,
+    Claude Code before 2.1.332 (inbox)
+- [ ] guard-reads: the run tab guard reads more read-only git as reads
+  - done when a test shows the guard allowing `git merge-base`, `describe`,
+    `tag --list` and `--contains`, `branch --contains`, `rev-list`,
+    `cat-file`, `show-ref`, `name-rev` and `grep` in a run tab
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
+    auto-pilot): the guard denies read-only git outside cmd/ele `gitReads`
+    (blame, diff, for-each-ref, log, ls-files, rev-parse, show, status); a
+    tab checking which release held a commit was refused `git merge-base
+    --is-ancestor` and `git describe`
+- [ ] guard-deny-unread: a run tab's guard denies, not asks, a command it
+      cannot read
+  - done when a test shows the guard in a run tab denying a command it
+    cannot read (a shell or interpreter on stdin, a command that does not
+    parse) with a reason the tab can act on, naming the Edit tool, a script
+    file or a split command, where today it answers `ask`
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
+    auto-pilot): the `ask` dialog opens in a tab nobody watches; one tab's
+    three `python3 - <<'EOF'` edits each waited on the user
+- [ ] scan-shell-gaps: cmd/ele `scanShell` parses the shapes run tabs
+      gave it
+  - done when cmd/ele `scanShell` tests parse `echo "cmp=$?"` followed by
+    `ele checkpoint log $PWD <<'EOF'`, a process substitution such as `diff
+    <(echo a) <(echo b)`, and an unquoted heredoc such as `cat <<EOF` over
+    one plain line
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
+    auto-pilot): each shape fails today, though each part of the first
+    parses alone and `<<'EOF'` parses; the checkpoint skill's freeze, record
+    and log steps give the first, a reviewer's read-only `diff <(grep …)
+    <(cat …)` the second, and 11 commands across four tabs asked the user
+    for the third
+- [ ] report-background: a tab with its own background work out reads as
+      background, at its stop hook and after its report
+  - done when tests show `ele run hook stop` letting a tab's first
+    unreported stop pass while a background agent or background command of
+    its own is out, and a reported, uncommitted writing tab with either out
+    reading as background, not idle
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
+    auto-pilot): the wait already reads the first case as `background`
+    (transcript `PendingBackground`), yet the stop hook told two tabs
+    waiting on premise-check explorers to report or ask; and
+    `Tab.owesWork` ends at the report, so every writing tab that reported
+    before its checkpoint's re-review, as the tab skill's order has it, read
+    as idle, five of them waiting on a background gate command, each
+    costing the user a question
+- [ ] commit-after-report: a tab that commits, then reports again, reads as
+      committed
+  - done when a test shows a tab that committed and then reported again
+    reading as committed, and `ele run close` closing it
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
+    auto-pilot): `Tab.Committed` counts only a commit at or after the latest
+    report; `ele run close` refused two such tabs, and one held its
+    checkout, so that repository's next item could not start until the
+    user closed the window
+- [ ] start-launcher: `ele run start` with `CLAUDE_CONFIG_DIR` set needs a
+      launcher
+  - done when a test shows `ele run start` refusing, with
+    `CLAUDE_CONFIG_DIR` set and no `--launcher`, with a reason naming the
+    flag
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run's
+    start): with no launcher recorded every tab would start as plain
+    `claude` on the login shell's profile; only `/ele:super-agent` asks,
+    and a session on another profile started a run by hand
+- [ ] start-wording: a spec ready to run names `/ele:super-agent <spec>` as
+      its next step
+  - done when `/ele:spec check`'s ready-to-run result and the spec skill
+    name `/ele:super-agent <spec>` as the next step
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run's
+    start): asked how to start work on a ready spec, a session named the raw
+    `ele run start`, `spawn` and `wait` commands and coordinated by hand
+- [ ] closed-delivered: a closed plan whose items were all done reads as
+      delivered in a run
+  - done when a test shows a plan a spec lists, closed with every item
+    ticked, reading as delivered in `ele spec check --run`, and a live
+    run's `next` and `spawn` going on
+  - as of 2026-12-13: from the inbox (2026-12-12, from closing a
+    programme's plan mid-run): today it reports `plan <name> of <project>
+    is closed` (cmd/ele `foreignStarted`), so the spec stops being ready
+    to run and `next` and `spawn` refuse
+- [ ] push-hold: the coordinator holds push questions until the user asks
+      for the queue
+  - done when the super-agent skill asks no push question until the user
+    asks for the queue, and a held run's commits appear in `ele run queue`
+  - as of 2026-12-13: from the inbox (2026-12-12, from the user during the
+    console run): told in words to hold them, the coordinator said it
+    would, then asked at each of the next seven commits, as the skill's
+    rule has it
+- [ ] align-scope: a commit makes due only the plans tied to it
+  - done when a test shows a commit making due an alignment pass only for
+    the plans tied to its plan by a `blocked:` edge or a lockstep group,
+    and the plans of its own repository
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
+    auto-pilot): one commit made all 16 of the spec's plans due; by 17
+    commits the run had opened 97 alignment tabs for 226 holds and 5
+    misaligned, 4 of those 5 in the committing repository's own plans
+- [ ] spec-pickup: `/ele:spec` with no argument picks up a spec, as
+      `/ele:plan` does a plan
+  - done when the spec skill with no argument finds the repository's specs,
+    takes the only one or asks which, and a session-start test shows the
+    start block listing specs beside the active plans
+  - as of 2026-12-13: from the inbox (2026-12-12, from the user during
+    run-idle's pickup)
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: guard-timeout
+  - blocked: guard-reads, guard-deny-unread, scan-shell-gaps,
+    report-background, commit-after-report, start-launcher, start-wording,
+    closed-delivered, push-hold, align-scope
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -1248,98 +1397,16 @@ auto-pilot that answers what the spec already settles.
 - 2026-12-12, from run-hardening's pickup: `overturnRun` dates a commit by
   when the ledger found it, since internal/run `RecordCommits` appends with no
   `At`, so it can name a commit made before the overturned answer
-- 2026-12-12, from the user during run-idle's pickup: parity with `/ele:plan`.
-  `/ele:spec` with no argument finds the repository's specs and asks which
-  when there are several, or takes the only one, as pickup does for plans;
-  and the session start block lists specs beside the active plans
-- 2026-12-12, from the console run's start: `ele run start` with
-  `CLAUDE_CONFIG_DIR` set and no `--launcher` records no launcher, so every
-  tab would start as plain `claude` on the login shell's profile; only
-  `/ele:super-agent` asks. A session on the hyve profile started a run so,
-  by hand; `ele run start` should refuse, or ask, there
-- 2026-12-12, from the console run's start: asked how to start work on a
-  spec ready to run, a session named the raw `ele run start`, `spawn` and
-  `wait` commands, not `/ele:super-agent <spec>`, and coordinated by hand;
-  `/ele:spec check`'s ready-to-run result names no next step either
-- 2026-12-12, from closing a programme's plan mid-run: a plan a spec lists
-  that closes with every item ticked makes `ele spec check --run` report
-  `plan <name> of <project> is closed` (cmd/ele `foreignStarted`), so the
-  spec stops being ready to run and a live run's `next` and `spawn` refuse;
-  a closed plan whose items were all done should read as delivered
-- 2026-12-12, from the console run on auto-pilot: `ele run hook stop`
-  refuses a tab's first unreported stop even while a background launch of
-  its own is out, so two tabs waiting on their premise-check explorers were
-  told to report or ask; both declined to report early. The wait already
-  reads that stop as `background` (transcript `PendingBackground`); the
-  refusal should let it pass the same way
-- 2026-12-12, from the console run on auto-pilot: the run tab guard denies
-  read-only git outside cmd/ele `gitReads` (blame, diff, for-each-ref, log,
-  ls-files, rev-parse, show, status): a tab checking which release held a
-  commit was refused `git merge-base --is-ancestor` and `git describe`.
-  Candidates to read as reads: merge-base, describe, tag --list or
-  --contains, branch --contains, rev-list, cat-file, show-ref, name-rev,
-  grep
-- 2026-12-12, from the console run on auto-pilot: in five of six tabs the
-  first Agent launch was refused by auto mode, because ele's subagent-model
-  PreToolUse hook changes its input after auto mode reviewed it; each tab
-  reissued the call. An open question since 2026-12-08 asks whether the
-  hook should return a permission decision or skills pass the model
-  themselves
-- 2026-12-12, from the console run on auto-pilot: the run tab guard answers
-  `ask` for a command it cannot read (a shell or interpreter on stdin, a
-  command that does not parse), and the dialog opens in a tab nobody
-  watches: one tab's three `python3 - <<'EOF'` edits each waited on the
-  user. In a run tab it should deny with a reason the tab can act on, such
-  as the Edit tool, a script file or a split command
-- 2026-12-12, from the console run on auto-pilot: cmd/ele `scanShell`
-  fails a command where `$?` comes before a quoted heredoc (`echo
-  "cmp=$?"` then `ele checkpoint log $PWD <<'EOF'`), though each part
-  parses alone; the checkpoint skill's freeze, record and log steps give
-  that shape, so a tab's checkpoint log asked the user
-- 2026-12-12, from the console run on auto-pilot: cmd/ele `scanShell` fails
-  any process substitution, `diff <(echo a) <(echo b)` included, so a
-  checkpoint reviewer's read-only `diff <(grep …) <(cat …)` in a writing tab
-  asked the user
-- 2026-12-12, from the console run on auto-pilot: cmd/ele `scanShell` fails
-  every unquoted heredoc, `cat <<EOF` over one plain line included, while
-  `<<'EOF'` parses; 11 commands across four tabs asked the user for it
-- 2026-12-12, from the console run on auto-pilot: a tab that commits and
-  then reports again, saying it committed, reads as uncommitted, since
-  `Tab.Committed` counts only a commit at or after the latest report; `ele
-  run close` refused two such tabs, and one held its checkout, so that
-  repository's next item could not start until the user closed the window
 - 2026-12-12, from the console run on auto-pilot: `ele run commit` needs the
   tab's item ticked, so work rightly committed short of its tick has no run
   path and the user commits it by hand: an item's code whose done-when needs
   staging first, and an alignment fix delivered to a writing tab whose own
   item was already committed
-- 2026-12-12, from the console run on auto-pilot: a writing tab that reports
-  before its checkpoint's re-review, as the tab skill's order has it, reads
-  as idle while that re-review is still out, since `Tab.owesWork` ends at
-  the report; the coordinator then asked the user whether the tab had
-  stopped without asking to commit, while it was ticked and waiting to
-  record and commit. A reported, uncommitted writing tab with a launch out
-  should read as background. Every writing tab of the run did this, five
-  waiting on a background gate command rather than an agent, and each cost
-  the user a needless question
-- 2026-12-12, from the user during the console run: packages, items across
-  the spec's repositories batched into a cohesive piece of work the user can
-  test together locally. Once a package's items are all committed, the run
-  starts no tab past it, prints the package's local test steps, and goes on
-  once the user says it passed; push questions are asked there, which fits
-  holding pushes. Not named checkpoints, which `/ele:checkpoint` already is
-- 2026-12-12, from the user during the console run: the coordinator asks
-  whether to push after each commit, while the user wants the run's commits
-  collected and push questions held until they ask for the queue. Told so
-  in words, the coordinator said it would hold them, then asked at each of
-  the next seven commits, as the skill's rule has it
-- 2026-12-12, from the console run on auto-pilot: one commit made all 16
-  of the spec's plans due an alignment pass, and the run opened seven
-  read-only tabs to clear them, none misaligned; every commit costs such a
-  round. A commit should make due only the plans tied to its plan by a
-  `blocked:` edge or a lockstep group, and the plans of its own repository:
-  by 17 commits the run had opened 97 alignment tabs for 226 holds and 5
-  misaligned, 4 of those 5 in the committing repository's own plans
+- 2026-12-13, from guard-timeout's checkpoint: the README supports Claude
+  Code 2.1.292 or later, but `onFailure` was seen only on 2.1.332; check
+  whether 2.1.292 to 2.1.331 honour, ignore or reject it on a plugin hook,
+  then raise the README floor or keep it, and drop the version from
+  docs/commands.md's run hooks timeout lines
 
 ## Out of scope
 
