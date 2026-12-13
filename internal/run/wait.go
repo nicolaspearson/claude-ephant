@@ -61,7 +61,8 @@ func Alive(directory string, tab string) time.Time {
 // Attention lists each event since the last wait returned that the coordinator acts on, then each condition of a tab
 // or an answer not reported since it arose.
 func Attention(directory string, events []Event, now time.Time) Wake {
-	waited := Fold(events).Waited
+	final := Fold(events)
+	waited := final.Waited
 	state := State{Mode: ModeManual}
 	var wake Wake
 	for index, event := range events {
@@ -71,8 +72,9 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 		tab := state.Tab(event.Tab)
 		switch event.Kind {
 		case EventAligned:
-			// The coordinator runs ele run align on it; a holds verdict asks nothing of anyone.
-			if event.Verdict == VerdictMisaligned {
+			// The coordinator runs ele run align on it; a holds verdict asks nothing of anyone. Judged on the final state,
+			// since a later event may have superseded it.
+			if owed, ok := final.Alignment(event.Plan); event.Verdict == VerdictMisaligned && ok && owed.Verdict != nil && owed.Verdict.ID == event.ID {
 				wake.Lines = append(wake.Lines, fmt.Sprintf("misaligned: %s, by %s: %s", event.Plan, event.Tab, event.Text))
 			}
 		case EventCommit:

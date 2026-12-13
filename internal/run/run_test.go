@@ -31,6 +31,8 @@ func TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt(t *testing.
 	reader := func(landed int) Event {
 		return Event{Kind: EventSpawn, Landed: landed, Plans: []string{"notes/order"}, Tab: "t3"}
 	}
+	fixer := Event{Findings: []string{"v1"}, Item: "align-1", Kind: EventSpawn, Plan: "notes/order", Tab: "t5", Writes: true}
+	ties := Event{Kind: EventTies, Ties: map[string][]string{"gateway/checkout": {"notes/order"}, "notes/order": {"gateway/checkout"}}}
 	type owed struct {
 		commit  string
 		from    string
@@ -42,6 +44,9 @@ func TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt(t *testing.
 		name   string
 		owed   *owed
 	}{
+		{events: []Event{ties, commit("t4", "b1")}, name: "a commit of a plan not tied to it"},
+		{events: []Event{ties, commit("t1", "c1"), commit("t4", "b1")}, name: "a commit of a plan not tied to it after a tied one's", owed: &owed{commit: "c1", from: "gateway/checkout"}},
+		{events: []Event{ties, commit("t1", "c1")}, name: "a commit of a plan tied to it", owed: &owed{commit: "c1", from: "gateway/checkout"}},
 		{events: []Event{commit("t1", "c1")}, name: "a commit of another plan", owed: &owed{commit: "c1", from: "gateway/checkout"}},
 		{events: []Event{commit("t2", "n1")}, name: "a commit of the plan itself"},
 		{events: []Event{commit("t1", "c1"), reader(1), commit("t1", "c2"), verdict("", "v1", VerdictRuled), verdict("t3", "v2", VerdictHolds)}, name: "a holds verdict after a ruling made while its tab read"},
@@ -53,6 +58,9 @@ func TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt(t *testing.
 		{events: []Event{commit("t1", "c1"), reader(1), verdict("t3", "v1", VerdictHolds)}, name: "a holds verdict recorded after the commit"},
 		{events: []Event{commit("t1", "c1"), reader(1), verdict("t3", "v1", VerdictMisaligned)}, name: "a misaligned verdict", owed: &owed{commit: "c1", from: "gateway/checkout", verdict: "v1"}},
 		{events: []Event{commit("t1", "c1"), reader(1), commit("t1", "c2"), verdict("", "v1", VerdictRuled), verdict("t3", "v2", VerdictMisaligned)}, name: "a misaligned verdict after a ruling made while its tab read"},
+		{events: []Event{commit("t1", "c1"), reader(1), verdict("t3", "v1", VerdictMisaligned), fixer, commit("t1", "c2")}, name: "a misaligned verdict an align tab holds, past a later commit", owed: &owed{commit: "c2", from: "gateway/checkout", order: 1, verdict: "v1"}},
+		{events: []Event{commit("t1", "c1"), reader(1), verdict("t3", "v1", VerdictMisaligned), fixer, verdict("", "v2", VerdictRuled), commit("t1", "c2")}, name: "a misaligned verdict an align tab holds, ruled before a later commit", owed: &owed{commit: "c2", from: "gateway/checkout", order: 1}},
+		{events: []Event{commit("t1", "c1"), reader(1), verdict("t3", "v1", VerdictMisaligned), fixer, commit("t1", "c2"), {Kind: EventGone, Tab: "t5"}}, name: "a misaligned verdict past a later commit, its align tab gone", owed: &owed{commit: "c2", from: "gateway/checkout", order: 1}},
 		{events: []Event{commit("t1", "c1"), reader(1), verdict("t3", "v1", VerdictMisaligned), verdict("", "v2", VerdictRuled)}, name: "a ruling after a misaligned verdict"},
 		{events: []Event{commit("t1", "c1"), commit("t1", "c2"), verdict("", "v1", VerdictRuled)}, name: "a ruling counts every commit before it"},
 		{name: "no commit"},
@@ -63,6 +71,7 @@ func TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt(t *testing.
 			state := Fold(append([]Event{
 				{Kind: EventSpawn, Plan: "gateway/checkout", Tab: "t1", Writes: true},
 				{Kind: EventSpawn, Plan: "notes/order", Tab: "t2", Writes: true},
+				{Kind: EventSpawn, Plan: "billing/invoice", Tab: "t4", Writes: true},
 			}, test.events...))
 
 			alignment, is := state.Alignment("notes/order")

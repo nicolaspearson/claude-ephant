@@ -89,7 +89,7 @@ func alignRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	// A commit made since the last status or wait is not in the ledger yet, and it is what makes a plan due.
 	_ = ledger.RecordCommits(ctx, gate.directory, gate.state)
 	// Held from reading what is due to the last spawn event, so two aligns at once open no tab twice.
-	locked, unlock, err := lockRun(gate.resolvedRun)
+	locked, unlock, err := gate.lock()
 	if err != nil {
 		return failRun(stderr, err)
 	}
@@ -103,13 +103,15 @@ func alignRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	}
 	var readings []reading
 	var misaligned []spec.Plan
+	// Taken now: a commit wait records while a reading tab launches can pass the verdict before its fixing tab opens.
+	verdicts := map[string]string{}
 	for _, listed := range gate.parsed.Plans {
 		owed, is := due(locked.state, listed.Ref())
 		if !is {
 			continue
 		}
 		if owed.Verdict != nil {
-			misaligned = append(misaligned, listed)
+			misaligned, verdicts[listed.Ref()] = append(misaligned, listed), owed.Verdict.ID
 			continue
 		}
 		started := gate.states[listed.Ref()]
@@ -162,7 +164,7 @@ func alignRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		// and ele run aligned takes the ref as the spec lists it.
 		prompt := fmt.Sprintf("/ele:plan-audit %s run tab %s of run %s: after commit %s in %s (%s), say whether each plan still holds: %s.",
 			strings.Join(one.paths, " "), tab, gate.id, short(one.latest.Commit), project, one.latest.Checkout, strings.Join(named, ", "))
-		opened, openErr := openTab(ctx, locked, ledger.Event{Checkout: one.checkout, Deny: gate.denied(one.project), Item: alignItem, Landed: landed, Paths: one.paths, Plans: refs, Tab: tab}, prompt)
+		opened, openErr := gate.openTab(ctx, locked, ledger.Event{Checkout: one.checkout, Deny: gate.denied(one.project), Item: alignItem, Landed: landed, Paths: one.paths, Plans: refs, Tab: tab}, prompt)
 		if openErr != nil {
 			return finish(openErr)
 		}
@@ -192,9 +194,13 @@ func alignRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 			}
 		}
 		tab := nextTab(locked.state)
+		var findings []string
+		if verdicts[ref] != "" {
+			findings = []string{verdicts[ref]}
+		}
 		prompt := fmt.Sprintf("/ele:plan run tab %s of run %s: apply the alignment findings for %s, the plan only.", tab, gate.id, started.Path)
-		opened, openErr := openTab(ctx, locked, ledger.Event{
-			Base: base, Checkout: started.Checkout, Deny: gate.denied(listed.Project), Item: fmt.Sprintf("%s%d", alignOneOff, count), Path: started.Path, Plan: ref, Tab: tab, Writes: true,
+		opened, openErr := gate.openTab(ctx, locked, ledger.Event{
+			Base: base, Checkout: started.Checkout, Deny: gate.denied(listed.Project), Findings: findings, Item: fmt.Sprintf("%s%d", alignOneOff, count), Path: started.Path, Plan: ref, Tab: tab, Writes: true,
 		}, prompt)
 		if openErr != nil {
 			return finish(openErr)

@@ -276,8 +276,8 @@ several runs are live here and `--run` names none.
 `wait` blocks until the run has something for its coordinator, prints it, one
 line each, and exits 0. It returns on what was recorded since the last `wait`
 returned: a question, a report, a tab waiting on a permission prompt, a tab
-gone other than by `abort`, a commit, and a `misaligned` verdict. It also
-returns, once for each, on:
+gone other than by `abort`, a commit, and a `misaligned` verdict that still
+stands. It also returns, once for each, on:
 
 - a writing tab idle with no report, or a read-only tab idle with a plan it
   was opened for and has recorded no verdict on, and in either case no
@@ -402,8 +402,10 @@ in a run tab and on a run that has ended, and fails where Rex does not close
 the window, the tab recorded closed all the same.
 
 `align` and `aligned` keep each plan true to what the other plans commit. A
-commit recorded for one plan of the spec makes every other plan of the spec
-due an alignment pass, and `spawn` opens no tab for a plan that is due.
+commit recorded for one plan of the spec makes each plan tied to it due an
+alignment pass: one in its repository, in its lockstep group, or named by
+either's `blocked:` lines, open or done. `spawn` opens no tab for a plan that
+is due.
 `align` records new commits, then opens one read-only tab for each checkout
 holding a due plan with no verdict yet. The tab runs `/ele:plan-audit` over
 the checkout's due plans, under `ELE_RUN_READONLY=1`; its prompt names the
@@ -422,10 +424,13 @@ waiting for that tab to close. For a misaligned plan `align` opens a one-off
 writing tab, its item `align-<n>`, to apply the findings to the plan and
 nothing else; where a tab is already writing in the plan's checkout it opens
 none, and that tab is given the finding as context of its next prompt, so the
-coordinator sends it one. `align` prints a line for each plan, or
-`Nothing is due.`, and is refused where `spawn` is. `holds` and `misaligned`
-are recorded only by a read-only tab's own session, for a plan it was opened
-to judge; `ruled` only outside a tab, for a plan that is due.
+coordinator sends it one. The one-off tab keeps its finding past a later
+commit until it ends, the plan file changes or the coordinator rules, and
+`wait` tells a `misaligned` verdict only while it still stands. `align` prints
+a line for each plan, or `Nothing is due.`, and is refused where `spawn` is.
+`holds` and `misaligned` are recorded only by a read-only tab's own session,
+for a plan it was opened to judge; `ruled` only outside a tab, for a plan that
+is due.
 
 `queue` prints what waits to be pushed. For each checkout a tab of the run
 has written in, it reads from git the commits the branch has that its

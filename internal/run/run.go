@@ -66,6 +66,7 @@ const (
 	EventStale          = "stale"
 	EventStart          = "start"
 	EventStop           = "stop"
+	EventTies           = "ties"
 	EventWaited         = "waited"
 )
 
@@ -130,50 +131,52 @@ type Coordinator struct {
 
 // Event is one line of the ledger; a kind reads only the fields it sets.
 type Event struct {
-	At          time.Time `json:"at"`
-	Kind        string    `json:"kind"`
-	Action      string    `json:"action,omitempty"`
-	Answer      string    `json:"answer,omitempty"`
-	Base        string    `json:"base,omitempty"`
-	Block       string    `json:"block,omitempty"`
-	By          string    `json:"by,omitempty"`
-	Checkout    string    `json:"checkout,omitempty"`
-	Cite        string    `json:"cite,omitempty"`
-	Commit      string    `json:"commit,omitempty"`
-	Decisions   []string  `json:"decisions,omitempty"`
-	Deny        []string  `json:"deny,omitempty"`
-	From        string    `json:"from,omitempty"`
-	Hash        string    `json:"hash,omitempty"`
-	Header      string    `json:"header,omitempty"`
-	ID          string    `json:"id,omitempty"`
-	Item        string    `json:"item,omitempty"`
-	Keeps       []string  `json:"keeps,omitempty"`
-	Landed      int       `json:"landed,omitempty"`
-	Launcher    string    `json:"launcher,omitempty"`
-	Mode        string    `json:"mode,omitempty"`
-	Options     []Option  `json:"options,omitempty"`
-	Path        string    `json:"path,omitempty"`
-	Paths       []string  `json:"paths,omitempty"`
-	Peer        string    `json:"peer,omitempty"`
-	Plan        string    `json:"plan,omitempty"`
-	Plans       []string  `json:"plans,omitempty"`
-	PluginDir   string    `json:"plugin_dir,omitempty"`
-	Reason      string    `json:"reason,omitempty"`
-	Recommended string    `json:"recommended,omitempty"`
-	Ref         string    `json:"ref,omitempty"`
-	Root        string    `json:"root,omitempty"`
-	Session     string    `json:"session,omitempty"`
-	Short       bool      `json:"short,omitempty"`
-	Spec        string    `json:"spec,omitempty"`
-	Stopped     time.Time `json:"stopped,omitzero"`
-	Subject     string    `json:"subject,omitempty"`
-	Tab         string    `json:"tab,omitempty"`
-	Text        string    `json:"text,omitempty"`
-	Through     int       `json:"through,omitempty"`
-	Transcript  string    `json:"transcript,omitempty"`
-	Verdict     string    `json:"verdict,omitempty"`
-	Window      string    `json:"window,omitempty"`
-	Writes      bool      `json:"writes,omitempty"`
+	At          time.Time           `json:"at"`
+	Kind        string              `json:"kind"`
+	Action      string              `json:"action,omitempty"`
+	Answer      string              `json:"answer,omitempty"`
+	Base        string              `json:"base,omitempty"`
+	Block       string              `json:"block,omitempty"`
+	By          string              `json:"by,omitempty"`
+	Checkout    string              `json:"checkout,omitempty"`
+	Cite        string              `json:"cite,omitempty"`
+	Commit      string              `json:"commit,omitempty"`
+	Decisions   []string            `json:"decisions,omitempty"`
+	Deny        []string            `json:"deny,omitempty"`
+	Findings    []string            `json:"findings,omitempty"`
+	From        string              `json:"from,omitempty"`
+	Hash        string              `json:"hash,omitempty"`
+	Header      string              `json:"header,omitempty"`
+	ID          string              `json:"id,omitempty"`
+	Item        string              `json:"item,omitempty"`
+	Keeps       []string            `json:"keeps,omitempty"`
+	Landed      int                 `json:"landed,omitempty"`
+	Launcher    string              `json:"launcher,omitempty"`
+	Mode        string              `json:"mode,omitempty"`
+	Options     []Option            `json:"options,omitempty"`
+	Path        string              `json:"path,omitempty"`
+	Paths       []string            `json:"paths,omitempty"`
+	Peer        string              `json:"peer,omitempty"`
+	Plan        string              `json:"plan,omitempty"`
+	Plans       []string            `json:"plans,omitempty"`
+	PluginDir   string              `json:"plugin_dir,omitempty"`
+	Reason      string              `json:"reason,omitempty"`
+	Recommended string              `json:"recommended,omitempty"`
+	Ref         string              `json:"ref,omitempty"`
+	Root        string              `json:"root,omitempty"`
+	Session     string              `json:"session,omitempty"`
+	Short       bool                `json:"short,omitempty"`
+	Spec        string              `json:"spec,omitempty"`
+	Stopped     time.Time           `json:"stopped,omitzero"`
+	Subject     string              `json:"subject,omitempty"`
+	Tab         string              `json:"tab,omitempty"`
+	Text        string              `json:"text,omitempty"`
+	Through     int                 `json:"through,omitempty"`
+	Ties        map[string][]string `json:"ties,omitempty"`
+	Transcript  string              `json:"transcript,omitempty"`
+	Verdict     string              `json:"verdict,omitempty"`
+	Window      string              `json:"window,omitempty"`
+	Writes      bool                `json:"writes,omitempty"`
 }
 
 // Landed is a commit recorded for a tab's plan; a commit of a tab with no plan is not kept.
@@ -241,8 +244,10 @@ type State struct {
 	Root      string
 	Spec      string
 	// Stale holds when each condition ele run wait reports once was last reported, by staleKey.
-	Stale    map[string]time.Time
-	Tabs     []Tab
+	Stale map[string]time.Time
+	Tabs  []Tab
+	// Ties is nil where no ties event was recorded: every plan then bears on every other.
+	Ties     map[string][]string
 	Verdicts []Verdict
 	// Waited counts the events the last ele run wait to return had read.
 	Waited int
@@ -254,6 +259,8 @@ type Tab struct {
 	Checkout string
 	Commits  []Commit
 	Deny     []string
+	// Findings are the misaligned verdicts an align-<n> tab was opened to apply, held for it while it is live.
+	Findings []string
 	ID       string
 	Item     string
 	// Landed counts the commits of State.Landed a read-only tab was opened after, as its spawn says: its verdict
@@ -535,20 +542,27 @@ func RecordCommits(ctx context.Context, directory string, state State) error {
 	return errors.Join(failed...)
 }
 
-// Alignment is what the plan is owed, and whether it is owed anything. A commit recorded for any other plan makes it
+// Alignment is what the plan is owed, and whether it is owed anything. A commit recorded for a plan tied to it makes it
 // due; a holds or a ruled verdict that answers for that commit clears it, a tab's answering for the commits recorded
 // before the tab was opened and a ruling for those before it; a misaligned one leaves it due, and the caller clears
-// that where the plan file no longer has the verdict's hash.
+// that where the plan file no longer has the verdict's hash. A misaligned verdict a live align tab holds answers for
+// later commits too, unless a verdict on the plan followed it.
 func (s State) Alignment(ref string) (Alignment, bool) {
 	at := s.Overtook(ref, len(s.Landed))
 	if at < 0 {
 		return Alignment{}, false
 	}
 	owed := Alignment{Checkout: s.Landed[at].Checkout, Commit: s.Landed[at].SHA, From: s.Landed[at].Plan, Order: at}
+	newer := false
 	for index := len(s.Verdicts) - 1; index >= 0; index-- {
 		verdict := &s.Verdicts[index]
-		// The newest verdict that answers for the commit decides: a tab opened before a ruling can record after it.
-		if verdict.Plan != ref || verdict.Since <= at {
+		if verdict.Plan != ref {
+			continue
+		}
+		// The newest verdict that answers for the commit decides: a tab opened before a ruling can record after it. A
+		// held one answers past later commits only where no verdict on the plan followed it, a ruling included.
+		if verdict.Since <= at && (newer || !s.held(verdict.ID)) {
+			newer = true
 			continue
 		}
 		if verdict.Verdict != VerdictMisaligned {
@@ -579,11 +593,11 @@ func (s State) Live() bool {
 	return s.Ended == ""
 }
 
-// Overtook is the place in Landed of the last commit, among the first count, recorded for another plan than ref; -1
-// where there is none.
+// Overtook is the place in Landed of the last commit, among the first count, recorded for a plan tied to ref; -1 where
+// there is none.
 func (s State) Overtook(ref string, count int) int {
 	at := min(count, len(s.Landed)) - 1
-	for at >= 0 && s.Landed[at].Plan == ref {
+	for at >= 0 && !s.tied(ref, s.Landed[at].Plan) {
 		at--
 	}
 	return at
@@ -744,7 +758,7 @@ func (s *State) apply(event Event) bool {
 			return false
 		}
 		s.Tabs = append(s.Tabs, Tab{
-			Base: event.Base, Block: event.Block, Checkout: event.Checkout, Deny: event.Deny, ID: event.Tab, Item: event.Item, Landed: event.Landed, LastEvent: event.At,
+			Base: event.Base, Block: event.Block, Checkout: event.Checkout, Deny: event.Deny, Findings: event.Findings, ID: event.Tab, Item: event.Item, Landed: event.Landed, LastEvent: event.At,
 			Path: event.Path, Paths: event.Paths, Peer: event.Peer, Plan: event.Plan, Plans: event.Plans, Spawned: event.At, State: TabSpawned, Window: event.Window, Writes: event.Writes,
 		})
 	case EventStale:
@@ -755,6 +769,8 @@ func (s *State) apply(event Event) bool {
 	case EventStart:
 		s.Launcher, s.PluginDir = cmp.Or(event.Launcher, DefaultLauncher), event.PluginDir
 		s.Ref, s.Root, s.Spec = event.Ref, event.Root, event.Spec
+	case EventTies:
+		s.Ties = event.Ties
 	case EventWaited:
 		s.Waited = max(s.Waited, event.Through)
 	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
@@ -854,6 +870,10 @@ func git(ctx context.Context, root string, args ...string) (string, error) {
 	return stdout.String(), nil
 }
 
+func (s State) held(verdict string) bool {
+	return verdict != "" && slices.ContainsFunc(s.Tabs, func(tab Tab) bool { return tab.Live() && slices.Contains(tab.Findings, verdict) })
+}
+
 func (s *State) question(id string) *Question {
 	for at := range s.Questions {
 		if s.Questions[at].ID == id {
@@ -861,6 +881,10 @@ func (s *State) question(id string) *Question {
 		}
 	}
 	return nil
+}
+
+func (s State) tied(ref string, other string) bool {
+	return other != ref && (s.Ties == nil || slices.Contains(s.Ties[ref], other))
 }
 
 // A verdict recorded with no id, as a ledger written by hand holds, takes no delivery.

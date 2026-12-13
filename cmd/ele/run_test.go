@@ -1398,11 +1398,22 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 		{events: []ledger.Event{{Kind: ledger.EventGone, Tab: "t1"}}, name: "a gone tab that gave no reason", stdout: "gone: t1 (no reason given)\n"},
 		{
 			events: []ledger.Event{
-				{Item: "alignment", Kind: ledger.EventSpawn, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
+				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
+				{Item: "alignment", Kind: ledger.EventSpawn, Landed: 1, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
 				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Text: "The page reads a field the endpoint dropped.", Verdict: ledger.VerdictMisaligned},
 			},
 			name:   "a misaligned verdict",
 			stdout: "misaligned: notes/order-page, by t2: The page reads a field the endpoint dropped.\n",
+		},
+		{
+			events: []ledger.Event{
+				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
+				{Item: "alignment", Kind: ledger.EventSpawn, Landed: 1, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
+				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Text: "The page reads a field the endpoint dropped.", Verdict: ledger.VerdictMisaligned},
+				{Commit: "fed9876cba5432", Kind: ledger.EventCommit, Subject: "fix: keep the field", Tab: "t1"},
+			},
+			name:   "a misaligned verdict a later commit passed",
+			stdout: "commit: t1 fed9876 fix: keep the field\n",
 		},
 		{events: []ledger.Event{{Kind: ledger.EventPermission, Tab: "t1", Text: "Claude needs your permission to use Bash"}}, name: "a permission wait", stdout: "permission: t1 waits on a permission prompt: Claude needs your permission to use Bash\n"},
 		{events: []ledger.Event{question}, name: "a question", stdout: "question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\n"},

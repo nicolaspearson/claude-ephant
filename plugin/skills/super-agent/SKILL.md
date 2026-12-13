@@ -83,7 +83,7 @@ Done when every line the wait printed is acted on or handed to a later step, eac
 
 ## 4. Align
 
-Run `ele run align --run <id>` at every wake, whatever the wait printed. A commit for one plan makes every other plan of the spec due an alignment pass, no tab opens for a plan that is due, and a pass can fall due with no `commit:` line in this wake: a reading tab that was opened before the last commit closes, or the session before a `/clear` was woken with the line. It prints a line for each plan:
+Run `ele run align --run <id>` at every wake, whatever the wait printed. A commit for one plan makes each plan tied to it, by repository, lockstep group or `blocked:` line, due an alignment pass, no tab opens for a plan that is due, and a pass can fall due with no `commit:` line in this wake: a reading tab that was opened before the last commit closes, or the session before a `/clear` was woken with the line. It prints a line for each plan:
 
 - `Opened <tab>, read-only, to judge …` and `Opened <tab> to apply the findings for …`: a tab is at work; nothing more to do
 - `<ref>: its finding goes to tab <tab>, writing in <checkout>, at that tab's next prompt`: `align` prints this at every wake until the plan file changes, whether or not the tab has been given the finding. Ring that tab, by the peer name `ele run status` gives it, with `An alignment finding is recorded for you; it is in this prompt's context.`, only in the wake whose wait printed `misaligned:` for that plan; in any other wake do nothing

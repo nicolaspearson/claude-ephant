@@ -15,7 +15,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicolaspearson/claude-ephant/internal/plan"
 	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
+	"github.com/nicolaspearson/claude-ephant/internal/spec"
 )
 
 const (
@@ -41,6 +43,28 @@ func (f *fakeLauncher) Close(_ context.Context, window string) error {
 func (f *fakeLauncher) Open(_ context.Context, launch ledger.Launch) (ledger.Launched, error) {
 	f.opened = append(f.opened, launch)
 	return ledger.Launched{Block: fmt.Sprintf("b%d", len(f.opened)), Window: fmt.Sprintf("w%d", len(f.opened))}, f.failure
+}
+
+func TestPlanTiesTieARepositoryALockstepGroupAndABlockedLine(t *testing.T) {
+	parsed := spec.Spec{
+		Lockstep: []spec.Group{{Members: []plan.Edge{{Name: "pay", Plan: "invoice", Project: "billing"}, {Name: "list", Plan: "orders", Project: "notes"}}, Name: "pay"}},
+		Plans:    []spec.Plan{{Name: "checkout", Project: "gateway"}, {Name: "refunds", Project: "gateway"}, {Name: "invoice", Project: "billing"}, {Name: "orders", Project: "notes"}, {Name: "search", Project: "notes"}, {Name: "audit", Project: "ledger"}},
+	}
+	states := map[string]spec.PlanState{
+		"gateway/checkout": {Parsed: plan.Plan{Actions: []plan.Item{{Done: true, Edges: []plan.Edge{{Name: "trail", Plan: "audit", Project: "ledger"}}}}}},
+		"notes/search":     {Parsed: plan.Plan{Actions: []plan.Item{{Edges: []plan.Edge{{Name: "list", Plan: "orders"}, {Name: "gone", Plan: "unlisted", Project: "other"}}}}}},
+	}
+
+	ties := planTies(parsed, states)
+
+	require.Equal(t, map[string][]string{
+		"billing/invoice":  {"notes/orders"},
+		"gateway/checkout": {"gateway/refunds", "ledger/audit"},
+		"gateway/refunds":  {"gateway/checkout"},
+		"ledger/audit":     {"gateway/checkout"},
+		"notes/orders":     {"billing/invoice", "notes/search"},
+		"notes/search":     {"notes/orders"},
+	}, ties)
 }
 
 func TestRunCloseClosesATabThatCommittedShortOfDoneWhichWaitLeaves(t *testing.T) {
@@ -308,6 +332,7 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 			Base: head, Block: "b1", Checkout: gateway, Deny: []string{"task deploy*"}, ID: "t1", Item: "add-endpoint", LastEvent: runStart, Path: "checkout-flow.md",
 			Peer: peer("t1"), Plan: "gateway/checkout-flow", Spawned: runStart, State: ledger.TabSpawned, Window: "w1", Writes: true,
 		}}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Tabs)
+		require.Equal(t, map[string][]string{"gateway/checkout-flow": {"notes/order-page"}, "notes/order-page": {"gateway/checkout-flow"}}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Ties)
 	})
 
 	t.Run("in a checkout whose remote sets a pushurl", func(t *testing.T) {

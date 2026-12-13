@@ -1600,7 +1600,7 @@ auto-pilot that answers what the spec already settles.
     console run): told in words to hold them, the coordinator said it
     would, then asked at each of the next seven commits, as the skill's
     rule has it
-- [ ] align-scope: a commit makes due only the plans tied to it
+- [x] align-scope: a commit makes due only the plans tied to it
   - done when a test shows a commit making due an alignment pass only for
     the plans tied to its plan by a `blocked:` edge or a lockstep group,
     and the plans of its own repository
@@ -1608,6 +1608,21 @@ auto-pilot that answers what the spec already settles.
     auto-pilot): one commit made all 16 of the spec's plans due; by 17
     commits the run had opened 97 alignment tabs for 226 holds and 5
     misaligned, 4 of those 5 in the committing repository's own plans
+  - as of 2026-12-13 (premise check, at f880b2c): holds; internal/run
+    `State.Overtook` skips only the plan's own commits, so `Alignment`
+    makes every other plan due. Lockstep groups exist (`spec.Spec.Lockstep`);
+    `blocked:` edges live in plan files, loaded only by `align`, `spawn`
+    and `next`, while status, session start and the prompt hook read the
+    spec or nothing. The user ruled ties recorded in the ledger by the
+    commands that load every plan file, and edges on open and done items
+    both tie two plans, as do one repository and one lockstep group
+  - asserted in the alignment commit, at the unit boundary: internal/run
+    `TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt`
+    shows a tied plan's commit making the plan due and an untied one's
+    not; cmd/ele `TestPlanTiesTieARepositoryALockstepGroupAndABlockedLine`
+    builds the ties from one repository, a lockstep group and a done
+    item's `blocked:` line; the spawn test reads them recorded from real
+    plan files. No single test runs plan files through to a plan not due
 - [x] commit-short-of-done: a writing tab commits, through `ele run commit`,
       work that stops short of its tick
   - asserted in the commit-group commit, at the unit boundary: cmd/ele
@@ -1731,13 +1746,29 @@ auto-pilot that answers what the spec already settles.
     mtime, the path recorded when the session binds. Not checked: that
     SessionStart's input carries `transcript_path` at startup, not only
     after `/clear`
-- [ ] stale-misaligned: a superseded misaligned verdict neither wakes `ele
+- [x] stale-misaligned: a superseded misaligned verdict neither wakes `ele
       run wait` nor drops an align tab's finding
   - done when tests, seen red, show `ele run wait` not woken by a
     misaligned verdict a later commit superseded, and a one-off align tab
     keeping its finding when a later commit lands before it applies it
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
+  - as of 2026-12-13 (premise check, at f880b2c): holds; internal/run
+    `Attention` tells every misaligned verdict since the last wait, never
+    asking whether it still stands, and once another plan's commit passes
+    a verdict `Alignment` drops it, so status and the prompt hook stop
+    listing a finding the `align-<n>` tab, whose spawn records no verdict,
+    has yet to apply. The user ruled the wait tells a verdict only while
+    `Alignment` holds it, and the tab's spawn records its verdicts, kept
+    listed for it until the plan file changes or the tab ends
+  - asserted in the alignment commit, at the unit boundary, each seen
+    red: cmd/ele `TestRunWaitReturnsOnEachCallForTheCoordinator`'s row
+    of a misaligned verdict a later commit passed tells only the commit;
+    `TestRunAlignOpensAOneOffWritingTabWhereNoItemTabIs` records the
+    verdict on the `align-<n>` tab's spawn, and after another plan's
+    commit status and the prompt hook still give its finding; the
+    internal/run rows keep it while the tab is live, drop it once gone,
+    and let a ruling made before the later commit clear it
 - [ ] lock-sleep: the interleaved session-start subtests reach the lock
       without a sleep
   - done when the two interleaved session-start subtests order themselves
@@ -1841,8 +1872,7 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: start-launcher, start-wording, closed-delivered, push-hold,
-    align-scope
+  - blocked: start-launcher, start-wording, closed-delivered, push-hold
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was

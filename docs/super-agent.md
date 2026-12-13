@@ -92,10 +92,12 @@ differences:
 - It takes no second item. The next item gets a new tab, so each starts with
   a context that holds only its own work
 
-After each commit, every other plan of the spec is re-read against it in a
-read-only tab, an alignment pass, a plan whose items are all done included,
-before that plan's next item starts. A plan the pass finds misaligned gets
-its edits from a tab too; the coordinator tells you the finding.
+After each commit, every plan tied to the committing one, in its
+repository, its lockstep group or a `blocked:` line either way, is re-read
+against it in a read-only tab, an alignment pass, a plan whose items are all
+done included, before that plan's next item starts. A plan the pass finds
+misaligned gets its edits from a tab too; the coordinator tells you the
+finding.
 
 ## Questions, commits and your yes
 
@@ -312,8 +314,9 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
 - **An answer a tab was not given.** After 5 minutes the coordinator sends
   the tab its prompt once more and tells you, naming the tab's window. It is
   told of this once for each answer, so look at the tab if it stays quiet
-- **A pass opens for a finished plan.** Every other plan of the spec is due
-  an alignment pass after each commit, one with nothing left to do included.
+- **A pass opens for a finished plan.** Every plan tied to the committing
+  one is due an alignment pass after each commit, one with nothing left to
+  do included.
   The pass is read-only and closes by itself
 - **A tab's first git command fails, in every tab.** The settings that stop
   a push end in a variable with an empty value. If Rex drops it, git refuses

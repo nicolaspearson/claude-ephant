@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -187,31 +189,45 @@ func openGate(ctx context.Context, subcommand string, id string) (tabGate, error
 			}
 		}
 	}
+	gate.state.Ties = planTies(gate.parsed, gate.states)
 	return gate, nil
 }
 
-// openTab launches the tab the event describes and records it, the event's window, block, peer and kind filled in.
-func openTab(ctx context.Context, resolved resolvedRun, event ledger.Event, prompt string) (ledger.Event, error) {
-	remotes, err := ledger.Remotes(ctx, event.Checkout)
-	if err != nil {
-		return event, err
+// A done item's blocked: line ties too: it built on what it waited for.
+func planTies(parsed spec.Spec, states map[string]spec.PlanState) map[string][]string {
+	tied := map[string]map[string]bool{}
+	for _, listed := range parsed.Plans {
+		tied[listed.Ref()] = map[string]bool{}
 	}
-	launch, err := tabLaunch(resolved, event.Tab, tabOpening{checkout: event.Checkout, deny: event.Deny, remotes: remotes}, event.Writes, prompt)
-	if err != nil {
-		return event, err
-	}
-	launched, err := runLauncher.Open(ctx, launch)
-	if err != nil {
-		return event, err
-	}
-	event.Block, event.Kind, event.Peer, event.Window = launched.Block, ledger.EventSpawn, launch.Label, launched.Window
-	if err = ledger.Append(resolved.directory, event); err != nil {
-		// A window with no spawn event holds a session no guard judges and no command closes.
-		if closeErr := runLauncher.Close(ctx, launched.Window); closeErr != nil {
-			err = fmt.Errorf("%w; and its window %s would not close: %w", err, launched.Window, closeErr)
+	tie := func(one string, other string) {
+		if one != other && tied[one] != nil && tied[other] != nil {
+			tied[one][other], tied[other][one] = true, true
 		}
 	}
-	return event, err
+	for _, one := range parsed.Plans {
+		for _, other := range parsed.Plans {
+			if one.Project == other.Project {
+				tie(one.Ref(), other.Ref())
+			}
+		}
+		for _, item := range states[one.Ref()].Parsed.Actions {
+			for _, edge := range item.Edges {
+				tie(one.Ref(), cmp.Or(edge.Project, one.Project)+"/"+cmp.Or(edge.Plan, one.Name))
+			}
+		}
+	}
+	for _, group := range parsed.Lockstep {
+		for _, one := range group.Members {
+			for _, other := range group.Members {
+				tie(one.Project+"/"+one.Plan, other.Project+"/"+other.Plan)
+			}
+		}
+	}
+	ties := map[string][]string{}
+	for ref, others := range tied {
+		ties[ref] = slices.Sorted(maps.Keys(others))
+	}
+	return ties
 }
 
 func spawnRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
@@ -230,7 +246,7 @@ func spawnRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		return failRun(stderr, fmt.Errorf("%s lists no plan %s", gate.state.Spec, arguments[0]))
 	}
 	// Held from choosing the tab's id to its spawn event, so two spawns at once neither share an id nor a checkout.
-	locked, unlock, err := lockRun(gate.resolvedRun)
+	locked, unlock, err := gate.lock()
 	if err != nil {
 		return failRun(stderr, err)
 	}
@@ -249,7 +265,7 @@ func spawnRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	}
 	tab := nextTab(locked.state)
 	prompt := fmt.Sprintf("/ele:plan run tab %s of run %s: pick up %s in %s.", tab, gate.id, opening.item, opening.path)
-	opened, err := openTab(ctx, locked, ledger.Event{Base: base, Checkout: opening.checkout, Deny: opening.deny, Item: opening.item, Path: opening.path, Plan: ref, Tab: tab, Writes: true}, prompt)
+	opened, err := gate.openTab(ctx, locked, ledger.Event{Base: base, Checkout: opening.checkout, Deny: opening.deny, Item: opening.item, Path: opening.path, Plan: ref, Tab: tab, Writes: true}, prompt)
 	if err != nil {
 		return failRun(stderr, err)
 	}
@@ -331,6 +347,53 @@ func (gate tabGate) held(ctx context.Context, state ledger.State, checkout strin
 		return fmt.Sprintf("%s is dirty and tab %s, which worked there, is gone: %s; settle them first", checkout, last.ID, plural(changed, "changed path", "changed paths"))
 	}
 	return ""
+}
+
+// lockRun's state holds the ties last recorded; the plan files may have moved since.
+func (gate tabGate) lock() (resolvedRun, func(), error) {
+	locked, unlock, err := lockRun(gate.resolvedRun)
+	locked.state.Ties = gate.state.Ties
+	return locked, unlock, err
+}
+
+// openTab launches the tab the event describes and records it, the event's window, block, peer and kind filled in.
+func (gate tabGate) openTab(ctx context.Context, resolved resolvedRun, event ledger.Event, prompt string) (ledger.Event, error) {
+	remotes, err := ledger.Remotes(ctx, event.Checkout)
+	if err != nil {
+		return event, err
+	}
+	launch, err := tabLaunch(resolved, event.Tab, tabOpening{checkout: event.Checkout, deny: event.Deny, remotes: remotes}, event.Writes, prompt)
+	if err != nil {
+		return event, err
+	}
+	launched, err := runLauncher.Open(ctx, launch)
+	if err != nil {
+		return event, err
+	}
+	event.Block, event.Kind, event.Peer, event.Window = launched.Block, ledger.EventSpawn, launch.Label, launched.Window
+	// After the launch, so a refusal or a failed launch writes no ties.
+	if err = gate.recordTies(resolved); err == nil {
+		err = ledger.Append(resolved.directory, event)
+	}
+	if err != nil {
+		// A window with no spawn event holds a session no guard judges and no command closes.
+		if closeErr := runLauncher.Close(ctx, launched.Window); closeErr != nil {
+			err = fmt.Errorf("%w; and its window %s would not close: %w", err, launched.Window, closeErr)
+		}
+	}
+	return event, err
+}
+
+// recordTies keeps the gate's ties, where they changed, for the readers that parse no plan file.
+func (gate tabGate) recordTies(locked resolvedRun) error {
+	events, err := ledger.Read(locked.directory)
+	if err != nil {
+		return err
+	}
+	if maps.EqualFunc(gate.state.Ties, ledger.Fold(events).Ties, slices.Equal) {
+		return nil
+	}
+	return ledger.Append(locked.directory, ledger.Event{Kind: ledger.EventTies, Ties: gate.state.Ties})
 }
 
 // tabLaunch builds a tab's launch: the run's launcher, named for SendMessage, under the run's variables and the git

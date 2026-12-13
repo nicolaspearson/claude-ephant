@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,6 +124,26 @@ func TestRunAlignOpensAOneOffWritingTabWhereNoItemTabIs(t *testing.T) {
 		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "s3", Tab: "t3"}))
 		require.Equal(t, "From the coordinator of run "+runTestID+":\n- v1: gateway/checkout-flow is misaligned after "+commit[:7]+": "+misalignedFinding+" (found by t2)", finding(t, "t3", "s3"))
 		require.Empty(t, finding(t, "t3", "s3"), "a finding is delivered once")
+	})
+
+	t.Run("where another plan's commit lands before the tab reads its finding", func(t *testing.T) {
+		_, notesRepository, _, commit := misalignedGateway(t, false)
+		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+		_, stderr, code := runSplit(t, "run", "align")
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, []string{"v1"}, foldRun(t, directory).Tab("t3").Findings)
+		events, err := ledger.Read(directory)
+		require.NoError(t, err)
+		ties := slices.DeleteFunc(events, func(event ledger.Event) bool { return event.Kind != ledger.EventTies })
+		require.Len(t, ties, 1, "ties unchanged since t2's spawn are not written again")
+		commitIn(t, notesRepository, "list.go", "feat: list the orders")
+
+		stdout, stderr, code := runSplit(t, "run", "status")
+
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, "misaligned: "+misalignedFinding)
+		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "s3", Tab: "t3"}))
+		require.Equal(t, "From the coordinator of run "+runTestID+":\n- v1: gateway/checkout-flow is misaligned after "+commit[:7]+": "+misalignedFinding+" (found by t2)", finding(t, "t3", "s3"), "the finding names the commit its reader judged")
 	})
 
 	t.Run("where an item's tab writes there, which is given the finding", func(t *testing.T) {

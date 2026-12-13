@@ -224,7 +224,7 @@ func promptHook(hook tabHook, stdout io.Writer) error {
 			if !is || owed.Verdict == nil || owed.Verdict.ID == "" || owed.Verdict.Delivered || owed.Verdict.Checkout != hook.tab.Checkout {
 				continue
 			}
-			context += fmt.Sprintf("\n- %s: %s is misaligned after %s: %s (found by %s)", owed.Verdict.ID, ref, short(owed.Commit), owed.Verdict.Text, owed.Verdict.Tab)
+			context += fmt.Sprintf("\n- %s: %s is misaligned after %s: %s (found by %s)", owed.Verdict.ID, ref, short(cmp.Or(owed.Verdict.Commit, owed.Commit)), owed.Verdict.Text, owed.Verdict.Tab)
 			delivered = append(delivered, owed.Verdict.ID)
 		}
 	}
