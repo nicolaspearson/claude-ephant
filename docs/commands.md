@@ -747,8 +747,9 @@ Claude Code 2.1.332, where either times out.
   it. It reads the string handed to `sh`, `bash`, `zsh` or `dash` with `-c`
   among its options, the command under `env`, `command`, `exec`, `nice`,
   `nohup`, `stdbuf`, `time`, `timeout` and `xargs`, the command line in
-  `env -S`, the command each `find -exec`, `-execdir`, `-ok`
-  or `-okdir` runs, and a command substitution. A command it cannot parse, an
+  `env -S`, the command each `find -exec`, `-execdir`, `-ok` or `-okdir`
+  runs, a command or process substitution, and each substitution in an
+  unquoted heredoc's body. A command it cannot parse, an
   `eval`, and a shell or `node`, `perl`, `python` or `ruby` reading its
   commands on stdin, as `echo … | sh` or `python3 - <<'EOF'` does, it puts to
   you as a permission prompt in the tab

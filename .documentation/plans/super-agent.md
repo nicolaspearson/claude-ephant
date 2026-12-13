@@ -1367,7 +1367,7 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
     auto-pilot): the `ask` dialog opens in a tab nobody watches; one tab's
     three `python3 - <<'EOF'` edits each waited on the user
-- [ ] scan-shell-gaps: cmd/ele `scanShell` parses the shapes run tabs
+- [x] scan-shell-gaps: cmd/ele `scanShell` parses the shapes run tabs
       gave it
   - done when cmd/ele `scanShell` tests parse `echo "cmp=$?"` followed by
     `ele checkpoint log $PWD <<'EOF'`, a process substitution such as `diff
@@ -1379,6 +1379,40 @@ auto-pilot that answers what the spec already settles.
     and log steps give the first, a reviewer's read-only `diff <(grep …)
     <(cat …)` the second, and 11 commands across four tabs asked the user
     for the third
+  - as of 2026-12-13 (premise check): all three fail. The first fails
+    because cmd/ele `quotedHeredoc` runs `plainLines` over the whole
+    command from its start, which refuses any `$` not before a letter or
+    `_`, so a `$?` on any earlier line or after a `;` sinks every later
+    quoted heredoc; the from-start window is load-bearing (`${`, `$[`,
+    `((` can hide a newline), so the fix widens what `plainLines` takes,
+    as `$?`, not its window. The checkpoint skill writes its `echo $?`,
+    record and log as separate blocks; a tab chained them
+  - as of 2026-12-13: a process substitution fails as a redirect whose
+    target is `(`; an unquoted heredoc fails `plainName`. No `TestScanShell`
+    exists: the scan is tested through `TestCommandIsWork`,
+    `TestGuardVerdict` and `TestRunHookBashPrintsTheGuardsVerdictForAnySessionOfTheTab`,
+    where rows assert today's failures (`diff <(ls a) <(ls b)` as work,
+    `cat <<EOF` as work, and three guard rows and a run-hook row using
+    `cat <(ls)` as their unparseable example) and would flip; a fourth
+    guard row keeps its deny. An unquoted heredoc body expands `$(…)` and
+    backticks, which must reach `scan.nested`, and a `\` at a line's end
+    can splice the delimiter, so such a body has to be refused;
+    stop-check.md and super-agent.md's Bash guard table state today's rules
+  - asserted in the scan-shell-gaps commit, at the unit boundary: cmd/ele
+    `TestCommandIsWork` reads as no work `echo "cmp=$?"` before `ele
+    checkpoint log $PWD <<'EOF'`, `$# $! $-` and a line-ending `$$` before
+    a quoted heredoc, `diff <(ls a) <(ls b)`, `cat <<EOF` over plain lines
+    and a body expanding plain variables and special parameters, each red
+    against the previous scan; it still reads as work a write in a process
+    substitution, inside a word too, or in an unquoted body's `$( )` or
+    backticks, a body holding `\`, `${` or `$1`, an unclosed substitution,
+    `$@` before a quoted heredoc, a heredoc into a file, `$$'` either
+    shell's way, and a `$` before a backslash-newline, in double quotes
+    too; `TestGuardVerdict` denies a git push in a process substitution
+    and in an unquoted heredoc and still asks for `bash <<EOF`; each of
+    these red under a mutation removing its check, but `ls > >(rm x)`,
+    which two checks each hold. A reviewer saw bash, zsh and sh join a
+    backslash-newline in an unquoted body before matching its delimiter
 - [ ] report-background: a tab with its own background work out reads as
       background, at its stop hook and after its report
   - done when tests show `ele run hook stop` letting a tab's first
@@ -1486,7 +1520,7 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: guard-deny-unread, scan-shell-gaps, report-background,
+  - blocked: guard-deny-unread, report-background,
     commit-after-report, start-launcher, start-wording, closed-delivered,
     push-hold, align-scope, commit-short-of-done
   - done when, read from the coordinator's and the tabs' transcripts, in both

@@ -38,11 +38,12 @@ var (
 	findWrites = []string{"-delete", "-exec", "-execdir", "-fls", "-fprint", "-fprint0", "-fprintf", "-ok", "-okdir"}
 	gitReads   = []string{"blame", "cat-file", "describe", "diff", "for-each-ref", "grep", "log", "ls-files", "merge-base", "name-rev", "rev-list", "rev-parse", "show", "show-ref", "status"}
 	// A quoted delimiter keeps the body literal; anything after it on the line is an argument or redirect.
-	heredocHead = regexp.MustCompile(`^cat <<-? *('[^'\n]+'|"[^"\n]+") *$`)
-	loopWords   = []string{"!", "do", "done", "elif", "else", "fi", "if", "then", "until", "while", "{", "}"}
-	plainName   = regexp.MustCompile(`^('([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")([ \t\n;&|<>]|$)`)
-	plainReads  = []string{"[", "basename", "cat", "cd", "cut", "date", "diff", "dirname", "echo", "find", "grep", "head", "jq", "ls", "nl", "printf", "pwd", "rg", "sed", "sort", "stat", "tail", "test", "uniq", "wc"}
-	pwdCommand  = regexp.MustCompile(`^pwd( -[LP])?$`)
+	heredocHead    = regexp.MustCompile(`^cat <<-? *('[^'\n]+'|"[^"\n]+") *$`)
+	loopWords      = []string{"!", "do", "done", "elif", "else", "fi", "if", "then", "until", "while", "{", "}"}
+	plainExpansion = "!#$-?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
+	plainName      = regexp.MustCompile(`^('([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)"|([A-Za-z_][A-Za-z0-9_]*))([ \t\n;&|<>]|$)`)
+	plainReads     = []string{"[", "basename", "cat", "cd", "cut", "date", "diff", "dirname", "echo", "find", "grep", "head", "jq", "ls", "nl", "printf", "pwd", "rg", "sed", "sort", "stat", "tail", "test", "uniq", "wc"}
+	pwdCommand     = regexp.MustCompile(`^pwd( -[LP])?$`)
 	// Prints, deletes from the output, quits or substitutes with / and no w or e flag; sed's w and e write and run.
 	sedPrint = regexp.MustCompile(`^(((\d+|\$|/[^/]*/)(,(\d+|\$|/[^/]*/))?)?[dpq=]|s/([^/\\]|\\.)*/([^/\\]|\\.)*/[gpiI0-9]*)$`)
 	tagFlags = refFlags{
@@ -55,6 +56,7 @@ var (
 
 type pendingHeredoc struct {
 	delimiter string
+	expands   bool
 	strip     bool
 }
 
@@ -205,6 +207,36 @@ func heredocEnd(runes []rune, start int) (int, bool) {
 	return delimiterLine(runes, index+newline+1, string(delimiter), strip)
 }
 
+// The command bodies an unquoted heredoc's body runs as it expands. False for an unclosed substitution, a $ opening
+// anything but a substitution or a plain expansion, or a \, since a backslash-newline joins lines before the shell
+// looks for the delimiter line.
+func heredocSubstitutions(body []rune) ([]string, bool) {
+	if slices.Contains(body, '\\') {
+		return nil, false
+	}
+	var bodies []string
+	for index := 0; index < len(body); index++ {
+		switch character := body[index]; {
+		case character == '`' || character == '$' && index+1 < len(body) && body[index+1] == '(':
+			nested, end, ok := nestedBody(body, index)
+			if !ok {
+				return nil, false
+			}
+			bodies, index = append(bodies, nested), end
+		case character == '$':
+			if !plainDollar(body, index) {
+				return nil, false
+			}
+			index++
+		}
+	}
+	return bodies, true
+}
+
+func joinedAt(runes []rune, index int) bool {
+	return index+1 < len(runes) && runes[index] == '\\' && runes[index+1] == '\n'
+}
+
 func (flags refFlags) lists(args []string) bool {
 	lists, named := false, false
 	for index := 0; index < len(args); index++ {
@@ -232,7 +264,7 @@ func logsCheckpoint(command string) bool {
 	return transcript.StartsCommand(command, "ele checkpoint log ")
 }
 
-// The body of the $( or backtick substitution at start, and the index of its closing character.
+// The body of the $(, <(, >( or backtick substitution at start, and the index of its closing character.
 func nestedBody(runes []rune, start int) (string, int, bool) {
 	if runes[start] == '`' {
 		for end := start + 1; end < len(runes); end++ {
@@ -294,8 +326,40 @@ func nestedBody(runes []rune, start int) (string, int, bool) {
 	return "", 0, false
 }
 
-// No \, backtick, bracket, brace or parenthesis, no quote left open on its line and no $ but one starting a plain
-// variable: nothing that can carry a line past its newline, or hide a << from the scan, in either shell.
+// A $ at index that starts a plain variable or one of the special parameters ? # $ ! -, none able to run a command or
+// carry a line past its newline.
+func plainDollar(runes []rune, index int) bool {
+	return index+1 < len(runes) && strings.ContainsRune(plainExpansion, runes[index+1])
+}
+
+// The delimiter of a << whose delimiter is a plain name, quoted or not, whether its body expands and strips tabs, and
+// the index of the delimiter word's last character, its closing quote when quoted. Only where the command up to the end
+// of its line is plain, so the shell's body starts at that line's end too.
+func plainHeredoc(runes []rune, start int) (heredoc pendingHeredoc, delimiterEnd int, ok bool) {
+	index := start + 2
+	if index < len(runes) && runes[index] == '-' {
+		heredoc.strip = true
+		index++
+	}
+	for index < len(runes) && runes[index] == ' ' {
+		index++
+	}
+	match := plainName.FindStringSubmatch(string(runes[index:]))
+	if match == nil {
+		return heredoc, 0, false
+	}
+	heredoc.delimiter = match[2] + match[3] + match[4]
+	heredoc.expands = match[4] != ""
+	delimiterEnd = index + len([]rune(match[1])) - 1
+	lineEnd := len(runes)
+	if newline := slices.Index(runes[delimiterEnd:], '\n'); newline >= 0 {
+		lineEnd = delimiterEnd + newline
+	}
+	return heredoc, delimiterEnd, plainLines(runes[:lineEnd])
+}
+
+// No \, backtick, bracket, brace or parenthesis, no quote left open on its line and no $ but a plain one: nothing that
+// can carry a line past its newline, or hide a << from the scan, in either shell.
 func plainLines(runes []rune) bool {
 	for index := 0; index < len(runes); index++ {
 		switch character := runes[index]; {
@@ -309,38 +373,15 @@ func plainLines(runes []rune) bool {
 			}
 			index += closing + 1
 		case character == '$':
-			if index+1 >= len(runes) || !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz", runes[index+1]) {
+			if !plainDollar(runes, index) {
 				return false
 			}
+			index++
 		case strings.ContainsRune("\\`()[]{}", character):
 			return false
 		}
 	}
 	return true
-}
-
-// The delimiter of a << whose delimiter is a quoted plain name, whether it strips tabs, and the index of its closing
-// quote. Only where the command up to the end of its line is plain, so the shell's body starts at that line's end too.
-func quotedHeredoc(runes []rune, start int) (heredoc pendingHeredoc, delimiterEnd int, ok bool) {
-	index := start + 2
-	if index < len(runes) && runes[index] == '-' {
-		heredoc.strip = true
-		index++
-	}
-	for index < len(runes) && runes[index] == ' ' {
-		index++
-	}
-	match := plainName.FindStringSubmatch(string(runes[index:]))
-	if match == nil {
-		return heredoc, 0, false
-	}
-	heredoc.delimiter = match[2] + match[3]
-	delimiterEnd = index + len(heredoc.delimiter) + 1
-	lineEnd := len(runes)
-	if newline := slices.Index(runes[delimiterEnd:], '\n'); newline >= 0 {
-		lineEnd = delimiterEnd + newline
-	}
-	return heredoc, delimiterEnd, plainLines(runes[:lineEnd])
 }
 
 func safeTarget(target string) bool {
@@ -364,11 +405,12 @@ func scanIsWork(command string, isWork func(words []string) bool) bool {
 		slices.ContainsFunc(scan.commands, isWork)
 }
 
-// Simple commands split at ; & | ( ) and newlines, with redirect targets and substitution bodies apart, a pwd
-// substitution's place in its word held by $PWD, and the body of a heredoc whose delimiter is quoted skipped as literal
-// stdin. False for any other heredoc: an unquoted delimiter, whose body expands, a here-string, or a body with no
-// closing line; an unclosed quote or substitution; a >& to a file; or a redirect with no target, as a process
-// substitution's is.
+// Simple commands split at ; & | ( ) and newlines, with redirect targets and substitution bodies apart, a process
+// substitution's and an unquoted heredoc's included, a pwd substitution's place in its word held by $PWD, and a
+// plain-name heredoc's body skipped as stdin. False for anything it cannot read whole: any other heredoc or a
+// here-string, an unquoted body holding a \ or a $ other than a substitution or a plain one, a $ before a
+// backslash-newline, a $$ before a quote, an unclosed quote or substitution, a >& to a file, or a redirect with no
+// target.
 func scanShell(command string) (shellScan, bool) {
 	scan := shellScan{assigned: map[string]string{}}
 	runes := []rune(command)
@@ -442,6 +484,8 @@ func scanShell(command string) (shellScan, bool) {
 			j := i + 1
 			for ; j < len(runes) && runes[j] != '"'; j++ {
 				switch {
+				case runes[j] == '$' && joinedAt(runes, j+1):
+					return scan, false
 				case runes[j] == '\\' && j+1 < len(runes):
 					j++
 					word.WriteRune(runes[j])
@@ -459,6 +503,16 @@ func scanShell(command string) (shellScan, bool) {
 				return scan, false
 			}
 			inWord, i = true, j
+		// The shell joins a backslash-newline first, so what follows the $ is the next line's text.
+		case character == '$' && joinedAt(runes, i+1):
+			return scan, false
+		// bash reads $$' as $$ and a plain quote, zsh as $$ and an ANSI-C quote, so the two end it in different places.
+		case character == '$' && next(i) == '$':
+			if i+2 < len(runes) && runes[i+2] == '\'' || joinedAt(runes, i+2) {
+				return scan, false
+			}
+			word.WriteString("$$")
+			inWord, i = true, i+1
 		case character == '$' && next(i) == '\'':
 			j := i + 2
 			for ; j < len(runes) && runes[j] != '\''; j++ {
@@ -486,8 +540,16 @@ func scanShell(command string) (shellScan, bool) {
 		case character == ' ' || character == '\t':
 			endWord()
 		case character == '>' || character == '<' || character == '&' && next(i) == '>':
+			if character != '&' && next(i) == '(' {
+				end, ok := substitute(i)
+				if !ok {
+					return scan, false
+				}
+				i = end
+				continue
+			}
 			if character == '<' && next(i) == '<' {
-				heredoc, delimiterEnd, ok := quotedHeredoc(runes, i)
+				heredoc, delimiterEnd, ok := plainHeredoc(runes, i)
 				if !ok {
 					return scan, false
 				}
@@ -536,6 +598,13 @@ func scanShell(command string) (shellScan, bool) {
 					last, found := delimiterLine(runes, i+1, heredoc.delimiter, heredoc.strip)
 					if !found {
 						return scan, false
+					}
+					if heredoc.expands {
+						bodies, ok := heredocSubstitutions(runes[i+1 : last+1])
+						if !ok {
+							return scan, false
+						}
+						scan.nested = append(scan.nested, bodies...)
 					}
 					runes = slices.Concat(runes[:i+1], runes[last+1:])
 				}
