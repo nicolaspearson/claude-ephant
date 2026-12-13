@@ -1678,6 +1678,12 @@ auto-pilot that answers what the spec already settles.
   read; the git block still stops a push from one, but a script's local git
   write (commit, reset, branch) and a command a `deny:` glob names pass
   unchecked, as `sh x.sh` and `python3 x.py` already did before the change
+- 2026-12-13, from the console run on auto-pilot: a tab has no unprompted
+  way to restore a tracked file it changed itself: one tab, undoing its own
+  smoke run over two real templates, ran `git show HEAD:$f > $f`, which the
+  run guard passes and Claude Code's own check then put to a permission
+  dialog nobody watched; `git restore` and `git checkout --` are denied as
+  git writes, and an earlier tab of the same run met the same dialog
 
 ## Out of scope
 
