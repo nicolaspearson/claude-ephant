@@ -1673,6 +1673,12 @@ auto-pilot that answers what the spec already settles.
 
 ## Inbox
 
+- 2026-12-13, from guard-deny-unread's review: the guard's refusals for a
+  command it cannot read point a tab at a script file, which it does not
+  read; the git block still stops a push from one, but a script's local git
+  write (commit, reset, branch) and a command a `deny:` glob names pass
+  unchecked, as `sh x.sh` and `python3 x.py` already did before the change
+
 ## Out of scope
 
 - omp tabs: `spawn` refuses omp; no omp-support action adds the tool-call
