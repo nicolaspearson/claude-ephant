@@ -1413,6 +1413,18 @@ auto-pilot that answers what the spec already settles.
     these red under a mutation removing its check, but `ls > >(rm x)`,
     which two checks each hold. A reviewer saw bash, zsh and sh join a
     backslash-newline in an unquoted body before matching its delimiter
+- [ ] guard-git-reads: a run tab's guard lets git stash's and git
+      archive's reads through
+  - done when a cmd/ele test, seen red, has `gitIsWork` read
+    `git stash list`, `git stash show` and `git archive HEAD` (to
+    stdout) as no work, and still read `git stash`, `git stash push`,
+    `git stash pop`, `git archive -o f HEAD`, `--output=f` and
+    `--remote=…` as work
+  - as of 2026-12-13: from the inbox (2026-12-13, from the console run
+    on auto-pilot): one tab was refused `git stash list` and
+    `git archive HEAD | tar -x -C <scratchpad>`, a HEAD export, as git
+    writes, because cmd/ele `gitIsWork` takes every subcommand outside
+    `gitReads` as work
 - [ ] report-background: a tab with its own background work out reads as
       background, at its stop hook and after its report
   - done when tests show `ele run hook stop` letting a tab's first
