@@ -1222,7 +1222,7 @@ auto-pilot that answers what the spec already settles.
     docs/commands.md, design.md and super-agent.md now match the probe. Not
     run: the real `ele run hook bash` under block, an interactive session,
     Claude Code before 2.1.332 (inbox)
-- [ ] guard-timing: the run tab guard stays well inside its timeout on a
+- [x] guard-timing: the run tab guard stays well inside its timeout on a
       long run's ledger
   - done when the bash and edit guards are timed on a ledger the size of a
     long run's (the console run's 17 commits and 97 alignment tabs as the
@@ -1234,6 +1234,39 @@ auto-pilot that answers what the spec already settles.
     call rather than letting it run, so a slow guard stalls every tab; each
     call reads and folds the whole run ledger (cmd/ele `resolveRun`), which
     grows through a run, and nothing times it
+  - as of 2026-12-13 (premise check): holds. Per call, cmd/ele `runHook`
+    reads and folds one run's ledger (internal/run `Read`, then `Fold`,
+    linear in events, its tab lookup linear in tabs), touches the tab's
+    alive file and parses the command; nothing reads transcripts or lists
+    runs. No Go benchmark exists, and `task test` runs `go test -race` with
+    no `-bench`
+  - as of 2026-12-13: the console run's own ledger, still live, held 2631
+    events (569,350 bytes) over 187 tabs and 26 commits; the item's
+    yardstick of 17 commits and 97 alignment tabs falls near its line 1584,
+    so the whole ledger is the larger and better measure
+  - as of 2026-12-13 (macOS, release ele a6c0006 and a clone build at
+    4859053, 30 runs each, a copy of that ledger under a scratch
+    `ELE_HOME`, tab t109, a five-part command): `ele run hook bash` and
+    `edit` took a median of 0.022 to 0.023 s, slowest 0.049 s but one
+    (below); on a synthetic ledger of nine times its events and ten times
+    its bytes (23,979 events, 5.6 MB, its tab events copied under renamed
+    tabs) a median of 0.096 to 0.104 s, slowest 0.144 s: nine times the
+    events cost about four times the time, so most of a call is a fixed
+    start, not the read and fold, whose tab lookup also grows with the tabs
+  - as of 2026-12-13: one call of the 240 took 11.0 s, the clone build's
+    bash hook on the real-sized ledger, not seen again; a freshly built
+    binary's first run took 0.67 s and its next ones 0.02 s, so a new
+    binary's first exec is slow, but what stalled 11 s is not known
+  - asserted in the guard-timing commit: on macOS, `ele run hook bash` and
+    `edit` timed 30 times each, release and clone builds, on a copy of the
+    console run's 2631-event ledger, past the 17-commit, 97-alignment-tab
+    yardstick: median 0.022 to 0.023 s, slowest 0.049 s but one stall of
+    11.0 s; on
+    a ledger of nine times its events, median 0.1 s, slowest 0.144 s.
+    plugin/hooks/hooks.json's bash and edit timeouts are 60 s, at least
+    five times the stall; cmd/ele `TestGuardHooksOutlastTheSlowestRun` pins
+    the 55 s floor, red at 5 s, at 54 s on either guard and with the edit
+    guard unmatched. The stall's cause is not known
 - [x] guard-reads: the run tab guard reads more read-only git as reads
   - done when cmd/ele `TestGuardVerdict` shows the guard passing (no
     verdict) and `TestCommandIsWork` reading as no work, each case seen red:
@@ -1387,7 +1420,7 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: guard-timing, guard-assignments, guard-deny-unread,
+  - blocked: guard-assignments, guard-deny-unread,
     scan-shell-gaps, report-background, commit-after-report, start-launcher,
     start-wording, closed-delivered, push-hold, align-scope
   - done when, read from the coordinator's and the tabs' transcripts, in both

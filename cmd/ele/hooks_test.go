@@ -11,11 +11,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const runHookGate = `[ -z "$ELE_RUN" ] || `
+const (
+	// Five times the slowest guard call seen, 11 s on 2026-12-13.
+	guardFloorSeconds = 55
+	runHookGate       = `[ -z "$ELE_RUN" ] || `
+)
 
 type hookCommand struct {
 	Command   string `json:"command"`
 	OnFailure string `json:"onFailure"`
+	Timeout   int    `json:"timeout"`
 }
 
 type hookGroup struct {
@@ -41,6 +46,22 @@ func TestFailClosedHooksBlockOnTimeout(t *testing.T) {
 		{"command": "ele subagent-model || exit 1"}
 	]}]}}`))
 	require.Equal(t, []string{"ele run hook bash || exit 2"}, failOpen)
+}
+
+func TestGuardHooksOutlastTheSlowestRun(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("..", "..", "plugin", "hooks", "hooks.json"))
+	require.NoError(t, err)
+
+	timeouts := guardTimeouts(t, content)
+	require.Len(t, timeouts, 2, "the bash and edit guards")
+	for command, timeout := range timeouts {
+		require.GreaterOrEqual(t, timeout, guardFloorSeconds, command)
+	}
+
+	require.Equal(t, map[string]int{"ele run hook bash || exit 2": 5}, guardTimeouts(t, []byte(`{"hooks": {"PreToolUse": [{"hooks": [
+		{"command": "ele run hook bash || exit 2", "timeout": 5},
+		{"command": "ele run hook question || exit 2", "timeout": 10}
+	]}]}}`)))
 }
 
 func TestRunHookEntriesAreGatedOnELERUN(t *testing.T) {
@@ -93,6 +114,21 @@ func failClosedHooks(t *testing.T, content []byte) ([]string, []string) {
 	slices.Sort(commands)
 	slices.Sort(failOpen)
 	return commands, failOpen
+}
+
+func guardTimeouts(t *testing.T, content []byte) map[string]int {
+	t.Helper()
+	timeouts := map[string]int{}
+	for _, groups := range hookGroups(t, content) {
+		for _, group := range groups {
+			for _, hook := range group.Hooks {
+				if strings.Contains(hook.Command, "ele run hook bash") || strings.Contains(hook.Command, "ele run hook edit") {
+					timeouts[hook.Command] = hook.Timeout
+				}
+			}
+		}
+	}
+	return timeouts
 }
 
 func hookGroups(t *testing.T, content []byte) map[string][]hookGroup {
