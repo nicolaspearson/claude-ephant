@@ -1322,6 +1322,28 @@ auto-pilot that answers what the spec already settles.
     `guardRules.judge` drops leading assignments before judging, so such a
     prefix passes the guard and git runs the command it names, while
     `simpleCommandIsWork` calls any command behind an assignment work
+  - as of 2026-12-13 (premise check): holds. `judge` drops leading
+    assignments and loop words, then judges git by `gitIsWork(args)` alone;
+    `env VAR=x git diff`, `env -S` and `sh -c` strings reach `judge` with the
+    assignment and are stripped the same way, so one change in `judge`
+    covers them. `FORCE=1 task deploy prod` must stay denied by its deny
+    glob, so the change is scoped to git. Not on the item:
+    `export GIT_EXTERNAL_DIFF=x; git diff` passed, `export` reading as any
+    command
+  - as of 2026-12-13: git variables that let a read run a command or write
+    a file, from the installed man pages, not run: `GIT_EXTERNAL_DIFF`,
+    `GIT_CONFIG_COUNT`/`_KEY_<n>`/`_VALUE_<n>` (as `-c`),
+    `GIT_CONFIG_GLOBAL`/`_SYSTEM`, `GIT_EXEC_PATH`, `GIT_TRACE*` (appends
+    to any path), `GIT_PAGER`/`PAGER` on a tty only. The run tab's own
+    `GIT_CONFIG_*` block (internal/run `GitBlock`) is set as window env
+    through Rex, never on a command line
+  - as of 2026-12-13: widened by the user: git behind any assignment, not a
+    list of git's names, `LC_ALL=C git status` refused with it; and an
+    `export`, `declare` or `typeset` of a `GIT_` name or `PAGER`. Review
+    added `+=`, `local -x`, and a bare assignment to a `GIT_` name, which a
+    later git reads since a tab's window exports the `GIT_CONFIG_COUNT`
+    pairs. Left uncovered: `set -a` before a plain assignment, a sourced
+    file, and an exporter's name taken from a variable
 - [ ] guard-deny-unread: a run tab's guard denies, not asks, a command it
       cannot read
   - done when a test shows the guard in a run tab denying a command it
@@ -1407,6 +1429,36 @@ auto-pilot that answers what the spec already settles.
     auto-pilot): one commit made all 16 of the spec's plans due; by 17
     commits the run had opened 97 alignment tabs for 226 holds and 5
     misaligned, 4 of those 5 in the committing repository's own plans
+- [ ] commit-short-of-done: a writing tab commits, through `ele run commit`,
+      work that stops short of its tick
+  - done when a cmd/ele run test, seen red, commits through `ele run commit`
+    a change that flips no box, for a tab whose report says its item stops
+    short, under the same checkpoint cover and approval as a ticked commit,
+    and still refuses a change that flips a box other than the tab's item
+  - as of 2026-12-13: from the inbox (2026-12-12, from the console run on
+    auto-pilot): `ele run commit` needs the tab's item ticked, so the user
+    committed by hand an item's code whose done-when needs staging first,
+    and an alignment fix delivered to a writing tab whose own item was
+    already committed
+- [ ] commit-time: a recorded commit carries its git commit time
+  - done when a test, seen red, has internal/run `RecordCommits` stamp each
+    commit with its git commit time and cmd/ele `overturnRun` not name a
+    commit made before the overturned answer
+  - as of 2026-12-13: from the inbox (2026-12-12, from run-hardening's
+    pickup): `RecordCommits` appends with no `At`, so `overturnRun` dates a
+    commit by when the ledger found it and can name one made before the
+    overturned answer
+- [ ] onfailure-floor: the README's Claude Code floor is checked against the
+      hooks' `onFailure`
+  - done when the README's supported Claude Code version is one where a
+    plugin hook's `"onFailure": "block"` was seen honoured, or an older
+    version that ignores it is recorded as safe in the super-agent spec's Tab
+    hooks section, and docs/commands.md's run hooks timeout lines name no
+    version
+  - as of 2026-12-13: from the inbox (2026-12-13, from guard-timeout's
+    checkpoint): the README supports Claude Code 2.1.292 or later, but
+    `onFailure` was seen only on 2.1.332; whether 2.1.292 to 2.1.331
+    honour, ignore or reject it on a plugin hook is not checked
 - [ ] spec-pickup: `/ele:spec` with no argument picks up a spec, as
       `/ele:plan` does a plan
   - done when the spec skill with no argument finds the repository's specs,
@@ -1422,7 +1474,8 @@ auto-pilot that answers what the spec already settles.
       coordinator mid-run
   - blocked: guard-assignments, guard-deny-unread,
     scan-shell-gaps, report-background, commit-after-report, start-launcher,
-    start-wording, closed-delivered, push-hold, align-scope
+    start-wording, closed-delivered, push-hold, align-scope,
+    commit-short-of-done
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -1485,19 +1538,11 @@ auto-pilot that answers what the spec already settles.
 - 2026-12-12, from run-hardening's pickup: `ele run wait` re-reads a stopped
   tab's whole transcript every second while no summary is written, internal/run
   `StopOutcome` keeping no offset
-- 2026-12-12, from run-hardening's pickup: `overturnRun` dates a commit by
-  when the ledger found it, since internal/run `RecordCommits` appends with no
-  `At`, so it can name a commit made before the overturned answer
-- 2026-12-12, from the console run on auto-pilot: `ele run commit` needs the
-  tab's item ticked, so work rightly committed short of its tick has no run
-  path and the user commits it by hand: an item's code whose done-when needs
-  staging first, and an alignment fix delivered to a writing tab whose own
-  item was already committed
-- 2026-12-13, from guard-timeout's checkpoint: the README supports Claude
-  Code 2.1.292 or later, but `onFailure` was seen only on 2.1.332; check
-  whether 2.1.292 to 2.1.331 honour, ignore or reject it on a plugin hook,
-  then raise the README floor or keep it, and drop the version from
-  docs/commands.md's run hooks timeout lines
+- 2026-12-13, from guard-assignments' premise check: internal/run
+  `CommitPaths` runs git with the caller's environment, so a
+  `GIT_CONFIG_COUNT` prefix before `ele run commit`, as one setting
+  `core.hooksPath`, might change what a tab's commit runs; not checked
+  whether it is reachable or matters beside the repository's own hooks
 
 ## Out of scope
 
