@@ -746,25 +746,36 @@ Claude Code 2.1.332, where either times out.
   `declare`, `local`, `readonly` or `typeset` of a `GIT_` variable or
   `PAGER`, a `for` over one and a bare assignment to one, since such a
   variable can make a read run a command or write a file, and tells the tab
-  to run git without it. It reads the string handed to `sh`, `bash`, `zsh` or `dash` with `-c`
-  among its options, the command under `env`, `command`, `exec`, `nice`,
-  `nohup`, `stdbuf`, `time`, `timeout` and `xargs`, the command line in
-  `env -S`, the command each `find -exec`, `-execdir`, `-ok` or `-okdir`
-  runs, a command or process substitution, and each substitution in an
-  unquoted heredoc's body. It refuses what it cannot read rather than
-  prompting in a tab nobody may be watching: a command it cannot parse, an
-  `eval`, and a shell or `node`, `perl`, `python` or `ruby` reading its
-  commands on stdin, as `echo … | sh` or `python3 - <<'EOF'` does, each with
-  a reason saying how to rewrite it: in a script file, with the Edit tool for
-  an edit, as simpler commands where it does not parse, or written out in
-  place of an `eval`
+  to run git and ele without it; an `ele` command behind a `GIT_`, `PAGER`,
+  `HOME` or `XDG_CONFIG_HOME` assignment is refused too, since ele runs git
+  with the environment it gets, and an assignment before a wrapper or a
+  shell's `-c` string counts for every command it runs. In a writing tab it
+  lets `git restore` with no option but a `HEAD` source (`--source=HEAD`,
+  `-s HEAD`) and at least one path, and `git checkout -- <paths>`, through,
+  so a tab can undo its own edit; a path of `.`, `..`, `$PWD` or the
+  checkout, one opening with `:` or holding a glob, a dropped substitution,
+  and `git checkout` without `--` first or with `HEAD --`, stay refused. It
+  reads the string
+  handed to `sh`, `bash`, `zsh` or `dash` with `-c` among its options, the
+  command under `env`, `command`, `exec`, `nice`, `nohup`, `stdbuf`, `time`,
+  `timeout` and `xargs`, the command line in `env -S`, the command each
+  `find -exec`, `-execdir`, `-ok` or `-okdir` runs, a command or process
+  substitution, and each substitution in an unquoted heredoc's body. It
+  refuses what it cannot read rather than prompting in a tab nobody may be
+  watching: a command it cannot parse, an `eval`, and a shell or `node`,
+  `perl`, `python` or `ruby` reading its commands on stdin, as `echo … | sh`
+  or `python3 - <<'EOF'` does, each with a reason saying how to rewrite it:
+  in a script file, with the Edit tool for an edit, as simpler commands
+  where it does not parse, or written out in place of an `eval`
 - In a read-only tab `bash` also refuses `ele run commit`, and a write it can
   place inside the tab's checkout: an output redirect, `rm`, `touch`, `mkdir`,
   `tee`, a `sed` that writes, a `mv` from or to it, and the destination of
-  `cp`, the directory `-t` or `--target-directory` names included. A path
-  under `$PWD` or `$(pwd)` is placed in the directory the command runs in; one
-  that starts with any other variable is not placed, and a write elsewhere
-  passes
+  `cp`, the directory `-t` or `--target-directory` names included, a `tar`,
+  `bsdtar` or `gtar` extract into it through `-C`, `--cd`, `--directory` or
+  the directory it runs in, unless `-O` sends it to stdout, and a `tar -c`,
+  `-r` or `-u` whose `-f` archive is in it. A path under `$PWD` or `$(pwd)`
+  is placed in the directory the command runs in; one that starts with any
+  other variable is not placed, and a write elsewhere passes
 - `edit`, before an Edit, MultiEdit, NotebookEdit or Write, refuses a file
   inside a read-only tab's checkout, and nothing else
 

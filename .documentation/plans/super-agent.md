@@ -1485,8 +1485,17 @@ auto-pilot that answers what the spec already settles.
     table and docs/commands.md's `bash` bullet hold the read list;
     plugin/skills/checkpoint/references/HEAD-EXPORT.md prescribes the
     refused `git archive HEAD | tar -x` export
-- [ ] readonly-tar: a read-only tab's guard refuses a `tar` extract into
+- [x] readonly-tar: a read-only tab's guard refuses a `tar` extract into
       its checkout
+  - asserted in the guard-batch commit, at the unit boundary: cmd/ele
+    `TestGuardVerdict` has a read-only tab refused `git archive HEAD | tar
+    -x`, `tar xzf`, `-xvf … -C docs`, `--directory=docs`, `--extract`,
+    `$(pwd)`, `bsdtar` and `gtar` extracts, a `gtar -xs -C` into it read
+    with GNU's letters, and `-czf`, `cf`, `-rf` and
+    `--update -f` archives into its checkout, while extracts outside (`-C
+    /tmp…`, `--cd`, `--directory=`, `$SCRATCH`, a cwd elsewhere), `-xOf`,
+    `-tf` and a writing tab's `tar -x` pass; each row red under a mutation.
+    tar's behaviour came from bsdtar's man page, not a run
   - done when a cmd/ele `TestGuardVerdict` row, seen red, has a read-only
     tab refused `tar -x` or `--extract` whose target, from `-C` or
     `--directory` or else the directory the command runs in, is inside its
@@ -1496,6 +1505,20 @@ auto-pilot that answers what the spec already settles.
     as a read, the guard passed `git archive HEAD | tar -x` whole, since
     `tar` is not among its writers; a `tar -xf x.tar` into the checkout
     already passed before
+  - as of 2026-12-13 (premise check, at e021196): holds; `tar` is in no
+    case of cmd/ele `guardRules.judge`'s read-only `written` switch. Per
+    bsdtar's man page (the only tar here): the first option or a bundled
+    no-dash first word (`xf`, `czf`) picks the mode; `-b`, `-C`, `-f`,
+    `-I`, `-s`, `-T` and `-X` take values; the target is `-C`, `--cd` or
+    `--directory`, else the working directory, which the guard takes as
+    the hook's cwd, a `cd` earlier in the line untracked; `-O` extracts to
+    stdout; `-c`, `-r` and `-u` write their `-f` archive. A `$D` target is
+    outside to `holds`, a `$(pwd)` one inside. The user widened the item
+    to a `-c`, `-r` or `-u` whose `-f` file is in the checkout. Not
+    checked: attached `-Cdir` or `--directory=` in extract mode, several
+    `-C`, GNU tar
+  - as of 2026-12-13 (review): the user ruled `bsdtar` and `gtar` judged
+    as `tar`, and abbreviated long options a stated limit
 - [ ] report-background: a tab with its own background work out reads as
       background, at its stop hook and after its report
   - done when tests show `ele run hook stop` letting a tab's first
@@ -1636,8 +1659,16 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-13: from the inbox (2026-12-12, from run-hardening's
     pickup): `ele run wait` re-reads the whole transcript every second
     while no summary is written
-- [ ] commit-env: a tab's `ele run commit` runs git without a `GIT_`
+- [x] commit-env: a tab's `ele run commit` runs git without a `GIT_`
       environment the tab set
+  - asserted in the guard-batch commit, at the unit boundary: cmd/ele
+    `TestGuardVerdict` denies a `GIT_CONFIG_COUNT`/`core.hooksPath` prefix
+    before `ele run commit`; a `PAGER`, `HOME` or `XDG_CONFIG_HOME` one
+    before `ele`; a `GIT_` one before `ele` under `env` and `nice`, and
+    before a shell string holding it first or later; a quoted assignment
+    before a shell string holding `GIT_DIR=x ele run commit`; and a bare,
+    exported or looped `HOME` or `XDG_CONFIG_HOME`; while `FOO=1 ele run
+    status` passes; each row red under a mutation
   - done when a test, seen red, shows a `GIT_CONFIG_COUNT`/`core.hooksPath`
     set before `ele run commit` not reaching the git internal/run
     `CommitPaths` runs, by the guard denying it or `CommitPaths` dropping
@@ -1645,6 +1676,54 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-13: from the inbox (2026-12-13, from guard-assignments'
     premise check): `CommitPaths` runs git with the caller's environment;
     whether the prefix is reachable past the guard is not checked
+  - as of 2026-12-13 (premise check, at e021196): reachable; internal/run
+    `git` sets no `Env`, and cmd/ele `guardRules.judge` denies a `GIT_`
+    assignment only before `git`, so `GIT_CONFIG_COUNT=1 … ele run commit`
+    and the same under `env` pass in a writing tab; `ele checkpoint`'s git
+    inherits it too. A scrub in `CommitPaths` would drop the identity and
+    config its tests set and the coordinator's carried entries. The user
+    ruled the fix into the guard: a `GIT_` or `PAGER` assignment before
+    any `ele` command is denied. Neither is a sandbox: a writing tab can
+    still edit `.git/config` with the Edit tool
+  - as of 2026-12-13 (review): an assignment before a wrapper or a shell
+    string reached `ele` uncaught, as it already did `git`; it is now
+    carried to what they run. The user ruled `HOME` and `XDG_CONFIG_HOME`
+    denied before `ele` too, since each leads git to another global config
+- [x] restore-own: a writing tab's guard lets it restore named files from
+      the index or HEAD
+  - asserted in the guard-batch commit, at the unit boundary: cmd/ele
+    `TestGuardVerdict` passes `git restore a.md`, `-- a.md`,
+    `--source=HEAD`, `-s HEAD --`, `checkout -- a.md`, a `-C` restore and
+    a loop's `$f` in a writing tab, and denies `restore -- a.md` and
+    `checkout -- a.md` in a read-only tab, and `--staged`, `-S`, `-p`,
+    `--recurse-submodules`, `--pathspec-from-file`, another source, `.`,
+    `..`-led, `$PWD`, the checkout's path, `:/`, a glob, a `$(…)` list, no
+    path, `checkout` of a branch or a bare path, `-b`, `-B`, `--detach` and
+    `HEAD --`; `TestCommandIsWork` still
+    reads `restore` and `checkout --` as work; each row red under a
+    mutation. git's behaviour came from its man pages, not a run
+  - done when `TestGuardVerdict` rows, seen red, pass `git restore
+    [--source=HEAD] [--] <paths>` and `git checkout -- <paths>` in a
+    writing tab, and still deny them in a read-only tab, and deny `git
+    restore` with `--staged`, `-S`, `-p`, `--recurse-submodules` or
+    `--pathspec-from-file`, a source other than HEAD, `git checkout` of a
+    branch, `-b`, `-B`, `--detach`, `HEAD --`, or a path with no `--`
+    before it; `gitIsWork` still reads each as work
+  - as of 2026-12-13: from the inbox (2026-12-13, from the console run on
+    auto-pilot): a tab undoing its own smoke run over two templates ran
+    `git show HEAD:$f > $f`, which the run guard passes and a permission
+    dialog then held, unwatched; `git restore` and `git checkout --` are
+    denied as git writes. The dialog came from the user's own write hook,
+    not from ele or Claude Code (from recall, the hook not re-read), so
+    that hook may still refuse a restore ele passes. Man pages: with
+    neither `-W` nor `-S`, `restore` touches only the worktree, from the
+    index unless `--source`; `checkout -- <paths>` restores from the index,
+    and `checkout <tree-ish> --` writes the index too. One writing tab per
+    checkout, but the coordinator shares it, so a restore can drop the
+    coordinator's uncommitted edit to the same file
+  - as of 2026-12-13 (review): the user ruled `.`, a `:` pathspec and a
+    glob refused, and a `-C` to another checkout allowed, as a writing
+    tab's other writes outside its own are
 - [ ] spec-pickup: `/ele:spec` with no argument picks up a spec, as
       `/ele:plan` does a plan
   - done when the spec skill with no argument finds the repository's specs,
@@ -1716,12 +1795,6 @@ auto-pilot that answers what the spec already settles.
   read; the git block still stops a push from one, but a script's local git
   write (commit, reset, branch) and a command a `deny:` glob names pass
   unchecked, as `sh x.sh` and `python3 x.py` already did before the change
-- 2026-12-13, from the console run on auto-pilot: a tab has no unprompted
-  way to restore a tracked file it changed itself: one tab, undoing its own
-  smoke run over two real templates, ran `git show HEAD:$f > $f`, which the
-  run guard passes and Claude Code's own check then put to a permission
-  dialog nobody watched; `git restore` and `git checkout --` are denied as
-  git writes, and an earlier tab of the same run met the same dialog
 
 ## Out of scope
 

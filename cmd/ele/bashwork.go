@@ -133,22 +133,26 @@ func eleIsWork(args []string) bool {
 	return subcommands != nil && (len(args) < 2 || !slices.Contains(subcommands, args[1]))
 }
 
-func gitIsWork(args []string) bool {
-globals:
+func gitCommand(args []string) ([]string, bool) {
 	for len(args) > 0 {
 		switch args[0] {
 		// -c can set an alias or diff.external that runs a command.
 		case "-c":
-			return true
+			return nil, false
 		case "-C":
 			args = args[min(2, len(args)):]
 		case "--no-pager":
 			args = args[1:]
 		default:
-			break globals
+			return args, true
 		}
 	}
-	if len(args) == 0 {
+	return nil, true
+}
+
+func gitIsWork(args []string) bool {
+	args, ok := gitCommand(args)
+	if !ok || len(args) == 0 {
 		return true
 	}
 	writesOutput := func(arg string) bool { return strings.HasPrefix(arg, "--output") }

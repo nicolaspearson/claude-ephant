@@ -82,8 +82,9 @@ differences:
   checkpoint
 - It never pushes. Its window is started with git settings under which every
   push fails, through a remote's `pushurl` too, and a guard on its shell
-  commands refuses every other git write, `rex`, `ele run mode` and each
-  command the spec's `deny:` lines name for its repository. The guard reads
+  commands refuses every other git write but a writing tab's restore of files
+  it names, `rex`, `ele run mode` and each command the spec's `deny:` lines
+  name for its repository. The guard reads
   the command line it is given: a script that pushes fails on the git
   settings, but a denied command run from inside a script is not stopped. A
   checkout whose remote sets a `pushurl` needs git 2.46 or later: under an
