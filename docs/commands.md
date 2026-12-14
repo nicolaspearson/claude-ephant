@@ -730,8 +730,12 @@ one the tab is bound to, such as a nested session.
 - `question` records each question an `AskUserQuestion` call asks, with its
   header, its options and whether it lets the user pick several, and refuses
   the call, so no dialog opens in a tab: the coordinator asks the user. A
-  question the tab already has unanswered is not recorded twice. Where the
-  hook fails or times out the call is refused too
+  question the tab already has unanswered is not recorded twice. A commit
+  question must open `Commit <item>:` with the tab's item name alone, since
+  `ele run commit` finds your yes by it: a call holding a question that opens
+  `Commit` and a space but not `Commit <item>:` is refused with the opening
+  to use, none of its questions recorded. Where the hook fails or times out
+  the call is refused too
 - `permission` records that the tab waits on a permission prompt
 - `stop` records the stop and the session's transcript path. Once for a tab,
   where the stop is not itself a continuation, the item has no report, the
@@ -869,10 +873,10 @@ session's shell can write to, so the check stops a session that is
 mistaken, not one that forges an answer; a commit is local and can be
 undone.
 
-`run tab` prints the tab's assignment, `Run <id> tab <tab>: <plan path> <item>;
-<mode>`, and exits 0. A read-only tab, one that changes nothing in its
-checkout, prints the plan paths it was opened for, space-separated, in the
-plan path's place, and `; read-only` after the mode. In any other session it
+`run tab` prints the tab's assignment, `Run <id> tab <tab>: item <item> of
+<plan path>; <mode>`, and exits 0. A read-only tab, one that changes nothing
+in its checkout, prints the plan paths it was opened for, space-separated, in
+the plan path's place, and `; read-only` after the mode. In any other session it
 prints `ele: not a run tab` and exits 1: one with `ELE_RUN` or `ELE_RUN_TAB`
 unset, an unknown or ended run, a tab that is not a live one of the run, or a
 session the tab is not bound to.

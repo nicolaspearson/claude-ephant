@@ -316,7 +316,7 @@ func TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict(t *testing.T
 	require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "s2", Tab: "t2"}))
 	inRunTab(t, "t2", "s2")
 	stdout, _ = command("tab")
-	require.Equal(t, "Run "+runTestID+" tab t2: order-page.md alignment; manual; read-only\n", stdout)
+	require.Equal(t, "Run "+runTestID+" tab t2: item alignment of order-page.md; manual; read-only\n", stdout)
 	stdout, stderr = command("aligned", "notes/order-page", "holds")
 	require.Empty(t, stderr)
 	require.Equal(t, "Recorded notes/order-page holds for run "+runTestID+".\n", stdout)

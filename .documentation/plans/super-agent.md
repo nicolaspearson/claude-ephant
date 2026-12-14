@@ -264,9 +264,14 @@ auto-pilot that answers what the spec already settles.
   successor after a `/clear`: a `claude -p` or other session started inside
   a tab inherits `ELE_RUN` and is ignored, so a nested session cannot bind,
   report or mark the tab gone
-- A tab loads the installed ele binary and plugin. Until the plan's work is
-  released, a run of the clone's build spawns with the clone's plugin
-  directory and the clone's binary installed by `task install`
+- A tab loads the installed ele binary and plugin, which must hold the
+  plan's work: a clone build installed by `task install` with the plugin
+  updated from a push by `task install:local`, or a release. No
+  `--plugin-dir` is needed, since the launcher's profile loads the
+  installed plugin
+  - rejected: spawning with the clone's plugin directory until the work is
+    released, because the user's push and `task install:local` put the
+    plugin cache at the clone's commit, and the first live run ran that way
 - A run's tabs start with one launcher command, `claude` unless `ele run
   start --launcher <command>` names another, recorded in the ledger's start
   event and used by every spawn. Rex starts a tab from the login shell's
@@ -2023,22 +2028,63 @@ auto-pilot that answers what the spec already settles.
     start`; internal/run `TestCutHoldsAGroupQueuedBehindAnotherThatIsNotReady`
     shows a delivered member needing no commit, and one whose commit is
     stranded still holding its group
+- [x] commit-question-item: a tab's commit question names its item the way
+      `ele run commit` reads it
+  - done when a test, seen red, shows the run's question hook refusing a
+    run tab's question whose text starts `Commit` but not `Commit <item>:`,
+    `<item>` being the tab's item name alone, with a reason giving the
+    expected opening; `ele run tab` prints the item so it cannot be read as
+    `<plan path> <item>`; and the run-tab reference names the item plainly
+  - as of 2026-12-14: from two-repo-run's first half. Two commit questions,
+    `Commit .documentation/plans/agent-core.md first-deploy` and `Commit
+    .documentation/plans/insights-proxy.md proxy-client`, were answered
+    Commit by the user in the coordinator's picker, and `ele run commit`
+    refused both, "no picker answer in a coordinator's transcript says
+    Commit to proxy-client since its report": cmd/ele `saidCommit` finds the
+    tab's commit question only by the prefix `Commit <item>`. The tab had
+    followed the checkpoint's run-tab reference, which says to name the
+    item "as `ele run tab` prints it", and `ele run tab` printed, at
+    078731c, `<plan path> <item>; <mode>`. The user committed by hand, and the
+    coordinator twice recommended going to the tab. A question starting
+    `Commit deck-tables` went through
+  - as of 2026-12-14 (premise check, at 078731c): holds. cmd/ele
+    `saidCommit` matches `commitQuestion+tab.Item` as a prefix and is the
+    only Go reader of the opening; cmd/ele `showTab` prints `Run <id> tab
+    <tab>: <plan path> <item>; <mode>` and nothing parses it; cmd/ele
+    `questionHook` records every question and denies the dialog, so a
+    malformed commit question can be denied before it is recorded; an
+    item is a kebab name, `align-<n>` or `alignment`, never holding a
+    space or a colon (internal/plan `itemName`, cmd/ele `tabGate.free`).
+    The refusal and both question texts were read from the run's ledger
+    and tab t478's transcript
+  - asserted in the commit-question-item commit: cmd/ele
+    `TestRunHookQuestionRefusesACommitQuestionNotOpeningWithItsItem`, seen
+    red, shows `ele run hook question` refusing, unrecorded, a call holding
+    a question that opens `Commit` and a space but not `Commit
+    add-endpoint:`, with a plan path before the item, with no colon, with a
+    longer name and led by whitespace, its reason giving the opening to
+    use; and recording `Commit add-endpoint:` and a question opening
+    `Commits`;
+    `TestRunTabPrintsItsAssignmentOnlyInItsBoundSession`, seen red, shows
+    `ele run tab` printing `item <item> of <plan path>`; RUN-TAB.md names
+    the item alone; at the unit boundary, not yet in a live run
 - [ ] two-repo-run: a real run over two repositories of a programme already
-      under way, chosen with the user at pickup and adopted with `/ele:spec
-      adopt`, first with auto-pilot off and then on, with `run_commits` set
-      and the clone's build loaded as the Decision says, the run including at
-      least one held commit, one alignment pass and one `/clear` of the
-      coordinator mid-run
+      under way, chosen with the user at pickup, first with auto-pilot off
+      and then on, with `run_commits` set and an installed ele and plugin
+      holding this plan's work, the run including at least one held commit,
+      one alignment pass and one `/clear` of the coordinator mid-run
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
     shown only after the user's yes in the coordinator's picker and the
     user's push of it carried only the pushable commits, every tab was
-    closed without the user asking, a held commit and an alignment pass
-    each appeared in the queue or digest, the run went on after the
-    coordinator's `/clear` with no question re-asked, and the coordinator's
-    context at the end is recorded; with auto-pilot off every question,
-    commit included, reached the coordinator's picker, and the count of
+    closed without the user asking, a held commit appeared in `ele run
+    queue` and an alignment pass in its or `ele run status`'s `Alignment:`
+    section, the run went on after the coordinator's `/clear` with no
+    question re-asked, and the coordinator's context, read with `/context`
+    before its `/clear` and at the end, is recorded; with auto-pilot off
+    every question, commit included, reached the coordinator's picker, and
+    the count of
     picks that only accepted a recommendation is recorded; with it on every
     auto-pilot answer reached the digest; and the run was started from
     `/ele:spec` alone in the coordinating repository, which picked up the
@@ -2061,8 +2107,51 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-12: stopped: S4; `two-repo-run` is reached, a live run in
     two repositories that starts with the user choosing the programme, and
     every item before it is ticked with nothing committed
-  - next: the user loads the clone's build as the Decision says, sets
-    `run_commits`, and picks it up with `/ele:plan`
+  - as of 2026-12-14 (premise check, at 078731c): the installed ele is
+    `v1.6.1-0.20261214072949-078731cd3899` and the plugin cache 078731c, so
+    tabs, which load the installed plugin unless `ele run start
+    --plugin-dir` names one (cmd/ele `tabLaunch`), carry this plan's work;
+    `run_commits` is true for both Hyve owners. `/ele:spec adopt` refuses a
+    plan whose `programme:` names a spec, and no cross-repository work
+    without one was found, so the user chose the existing
+    console-2026-roadmap spec in adops.tech.docs, `ready to run`, with the
+    coordinator told to spawn two repositories' plans only, such as
+    hyve-marketing-api insights-proxy and hyve-analytics-platform
+    trace-lookups. `ele run digest` lists auto-pilot answers only (cmd/ele
+    `digestRun`); Requirement 10's prompts were confirmed against the plan's
+    `## Requirements`. Rex, git 2.46 where a remote sets a `pushurl`, and
+    each repository's `deny:` lines are not checked for the chosen pair
+  - as of 2026-12-14: the coordinator, a Claude Code session in
+    adops.tech.docs, ran `/ele:spec` alone, which picked up
+    console-2026-roadmap, passed both checks and offered `/ele:super-agent
+    .documentation/specs/console-2026-roadmap.md` as its recommended first
+    option, accepted; picks so far that only accepted a recommendation: 2,
+    that one and a handoff question's
+  - as of 2026-12-14: `/ele:super-agent` resumed the spec's live run from
+    2026-12-12, which `ele run status` showed on auto-pilot, and asked to
+    switch it to manual for this half; `ele run next` offered tabs for 10
+    plans and the coordinator asked which to spawn, the user taking the
+    test pair; two auto-pilot answers from the earlier run were settled,
+    both Confirm, one of them a commit `ele run commit` had refused and the
+    user answered again by hand. Picks that only accepted a
+    recommendation: 4
+  - as of 2026-12-14, first half, read from the coordinator's and tab
+    t478's transcripts: two tabs spawned, proxy-client and trace-service,
+    each reporting short of done, since both items wait on the user's
+    staging deploy and production checks; trace-service committed 5758916,
+    and proxy-client's commit was refused (see commit-question-item) and
+    made by the user's own `git commit`; the user typed into t478 after
+    the coordinator recommended going to it, and t478 could not reach
+    Chrome, three timeouts; one alignment pass ran, four read-only tabs
+    including hyve-marketing-console, none misaligned; push questions for
+    three repositories each got Not yet. No commit held, no `/clear`, no
+    `/context` read. Picks that only accepted a recommendation, from the
+    run's start: 9. The run is paused for commit-question-item
+  - next: once commit-question-item is installed, restart the first half
+    with items that have code to build and do not wait on the user, such
+    as hyve-acquisition-gateway-api session-outcome-events
+    outcome-recorder, and exercise a hold,
+    an alignment pass and the coordinator's `/clear`
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue

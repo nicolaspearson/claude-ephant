@@ -1,8 +1,9 @@
 # Run tab
 
 A run tab is a session a run opened for one plan item: `ele run tab` exits 0
-in it and prints the run, the tab, the plan's path, the item and the run's
-mode. § numbers below are `SKILL.md`'s.
+in it and prints the run, the tab, the item, the plan's path and the run's
+mode: `Run <id> tab <tab>: item <item> of <plan path>; <mode>`. § numbers
+below are `SKILL.md`'s.
 
 No dialog opens in a run tab. The run's hook records a question tool call for
 the coordinator and refuses it, and the coordinator asks the user. So the
@@ -39,13 +40,15 @@ order:
    answered in a tab: the keep lines are the tab's notes, and the
    coordinator proposes them to the user.
 2. Ask one question through the question tool. Its text starts
-   `Commit <item>:`, `<item>` being the item as `ele run tab` prints it, so
-   an `align-<n>` tab's change still names the tab's item. It holds the tick
-   line with its asserted line, or the progress line, the subject and the
-   paths. Its options are `Commit (Recommended)` and `Hold`.
+   `Commit <item>:`, `<item>` being the item's name alone, the word after
+   `item` in `ele run tab`'s line, with no plan path: `Commit proxy-client:`,
+   and for an `align-<n>` tab `Commit align-<n>:`. It holds the tick line
+   with its asserted line, or the progress line, the subject and the paths.
+   Its options are `Commit (Recommended)` and `Hold`.
 3. The call comes back refused, its reason starting `ele run: recorded as`.
    That is the question delivered, not an error: do not ask again, reword it
-   or work around it.
+   or work around it. A refusal starting `ele run: a commit question opens`
+   recorded nothing: ask again, opening as it says.
 4. End the turn.
 
 The answer arrives in the next prompt's context, as a line under
@@ -72,7 +75,7 @@ written.
 
 ## Under auto-pilot
 
-`ele run tab` prints the run's mode after the item. Where it prints
+`ele run tab` prints the run's mode after the plan's path. Where it prints
 `auto-pilot`, the user has switched it on for the run and §9 asks no commit
 question for a change that ticks the item. In this order:
 

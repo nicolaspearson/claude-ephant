@@ -338,6 +338,30 @@ func TestRunHookQuestionRecordsItAndRefusesTheDialog(t *testing.T) {
 	require.Len(t, foldRun(t, directory).Questions, 5)
 }
 
+func TestRunHookQuestionRefusesACommitQuestionNotOpeningWithItsItem(t *testing.T) {
+	directory := seedTab(t)
+	inRunTab(t, "t1", "s1")
+	commit := func(text string) string {
+		return `{"question":"` + text + `","header":"Commit","options":[{"label":"Commit (Recommended)"},{"label":"Hold"}]}`
+	}
+	tea := `{"question":"Tea?","header":"Drink","options":[{"label":"Tea (Recommended)"},{"label":"Coffee"}]}`
+	refused := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"ele run: a commit question opens \"Commit add-endpoint:\", with the item's name alone, as ele run commit reads it; ask it again opening that way, or open a question that is not this item's commit question with a word other than Commit. Nothing was recorded."}}` + "\n"
+
+	for _, text := range []string{"\\n  Commit .documentation/plans/checkout-flow.md add-endpoint: led by space", "Commit .documentation/plans/checkout-flow.md add-endpoint: progress line only", "Commit add-endpoint progress line only", "Commit add-endpoints: the tick"} {
+		stdout, stderr, code := callHook(t, "question", `{"session_id":"s1","tool_input":{"questions":[`+tea+`,`+commit(text)+`]}}`)
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, refused, stdout, text)
+		require.Empty(t, foldRun(t, directory).Questions, "a call holding a malformed commit question records none of its questions")
+	}
+
+	stdout, stderr, code := callHook(t, "question", `{"session_id":"s1","tool_input":{"questions":[`+commit("Commit add-endpoint: the tick and its line")+`]}}`)
+	require.Equal(t, 0, code, stderr)
+	require.Contains(t, stdout, "recorded as q1")
+	require.Len(t, foldRun(t, directory).Questions, 1)
+	stdout, _, _ = callHook(t, "question", `{"session_id":"s1","tool_input":{"questions":[{"question":"Commits so far look fine?"}]}}`)
+	require.Contains(t, stdout, "recorded as q2", "a question opening with another word than Commit and a space is no commit question")
+}
+
 func TestRunHookQuestionsAskedAtOnceTakeTheirOwnIds(t *testing.T) {
 	if home := os.Getenv(askHelperHome); home != "" {
 		t.Setenv("ELE_HOME", home)
@@ -1145,13 +1169,13 @@ func TestRunTabPrintsItsAssignmentOnlyInItsBoundSession(t *testing.T) {
 		stderr      string
 		stdout      string
 	}{
-		{environment: map[string]string{"CLAUDE_CODE_SESSION_ID": "s2", "ELE_RUN_TAB": "t2"}, name: "a read-only tab's session", stdout: "Run " + runTestID + " tab t2: .documentation/plans/order-page.md alignment; manual; read-only\n"},
+		{environment: map[string]string{"CLAUDE_CODE_SESSION_ID": "s2", "ELE_RUN_TAB": "t2"}, name: "a read-only tab's session", stdout: "Run " + runTestID + " tab t2: item alignment of .documentation/plans/order-page.md; manual; read-only\n"},
 		{code: 1, events: []ledger.Event{{Kind: ledger.EventAbort}}, name: "a run that has ended", stderr: notATab},
 		{code: 1, environment: map[string]string{"ELE_RUN": "order-20261211-7"}, name: "a run that is unknown", stderr: notATab},
 		{code: 1, environment: map[string]string{"CLAUDE_CODE_SESSION_ID": "", "ELE_RUN_TAB": "t3"}, name: "a tab not yet bound, with no session", stderr: notATab},
 		{code: 1, environment: map[string]string{"CLAUDE_CODE_SESSION_ID": "nested"}, name: "another session than the tab's", stderr: notATab},
 		{code: 1, environment: map[string]string{"ELE_RUN": ""}, name: "outside a run, in its checkout", stderr: notATab},
-		{name: "the tab's bound session", stdout: "Run " + runTestID + " tab t1: .documentation/plans/checkout-flow.md add-endpoint; manual\n"},
+		{name: "the tab's bound session", stdout: "Run " + runTestID + " tab t1: item add-endpoint of .documentation/plans/checkout-flow.md; manual\n"},
 		{code: 1, environment: map[string]string{"ELE_RUN_TAB": ""}, name: "with no tab named", stderr: notATab},
 	}
 	for _, test := range tests {

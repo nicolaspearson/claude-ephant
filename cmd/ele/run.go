@@ -466,7 +466,7 @@ func showTab(_ context.Context, args []string, stdout io.Writer, stderr io.Write
 		fmt.Fprintln(stderr, "ele: not a run tab")
 		return 1
 	}
-	line := fmt.Sprintf("Run %s tab %s: %s %s; %s", resolved.id, tab.ID, cmp.Or(tab.Path, strings.Join(tab.Paths, " ")), tab.Item, resolved.state.Mode)
+	line := fmt.Sprintf("Run %s tab %s: item %s of %s; %s", resolved.id, tab.ID, tab.Item, cmp.Or(tab.Path, strings.Join(tab.Paths, " ")), resolved.state.Mode)
 	if !tab.Writes {
 		line += "; read-only"
 	}

@@ -255,6 +255,13 @@ func questionHook(hook tabHook, stdout io.Writer) error {
 	if len(hook.input.ToolInput.Questions) == 0 {
 		return errors.New("the hook's input names no question")
 	}
+	// ele run commit finds the commit question by this opening; one worded otherwise would leave the user's yes unread.
+	opening := commitQuestion + hook.tab.Item + ":"
+	for _, asked := range hook.input.ToolInput.Questions {
+		if text := oneLine(asked.Question); strings.HasPrefix(text, commitQuestion) && !strings.HasPrefix(text, opening) {
+			return guardOutput(stdout, guardDeny, fmt.Sprintf("a commit question opens %q, with the item's name alone, as ele run commit reads it; ask it again opening that way, or open a question that is not this item's commit question with a word other than Commit. Nothing was recorded.", opening))
+		}
+	}
 	locked, unlock, err := lockRun(hook.resolvedRun)
 	if err != nil {
 		return err
