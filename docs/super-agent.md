@@ -197,10 +197,13 @@ first commit that is held or belongs to a `## Lockstep` group of the spec
 that is not ready. A commit no tab of the run made is marked `foreign`, and
 named again when a push would carry it.
 
-When a repository has commits that may be pushed, the coordinator asks you
-whether it is safe, once for the commits of a `## Lockstep` group that sit
-in several repositories. Only on your yes does it show the push command,
-which carries those commits and no more, for you to run:
+Commits batch in the queue: the coordinator tells you each one landed and
+asks nothing about pushing until you ask for the queue, or what is waiting,
+or, once, as the last tab ends. Then, where a repository has commits that
+may be pushed, it asks you whether it is safe, once for the commits of a
+`## Lockstep` group that sit in several repositories. Only on your yes does
+it show the push command, which carries those commits and no more, for you
+to run:
 
 ```text
 git -C <checkout> push <remote> <last pushable commit>:<upstream branch>

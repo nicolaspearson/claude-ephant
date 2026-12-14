@@ -1626,7 +1626,7 @@ auto-pilot that answers what the spec already settles.
     has a live run's `next` and `spawn` go on and tie the plan to nothing;
     `TestRunAlignLeavesAPlanDeliveredMidRunOutOfStatus` keeps it out of
     status once the next align runs after a mid-run close
-- [ ] push-hold: the coordinator holds push questions until the user asks
+- [x] push-hold: the coordinator holds push questions until the user asks
       for the queue
   - done when the super-agent skill asks no push question until the user
     asks for the queue, and a held run's commits appear in `ele run queue`
@@ -1634,6 +1634,23 @@ auto-pilot that answers what the spec already settles.
     console run): told in words to hold them, the coordinator said it
     would, then asked at each of the next seven commits, as the skill's
     rule has it
+  - as of 2026-12-14 (premise check, at 97443d5): holds; super-agent step 7
+    reads the queue and asks at every `commit:` line and on a resume, and
+    no ledger state records a hold of the questions. `ele run queue` is
+    built from git whenever it runs, so a run's unpushed commits are listed
+    whether or not a push was asked. The user ruled commits batch: no push
+    question until the user asks for the queue, or once no tab is live, and
+    no ledger state for it
+  - asserted in the push-hold commit, by reading the skill only, against
+    the user's ruling rather than the done-when's "until the user asks"
+    alone: a push question is asked only when the user asks for the queue,
+    and once at the end, in a turn begun by a wait's exit with no tab live;
+    a `commit:` line, a resume and a prompt after the end's question get
+    none; a report's steps only the user can take are recorded at the
+    report; the
+    queue listing every unpushed commit, asked or not, is cmd/ele
+    `TestRunQueueCutsThePushablePrefixAtAHeldCommit`'s, unchanged. No
+    session has run it
 - [x] align-scope: a commit makes due only the plans tied to it
   - done when a test shows a commit making due an alignment pass only for
     the plans tied to its plan by a `blocked:` edge or a lockstep group,
@@ -1916,7 +1933,6 @@ auto-pilot that answers what the spec already settles.
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: push-hold
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
