@@ -23,6 +23,7 @@ func TestCutHoldsAGroupQueuedBehindAnotherThatIsNotReady(t *testing.T) {
 	}
 	tests := []struct {
 		billing   []Queued
+		delivered map[string]bool
 		gateway   []Queued
 		name      string
 		pushable  []int
@@ -50,6 +51,26 @@ func TestCutHoldsAGroupQueuedBehindAnotherThatIsNotReady(t *testing.T) {
 			pushable:  []int{2, 0},
 			state:     State{Tabs: tabs(Commit{SHA: "c3"})},
 			untracked: true,
+		},
+		{
+			delivered: map[string]bool{"billing/invoices": true},
+			gateway: []Queued{
+				{Foreign: true, SHA: "c0"},
+				{Item: "one", SHA: "c1"},
+				{Group: "invoicing", Item: "two", SHA: "c2", Waits: "billing/invoices/four"},
+			},
+			name:      "a member of a delivered plan whose commit is stranded",
+			pushable:  []int{2, 0},
+			state:     State{Tabs: tabs(Commit{SHA: "c3"})},
+			untracked: true,
+		},
+		{
+			billing:   []Queued{{Item: "four", SHA: "c4"}, {Foreign: true, SHA: "c5"}},
+			delivered: map[string]bool{"notes/order": true},
+			gateway:   []Queued{{Foreign: true, SHA: "c0"}, {Item: "one", SHA: "c1"}, {Item: "two", SHA: "c2"}},
+			name:      "a member of a delivered plan with no commit",
+			pushable:  []int{3, 2},
+			state:     State{Tabs: tabs()},
 		},
 		{
 			billing:  []Queued{{Item: "four", SHA: "c4"}, {Foreign: true, SHA: "c5"}},
@@ -89,7 +110,7 @@ func TestCutHoldsAGroupQueuedBehindAnotherThatIsNotReady(t *testing.T) {
 				cut[1] = Queue{Checkout: "/w/billing"}
 			}
 
-			Cut(test.state, cut, groups)
+			Cut(test.state, cut, groups, test.delivered)
 
 			require.Equal(t, test.gateway, strip(cut[0].Commits))
 			require.Equal(t, test.billing, strip(cut[1].Commits))

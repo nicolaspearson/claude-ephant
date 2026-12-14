@@ -289,6 +289,35 @@ func alignedRun(_ context.Context, args []string, stdout io.Writer, stderr io.Wr
 	return 0
 }
 
+// None where the states cannot be read, which holds a lockstep group rather than releasing it. Read only from the
+// run's own checkout: the plans resolve against its project.
+func deliveredPlans(ctx context.Context, state ledger.State, parsed spec.Spec, stderr io.Writer) map[string]bool {
+	none := func(why string) map[string]bool {
+		fmt.Fprintf(stderr, "%s\n", redact.Redact("ele: no plan counted delivered for lockstep: "+why))
+		return nil
+	}
+	root, err := checkoutRoot()
+	switch {
+	case err != nil:
+		return none(err.Error())
+	case root != state.Root:
+		return none("the plans are read in " + state.Root)
+	}
+	scope, _, err := projectNotes(ctx, "", "")
+	if err != nil {
+		return none(err.Error())
+	}
+	states, _, err := specStates(ctx, root, scope, state.Spec, parsed)
+	if err != nil {
+		return none(err.Error())
+	}
+	delivered := map[string]bool{}
+	for ref, planState := range states {
+		delivered[ref] = planState.Delivered
+	}
+	return delivered
+}
+
 func doneAction(args []string, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("run action done", stderr)
 	id := flags.String("run", "", "the run the action is in, instead of this checkout's one live run")
@@ -441,7 +470,11 @@ func queueRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		}
 		queues, projects = append(queues, queue), append(projects, checkout.project)
 	}
-	ledger.Cut(resolved.state, queues, groups)
+	var delivered map[string]bool
+	if len(groups) > 0 {
+		delivered = deliveredPlans(ctx, resolved.state, parsed, stderr)
+	}
+	ledger.Cut(resolved.state, queues, groups, delivered)
 	var out strings.Builder
 	fmt.Fprintf(&out, "Queue for run %s:\n", resolved.id)
 	if len(checkouts) == 0 {

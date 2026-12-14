@@ -444,10 +444,12 @@ made. A branch tracking no upstream has nothing queued, and `queue` says so,
 as it does where no tab has written in any checkout. The pushable commits are
 those before the first one that is held or belongs to a lockstep group that
 is not ready. A group of the spec's `## Lockstep` is ready once every member
-item has a commit, each in a checkout whose branch tracks an upstream and git
-can read, and none of those commits is held, behind a held commit, or behind
-a commit of another group that is not ready; a commit of a group not ready is
-printed with the member the group waits on.
+item not in a delivered plan has a commit, each in a checkout whose branch
+tracks an upstream and git can read, and none of those commits is held,
+behind a held commit, or behind a commit of another group that is not ready;
+a commit of a group not ready is printed with the member the group waits on.
+Delivered plans are read only where `queue` runs in the run's own checkout;
+elsewhere, or where they cannot be read, none counts and stderr says why.
 A foreign commit among the pushable ones is named again on a `carries` line,
 since a push would take it too. With `--push`, each checkout with a pushable
 commit also gets the command that pushes them and no more, `git -C
@@ -781,8 +783,13 @@ own permission rules. Where either fails or times out, the call does not run.
   `timeout` and `xargs`, the command line in `env -S`, the command each
   `find -exec`, `-execdir`, `-ok` or `-okdir` runs, a command or process
   substitution, and each substitution in an unquoted heredoc's body. It
-  refuses what it cannot read rather than prompting in a tab nobody may be
-  watching: a command it cannot parse, an `eval`, and a shell or `node`,
+  reads a shell script too, judging each line of one it can parse: one a
+  shell runs, as `sh x.sh`, one `source` or `.` names, and one run by path,
+  as `./x.sh`, whose `#!` names a shell or that has none. A script the same
+  command writes is refused: write it first, then run it. A missing script,
+  one it cannot parse, and what it cannot read inside one, such as
+  `gradlew`'s `eval`, pass. On a command line it refuses what it cannot read
+  rather than prompting in a tab nobody may be watching: a command it cannot parse, an `eval`, and a shell or `node`,
   `perl`, `python` or `ruby` reading its commands on stdin, as `echo … | sh`
   or `python3 - <<'EOF'` does, each with a reason saying how to rewrite it:
   in a script file, with the Edit tool for an edit, as simpler commands
@@ -799,9 +806,11 @@ own permission rules. Where either fails or times out, the call does not run.
 - `edit`, before an Edit, MultiEdit, NotebookEdit or Write, refuses a file
   inside a read-only tab's checkout, and nothing else
 
-The guard reads the command line and no further: a script's own commands, an
-interpreter's inline code, an alias, a wrapper it does not list, such as
-`sudo`, and a command whose name a variable supplies pass unread. A push from
+The guard reads the command line and the shell scripts it runs, no further:
+an interpreter's inline code or script, a script after a `cd`, which it
+looks for where the command started, an alias, a wrapper it does not list,
+such as `sudo`, and a command or script whose name a variable supplies pass
+unread. A push from
 one of those fails on the git settings `ele run spawn` gives the tab, a
 remote's `pushurl` included, unless the command unsets them first: the guard
 and the settings stop a session that errs, not one set on pushing. A checkout

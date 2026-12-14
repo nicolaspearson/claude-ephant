@@ -385,6 +385,39 @@ func TestRunHoldAndReleaseRefuse(t *testing.T) {
 	}
 }
 
+func TestRunQueueCountsAMemberOfAPlanDeliveredBeforeTheRunReady(t *testing.T) {
+	gateway, notesRepository := specFixture(t)
+	pinRunClock(t)
+	clearGitBlock(t)
+	startSpecPlan(t, gateway, "checkout-flow.md", specGatewayPlan)
+	startSpecPlan(t, notesRepository, "order-page.md", specNotesPlan)
+	writeFile(t, filepath.Join(notesRepository, "order-page.md"), strings.Replace(specNotesPlan, "- [ ] show-order", "- [x] show-order", 1))
+	t.Chdir(notesRepository)
+	output, code := runCommand(t, "plan", "done", "order-page.md")
+	require.Equal(t, 0, code, output)
+	t.Chdir(gateway)
+	runGit(t, gateway, "init", "-q")
+	runGit(t, gateway, "add", ".")
+	runGit(t, gateway, "commit", "-q", "-m", "chore: start")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "session-one")
+	stdout, stderr, code := runSplit(t, "run", "start", specPath)
+	require.Equal(t, 0, code, stdout+stderr)
+	useLauncher(t)
+	branch := track(t, gateway, "HEAD")
+	spawnTab(t)
+	endpoint := commitIn(t, gateway, "endpoint.go", "feat: add the endpoint")
+
+	stdout, stderr, code = runSplit(t, "run", "queue", "--push")
+
+	require.Equal(t, 0, code, stderr)
+	resolved, err := filepath.EvalSymlinks(gateway)
+	require.NoError(t, err)
+	require.Equal(t, "Queue for run "+runTestID+":\ngateway ("+resolved+"), "+branch+" to origin/"+branch+": 1 unpushed, 1 pushable.\n"+
+		"  "+endpoint[:7]+" feat: add the endpoint  add-endpoint\n"+
+		"  push: git -C "+shellWord(resolved)+" push origin "+endpoint+":refs/heads/"+branch+"\n", stdout,
+		"the delivered plan's member is done, so the group goes with the gateway's commit alone")
+}
+
 func TestRunQueueCutsThePushablePrefixAtAHeldCommit(t *testing.T) {
 	gateway, _, _ := spawnFixture(t)
 	writeFile(t, filepath.Join(gateway, specPath), strings.Replace(specReady, "## Lockstep\n- release: gateway/checkout-flow/add-endpoint, notes/order-page/show-order\n", "", 1))

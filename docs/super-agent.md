@@ -85,8 +85,10 @@ differences:
   commands refuses every other git write but a writing tab's restore of files
   it names, `rex`, `ele run mode` and each command the spec's `deny:` lines
   name for its repository. The guard reads
-  the command line it is given: a script that pushes fails on the git
-  settings, but a denied command run from inside a script is not stopped. A
+  the command line it is given and the shell scripts that line runs, so a
+  git write or a denied command it can read inside one is refused too; a
+  push from anything it does not read, such as a task target, fails on the
+  git settings. A
   checkout whose remote sets a `pushurl` needs git 2.46 or later: under an
   older one no tab opens there
 - It takes no second item. The next item gets a new tab, so each starts with

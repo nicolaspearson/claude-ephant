@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,7 +19,7 @@ func TestGuardVerdict(t *testing.T) {
 	require.NoError(t, err)
 	linked := filepath.Join(elsewhere, "link")
 	require.NoError(t, os.Symlink(checkout, linked))
-	const git = "git writes go through ele run commit; push and deploy are the user's"
+	const git = guardGit
 	denies := guardRules{deny: []string{"./deploy.sh*", "task deploy*", "terraform apply"}}
 	reads := guardRules{checkout: checkout, directory: checkout, readOnly: true}
 	writes := guardRules{checkout: checkout, directory: checkout}
@@ -239,7 +240,6 @@ func TestGuardVerdict(t *testing.T) {
 		{command: "echo 'git commit -am x' | sh", decision: guardDeny, name: "a shell reading a pipe", reason: guardStdin},
 		{command: "echo ls | sh; git push", decision: guardDeny, name: "a shell reading a pipe before a git push", reason: git},
 		{command: "bash <<EOF\nls\nEOF", decision: guardDeny, name: "a shell reading an unquoted heredoc", reason: guardStdin},
-		{command: `sh publish.sh -c "git push"`, name: "a shell running a script"},
 		{command: `sh -c "cat <<<x"`, decision: guardDeny, name: "a shell string that does not parse", reason: guardUnparsed},
 		{command: "env FOO=1 bash < cmds", decision: guardDeny, name: "a shell under env reading a redirect", reason: guardStdin},
 		{command: "find . -name '*.sh' | xargs -n 1 sh", name: "a shell under xargs, given its scripts as arguments"},
@@ -335,11 +335,82 @@ func TestGuardVerdict(t *testing.T) {
 	}
 }
 
+func TestGuardVerdictReadsAShellScriptRunByPath(t *testing.T) {
+	checkout, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	scripts := map[string]string{
+		"binary":    "\x7fELF\x00\x00\ngit commit -am x\n",
+		"broken.sh": "cat <<<x\n",
+		"clean.sh":  "#!/bin/sh\necho hi\n",
+		"deploy":    "# no shebang\ntask deploy prod\n",
+		"eval.sh":   "#!/bin/sh\neval \"$command\"\ngit commit -am x\n",
+		"loop.sh":   "sh loop.sh\necho again\n",
+		"outer.sh":  "#!/bin/zsh\n./push.sh\n",
+		"push.sh":   "#!/usr/bin/env bash\nset -e\nif true; then\n  git commit -am x\nfi\n",
+		"rev.sh":    "git rev-parse HEAD\n",
+		"tool.py":   "#!/usr/bin/env python3\ngit commit -am x\n",
+		"touch.sh":  "touch made.txt\n",
+		"vars.sh":   "OUT=dist\necho $OUT\n",
+		"wrapper":   "#!/bin/sh\neval \"$command\"\n",
+		"writes.sh": "printf 'git commit -am x' > made.sh\nsh made.sh\n",
+	}
+	for name, content := range scripts {
+		require.NoError(t, os.WriteFile(filepath.Join(checkout, name), []byte(content), 0o755))
+	}
+	reads := guardRules{checkout: checkout, directory: checkout, readOnly: true}
+	writes := guardRules{checkout: checkout, directory: checkout}
+	denies := guardRules{checkout: checkout, deny: []string{"task deploy*"}, directory: checkout}
+	const denied = "the spec denies task deploy* in this repository"
+	tests := []struct {
+		command  string
+		decision string
+		name     string
+		reason   string
+		rules    guardRules
+	}{
+		{command: "GIT_DIR=x ./vars.sh", name: "a bare assignment in a script run after a git variable", rules: writes},
+		{command: "./binary", name: "a binary run by path", rules: writes},
+		{command: "cp /bin/ls binary && ./binary", name: "a binary written earlier in the same line", rules: writes},
+		{command: "bash ./deploy", decision: guardDeny, name: "a denied command in a script bash runs", reason: denied, rules: denies},
+		{command: "./deploy", decision: guardDeny, name: "a denied command in a script with no shebang", reason: denied, rules: denies},
+		{command: "GIT_DIR=x ./rev.sh", decision: guardDeny, name: "a git variable carried into a script", reason: guardGitEnv, rules: writes},
+		{command: "sh eval.sh", decision: guardDeny, name: "a git write in a script after a line it cannot read", reason: guardGit, rules: writes},
+		{command: "./outer.sh", decision: guardDeny, name: "a git write in a script another script runs", reason: guardGit, rules: writes},
+		{command: "bash ./push.sh", decision: guardDeny, name: "a git write in a script bash runs", reason: guardGit, rules: writes},
+		{command: ". push.sh", decision: guardDeny, name: "a git write in a script dotted in", reason: guardGit, rules: writes},
+		{command: "./push.sh", decision: guardDeny, name: "a git write in a script run by path", reason: guardGit, rules: writes},
+		{command: "sh push.sh", decision: guardDeny, name: "a git write in a script sh runs", reason: guardGit, rules: writes},
+		{command: "source push.sh", decision: guardDeny, name: "a git write in a script sourced", reason: guardGit, rules: writes},
+		{command: "./tool.py", name: "a python script run by path", rules: writes},
+		{command: "cd sub && ./only.sh", name: "a script after a cd, missing where the command starts", rules: writes},
+		{command: "cp clean.sh copy.sh && sh copy.sh", decision: guardDeny, name: "a script copied earlier in the same line", reason: fmt.Sprintf(guardScriptWritten, "copy.sh"), rules: writes},
+		{command: "mv clean.sh moved.sh; sh moved.sh", decision: guardDeny, name: "a script moved into place earlier in the same line", reason: fmt.Sprintf(guardScriptWritten, "moved.sh"), rules: writes},
+		{command: "sh clean.sh && rm clean.sh; sh push.sh; mv push.sh old.sh", decision: guardDeny, name: "a script removed or moved after it runs", reason: guardGit, rules: writes},
+		{command: "./wrapper", name: "a script running eval", rules: writes},
+		{command: "sh broken.sh", name: "a script that does not parse", rules: writes},
+		{command: "sh missing.sh", name: "a script that is missing", rules: writes},
+		{command: "sh loop.sh", name: "a script that runs itself", rules: writes},
+		{command: "sh writes.sh", name: "a script that writes then runs another", rules: writes},
+		{command: "$TOOLS/push.sh", name: "a script whose path a variable gives", rules: writes},
+		{command: "sh touch.sh", decision: guardDeny, name: "a script writing in a read-only tab", reason: guardReadOnly, rules: reads},
+		{command: "printf 'echo' > clean.sh; sh clean.sh", decision: guardDeny, name: "a script written earlier in the same line", reason: fmt.Sprintf(guardScriptWritten, "clean.sh"), rules: writes},
+		{command: `sh clean.sh -c "git push"`, name: "a shell running a clean script, its arguments unread", rules: writes},
+		{command: "CGO_ENABLED=0 ./rev.sh", name: "an assignment before a script that runs git", rules: writes},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			decision, reason := guardVerdict(test.command, test.rules)
+
+			require.Equal(t, []string{test.decision, test.reason}, []string{decision, reason})
+		})
+	}
+}
+
 func TestRunHookBashPrintsTheGuardsVerdictForAnySessionOfTheTab(t *testing.T) {
 	verdict := func(decision string, reason string) string {
 		return `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"` + decision + `","permissionDecisionReason":"ele run: ` + reason + `"}}` + "\n"
 	}
-	git := verdict(guardDeny, "git writes go through ele run commit; push and deploy are the user's")
+	git := verdict(guardDeny, guardGit)
 	tests := []struct {
 		command     string
 		elsewhere   bool

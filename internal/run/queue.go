@@ -41,11 +41,11 @@ type Queued struct {
 }
 
 // Cut joins each queue to the ledger and sets its Pushable, the commits before the first that is held or belongs to
-// a lockstep group not ready. A group is ready when every member has a commit, each in a checkout with a queue to
-// push it from, and none of those commits is held, or lies behind a held commit or behind a commit of another group
-// not ready: every group starts ready and is marked until nothing changes, since one group held holds each group
-// queued behind it.
-func Cut(state State, queues []Queue, groups []Group) {
+// a lockstep group not ready. A group is ready when every member not in a delivered plan, keyed <project>/<plan>,
+// has a commit, every member's commits are each in a checkout with a queue to push it from, and none of those commits
+// is held, or lies behind a held commit or behind a commit of another group not ready: every group starts ready and
+// is marked until nothing changes, since one group held holds each group queued behind it.
+func Cut(state State, queues []Queue, groups []Group, delivered map[string]bool) {
 	type made struct {
 		item   string
 		member string
@@ -83,7 +83,7 @@ func Cut(state State, queues []Queue, groups []Group) {
 	waits := make([]string, len(groups))
 	blocked := func(at int) string {
 		for _, member := range groups[at].Members {
-			if !committed[member] || stranded[member] {
+			if !committed[member] && !delivered[member[:max(0, strings.LastIndex(member, "/"))]] || stranded[member] {
 				return member
 			}
 		}

@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,13 +14,15 @@ import (
 )
 
 const (
-	guardDeny       = "deny"
-	guardEval       = "eval runs text the guard does not read; write the command out, or put it in a script file and run that"
-	guardGitEnv     = "a variable set or exported for git, as GIT_EXTERNAL_DIFF or GIT_CONFIG_COUNT is, can make a read run a command or write a file; run git and ele without it"
-	guardReadOnly   = "a read-only tab changes nothing in its checkout"
-	guardStdin      = "a shell or interpreter reading its commands on stdin runs text the guard does not read; edit files with the Edit tool, or write the program to a script file and run that"
-	guardUnparsed   = "the guard cannot parse this command; split it into simpler commands, edit files with the Edit tool, or write a script file and run that"
-	guardUnreadable = "unreadable"
+	guardDeny          = "deny"
+	guardEval          = "eval runs text the guard does not read; write the command out, or put it in a script file and run that"
+	guardGit           = "git writes go through ele run commit; push and deploy are the user's"
+	guardGitEnv        = "a variable set or exported for git, as GIT_EXTERNAL_DIFF or GIT_CONFIG_COUNT is, can make a read run a command or write a file; run git and ele without it"
+	guardReadOnly      = "a read-only tab changes nothing in its checkout"
+	guardScriptWritten = "the guard reads a script before it runs, and %s is written earlier in this command; write it with the Write tool or a command of its own, then run it"
+	guardStdin         = "a shell or interpreter reading its commands on stdin runs text the guard does not read; edit files with the Edit tool, or write the program to a script file and run that"
+	guardUnparsed      = "the guard cannot parse this command; split it into simpler commands, edit files with the Edit tool, or write a script file and run that"
+	guardUnreadable    = "unreadable"
 )
 
 var (
@@ -43,6 +48,11 @@ type guardRules struct {
 	deny      []string
 	directory string
 	readOnly  bool
+	// reading are the scripts being read, placed, so a script that runs itself is read once.
+	reading []string
+	// written are the paths the lines being read write, this one's and each enclosing one's, placed: a script among
+	// them is denied, since the guard would read it before the write lands.
+	written []string
 }
 
 // An interpreter's short options are letters: inline hands it its program, quits has it print and exit, as -h and -v
@@ -56,9 +66,7 @@ type interpreterOptions struct {
 }
 
 // guardVerdict judges a Bash command a run tab is about to run: deny, or an empty decision. It never allows, so the
-// user's own permission rules still judge what passes, and never asks, since nobody may be watching the tab. It reads
-// the command line and no further: a script's own commands, an interpreter's inline code, an alias, a wrapper it does
-// not list, and a command whose name a variable or a substitution supplies pass unread.
+// user's own permission rules still judge what passes, and never asks, since nobody may be watching the tab.
 func guardVerdict(command string, rules guardRules) (string, string) {
 	decision, reason := rules.read(command, nil)
 	if decision == guardUnreadable {
@@ -77,6 +85,18 @@ func (rules guardRules) read(command string, inherited []string) (decision strin
 	take := func(found string, why string) {
 		decision, reason = firmer(decision, reason, found, why)
 	}
+	written := slices.Clone(scan.targets)
+	for _, words := range scan.commands {
+		if _, command := leadingWords(words); len(command) > 0 {
+			written = append(written, scriptWrites(filepath.Base(command[0]), command[1:])...)
+		}
+	}
+	rules.written = slices.Clone(rules.written)
+	for _, path := range written {
+		if placed, placeable := rules.place(path); placeable {
+			rules.written = append(rules.written, placed)
+		}
+	}
 	for _, body := range scan.nested {
 		take(rules.read(body, inherited))
 	}
@@ -84,6 +104,11 @@ func (rules guardRules) read(command string, inherited []string) (decision strin
 		take(guardDeny, guardReadOnly)
 	}
 	for _, words := range scan.commands {
+		// A command of assignments alone is judged on its own: an inherited GIT_DIR=x makes OUT=dist no git variable.
+		if _, command := leadingWords(words); len(command) == 0 {
+			take(rules.judge(words))
+			continue
+		}
 		take(rules.judge(append(slices.Clone(inherited), words...)))
 	}
 	return decision, reason
@@ -101,6 +126,20 @@ func denied(glob string, command string) bool {
 	pattern := strings.ReplaceAll(regexp.QuoteMeta(glob), `\*`, ".*")
 	matched, err := regexp.MatchString("(?s)^"+pattern+"$", command)
 	return err == nil && matched
+}
+
+func fileHead(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	head := make([]byte, 512)
+	read, err := io.ReadFull(file, head)
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		err = nil
+	}
+	return head[:read], err
 }
 
 // The commands find's -exec, -execdir, -ok and -okdir actions run, each its words up to the ; or + that ends it.
@@ -134,39 +173,18 @@ func gitVariable(arg string) bool {
 	return strings.HasPrefix(name, "GIT_") || name == "PAGER"
 }
 
-// holds is whether the path is inside the tab's checkout, a relative one taken against the directory the command
-// runs in. $PWD, which the scan also writes for a pwd substitution, is that directory. A path opening with any other
-// variable, or an fd duplicate the scan marks &n, names nothing the scan can place, and is outside; any other
-// substitution is already gone from the path.
 func (rules guardRules) holds(path string) bool {
-	for _, name := range []string{"$PWD", "${PWD}"} {
-		if rest, ok := strings.CutPrefix(path, name); ok {
-			path = cmp.Or(rules.directory, rules.checkout) + rest
-		}
-	}
-	if rules.checkout == "" || path == "" || strings.ContainsAny(path[:1], "$&") {
+	placed, ok := rules.place(path)
+	if rules.checkout == "" || !ok {
 		return false
 	}
-	if path == "~" || strings.HasPrefix(path, "~/") {
-		path = filepath.Join(os.Getenv("HOME"), path[1:])
-	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(cmp.Or(rules.directory, rules.checkout), path)
-	}
-	relative, err := filepath.Rel(realPath(rules.checkout), realPath(path))
+	relative, err := filepath.Rel(realPath(rules.checkout), placed)
 	return err == nil && filepath.IsLocal(relative)
 }
 
 func (rules guardRules) judge(words []string) (decision string, reason string) {
-	var assignments []string
-	assignedConfig := false
-	for len(words) > 0 && (assignment.MatchString(words[0]) || slices.Contains(loopWords, words[0])) {
-		if assignment.MatchString(words[0]) {
-			assignments = append(assignments, words[0])
-			assignedConfig = assignedConfig || configVariable(words[0])
-		}
-		words = words[1:]
-	}
+	assignments, words := leadingWords(words)
+	assignedConfig := slices.ContainsFunc(assignments, configVariable)
 	carried := func(command []string) []string { return append(slices.Clone(assignments), command...) }
 	if len(words) == 0 {
 		// A bare assignment to an exported name reaches a later git or ele: a run tab's window exports the
@@ -186,7 +204,7 @@ func (rules guardRules) judge(words []string) (decision string, reason string) {
 		return guardDeny, guardGitEnv
 	case name == "git" && !rules.readOnly && rules.restoresNamedPaths(args):
 	case name == "git" && gitIsWork(args):
-		return guardDeny, "git writes go through ele run commit; push and deploy are the user's"
+		return guardDeny, guardGit
 	case name == "rex":
 		return guardDeny, "a run tab does not drive Rex"
 	case ele && args[1] == "mode":
@@ -199,29 +217,7 @@ func (rules guardRules) judge(words []string) (decision string, reason string) {
 			return guardDeny, fmt.Sprintf("the spec denies %s in this repository", glob)
 		}
 	}
-	operands := slices.DeleteFunc(slices.Clone(args), func(arg string) bool { return strings.HasPrefix(arg, "-") })
-	var written []string
-	switch {
-	case !rules.readOnly:
-	case name == "cp":
-		if target := targetDirectory(args); target != "" {
-			written = []string{target}
-		} else if len(operands) > 0 {
-			written = operands[len(operands)-1:]
-		}
-	case slices.Contains(guardWriters, name):
-		written = operands
-		if name == "mv" {
-			if target := targetDirectory(args); target != "" {
-				written = append(written, target)
-			}
-		}
-	case name == "sed" && sedIsWork(args):
-		written = sedFiles(args)
-	case name == "tar" || name == "bsdtar" || name == "gtar":
-		written = tarWrites(name, args)
-	}
-	if slices.ContainsFunc(written, rules.holds) {
+	if rules.readOnly && slices.ContainsFunc(writtenBy(name, args), rules.holds) {
 		return guardDeny, guardReadOnly
 	}
 	_, wraps := guardWrappers[name]
@@ -259,10 +255,46 @@ func (rules guardRules) judge(words []string) (decision string, reason string) {
 		case stdin:
 			return guardUnreadable, guardStdin
 		}
+		return rules.script(text, assignments, false)
 	case interprets && interpreter.readsStdin(args):
 		return guardUnreadable, guardStdin
+	case (name == "source" || name == ".") && len(args) > 0:
+		return rules.script(args[0], assignments, false)
+	case strings.Contains(words[0], "/"):
+		return rules.script(words[0], assignments, true)
 	}
 	return "", ""
+}
+
+func leadingWords(words []string) (assignments []string, command []string) {
+	for len(words) > 0 && (assignment.MatchString(words[0]) || slices.Contains(loopWords, words[0])) {
+		if assignment.MatchString(words[0]) {
+			assignments = append(assignments, words[0])
+		}
+		words = words[1:]
+	}
+	return assignments, words
+}
+
+// place takes a relative path against the directory the command runs in, $PWD, which the scan also writes for a pwd
+// substitution, being that directory, and resolves its symlinks. A path opening with any other variable, or an fd
+// duplicate the scan marks &n, names nothing it can place; any other substitution is already gone from the path.
+func (rules guardRules) place(path string) (placed string, ok bool) {
+	for _, name := range []string{"$PWD", "${PWD}"} {
+		if rest, cut := strings.CutPrefix(path, name); cut {
+			path = cmp.Or(rules.directory, rules.checkout) + rest
+		}
+	}
+	if path == "" || strings.ContainsAny(path[:1], "$&") {
+		return "", false
+	}
+	if path == "~" || strings.HasPrefix(path, "~/") {
+		path = filepath.Join(os.Getenv("HOME"), path[1:])
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(cmp.Or(rules.directory, rules.checkout), path)
+	}
+	return realPath(path), true
 }
 
 // readsStdin is whether the interpreter reads its program from stdin: no option hands it one inline, has it quit or
@@ -344,6 +376,56 @@ func (rules guardRules) restoresNamedPaths(args []string) bool {
 	return len(paths) > 0 && !slices.ContainsFunc(paths, rules.widePath)
 }
 
+// script reads a shell script, byPath where its #! decides whether a shell runs it. Best effort: what it cannot
+// read inside one passes, so gradlew, which runs eval, still runs. Only git's variables are carried in: CGO_ENABLED=0
+// before a script that runs git rev-parse is no git behind an assignment.
+func (rules guardRules) script(path string, inherited []string, byPath bool) (string, string) {
+	placed, ok := rules.place(path)
+	if !ok || slices.Contains(rules.reading, placed) {
+		return "", ""
+	}
+	var headErr error
+	if byPath {
+		var head []byte
+		if head, headErr = fileHead(placed); headErr == nil && !shellRuns(head) {
+			return "", ""
+		}
+	}
+	// Unreadable, not denied: a project script that writes then runs one passes as the rest it cannot read does.
+	if slices.Contains(rules.written, placed) {
+		return guardUnreadable, fmt.Sprintf(guardScriptWritten, path)
+	}
+	if headErr != nil {
+		return "", ""
+	}
+	content, err := os.ReadFile(placed)
+	if err != nil {
+		return "", ""
+	}
+	rules.reading = append(slices.Clone(rules.reading), placed)
+	decision, reason := rules.read(string(content), slices.DeleteFunc(slices.Clone(inherited), func(word string) bool { return !configVariable(word) }))
+	if decision == guardUnreadable {
+		return "", ""
+	}
+	return decision, reason
+}
+
+// scriptWrites are the paths a command creates or fills, which a script run in the same line could be: a removed
+// or moved-away one runs nothing.
+func scriptWrites(name string, args []string) []string {
+	switch name {
+	case "mkdir", "rm":
+		return nil
+	case "mv":
+		if target := targetDirectory(args); target != "" {
+			return []string{target}
+		}
+		operands := writtenBy(name, args)
+		return operands[max(0, len(operands)-1):]
+	}
+	return writtenBy(name, args)
+}
+
 func sedFiles(args []string) []string {
 	var files []string
 	scripted := false
@@ -364,6 +446,21 @@ func sedFiles(args []string) []string {
 		files = files[1:]
 	}
 	return files
+}
+
+// shellRuns is whether a shell runs the file when it is run by path: its #! names one, directly or through env, or
+// it has no #! and no NUL byte, which the kernel refuses and the shell then runs itself.
+func shellRuns(content []byte) bool {
+	line, found := bytes.CutPrefix(content, []byte("#!"))
+	if !found {
+		return !bytes.ContainsRune(content, 0)
+	}
+	line, _, _ = bytes.Cut(line, []byte("\n"))
+	fields := strings.Fields(string(line))
+	if len(fields) > 0 && filepath.Base(fields[0]) == "env" {
+		fields = slices.DeleteFunc(fields[1:], func(field string) bool { return strings.HasPrefix(field, "-") || strings.Contains(field, "=") })
+	}
+	return len(fields) > 0 && slices.Contains(guardShells, strings.TrimRight(filepath.Base(fields[0]), "0123456789."))
 }
 
 // The string a shell runs, whether -c handed it one, and whether it reads its commands on stdin: with -c in any of its
@@ -541,4 +638,27 @@ func wrapped(name string, args []string) (command []string, line string) {
 		}
 	}
 	return nil, ""
+}
+
+func writtenBy(name string, args []string) []string {
+	operands := slices.DeleteFunc(slices.Clone(args), func(arg string) bool { return strings.HasPrefix(arg, "-") })
+	switch {
+	case name == "cp":
+		if target := targetDirectory(args); target != "" {
+			return []string{target}
+		}
+		if len(operands) > 0 {
+			return operands[len(operands)-1:]
+		}
+	case slices.Contains(guardWriters, name):
+		if target := targetDirectory(args); name == "mv" && target != "" {
+			return append(operands, target)
+		}
+		return operands
+	case name == "sed" && sedIsWork(args):
+		return sedFiles(args)
+	case name == "tar" || name == "bsdtar" || name == "gtar":
+		return tarWrites(name, args)
+	}
+	return nil
 }

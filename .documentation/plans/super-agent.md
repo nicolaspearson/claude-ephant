@@ -1967,7 +1967,7 @@ auto-pilot that answers what the spec already settles.
     only, no session having run it; the start block at the unit boundary,
     seen red, by cmd/ele `TestRunSessionStartNamesTheSpecs`, the spec line
     after an active plan
-- [ ] script-guard: the bash guard judges a shell script a tab runs by path
+- [x] script-guard: the bash guard judges a shell script a tab runs by path
   - done when a test, seen red, shows the bash guard reading a shell script
     run by path (`sh x.sh`, `bash x.sh`, `./x.sh`) and judging each of its
     lines as it judges a command line, refusing a git write or a denied
@@ -1977,7 +1977,30 @@ auto-pilot that answers what the spec already settles.
     at a script file, which it does not read, so a script's local git write
     and a command a `deny:` glob names pass unchecked; the git block still
     stops a push. The hole predates guard-deny-unread
-- [ ] lockstep-delivered: a lockstep member in a delivered plan counts as
+  - as of 2026-12-14 (premise check, at 3b7f3ac): holds. cmd/ele
+    `guardRules.judge` reads the line only; `sh x.sh`, `bash x.sh` and
+    `./x.sh` pass with no decision unless a deny glob matches the line's
+    own words; `guardUnparsed`, `guardStdin` and `guardEval` point at a
+    script file. `runHookInput.Directory` carries the cwd a relative path
+    resolves against. The user ruled: a script missing or written earlier
+    in the same line is denied as unreadable; a file run by path is read
+    where its `#!` names bash, dash, sh or zsh, directly or through env, or
+    it has no `#!` and holds no NUL byte; `source` and `.` are read
+  - as of 2026-12-14 (checkpoint review): the user revised the rulings once
+    the reviewers showed `cd sub && ./run.sh`, `make && ./bin/app` and every
+    `./gradlew` refused: a missing script passes, and only one the same
+    line creates or fills is denied, an `rm` or a `mv`'s source not counting;
+    what the guard cannot read inside a script passes; only git's
+    variables are carried into a script
+  - asserted in the script-guard/lockstep-delivered commit: cmd/ele
+    `TestGuardVerdictReadsAShellScriptRunByPath`, seen red, shows
+    `guardVerdict` reading a shell script that `sh`, `bash`, `source` or `.`
+    runs, or that is run by path with a shell's `#!` or none, and refusing a
+    git write or a deny glob's command in it, a script the same line writes,
+    and a git variable carried in; a binary, a python script, a missing
+    script, a variable path and an `eval` inside a script pass; at the unit
+    boundary, no real session run
+- [x] lockstep-delivered: a lockstep member in a delivered plan counts as
       ready in the push queue
   - done when a test, seen red, shows `ele run queue` counting a lockstep
     member ready where its item is done in a plan delivered before the run,
@@ -1987,14 +2010,25 @@ auto-pilot that answers what the spec already settles.
     delivered plan's never is. The super-agent spec's readiness section
     already says a delivered plan's items count as done for lockstep; its
     Push queue section and internal/run `Cut` say otherwise
+  - as of 2026-12-14 (premise check, at 3b7f3ac): holds. internal/run
+    `Cut` counts a member committed only from this run's tabs' commits, and
+    its one caller, cmd/ele `queueRun`, computes no plan state. The user
+    ruled `queueRun` takes delivered plans from `specStates`, as `openGate`
+    does, counting none where states cannot be computed; a plan delivered
+    during the run counts too, since nothing records when one was
+  - asserted in the script-guard/lockstep-delivered commit: cmd/ele
+    `TestRunQueueCountsAMemberOfAPlanDeliveredBeforeTheRunReady`, seen red,
+    shows `ele run queue` printing the gateway commit pushable with its push
+    line where the lockstep partner's plan was delivered before `ele run
+    start`; internal/run `TestCutHoldsAGroupQueuedBehindAnotherThatIsNotReady`
+    shows a delivered member needing no commit, and one whose commit is
+    stranded still holding its group
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: lockstep-delivered; a programme already under way is where a
-    plan delivered before the run sits in a lockstep group
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -2027,9 +2061,8 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-12: stopped: S4; `two-repo-run` is reached, a live run in
     two repositories that starts with the user choosing the programme, and
     every item before it is ticked with nothing committed
-  - next: script-guard and lockstep-delivered, then this item: the user
-    loads the clone's build as the Decision says, sets `run_commits`, and
-    picks it up with `/ele:plan`
+  - next: the user loads the clone's build as the Decision says, sets
+    `run_commits`, and picks it up with `/ele:plan`
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue
