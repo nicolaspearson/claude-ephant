@@ -112,8 +112,33 @@ func checkSpec(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	return code
 }
 
+func closedPlanState(stored plan.Stored, listed spec.Plan) spec.PlanState {
+	if stored.Programme == "" {
+		return spec.PlanState{Reason: fmt.Sprintf("plan %s of %s was closed with no programme recorded; starting it again and closing it records one", listed.Name, listed.Project)}
+	}
+	var undone []string
+	state := spec.PlanState{Delivered: true, Parsed: plan.Plan{Programme: stored.Programme}}
+	for _, item := range stored.Items {
+		state.Parsed.Actions = append(state.Parsed.Actions, plan.Item{Done: item.Done, Name: item.Name})
+		if !item.Done {
+			undone = append(undone, item.Name)
+		}
+	}
+	if len(undone) > 0 {
+		return spec.PlanState{Reason: fmt.Sprintf("plan %s of %s was closed with %s undone", listed.Name, listed.Project, strings.Join(undone, ", "))}
+	}
+	return state
+}
+
 func foreignState(ctx context.Context, set planSet, listed spec.Plan) (spec.PlanState, string) {
-	owner, relative, reason := set.foreignStarted(plan.Edge{Plan: listed.Name, Project: listed.Project})
+	owner, relative, closed, reason := set.foreignStarted(plan.Edge{Plan: listed.Name, Project: listed.Project})
+	if closed {
+		stored, closedReason := set.foreignClosed(owner, listed.Project, listed.Name)
+		if closedReason != "" {
+			return spec.PlanState{Reason: closedReason}, owner
+		}
+		return closedPlanState(stored, listed), owner
+	}
 	if reason != "" {
 		return spec.PlanState{Reason: reason}, owner
 	}
@@ -124,10 +149,22 @@ func foreignState(ctx context.Context, set planSet, listed spec.Plan) (spec.Plan
 	return spec.PlanState{Checkout: checkout, Parsed: parsed, Path: relative}, owner
 }
 
-func localState(set planSet, root string, name string) spec.PlanState {
+func localState(set planSet, root string, listed spec.Plan) spec.PlanState {
+	name := listed.Name
 	for _, relative := range set.activePaths {
 		if planBase(relative) == name {
 			return spec.PlanState{Checkout: root, Parsed: set.active[relative], Path: relative}
+		}
+	}
+	// An active plan whose file is missing or unreadable is the plan as it stands, not one closed before it.
+	for _, unchecked := range set.unchecked {
+		if planBase(unchecked.path) == name && unchecked.active {
+			return spec.PlanState{Reason: unchecked.reason}
+		}
+	}
+	for _, stored := range set.closed {
+		if planBase(stored.Path) == name {
+			return closedPlanState(stored, listed)
 		}
 	}
 	for _, unchecked := range set.unchecked {
@@ -264,10 +301,10 @@ func specStates(ctx context.Context, root string, scope projectScope, relative s
 		}
 		var state spec.PlanState
 		if listed.Project == scope.project {
-			state = localState(set, root, listed.Name)
+			state = localState(set, root, listed)
 		} else {
 			var owner string
-			if state, owner = foreignState(ctx, set, listed); state.Reason == "" {
+			if state, owner = foreignState(ctx, set, listed); state.Reason == "" && !state.Delivered {
 				if _, loaded := sets[state.Checkout]; !loaded {
 					other := loadPlanSet(state.Checkout, byOwner[owner], listed.Project, scope.noteDirectory)
 					other.foreign = set.foreign
@@ -275,7 +312,7 @@ func specStates(ctx context.Context, root string, scope projectScope, relative s
 				}
 			}
 		}
-		if state.Reason == "" {
+		if state.Reason == "" && !state.Delivered {
 			state.Blockers = unresolved(ctx, sets[state.Checkout], state.Parsed)
 			state.Parsed = sets[state.Checkout].resolve(ctx, state.Parsed)
 		}

@@ -142,7 +142,10 @@ other repository's checkout, found as a cross-repository `blocked:` finds it
 `Spec <path>: ready to run.`, exiting 0, or `not ready to run` and each
 problem, exiting 1:
 
-- a plan not started, or one whose file is missing or does not parse
+- a plan not started, or one whose file is missing or does not parse; a
+  plan closed with every named item done, its `programme:` this spec, is
+  delivered and passes, and one closed with a named item undone is a problem
+  naming them
 - a plan with no `programme:` line, or one naming another spec
 - a started plan in one of the spec's repositories whose `programme:` names
   this spec, which does not list it
@@ -195,8 +198,14 @@ and other changes still do.
   for approval. Approved plans in this repository are started; for another
   repository it prints the `ele plan start` command to run there. It ends on
   `ele spec check --run`
-- `/ele:spec check [<spec>]`, or `/ele:spec` alone, runs both levels and gives
-  each problem with a proposed fix, editing only what you approve
+- `/ele:spec` alone picks up a spec, as `/ele:plan` does a plan: it takes the
+  repository's only spec or asks which, checks it, and asks what next,
+  offering `/ele:super-agent <spec>` once the spec is ready to run. The
+  session opens with each spec's path beside the active plans
+- `/ele:spec check [<spec>]` runs both levels, over every spec without a
+  path, and gives each problem with a proposed fix, editing only what you
+  approve; a spec ready to run is named with `/ele:super-agent <spec>` as its
+  next step
 - `/ele:spec adopt <plan>` is for a programme already under way: a
   coordinating plan in this repository whose items wait, through `blocked:`,
   on plans in other repositories. It lists those plans, draws the

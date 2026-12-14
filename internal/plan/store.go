@@ -12,6 +12,8 @@ import (
 type Stored struct {
 	Items []StoredItem `json:"items"`
 	Path  string       `json:"path"`
+	// Programme is empty in a record written before it was kept, as in a plan with no programme: line.
+	Programme string `json:"programme,omitempty"`
 }
 
 type StoredItem struct {
@@ -37,7 +39,7 @@ func ReadStored(directory string, id string) (Stored, bool, error) {
 
 // WriteStored keeps only named items: an unnamed one can be neither a blocker nor a clash.
 func WriteStored(directory string, id string, path string, parsed Plan) error {
-	stored := Stored{Items: []StoredItem{}, Path: path}
+	stored := Stored{Items: []StoredItem{}, Path: path, Programme: parsed.Programme}
 	for _, action := range parsed.Actions {
 		if action.Name != "" {
 			stored.Items = append(stored.Items, StoredItem{Done: action.Done, Name: action.Name})

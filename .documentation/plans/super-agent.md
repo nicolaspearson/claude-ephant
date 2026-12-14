@@ -1567,7 +1567,7 @@ auto-pilot that answers what the spec already settles.
     The user ruled a commit counts from the first report on, as `ele run
     commit` needs a report first; a tab that commits, works on and reports
     again uncommitted then reads committed
-- [ ] start-launcher: `ele run start` with `CLAUDE_CONFIG_DIR` set needs a
+- [x] start-launcher: `ele run start` with `CLAUDE_CONFIG_DIR` set needs a
       launcher
   - done when a test shows `ele run start` refusing, with
     `CLAUDE_CONFIG_DIR` set and no `--launcher`, with a reason naming the
@@ -1576,14 +1576,31 @@ auto-pilot that answers what the spec already settles.
     start): with no launcher recorded every tab would start as plain
     `claude` on the login shell's profile; only `/ele:super-agent` asks,
     and a session on another profile started a run by hand
-- [ ] start-wording: a spec ready to run names `/ele:super-agent <spec>` as
+  - as of 2026-12-13 (premise check, at 0405212): holds; cmd/ele
+    `startRun` never reads `CLAUDE_CONFIG_DIR` and `tabLaunch` passes it
+    to no tab. The user ruled only a new run refuses: resume keeps the
+    launcher its start event recorded, and `--launcher claude` passed
+    explicitly still starts one
+  - asserted in the start/spec commit, at the unit boundary, seen red:
+    cmd/ele `TestRunStartRefusesANewRunUnderAProfileUntilALauncherIsNamed`
+    refuses a new run with `CLAUDE_CONFIG_DIR` set and no `--launcher`,
+    naming the flag, starts one under `--launcher claude` or the profile's
+    launcher, and resumes a live run with neither
+- [x] start-wording: a spec ready to run names `/ele:super-agent <spec>` as
       its next step
   - done when `/ele:spec check`'s ready-to-run result and the spec skill
     name `/ele:super-agent <spec>` as the next step
   - as of 2026-12-13: from the inbox (2026-12-12, from the console run's
     start): asked how to start work on a ready spec, a session named the raw
     `ele run start`, `spawn` and `wait` commands and coordinated by hand
-- [ ] closed-delivered: a closed plan whose items were all done reads as
+  - as of 2026-12-13 (premise check, at 0405212): holds for the skill:
+    plugin/skills/spec/SKILL.md never names `/ele:super-agent`, while
+    docs/specs.md already does; `ele spec check --run` prints only
+    `Spec <path>: ready to run.`, a line two skills gate on
+  - asserted in the start/spec commit, by reading the skill only: the spec
+    skill names `/ele:super-agent <spec>` as the next step wherever a step
+    reaches ready to run, and pickup offers it first; no session has run it
+- [x] closed-delivered: a closed plan whose items were all done reads as
       delivered in a run
   - done when a test shows a plan a spec lists, closed with every item
     ticked, reading as delivered in `ele spec check --run`, and a live
@@ -1592,6 +1609,23 @@ auto-pilot that answers what the spec already settles.
     programme's plan mid-run): today it reports `plan <name> of <project>
     is closed` (cmd/ele `foreignStarted`), so the spec stops being ready
     to run and `next` and `spawn` refuse
+  - as of 2026-12-13 (premise check, at 0405212): holds, and wider: a
+    closed plan in the spec's own project reads `not started` (cmd/ele
+    `localState`). The closed record keeps named items only. The user
+    ruled a plan closed with a named item unticked stays a problem; a
+    delivered one is left out of ties and alignment, and `next` and
+    `spawn` say it is delivered
+  - as of 2026-12-13: the user ruled the closed record keeps the plan's
+    `programme:` too, a delivered plan's checked as an open one's, and a
+    record kept before that a problem
+  - asserted in the start/spec commit, at the unit boundary, seen red:
+    cmd/ele `TestRunSpecCheckRunReadsAPlanClosedWithEveryItemDoneAsDelivered`
+    reads a plan closed with every named item done as delivered, in this
+    repository and another, and one with an item undone, no programme or
+    another spec's as a problem; `TestRunNextAndSpawnGoOnPastADeliveredPlan`
+    has a live run's `next` and `spawn` go on and tie the plan to nothing;
+    `TestRunAlignLeavesAPlanDeliveredMidRunOutOfStatus` keeps it out of
+    status once the next align runs after a mid-run close
 - [ ] push-hold: the coordinator holds push questions until the user asks
       for the queue
   - done when the super-agent skill asks no push question until the user
@@ -1859,20 +1893,30 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-13 (review): the user ruled `.`, a `:` pathspec and a
     glob refused, and a `-C` to another checkout allowed, as a writing
     tab's other writes outside its own are
-- [ ] spec-pickup: `/ele:spec` with no argument picks up a spec, as
+- [x] spec-pickup: `/ele:spec` with no argument picks up a spec, as
       `/ele:plan` does a plan
   - done when the spec skill with no argument finds the repository's specs,
     takes the only one or asks which, and a session-start test shows the
     start block listing specs beside the active plans
   - as of 2026-12-13: from the inbox (2026-12-12, from the user during
     run-idle's pickup)
+  - as of 2026-12-13 (premise check, at 0405212): holds; with no argument
+    the spec skill runs `check` on every spec, no `ele spec` subcommand
+    lists specs but `ele spec show`'s refusal with several, and the start
+    block lists none. The user ruled pickup takes the only spec or asks
+    which, checks it with `--run` and offers the next step, and the start
+    block names each spec's path only
+  - asserted in the start/spec commit: the skill's pickup by reading it
+    only, no session having run it; the start block at the unit boundary,
+    seen red, by cmd/ele `TestRunSessionStartNamesTheSpecs`, the spec line
+    after an active plan
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
-  - blocked: start-launcher, start-wording, closed-delivered, push-hold
+  - blocked: push-hold
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -1928,6 +1972,14 @@ auto-pilot that answers what the spec already settles.
   read; the git block still stops a push from one, but a script's local git
   write (commit, reset, branch) and a command a `deny:` glob names pass
   unchecked, as `sh x.sh` and `python3 x.py` already did before the change
+- 2026-12-13, from closed-delivered's review: a lockstep group whose member
+  is in a plan delivered before the run never becomes pushable, since the
+  push queue wants each member committed in this run and a delivered plan's
+  never is
+- 2026-12-13, from start-wording's and spec-pickup's ticks: run `/ele:spec`
+  alone in a real session, with one spec, with several and with one ready
+  to run, to see the pickup and the `/ele:super-agent <spec>` next step the
+  skill text describes
 
 ## Out of scope
 

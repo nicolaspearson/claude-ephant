@@ -317,6 +317,25 @@ func sessionStart(ctx context.Context, args []string, stdin io.Reader, stdout io
 	return code
 }
 
+// specSection names the checkout's specs by path alone: their run readiness reads other repositories' plans.
+func specSection() string {
+	root, err := checkoutRoot()
+	if err != nil {
+		return ""
+	}
+	paths, err := specFiles(root)
+	switch {
+	case err != nil:
+		return redact.Redact("ele could not list the specs: "+err.Error()) + "\n"
+	case len(paths) == 0:
+		return ""
+	}
+	if len(paths) == 1 {
+		return fmt.Sprintf("Spec from ele: %s; /ele:spec, which the user runs, picks it up.\n", paths[0])
+	}
+	return fmt.Sprintf("Specs from ele: %s; /ele:spec, which the user runs, picks one up.\n", strings.Join(paths, ", "))
+}
+
 func startSync(dataDirectory string) error {
 	executable, err := os.Executable()
 	if err != nil {
@@ -569,8 +588,12 @@ func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory stri
 		shown = append(shown, section)
 		fmt.Fprint(stdout, section+instruction+"\n")
 	}
-	// A run outlives its coordinator's /clear, and the ledger is the one record the next session can read.
 	if source == "clear" || source == "compact" || source == "startup" {
+		if section := specSection(); section != "" {
+			shown = append(shown, section)
+			fmt.Fprint(stdout, section+"\n")
+		}
+		// A run outlives its coordinator's /clear, and the ledger is the one record the next session can read.
 		if run, told := runSection(dataDirectory, source, session); run != "" {
 			shown = append(shown, run)
 			fmt.Fprint(stdout, run+told+"\n")

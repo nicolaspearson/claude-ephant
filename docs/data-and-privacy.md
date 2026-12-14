@@ -131,7 +131,7 @@ claude-ephant/
   notes/           notes, one Markdown file each, by owner
   notes.lock       held while ele rewrites, moves or backs up a note
   owner-map.json   owners, path rules and project entries
-  plans/           item names of closed plans
+  plans/           item names and programme of closed plans
   runs/            each run's ledger, events.jsonl, its lock files, tabs/<tab>.alive, touched when a tab's hook runs, and ended, left once the run has ended
   stop-check/      the Stop hook's state per session
   sync-skipped     files and profiles the last sync could not archive or index, until it skips none

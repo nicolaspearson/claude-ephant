@@ -54,13 +54,16 @@ type Plan struct {
 	Project  string
 }
 
-// PlanState is a listed plan as found on disk; a non-empty Reason says why it could not be read, and the rest is then empty.
+// PlanState is a listed plan as started, or as closed: Delivered, from the stored record, holds its named items and
+// programme: in Parsed and leaves Checkout and Path empty. A non-empty Reason says why it is not usable, and the rest is
+// then empty.
 type PlanState struct {
-	Blockers []string
-	Checkout string
-	Parsed   plan.Plan
-	Path     string
-	Reason   string
+	Blockers  []string
+	Checkout  string
+	Delivered bool
+	Parsed    plan.Plan
+	Path      string
+	Reason    string
 }
 
 type Problem struct {

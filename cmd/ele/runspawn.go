@@ -197,7 +197,10 @@ func openGate(ctx context.Context, subcommand string, id string) (tabGate, error
 func planTies(parsed spec.Spec, states map[string]spec.PlanState) map[string][]string {
 	tied := map[string]map[string]bool{}
 	for _, listed := range parsed.Plans {
-		tied[listed.Ref()] = map[string]bool{}
+		// A delivered plan has no file left to judge, so no commit makes it due.
+		if !states[listed.Ref()].Delivered {
+			tied[listed.Ref()] = map[string]bool{}
+		}
 	}
 	tie := func(one string, other string) {
 		if one != other && tied[one] != nil && tied[other] != nil {
@@ -295,6 +298,9 @@ func (gate tabGate) denied(project string) []string {
 func (gate tabGate) free(ctx context.Context, state ledger.State, listed spec.Plan) (opening tabOpening, refusal string, none string) {
 	started := gate.states[listed.Ref()]
 	opening = tabOpening{checkout: started.Checkout, deny: gate.denied(listed.Project), path: started.Path}
+	if started.Delivered {
+		return opening, "", "delivered, closed with every named item done"
+	}
 	if refusal = gate.held(ctx, state, opening.checkout); refusal != "" {
 		return opening, refusal, ""
 	}

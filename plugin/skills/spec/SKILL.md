@@ -7,7 +7,7 @@ name: spec
 
 # Spec
 
-A spec is the level above a plan: a `kind: spec` Markdown file under `.documentation/specs/` in the coordinating repository, the one the programme is planned from. It says what a programme must deliver across repositories and which plan in which repository delivers each part. Work in one repository needs no spec to be planned: `/ele:plan new <name>` plans it, and `adopt` gives one such plan a spec of its own where a run needs one. With no argument, follow `check`.
+A spec is the level above a plan: a `kind: spec` Markdown file under `.documentation/specs/` in the coordinating repository, the one the programme is planned from. It says what a programme must deliver across repositories and which plan in which repository delivers each part. Work in one repository needs no spec to be planned: `/ele:plan new <name>` plans it, and `adopt` gives one such plan a spec of its own where a run needs one. With no argument, follow Pickup.
 
 Tool and path names follow `reference/harness.md` in the plugin root.
 
@@ -21,7 +21,7 @@ The format is `references/template.md`:
 - `## Open questions`: what is still open, each led by an id, `Q1:`, with a `blocks:` line naming the ids its answer could change, or `none; <why>`. May be empty or absent
 - An item is a `-` line at the left margin with its body lines indented under it; ele reads no other spelling
 
-`ele spec check <path>` is the gate, never your judgement. A spec is ready to plan when the command prints the line `Spec <path>: ready to plan.` and exits 0, and ready to run when `ele spec check --run <path>` also prints the line `Spec <path>: ready to run.` and exits 0. A line `Spec <path>: not ready to plan, <n problems>.` or `Spec <path>: not ready to run, <n problems>.`, its problems under it and the exit code 1, is a refusal, whatever the spec's text looks like. Below, `…: ready to plan.` and `…: ready to run.` stand for those two whole lines. Report what the command printed. It checks the path inside the working directory's checkout, so run it from the coordinating repository.
+`ele spec check <path>` is the gate, never your judgement. A spec is ready to plan when the command prints the line `Spec <path>: ready to plan.` and exits 0, and ready to run when `ele spec check --run <path>` also prints the line `Spec <path>: ready to run.` and exits 0. A line `Spec <path>: not ready to plan, <n problems>.` or `Spec <path>: not ready to run, <n problems>.`, its problems under it and the exit code 1, is a refusal, whatever the spec's text looks like. Below, `…: ready to plan.` and `…: ready to run.` stand for those two whole lines. Report what the command printed. It checks the path inside the working directory's checkout, so run it from the coordinating repository. A spec ready to run is worked by `/ele:super-agent <spec>`, which the user runs: wherever a step below reaches `…: ready to run.`, name it as the next step, never the `ele run` commands it drives.
 
 ## Following the plan skill
 
@@ -57,6 +57,14 @@ In `new`, and only there, the Review loop differs in three steps:
 
    Done when `convert`'s last step is done
 3. Run `ele spec check --run <spec>`. A problem that is a draft's own, a `programme:` naming another spec, a lockstep member no plan holds, a blocker that does not exist or a cycle, is fixed in the plan with the user's approval and the check run again. Any other problem, the spec's own or a checkout's, such as a repository with neither `deny:` lines nor `deny: none` or a project with no checkout ele can find, is reported with its proposed fix, as `check` step 2 reports one, and the check run again once the user has approved or made the fix. Done when it prints `…: ready to run.`, or names only plans not started whose start commands were printed, or the user has declined a reported fix
+
+## Pickup
+
+With no argument.
+
+1. **Which spec.** Run `ele spec show`. With one `kind: spec` file under `.documentation/specs/` it summarises that one, its path first; with several it refuses, naming each: ask which, each spec an option; with none it says so, and you stop, naming `/ele:spec new <name>` and `adopt`. Done when one spec is chosen, or none exists
+2. **Check it.** Run `check` on the chosen spec. Done when `check` is done
+3. **Next step.** Ask what to do next, the spec's verdicts in the question's text: on `…: ready to run.`, `/ele:super-agent <spec>` first; on `…: ready to plan.` alone, `/ele:spec plans <spec>` first where the spec's plans are not yet written; otherwise report what `check` left unsettled, without offering its fixes again. Done when the user has answered, or what is unsettled is reported
 
 ## check [<spec>]
 

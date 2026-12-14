@@ -94,6 +94,10 @@ func alignRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		return failRun(stderr, err)
 	}
 	defer unlock()
+	// Ties written beside a spawn alone leave status going by stale ones, a plan delivered since included.
+	if err = gate.recordTies(locked); err != nil {
+		return failRun(stderr, err)
+	}
 	type reading struct {
 		checkout string
 		due      []owedAlignment

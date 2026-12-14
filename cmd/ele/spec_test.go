@@ -163,16 +163,6 @@ func TestRunSpecCheckRunNamesWhatHoldsAReadySpec(t *testing.T) {
 	require.Equal(t, 0, code, stdout)
 	require.Equal(t, "Spec "+specPath+": ready to plan.\nSpec "+specPath+": ready to run.\n", stdout, "the other checkout's programme: resolves to this spec")
 
-	t.Run("a plan closed", func(t *testing.T) {
-		t.Chdir(notesRepository)
-		output, code := runCommand(t, "plan", "done", "order-page.md")
-		require.Equal(t, 0, code, output)
-		stdout, code := check(t)
-		require.Equal(t, 1, code)
-		require.Equal(t, notReady("1 problem", "- line 15: notes/order-page: plan order-page of notes is closed\n"), stdout)
-		startSpecPlan(t, notesRepository, "order-page.md", specNotesPlan)
-	})
-
 	t.Run("a started plan missing from its checkout", func(t *testing.T) {
 		root, err := filepath.EvalSymlinks(gateway)
 		require.NoError(t, err)
@@ -194,6 +184,65 @@ func TestRunSpecCheckRunNamesWhatHoldsAReadySpec(t *testing.T) {
 		stdout, code = check(t)
 		require.Equal(t, 1, code)
 		require.Equal(t, notReady("2 problems", "- gateway/side: its programme: names this spec, which does not list it\n- notes/extra: its programme: names this spec, which does not list it\n"), stdout, "and in the other")
+	})
+}
+
+func TestRunSpecCheckRunReadsAPlanClosedWithEveryItemDoneAsDelivered(t *testing.T) {
+	ready := "Spec " + specPath + ": ready to plan.\nSpec " + specPath + ": ready to run.\n"
+	tick := func(content string, item string) string {
+		return strings.Replace(content, "- [ ] "+item, "- [x] "+item, 1)
+	}
+	tests := []struct {
+		closes      string
+		gatewayPlan string
+		name        string
+		notesPlan   string
+		stdout      string
+	}{
+		{closes: "gateway", gatewayPlan: strings.Replace(tick(specGatewayPlan, "add-endpoint"), "checkout.md", "other.md", 1), name: "a plan of this repository closed under another spec", stdout: "Spec " + specPath + ": ready to plan.\nSpec " + specPath + ": not ready to run, 1 problem.\n- line 13: gateway/checkout-flow: programme: is gateway:.documentation/specs/other.md, not gateway:.documentation/specs/checkout.md\n"},
+		{closes: "gateway", gatewayPlan: specGatewayPlan, name: "a plan of this repository closed with an item left", stdout: "Spec " + specPath + ": ready to plan.\nSpec " + specPath + ": not ready to run, 2 problems.\n- line 13: gateway/checkout-flow: plan checkout-flow of gateway was closed with add-endpoint undone\n- line 15: notes/order-page: show-order: blocker gateway/checkout-flow/add-endpoint is in a closed plan and was never done\n"},
+		{closes: "gateway", gatewayPlan: tick(specGatewayPlan, "add-endpoint"), name: "a plan of this repository closed with every item done", stdout: ready},
+		{closes: "gateway", gatewayPlan: strings.Replace(tick(specGatewayPlan, "add-endpoint"), "programme: gateway:.documentation/specs/checkout.md\n", "", 1), name: "a plan of this repository closed with no programme", stdout: "Spec " + specPath + ": ready to plan.\nSpec " + specPath + ": not ready to run, 1 problem.\n- line 13: gateway/checkout-flow: plan checkout-flow of gateway was closed with no programme recorded; starting it again and closing it records one\n"},
+		{closes: "notes", gatewayPlan: specGatewayPlan, name: "another repository's plan closed with an item left", notesPlan: specNotesPlan, stdout: "Spec " + specPath + ": ready to plan.\nSpec " + specPath + ": not ready to run, 1 problem.\n- line 15: notes/order-page: plan order-page of notes was closed with show-order undone\n"},
+		{closes: "notes", gatewayPlan: specGatewayPlan, name: "another repository's plan closed with every item done", notesPlan: tick(specNotesPlan, "show-order"), stdout: ready},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			gateway, notesRepository := specFixture(t)
+			startSpecPlan(t, gateway, "checkout-flow.md", test.gatewayPlan)
+			startSpecPlan(t, notesRepository, "order-page.md", cmp.Or(test.notesPlan, specNotesPlan))
+			closing, file := gateway, "checkout-flow.md"
+			if test.closes == "notes" {
+				closing, file = notesRepository, "order-page.md"
+			}
+			t.Chdir(closing)
+			output, code := runCommand(t, "plan", "done", file)
+			require.Equal(t, 0, code, output)
+			t.Chdir(gateway)
+
+			stdout, stderr, code := runSplit(t, "spec", "check", "--run", specPath)
+
+			require.Empty(t, stderr)
+			require.Equal(t, test.stdout, stdout)
+			require.Equal(t, map[bool]int{false: 1, true: 0}[test.stdout == ready], code)
+		})
+	}
+
+	t.Run("a plan restarted after it was delivered, its file missing", func(t *testing.T) {
+		gateway, notesRepository := specFixture(t)
+		startSpecPlan(t, gateway, "checkout-flow.md", tick(specGatewayPlan, "add-endpoint"))
+		startSpecPlan(t, notesRepository, "order-page.md", specNotesPlan)
+		t.Chdir(gateway)
+		output, code := runCommand(t, "plan", "done", "checkout-flow.md")
+		require.Equal(t, 0, code, output)
+		startSpecPlan(t, gateway, "checkout-flow.md", specGatewayPlan)
+		t.Chdir(gateway)
+		require.NoError(t, os.Remove(filepath.Join(gateway, "checkout-flow.md")))
+
+		stdout, _, code := runSplit(t, "spec", "check", "--run", specPath)
+
+		require.Equal(t, 1, code)
+		require.Contains(t, stdout, "- line 13: gateway/checkout-flow: active plan checkout-flow.md, missing from the checkout\n", "the plan as it stands, not the one closed before it")
 	})
 }
 

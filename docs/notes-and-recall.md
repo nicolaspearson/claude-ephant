@@ -102,26 +102,27 @@ block ele prints for its project and owner:
 
 1. Pending handoffs, on startup and `/clear` only
 2. Active plans, with the next item
-3. Each live run started from this checkout, with its tabs, questions and
+3. The checkout's specs, by path, with `/ele:spec` to pick one up
+4. Each live run started from this checkout, with its tabs, questions and
    open actions; see [Commands](commands.md#specs-and-runs)
-4. Reminders that have come due: from their date's local midnight, or from
+5. Reminders that have come due: from their date's local midnight, or from
    their date and time. Plan candidates are left out, so nothing tells Claude
    to close one
-5. Plan candidates that have come due, the oldest three by when the idea was
+6. Plan candidates that have come due, the oldest three by when the idea was
    first written, each with how often it was snoozed, then a count of the
    rest and `/ele:plan-audit candidates`. A candidate still saved as a
    question, from before candidates had dates, is due once it is more than 14
    days old. They show even with the `reminders` option off
-6. One line counting the plan candidates (open questions and reminders
+7. One line counting the plan candidates (open questions and reminders
    starting `Plan candidate` then `:`, `(` or `,` in any case), how many are
    due, and the oldest one's first date; `/ele:plan-audit` groups them
-7. Every other open question, then decisions and facts, newest first.
+8. Every other open question, then decisions and facts, newest first.
    Decisions and facts are held to about 1,500 tokens, oldest cut first;
    questions are cut only when the whole block grows too long for Claude Code
    to show
-8. A closing line counting what was not shown and how to search
+9. A closing line counting what was not shown and how to search
 
-You see items 1 to 6 too, when they apply, after a notice if ele has moved its
+You see items 1 to 7 too, when they apply, after a notice if ele has moved its
 data directory. The candidate line sits under `Notes from ele:`, and a `----`
 line separates each part from the next. Claude's copy has no separators.
 

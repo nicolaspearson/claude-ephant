@@ -884,6 +884,39 @@ func TestRunStartRefuses(t *testing.T) {
 	}
 }
 
+func TestRunStartRefusesANewRunUnderAProfileUntilALauncherIsNamed(t *testing.T) {
+	specFixture(t)
+	pinRunClock(t)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "session-one")
+	t.Setenv("CLAUDE_CONFIG_DIR", "/p/work")
+
+	stdout, stderr, code := runSplit(t, "run", "start", specPath)
+
+	require.Equal(t, 1, code)
+	require.Empty(t, stdout)
+	require.Equal(t, "ele: CLAUDE_CONFIG_DIR is set, and no tab of the run is given it: pass --launcher \"env CLAUDE_CONFIG_DIR=/p/work claude\" for this profile's, a wrapper script where the directory holds a space, or --launcher claude for the login shell's\n", stderr)
+	ids, err := ledger.List(os.Getenv("ELE_HOME"))
+	require.NoError(t, err)
+	require.Empty(t, ids)
+
+	for _, launcher := range []string{"claude", "env CLAUDE_CONFIG_DIR=/p/work claude"} {
+		_, stderr, code = runSplit(t, "run", "start", "--launcher", launcher, specPath)
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, launcher, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Launcher, "a launcher named, the login shell's included")
+		if launcher == "claude" {
+			_, stderr, code = runSplit(t, "run", "abort")
+			require.Equal(t, 0, code, stderr)
+			require.NoError(t, os.RemoveAll(ledger.Directory(os.Getenv("ELE_HOME"), runTestID)))
+		}
+	}
+
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "session-two")
+	stdout, stderr, code = runSplit(t, "run", "start", specPath)
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Resumed run "+runTestID+" of gateway:"+specPath+".\n", stdout, "a resumed run keeps the launcher it started with")
+	require.Equal(t, "env CLAUDE_CONFIG_DIR=/p/work claude", foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Launcher)
+}
+
 func TestRunStartWritesARunTheFoldReadsBack(t *testing.T) {
 	gateway, _ := specFixture(t)
 	pinRunClock(t)

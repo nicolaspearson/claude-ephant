@@ -544,6 +544,13 @@ func startRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		fmt.Fprintf(stdout, "Resumed run %s of %s.\n", resumed.id, ref)
 		return 0
 	}
+	if profileDirectory := os.Getenv("CLAUDE_CONFIG_DIR"); profileDirectory != "" && !named {
+		// A relative directory would resolve in each tab's own checkout.
+		if absolute, absErr := filepath.Abs(profileDirectory); absErr == nil {
+			profileDirectory = absolute
+		}
+		return failRun(stderr, fmt.Errorf("CLAUDE_CONFIG_DIR is set, and no tab of the run is given it: pass --launcher \"env CLAUDE_CONFIG_DIR=%s claude\" for this profile's, a wrapper script where the directory holds a space, or --launcher claude for the login shell's", profileDirectory))
+	}
 	id := ledger.NewID(planBase(relative), ledger.Clock(), func(candidate string) bool {
 		_, statErr := os.Lstat(ledger.Directory(scope.dataDirectory, candidate))
 		return statErr == nil

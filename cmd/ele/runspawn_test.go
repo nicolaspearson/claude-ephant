@@ -67,6 +67,27 @@ func TestPlanTiesTieARepositoryALockstepGroupAndABlockedLine(t *testing.T) {
 	}, ties)
 }
 
+func TestRunAlignLeavesAPlanDeliveredMidRunOutOfStatus(t *testing.T) {
+	gateway, notesRepository, _ := spawnFixture(t)
+	covered, err := os.Getwd()
+	require.NoError(t, err)
+	spawnTab(t)
+	writeFile(t, filepath.Join(notesRepository, "order-page.md"), strings.Replace(specNotesPlan, "- [ ] show-order", "- [x] show-order", 1))
+	t.Chdir(filepath.Join(filepath.Dir(filepath.Dir(covered)), "personal", "notes"))
+	output, code := runCommand(t, "plan", "done", "order-page.md")
+	require.Equal(t, 0, code, output)
+	t.Chdir(covered)
+	commitIn(t, gateway, "endpoint.go", "feat: add the endpoint")
+
+	stdout, stderr, code := runSplit(t, "run", "align")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Nothing is due.\n", stdout)
+	stdout, stderr, code = runSplit(t, "run", "status")
+	require.Equal(t, 0, code, stderr)
+	require.NotContains(t, stdout, "notes/order-page: due", "align records the ties status reads, the delivered plan in none")
+}
+
 func TestRunCloseClosesATabThatCommittedShortOfDoneWhichWaitLeaves(t *testing.T) {
 	root := runHome(t)
 	directory := seedRun(t, runTestID,
@@ -254,6 +275,30 @@ func TestRunCloseRefusesAShortCommittedTabOwedAnAnswer(t *testing.T) {
 	require.Equal(t, 1, code)
 	require.Equal(t, "ele: t1 has a question whose answer it has not been given\n", stderr)
 	require.Empty(t, launcher.closed)
+}
+
+func TestRunNextAndSpawnGoOnPastADeliveredPlan(t *testing.T) {
+	gateway, notesRepository, _ := spawnFixture(t)
+	// spawnFixture returns symlink-resolved paths, which the owner map does not cover; the directory it leaves is unresolved.
+	covered, err := os.Getwd()
+	require.NoError(t, err)
+	writeFile(t, filepath.Join(notesRepository, "order-page.md"), strings.Replace(specNotesPlan, "- [ ] show-order", "- [x] show-order", 1))
+	t.Chdir(filepath.Join(filepath.Dir(filepath.Dir(covered)), "personal", "notes"))
+	output, code := runCommand(t, "plan", "done", "order-page.md")
+	require.Equal(t, 0, code, output)
+	t.Chdir(covered)
+	delivered := "notes/order-page: delivered, closed with every named item done\n"
+
+	stdout, stderr, code := runSplit(t, "run", "next")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "gateway/checkout-flow: add-endpoint would take tab t1 in "+gateway+"\n"+delivered, stdout)
+	stdout, stderr, code = runSplit(t, "run", "spawn", "notes/order-page")
+	require.Equal(t, 1, code, stdout)
+	require.Equal(t, "ele: "+delivered, stderr)
+	_, stderr, code = runSplit(t, "run", "spawn", "gateway/checkout-flow")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, map[string][]string{"gateway/checkout-flow": nil}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Ties, "a delivered plan is tied to nothing, so no commit makes it due")
 }
 
 func TestRunNextNamesTheItemSpawnWouldTake(t *testing.T) {

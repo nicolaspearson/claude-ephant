@@ -262,6 +262,34 @@ func TestRunSessionStartNamesAPlanItCannotReadByItsCheckoutPath(t *testing.T) {
 	require.NotContains(t, shown, gateway)
 }
 
+func TestRunSessionStartNamesTheSpecs(t *testing.T) {
+	home := recallFixture(t)
+	gateway := filepath.Join(home, "w", "corp", "gateway")
+	t.Chdir(gateway)
+	start := func(source string) string {
+		var output bytes.Buffer
+		code := sessionStart(context.Background(), []string{"--no-sync"}, strings.NewReader(`{"session_id":"s","source":"`+source+`"}`), &output, &output)
+		require.Equal(t, 0, code, output.String())
+		return output.String()
+	}
+	writeFile(t, filepath.Join(gateway, ".documentation", "specs", "checkout.md"), "---\nkind: spec\n---\n# Checkout\n")
+	writeFile(t, filepath.Join(gateway, ".documentation", "specs", "design.md"), "---\nkind: design\n---\n# Design\n")
+	writeFile(t, filepath.Join(gateway, "build.md"), "---\nkind: plan\n---\n\n## Actions\n\n- [ ] parser: Parser\n  - done when it parses\n")
+	output, code := runCommand(t, "plan", "start", "build.md")
+	require.Equal(t, 0, code, output)
+
+	shown, message := hookOutput(t, start("startup"))
+
+	require.Regexp(t, `(?s)^Active plan from ele:\nPlan build\.md: .*\n----\nSpec from ele: \.documentation/specs/checkout\.md; /ele:spec, which the user runs, picks it up\.`, message, "the specs follow the active plans")
+	require.Contains(t, shown, "Spec from ele: .documentation/specs/checkout.md;")
+	require.NotContains(t, start("resume"), "Spec from ele", "a resumed transcript already holds the block")
+	writeFile(t, filepath.Join(gateway, ".documentation", "specs", "billing.md"), "---\nkind: spec\n---\n# Billing\n")
+	for _, source := range []string{"clear", "compact"} {
+		_, message = hookOutput(t, start(source))
+		require.Contains(t, message, "Specs from ele: .documentation/specs/billing.md, .documentation/specs/checkout.md; /ele:spec", source)
+	}
+}
+
 func TestRunSessionStartOutsideAnyOwner(t *testing.T) {
 	home := recallFixture(t)
 	elsewhere := filepath.Join(home, "elsewhere")
@@ -300,7 +328,7 @@ func TestRunSessionStartPrintsARunsBlockInItsCheckoutOnly(t *testing.T) {
 
 	shown, message := start(t, "session-two", "clear")
 	require.Contains(t, shown, headline+sections+instruction+"\nele has no notes", "the coordinator's next session reads the run from the ledger")
-	require.Equal(t, headline+strings.TrimSuffix(sections, "\n"), message, "the instruction is the session's, not the user's")
+	require.Equal(t, "Spec from ele: "+specPath+"; /ele:spec, which the user runs, picks it up.\n----\n"+headline+strings.TrimSuffix(sections, "\n"), message, "the instruction is the session's, not the user's")
 
 	for _, source := range []string{"compact", "startup"} {
 		shown, _ = start(t, "session-nine", source)

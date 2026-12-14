@@ -47,6 +47,7 @@ type planSet struct {
 }
 
 type uncheckedPlan struct {
+	active bool
 	path   string
 	reason string
 }
@@ -76,7 +77,7 @@ func closedState(stored plan.Stored, name string) (plan.Blocker, bool) {
 func loadPlanSet(root string, all []notes.Note, project string, noteDirectory string) planSet {
 	set := planSet{active: map[string]plan.Plan{}, dataDirectory: filepath.Dir(noteDirectory), foreign: &foreignPlans{}, project: project}
 	leaveOut := func(note notes.Note, format string, arguments ...any) {
-		set.unchecked = append(set.unchecked, uncheckedPlan{path: note.Body, reason: fmt.Sprintf(format, arguments...)})
+		set.unchecked = append(set.unchecked, uncheckedPlan{active: note.Shown == "", path: note.Body, reason: fmt.Sprintf(format, arguments...)})
 	}
 	for _, note := range activePlans(all, project) {
 		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(note.Body)))
@@ -268,9 +269,29 @@ func (s planSet) foreignCheckout(ctx context.Context, project string, owner stri
 	return holding[0], ""
 }
 
+// foreignClosed is the owner's newest closed plan of the project and name, as its stored record holds it.
+func (s planSet) foreignClosed(owner string, project string, name string) (plan.Stored, string) {
+	noteDirectory := filepath.Join(s.dataDirectory, "notes")
+	byOwner, _ := s.foreign.ownerNotes(noteDirectory)
+	for _, note := range closedPlans(byOwner[owner], project) {
+		if planBase(note.Body) != name {
+			continue
+		}
+		stored, ok, err := plan.ReadStored(planStore(noteDirectory), note.ID)
+		switch {
+		case err != nil:
+			return plan.Stored{}, fmt.Sprintf("closed plan %s's stored record does not read", note.Body)
+		case !ok:
+			return plan.Stored{}, fmt.Sprintf("closed plan %s has no stored record", note.Body)
+		}
+		return stored, ""
+	}
+	return plan.Stored{}, fmt.Sprintf("plan %s of %s is closed", name, project)
+}
+
 // A blocker naming another project is the ask to cross owners: every owner's plan notes for it are read, and only its state and reason are printed.
 func (s planSet) foreignLookup(ctx context.Context, edge plan.Edge) (plan.Blocker, string) {
-	owner, relative, reason := s.foreignStarted(edge)
+	owner, relative, _, reason := s.foreignStarted(edge)
 	if owner == "" {
 		return plan.BlockerUnreachable, reason
 	}
@@ -314,11 +335,11 @@ func (s planSet) foreignPlan(ctx context.Context, project string, owner string, 
 	return root, parsed, ""
 }
 
-// The one owner holding a plan of the edge's project and name, with the active plan's path; a plan only closed gives the owner and a reason.
-func (s planSet) foreignStarted(edge plan.Edge) (owner string, relative string, reason string) {
+// The one owner holding a plan of the edge's project and name, with the active plan's path; a plan only closed gives the owner, closed and a reason.
+func (s planSet) foreignStarted(edge plan.Edge) (owner string, relative string, closed bool, reason string) {
 	byOwner, err := s.foreign.ownerNotes(filepath.Join(s.dataDirectory, "notes"))
 	if err != nil {
-		return "", "", fmt.Sprintf("the plan notes do not read: %v", err)
+		return "", "", false, fmt.Sprintf("the plan notes do not read: %v", err)
 	}
 	var owners []string
 	var active []notes.Note
@@ -333,13 +354,13 @@ func (s planSet) foreignStarted(edge plan.Edge) (owner string, relative string, 
 	}
 	switch {
 	case len(owners) == 0:
-		return "", "", fmt.Sprintf("%s has no plan named %s started", edge.Project, edge.Plan)
+		return "", "", false, fmt.Sprintf("%s has no plan named %s started", edge.Project, edge.Plan)
 	case len(owners) > 1:
-		return "", "", fmt.Sprintf("a plan named %s is started in %s under owners %s, and ele cannot tell which", edge.Plan, edge.Project, strings.Join(owners, ", "))
+		return "", "", false, fmt.Sprintf("a plan named %s is started in %s under owners %s, and ele cannot tell which", edge.Plan, edge.Project, strings.Join(owners, ", "))
 	case len(active) == 0:
-		return owners[0], "", fmt.Sprintf("plan %s of %s is closed", edge.Plan, edge.Project)
+		return owners[0], "", true, fmt.Sprintf("plan %s of %s is closed", edge.Plan, edge.Project)
 	}
-	return owners[0], active[0].Body, ""
+	return owners[0], active[0].Body, false, ""
 }
 
 // The first plan of that name holding the item answers: active plans, then closed ones newest first.

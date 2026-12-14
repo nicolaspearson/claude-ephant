@@ -228,7 +228,8 @@ into a tab: with the default launcher the tab runs on your login shell's
 profile, and its account. Where the coordinator's `CLAUDE_CONFIG_DIR` is
 set, `/ele:super-agent` asks you which command starts a tab before it starts
 the run, offering `env CLAUDE_CONFIG_DIR=<dir> claude`, the coordinator's
-own profile.
+own profile, and `ele run start` refuses a new run there that names no
+`--launcher`.
 
 A launcher is one command and its arguments, with no quoting, no variable,
 no `~` and no glob, because no shell reads it: write a directory out in
@@ -325,9 +326,10 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
 - **After `ele run abort`.** It marks every tab gone and ends the run, and
   closes no window. A session left open in one still has its git writes,
   `rex` and the spec's denied commands refused: close the window
-- **A plan you close mid-run.** A plan closed with `ele plan done` no longer
-  reads as started, so the spec stops being ready to run and no further tab
-  opens. Leave each plan's closing action until the run is done
+- **A plan you close mid-run.** A plan closed with `ele plan done` and every
+  named item done reads as delivered, and the run goes on with the others.
+  One closed with a named item undone stops the spec being ready to run, and
+  no further tab opens
 - **A run with no coordinator.** `ele run status`, `ele run queue`,
   `ele run abort` and `ele run done` work from a terminal in the repository
   the run was started from
