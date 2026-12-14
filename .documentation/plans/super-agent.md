@@ -1967,12 +1967,34 @@ auto-pilot that answers what the spec already settles.
     only, no session having run it; the start block at the unit boundary,
     seen red, by cmd/ele `TestRunSessionStartNamesTheSpecs`, the spec line
     after an active plan
+- [ ] script-guard: the bash guard judges a shell script a tab runs by path
+  - done when a test, seen red, shows the bash guard reading a shell script
+    run by path (`sh x.sh`, `bash x.sh`, `./x.sh`) and judging each of its
+    lines as it judges a command line, refusing a git write or a denied
+    command there; other interpreters' scripts are out of scope
+  - as of 2026-12-14: from the inbox (2026-12-13, from guard-deny-unread's
+    review): the guard's refusal for a command it cannot read points a tab
+    at a script file, which it does not read, so a script's local git write
+    and a command a `deny:` glob names pass unchecked; the git block still
+    stops a push. The hole predates guard-deny-unread
+- [ ] lockstep-delivered: a lockstep member in a delivered plan counts as
+      ready in the push queue
+  - done when a test, seen red, shows `ele run queue` counting a lockstep
+    member ready where its item is done in a plan delivered before the run,
+    so the group's other commits become pushable
+  - as of 2026-12-14: from the inbox (2026-12-13, from closed-delivered's
+    review): the push queue wants each member committed in this run, and a
+    delivered plan's never is. The super-agent spec's readiness section
+    already says a delivered plan's items count as done for lockstep; its
+    Push queue section and internal/run `Cut` say otherwise
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup and adopted with `/ele:spec
       adopt`, first with auto-pilot off and then on, with `run_commits` set
       and the clone's build loaded as the Decision says, the run including at
       least one held commit, one alignment pass and one `/clear` of the
       coordinator mid-run
+  - blocked: lockstep-delivered; a programme already under way is where a
+    plan delivered before the run sits in a lockstep group
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -1984,7 +2006,13 @@ auto-pilot that answers what the spec already settles.
     context at the end is recorded; with auto-pilot off every question,
     commit included, reached the coordinator's picker, and the count of
     picks that only accepted a recommendation is recorded; with it on every
-    auto-pilot answer reached the digest
+    auto-pilot answer reached the digest; and the run was started from
+    `/ele:spec` alone in the coordinating repository, which picked up the
+    spec and offered `/ele:super-agent <spec>` as the next step
+  - as of 2026-12-14: from the inbox (2026-12-13, from start-wording's and
+    spec-pickup's ticks): `/ele:spec` alone has been checked by reading the
+    skill only; with one spec it should take it unasked, with several ask
+    which, and with one ready to run offer `/ele:super-agent <spec>`
   - as of 2026-12-11: from `run-gate`. Before the first spawn, check that
     `rex window new --env NAME=` passes an empty value into the window: the
     git block's last variable is one, no test or probe saw Rex pass it, and
@@ -1999,9 +2027,9 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-12: stopped: S4; `two-repo-run` is reached, a live run in
     two repositories that starts with the user choosing the programme, and
     every item before it is ticked with nothing committed
-  - next: the user commits or discards the work the commits file lists,
+  - next: script-guard and lockstep-delivered, then this item: the user
     loads the clone's build as the Decision says, sets `run_commits`, and
-    picks this item up with `/ele:plan`
+    picks it up with `/ele:plan`
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue
@@ -2022,20 +2050,6 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-13, from guard-deny-unread's review: the guard's refusals for a
-  command it cannot read point a tab at a script file, which it does not
-  read; the git block still stops a push from one, but a script's local git
-  write (commit, reset, branch) and a command a `deny:` glob names pass
-  unchecked, as `sh x.sh` and `python3 x.py` already did before the change
-- 2026-12-13, from closed-delivered's review: a lockstep group whose member
-  is in a plan delivered before the run never becomes pushable, since the
-  push queue wants each member committed in this run and a delivered plan's
-  never is
-- 2026-12-13, from start-wording's and spec-pickup's ticks: run `/ele:spec`
-  alone in a real session, with one spec, with several and with one ready
-  to run, to see the pickup and the `/ele:super-agent <spec>` next step the
-  skill text describes
 
 ## Out of scope
 
