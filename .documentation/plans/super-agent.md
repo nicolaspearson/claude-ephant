@@ -1732,7 +1732,7 @@ auto-pilot that answers what the spec already settles.
     The user ruled both appends stamp git commit time, comparisons against
     report and answer times be made at the second, and overturn name the
     earliest such commit
-- [ ] onfailure-floor: the README's Claude Code floor is checked against the
+- [x] onfailure-floor: the README's Claude Code floor is checked against the
       hooks' `onFailure`
   - done when the README's supported Claude Code version is one where a
     plugin hook's `"onFailure": "block"` was seen honoured, or an older
@@ -1743,12 +1743,33 @@ auto-pilot that answers what the spec already settles.
     checkpoint): the README supports Claude Code 2.1.292 or later, but
     `onFailure` was seen only on 2.1.332; whether 2.1.292 to 2.1.331
     honour, ignore or reject it on a plugin hook is not checked
-- [ ] question-multiselect: the ledger records whether a tab's question
+  - as of 2026-12-14 (premise check, at f49233d): holds; Claude Code's own
+    changelog, as cached locally, adds `onFailure: "block"` for command
+    hooks in 2.1.295, and nothing says what 2.1.292 to 2.1.294 do with the
+    key. The user ruled the README's floor rises to 2.1.295
+  - asserted in the small-items commit, by reading the docs, against the
+    user's ruling: README's floor is 2.1.295, the release Claude Code's
+    changelog gives the key, seen honoured live only on 2.1.332, as the
+    super-agent spec's Tab hooks section records; docs/commands.md's two
+    timeout lines name no version
+- [x] question-multiselect: the ledger records whether a tab's question
       was `multiSelect`
   - done when a test, seen red, shows a tab's recorded question carrying
     its `multiSelect` flag and the coordinator's view of it saying so
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
+  - as of 2026-12-14 (premise check, at f49233d): holds; cmd/ele
+    `runHookInput` never decodes `multiSelect`, and internal/run `Event`
+    and `Question` have no field for it. The user ruled the hook records
+    it, `ele run status --tab` shows it, the skill re-asks multi-select,
+    the answer is recorded as the picker gives it, and auto-pilot answers
+    no multi-select question
+  - asserted in the small-items commit, at the unit boundary, each seen
+    red: cmd/ele `TestRunHookQuestionRecordsItAndRefusesTheDialog` records
+    a question's `multiSelect` and `ele run status --tab` shows
+    `multi-select:` for it alone; `TestRunAnswerByAutoPilotRefuses` refuses
+    an auto-pilot answer to one. The skill's re-ask and auto-pilot limit
+    asserted by reading only; no session ran them
 - [x] close-race: `ele run close` and a tab's SessionEnd cannot leave the
       tab recorded gone
   - asserted in the tab-state commit, at the unit boundary: cmd/ele
@@ -1768,13 +1789,24 @@ auto-pilot that answers what the spec already settles.
     window closed, which skips `closed`. A `closed` landing first makes the
     end hook silent. The user ruled `closed` recorded before the window
     closes
-- [ ] open-window-leak: a failed internal/run `Rex.Open` leaves no window
-      open
-  - done when a test, seen red, has `Rex.Open` fail on a missing window id
-    after the window was made and shows the window closed, or the error
-    naming it for the caller to close
+- [x] open-window-leak: a window opened for a tab that is not recorded is
+      closed or named
+  - done when a test, seen red, has cmd/ele `openTab` close a window
+    `Open` returns with an error, and `Rex.Open`'s error for a missing
+    window id name the window's label for the user to find it
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
+  - as of 2026-12-14 (premise check, at f49233d): the old premise was
+    wrong: internal/run `Rex.Open` fails on a missing `window_id` with no
+    id to close. `openTab` returns at once on an `Open` error and closes
+    only when recording fails. The user approved the reword above
+  - asserted in the small-items commit, at the unit boundary, each seen
+    red: cmd/ele `TestRunSpawnClosesAWindowItsLaunchReturnedWithAnError`
+    closes the window and records no tab; internal/run
+    `TestRexOpenStartsAWindowAndReadsItsIDs` names the label in the
+    missing-window-id error. `Rex.Open` returns no window with any error
+    at f49233d, so the close guards a launcher that would; the label is what
+    helps a user now
 - [x] quiet-alive: a working tab silent for 15 minutes does not read stale
   - asserted in the tab-state commit, at the unit boundary: a cmd/ele wait
     test reads a working tab no hook has run for in 20 minutes, its
@@ -1820,12 +1852,20 @@ auto-pilot that answers what the spec already settles.
     commit status and the prompt hook still give its finding; the
     internal/run rows keep it while the tab is live, drop it once gone,
     and let a ruling made before the later commit clear it
-- [ ] lock-sleep: the interleaved session-start subtests reach the lock
+- [x] lock-sleep: the interleaved session-start subtests reach the lock
       without a sleep
   - done when the two interleaved session-start subtests order themselves
     on a signal, not a 200 ms sleep, and pass under `-count=20`
   - as of 2026-12-13: from the inbox (2026-12-12, from the one-shot's
     checkpoints), not re-checked
+  - as of 2026-12-14 (premise check, at f49233d): holds; a slower hook
+    reads the rival before the lock and the subtests pass without the
+    path they test. The user ruled a cmd/ele seam, a no-op in production,
+    called in `succeedCoordinator` between its read and `lockRun`
+  - asserted in the small-items commit, at the unit boundary: cmd/ele
+    `TestRunSessionStartListsTheSessionAfterAClearAsCoordinator`'s two
+    interleaved subtests wait on `beforeSuccessorLock`, not a sleep, pass
+    under `-count=20`, and go red, timing out, with the seam's call removed
 - [x] wait-offset: `ele run wait` reads a stopped tab's transcript from
       where it left off
   - asserted in the tab-state commit, at the unit boundary: internal/run

@@ -362,7 +362,7 @@ func (gate tabGate) lock() (resolvedRun, func(), error) {
 	return locked, unlock, err
 }
 
-// openTab launches the tab the event describes and records it, the event's window, block, peer and kind filled in.
+// openTab launches the tab the event describes and records it; a window left with no spawn event is closed.
 func (gate tabGate) openTab(ctx context.Context, resolved resolvedRun, event ledger.Event, prompt string) (ledger.Event, error) {
 	remotes, err := ledger.Remotes(ctx, event.Checkout)
 	if err != nil {
@@ -373,15 +373,14 @@ func (gate tabGate) openTab(ctx context.Context, resolved resolvedRun, event led
 		return event, err
 	}
 	launched, err := runLauncher.Open(ctx, launch)
-	if err != nil {
-		return event, err
+	if err == nil {
+		event.Block, event.Kind, event.Peer, event.Window = launched.Block, ledger.EventSpawn, launch.Label, launched.Window
+		// After the launch, so a refusal or a failed launch writes no ties.
+		if err = gate.recordTies(resolved); err == nil {
+			err = ledger.Append(resolved.directory, event)
+		}
 	}
-	event.Block, event.Kind, event.Peer, event.Window = launched.Block, ledger.EventSpawn, launch.Label, launched.Window
-	// After the launch, so a refusal or a failed launch writes no ties.
-	if err = gate.recordTies(resolved); err == nil {
-		err = ledger.Append(resolved.directory, event)
-	}
-	if err != nil {
+	if err != nil && launched.Window != "" {
 		// A window with no spawn event holds a session no guard judges and no command closes.
 		if closeErr := runLauncher.Close(ctx, launched.Window); closeErr != nil {
 			err = fmt.Errorf("%w; and its window %s would not close: %w", err, launched.Window, closeErr)

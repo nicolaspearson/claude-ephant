@@ -205,8 +205,8 @@ func TestRexOpenStartsAWindowAndReadsItsIDs(t *testing.T) {
 		reason   string
 	}{
 		{failure: "rex window new: exit status 3: no Rex session", name: "a rex that fails", output: `{"window_id":"w-7"}`, reason: "no Rex session"},
-		{failure: "rex window new printed no window_id: {}", name: "an answer naming no window", output: "{}"},
-		{failure: "rex window new printed no window_id: opened", name: "an answer that is not JSON", output: "opened"},
+		{failure: "rex window new printed no window_id: {}; a window named ele-checkout-1-t1 may be open", name: "an answer naming no window", output: "{}"},
+		{failure: "rex window new printed no window_id: opened; a window named ele-checkout-1-t1 may be open", name: "an answer that is not JSON", output: "opened"},
 		{launched: Launched{Block: "3400000034", Window: "1200000012"}, name: "ids printed as numbers", output: `{"block_ids":[3400000034],"window_id":1200000012}`},
 		{launched: Launched{Block: "b-3", Window: "w-7"}, name: "ids printed as strings", output: `{"block_ids":["b-3","b-4"],"window_id":"w-7"}`},
 		{launched: Launched{Window: "w-7"}, name: "no block named", output: `{"window_id":"w-7"}`},

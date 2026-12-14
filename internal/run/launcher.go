@@ -127,7 +127,7 @@ func (Rex) Open(ctx context.Context, launch Launch) (Launched, error) {
 	decoder := json.NewDecoder(bytes.NewReader(output))
 	decoder.UseNumber()
 	if err = decoder.Decode(&opened); err != nil || opened.WindowID == nil {
-		return Launched{}, fmt.Errorf("rex window new printed no window_id: %s", strings.TrimSpace(string(output)))
+		return Launched{}, fmt.Errorf("rex window new printed no window_id: %s; a window named %s may be open", strings.TrimSpace(string(output)), launch.Label)
 	}
 	launched := Launched{Window: fmt.Sprint(opened.WindowID)}
 	if len(opened.BlockIDs) > 0 {

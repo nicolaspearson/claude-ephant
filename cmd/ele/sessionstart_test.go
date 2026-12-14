@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -173,12 +174,18 @@ func TestRunSessionStartListsTheSessionAfterAClearAsCoordinator(t *testing.T) {
 		directory := fresh(t, ended("session-one", "clear"))
 		unlock, err := ledger.Lock(directory)
 		require.NoError(t, err)
+		reached := make(chan struct{})
+		beforeSuccessorLock = func() { close(reached) }
+		t.Cleanup(func() { beforeSuccessorLock = func() {} })
 		appended := make(chan error, 1)
 		go func() {
-			// By now the hook has read the run and waits on its lock.
-			time.Sleep(200 * time.Millisecond)
-			appended <- ledger.Append(directory, event)
-			unlock()
+			defer unlock()
+			select {
+			case <-reached:
+				appended <- ledger.Append(directory, event)
+			case <-time.After(10 * time.Second):
+				appended <- errors.New("the hook never reached the run's lock")
+			}
 		}()
 		shown := start(t, `{"session_id":"session-two","source":"clear"}`)
 		require.NoError(t, <-appended)

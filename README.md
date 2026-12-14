@@ -150,8 +150,9 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 
 ## Prerequisites
 
-- Claude Code 2.1.292 or later, the first to take a subagent's effort on
-  launch, which `/ele:checkpoint` passes to its reviewers
+- Claude Code 2.1.295 or later, the release that added a hook's
+  `"onFailure": "block"`, which keeps a run tab's guards and question hook
+  blocking when they time out
 - Or omp (oh-my-pi) 19.4.9 or later, the release tested as of 2026-12-08
 - `gh` or `glab`, for `/ele:ticket-audit` and `/ele:review`;
   `/ele:ticket-claims` needs `gh`.

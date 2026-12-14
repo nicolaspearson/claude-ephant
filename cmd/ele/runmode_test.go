@@ -25,6 +25,14 @@ func TestRunAnswerByAutoPilotRefuses(t *testing.T) {
 	}{
 		{args: []string{"--cite", "Q1", "q1", "Coffee"}, name: "a cite that is no requirement or decision of the spec", stderr: "ele: Q1 is no requirement or decision of " + specPath + "\n"},
 		{args: []string{"--cite", "R1", "q1", "Water"}, name: "a cited answer that is no option of the question", stderr: "ele: Water is no option of q1; auto-pilot answers with one of: Tea (Recommended), Coffee\n"},
+		{
+			args: []string{"q3", "Tea (Recommended)"},
+			change: func(t *testing.T, _ string, directory string) {
+				require.NoError(t, ledger.Append(directory, ledger.Event{ID: "q3", Kind: ledger.EventQuestion, MultiSelect: true, Options: []ledger.Option{{Label: "Tea (Recommended)"}, {Label: "Milk"}}, Recommended: "Tea (Recommended)", Tab: "t1", Text: "Which extras?"}))
+			},
+			name:   "a multi-select question",
+			stderr: "ele: q3 lets the user pick several options; auto-pilot answers no such question\n",
+		},
 		{args: []string{"q2", "Oat"}, name: "a question with no recommended option and no cite", stderr: "ele: q2 has no recommended option; auto-pilot answers it only with --cite naming the requirement or decision that settles it\n"},
 		{
 			args: []string{"q1", "Tea (Recommended)"},

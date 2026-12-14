@@ -870,6 +870,9 @@ func writeRunTab(out *strings.Builder, resolved resolvedRun, tab ledger.Tab) {
 		if question.Header != "" {
 			fmt.Fprintf(out, "  header: %s\n", question.Header)
 		}
+		if question.MultiSelect {
+			fmt.Fprintln(out, "  multi-select: the user may pick several")
+		}
 		for _, option := range question.Options {
 			fmt.Fprintf(out, "  option: %s\n", option.Label)
 			if option.Description != "" {

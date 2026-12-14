@@ -28,6 +28,7 @@ const (
 type fakeLauncher struct {
 	closed  []string
 	failure error
+	leaks   bool
 	onClose func()
 	opened  []ledger.Launch
 }
@@ -42,6 +43,9 @@ func (f *fakeLauncher) Close(_ context.Context, window string) error {
 
 func (f *fakeLauncher) Open(_ context.Context, launch ledger.Launch) (ledger.Launched, error) {
 	f.opened = append(f.opened, launch)
+	if f.failure != nil && !f.leaks {
+		return ledger.Launched{}, f.failure
+	}
 	return ledger.Launched{Block: fmt.Sprintf("b%d", len(f.opened)), Window: fmt.Sprintf("w%d", len(f.opened))}, f.failure
 }
 
@@ -323,6 +327,19 @@ func TestRunNextNamesTheItemSpawnWouldTake(t *testing.T) {
 	require.Equal(t, 1, code)
 	require.Empty(t, stdout)
 	require.Equal(t, "ele: run next needs a Claude Code coordinator: the commit's yes is read from Claude Code's picker record and a tab is rung with SendMessage, and omp has neither\n", stderr)
+}
+
+func TestRunSpawnClosesAWindowItsLaunchReturnedWithAnError(t *testing.T) {
+	_, _, launcher := spawnFixture(t)
+	launcher.failure, launcher.leaks = errors.New("rex window new: the session went away"), true
+
+	stdout, stderr, code := runSplit(t, "run", "spawn", "gateway/checkout-flow")
+
+	require.Equal(t, 1, code)
+	require.Empty(t, stdout)
+	require.True(t, strings.HasPrefix(stderr, "ele: rex window new: the session went away"), stderr)
+	require.Equal(t, []string{"w1"}, launcher.closed, "a window with no spawn event is a session nothing guards")
+	require.Empty(t, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Tabs)
 }
 
 func TestRunSpawnClosesTheWindowOfATabItCannotRecord(t *testing.T) {

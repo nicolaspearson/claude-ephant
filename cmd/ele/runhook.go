@@ -53,9 +53,10 @@ type runHookInput struct {
 		FilePath     string `json:"file_path"`
 		NotebookPath string `json:"notebook_path"`
 		Questions    []struct {
-			Header   string          `json:"header"`
-			Options  []ledger.Option `json:"options"`
-			Question string          `json:"question"`
+			Header      string          `json:"header"`
+			MultiSelect bool            `json:"multiSelect"`
+			Options     []ledger.Option `json:"options"`
+			Question    string          `json:"question"`
 		} `json:"questions"`
 	} `json:"tool_input"`
 }
@@ -271,7 +272,7 @@ func questionHook(hook tabHook, stdout io.Writer) error {
 		}
 		id := fmt.Sprintf("q%d", len(locked.state.Questions)+1)
 		ids = append(ids, id)
-		event := ledger.Event{Header: asked.Header, ID: id, Kind: ledger.EventQuestion, Options: asked.Options, Tab: hook.tab.ID, Text: text}
+		event := ledger.Event{Header: asked.Header, ID: id, Kind: ledger.EventQuestion, MultiSelect: asked.MultiSelect, Options: asked.Options, Tab: hook.tab.ID, Text: text}
 		if len(asked.Options) > 0 && strings.HasSuffix(asked.Options[0].Label, recommendedMark) {
 			event.Recommended = asked.Options[0].Label
 		}

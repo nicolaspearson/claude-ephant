@@ -269,12 +269,13 @@ checkout git cannot read is named on stderr and the rest still printed.
 `status --tab <tab>` prints one tab instead, and records no commit: its plan,
 item, state and peer name; its report whole, under `Report:`, with its
 `Decisions:` and `Keep lines:`; and under `Questions:` each question the tab
-asked, with its answer or `open`, its `header:` and an `option:` line for
-each option, in the order and the words the tab gave them, an option's
-description indented under it. It is what the coordinator reads to put a
-tab's question to you with the tab's own options, and to propose its keep
-lines as notes. A tab the run never had is refused, and so is `--tab` where
-several runs are live here and `--run` names none.
+asked, with its answer or `open`, its `header:`, a `multi-select:` line where
+it lets you pick several, and an `option:` line for each option, in the order
+and the words the tab gave them, an option's description indented under it. It
+is what the coordinator reads to put a tab's question to you with the tab's
+own options, and to propose its keep lines as notes. A tab the run never had
+is refused, and so is `--tab` where several runs are live here and `--run`
+names none.
 
 `wait` blocks until the run has something for its coordinator, prints it, one
 line each, and exits 0. It returns on what was recorded since the last `wait`
@@ -346,22 +347,21 @@ or no question of the run, for a question already answered, and for one whose
 tab is gone or closed.
 
 With `--by auto-pilot` the coordinator answers without asking you. It is
-refused while the run's mode is `manual`; unless the answer is the option the
-tab marked recommended or, with `--cite <id>`, another of the question's
-options, the id being a requirement or decision of the run's spec, such as
-`R2` or `D1`; and once the spec file differs from the one auto-pilot was
-granted against. Such an answer is provisional. `digest` lists each
-provisional answer with its question, tab, item and what settled it, the
-recommendation or the id cited. `confirm <question>...` marks the ones you
-accept. `overturn <question> <text>...` marks one you reject, and adds a
-dated line under `## Inbox` of the plan of the tab that asked, in its
-checkout: the question, the answer, the item, your reason and the tab's
-earliest commit made at or after the answer, by git's commit time, so what
-was built on it is found again.
-Work does not wait on the digest; `done` does. `digest`, `confirm` and
-`overturn` are the coordinator's, refused in a run tab and on a run that has
-ended, and `confirm` and `overturn` for an answer that is not auto-pilot's or
-is already settled.
+refused while the run's mode is `manual`; for a question that lets you pick
+several; unless the answer is the option the tab marked recommended or, with
+`--cite <id>`, another of the question's options, the id being a requirement
+or decision of the run's spec, such as `R2` or `D1`; and once the spec file
+differs from the one auto-pilot was granted against. Such an answer is
+provisional. `digest` lists each provisional answer with its question, tab,
+item and what settled it, the recommendation or the id cited.
+`confirm <question>...` marks the ones you accept. `overturn <question> <text>...`
+marks one you reject, and adds a dated line under `## Inbox` of the plan of
+the tab that asked, in its checkout: the question, the answer, the item, your
+reason and the tab's earliest commit made at or after the answer, by git's
+commit time, so what was built on it is found again. Work does not wait on the
+digest; `done` does. `digest`, `confirm` and `overturn` are the coordinator's,
+refused in a run tab and on a run that has ended, and `confirm` and `overturn`
+for an answer that is not auto-pilot's or is already settled.
 
 `next` prints, for each plan the run's spec lists, the item a new tab would
 take, the tab's id and the checkout, or why `spawn` would open none for it:
@@ -726,10 +726,10 @@ one the tab is bound to, such as a nested session.
   given the same way each `misaligned` verdict that still stands on a plan in
   its checkout
 - `question` records each question an `AskUserQuestion` call asks, with its
-  header and options, and refuses the call, so no dialog opens in a tab: the
-  coordinator asks the user. A question the tab already has unanswered is not
-  recorded twice. Where the hook fails the call is refused too, and, as of
-  Claude Code 2.1.332, where it times out
+  header, its options and whether it lets the user pick several, and refuses
+  the call, so no dialog opens in a tab: the coordinator asks the user. A
+  question the tab already has unanswered is not recorded twice. Where the
+  hook fails or times out the call is refused too
 - `permission` records that the tab waits on a permission prompt
 - `stop` records the stop and the session's transcript path. Once for a tab,
   where the stop is not itself a continuation, the item has no report, the
@@ -744,8 +744,7 @@ one the tab is bound to, such as a nested session.
 Two guard the tab's tool calls. They record nothing, judge every session in
 the tab, a nested one too, and still judge once the tab is gone or closed or
 the run has ended. Neither ever allows a call: what they pass is left to your
-own permission rules. Where either fails, the call does not run, nor, as of
-Claude Code 2.1.332, where either times out.
+own permission rules. Where either fails or times out, the call does not run.
 
 - `bash`, before a Bash call, refuses a git write, `rex`, `ele run mode` and
   a command matching one of the spec's `deny:` globs for the repository, in

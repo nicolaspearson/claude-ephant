@@ -379,6 +379,8 @@ func rotateSyncLog(path string) error {
 	return nil
 }
 
+var beforeSuccessorLock = func() {}
+
 // Both transcript checks, the grant of auto-pilot and a commit's yes, read a listed session's transcript, so a session
 // is listed on no weaker ground: a startup's, or one that follows an end for any other reason, is not. Nothing in a
 // hook's input ties the session to the one that ended, so the first session /clear or a compaction starts in the
@@ -403,6 +405,7 @@ func succeedCoordinator(resolved resolvedRun, source string, session string) (re
 	if !vacated(resolved.state) {
 		return resolved, nil
 	}
+	beforeSuccessorLock()
 	// Read again under the run's lock, so two sessions starting at once do not both take the one place: the first to
 	// be listed is then the last coordinator, and has not ended.
 	locked, unlock, err := lockRun(resolved)

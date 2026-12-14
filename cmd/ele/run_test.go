@@ -310,14 +310,18 @@ func TestRunHookQuestionRecordsItAndRefusesTheDialog(t *testing.T) {
 	require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: working, peer ele-"+runTestID+"-t1, q1 open\n")
 	require.Contains(t, status, "\nQuestions:\n- q1 t1: Tea? (open)\n")
 
-	stdout, stderr, code = callHook(t, "question", `{"session_id":"s1","tool_input":{"questions":[`+tea+`,{"question":"Which\n route?","header":"Route","options":[{"label":"/orders","description":"The old one."},{"label":"/v2/orders (Recommended)"}]},{"question":"Anything else?"}]}}`)
+	stdout, stderr, code = callHook(t, "question", `{"session_id":"s1","tool_input":{"questions":[`+tea+`,{"question":"Which\n route?","header":"Route","multiSelect":true,"options":[{"label":"/orders","description":"The old one."},{"label":"/v2/orders (Recommended)"}]},{"question":"Anything else?"}]}}`)
 	require.Equal(t, 0, code, stderr)
 	require.Equal(t, deny("q1, q2, q3"), stdout, "a question the tab still has unanswered keeps its id")
 	require.Equal(t, []ledger.Question{
 		asked,
-		{At: runStart, Header: "Route", ID: "q2", Options: []ledger.Option{{Description: "The old one.", Label: "/orders"}, {Label: "/v2/orders (Recommended)"}}, Tab: "t1", Text: "Which route?"},
+		{At: runStart, Header: "Route", ID: "q2", MultiSelect: true, Options: []ledger.Option{{Description: "The old one.", Label: "/orders"}, {Label: "/v2/orders (Recommended)"}}, Tab: "t1", Text: "Which route?"},
 		{At: runStart, ID: "q3", Tab: "t1", Text: "Anything else?"},
 	}, foldRun(t, directory).Questions, "only a first option marked recommended is the recommended one")
+	tabView, _, tabCode := runSplit(t, "run", "status", "--tab", "t1")
+	require.Equal(t, 0, tabCode)
+	require.Contains(t, tabView, "  header: Route\n  multi-select: the user may pick several\n  option: /orders\n", "the coordinator asks it as the tab did")
+	require.Equal(t, 1, strings.Count(tabView, "multi-select"), "a single-select question says nothing")
 
 	inRunTab(t, "t2", "s2")
 	stdout, _, _ = callHook(t, "question", `{"session_id":"s2","tool_input":{"questions":[`+tea+`]}}`)

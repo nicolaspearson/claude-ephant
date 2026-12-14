@@ -153,6 +153,7 @@ type Event struct {
 	Landed      int                 `json:"landed,omitempty"`
 	Launcher    string              `json:"launcher,omitempty"`
 	Mode        string              `json:"mode,omitempty"`
+	MultiSelect bool                `json:"multi_select,omitempty"`
 	Options     []Option            `json:"options,omitempty"`
 	Path        string              `json:"path,omitempty"`
 	Paths       []string            `json:"paths,omitempty"`
@@ -206,6 +207,7 @@ type Question struct {
 	Delivered   bool
 	Header      string
 	ID          string
+	MultiSelect bool
 	Options     []Option
 	Recommended string
 	// Settled is the kind of the event by which the user settled an auto-pilot answer, confirm or overturn; empty for
@@ -845,7 +847,7 @@ func (s *State) applyToTab(event Event) bool {
 		if event.ID == "" || s.question(event.ID) != nil {
 			return false
 		}
-		s.Questions = append(s.Questions, Question{At: event.At, Header: event.Header, ID: event.ID, Options: event.Options, Recommended: event.Recommended, Tab: tab.ID, Text: event.Text})
+		s.Questions = append(s.Questions, Question{At: event.At, Header: event.Header, ID: event.ID, MultiSelect: event.MultiSelect, Options: event.Options, Recommended: event.Recommended, Tab: tab.ID, Text: event.Text})
 	case EventRefused:
 		tab.Refused, tab.State = true, TabWorking
 	case EventReport:
