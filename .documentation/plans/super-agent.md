@@ -2147,6 +2147,18 @@ auto-pilot that answers what the spec already settles.
     three repositories each got Not yet. No commit held, no `/clear`, no
     `/context` read. Picks that only accepted a recommendation, from the
     run's start: 9. The run is paused for commit-question-item
+  - as of 2026-12-14, the run went on while commit-question-item was
+    built, on tabs spawned before it was installed: trace-service ticked
+    through `ele run commit` on `Commit trace-service:`, and an
+    alignment pass found trace-v1 misaligned and a writing tab fixed it,
+    committed as `Commit align-12:`; first-seen-rpc's `Commit <plan path>
+    first-seen-rpc:` was refused, and refused again after the coordinator
+    re-asked it alone, and the user committed it by hand. The coordinator
+    told the user the re-ask had worked and saved that as a fact, reading
+    a commit the ledger records with no `ele run commit` behind it as the
+    tab's; the user answered a permission prompt in trace-service's
+    window and typed commands into first-seen-rpc's. No commit held, no
+    `/clear`
   - next: once commit-question-item is installed, restart the first half
     with items that have code to build and do not wait on the user, such
     as hyve-acquisition-gateway-api session-outcome-events
@@ -2172,6 +2184,22 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-14, from two-repo-run: the coordinator told the user a tab had
+  committed, and that re-asking its commit question alone had worked, for
+  a commit the ledger records with no `ele run commit` behind it, the
+  user's own `git commit` after a refusal; internal/run `Attention` writes
+  `commit: <tab> <sha> <subject>` alike for a commit `ele run commit`
+  made and one it did not, so the wake line or `ele run status` should
+  say which
+- 2026-12-14, from two-repo-run: a tab whose `ele run commit` is refused
+  goes idle, and the coordinator has no way to have it retry: it can offer
+  the user's own commit, going to the tab, or leaving it, so the user
+  typed commands into two tabs' windows; the refusal should reach the
+  coordinator, or the tab retry, without the user visiting the window
+- 2026-12-14, from two-repo-run: a tab's permission prompt is recorded
+  only as "Claude needs your permission", so the user had to open the
+  tab's window to see which command it wanted
 
 ## Out of scope
 
