@@ -117,10 +117,18 @@ tick, such as an alignment fix. Both ask even on auto-pilot.
 Pick `Hold` and the tab writes a progress line and stops with nothing
 committed. Answer in your own words and the tab does what you said; where
 that leaves the commit open, it writes a progress line and stops the same
-way. The item then waits on you: commit it yourself in that repository,
-which the run records and which closes the tab, or go to the tab's window
-and carry on there. Until then no other tab opens in that repository and the
-run cannot be ended. The coordinator tells you once of a tab left like this.
+way. The item then waits on you: commit it yourself in that repository, or
+go to the tab's window and carry on there. The run records your commit as
+made outside `ele run commit` and closes no tab on it: the coordinator asks
+whether it is the tab's item, and closes the tab on your yes. Until then no
+other tab opens in that repository and the run cannot be ended. The
+coordinator tells you once of a tab left like this, and again only when the
+tab has reported, asked, taken an answer or an alignment finding, or been
+refused a commit, however often you type in its window.
+
+A commit a tab did not make never counts as its own. A rebase in a tab's
+repository, or a commit another session makes there, is told to you as made
+outside the run, and the tab stays open.
 
 If your own commit does not carry the item's tick in the plan file, the item
 stays open: the run opens a new tab on it, which finds the work already done
@@ -294,10 +302,17 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
   until you resume the run with `/ele:super-agent <spec>`. Where the tab
   left changed files, no new tab opens in that repository until you have
   settled them: commit or discard them yourself
-- **A tab that reported and did not commit.** You held its commit, or
-  `ele run commit` refused and the tab's window shows why; the coordinator
-  tells you which. Commit the item yourself in that repository, or carry on
-  in the tab
+- **A tab whose commit was refused.** The coordinator tells you why
+  `ele run commit` refused. The tab fixes what it can and commits again,
+  asks its commit question again where your yes is what is missing, or asks
+  you a question naming the refusal, with `Retry` and `Hold`; you do not
+  need its window
+- **A tab that reported and did not commit.** You held its commit, its
+  `ele run commit` was refused and it stopped there, or the only commit in
+  its repository since is one made outside the run; the coordinator tells
+  you which. Commit the item yourself in that repository, carry on in the
+  tab, or, where a commit made outside is its item, have the coordinator
+  close it
 - **A tab that committed short of done.** The tab reported how far it got
   and, on your yes, which auto-pilot does not skip here, committed that
   work with the item left unticked. The

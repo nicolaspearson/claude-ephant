@@ -353,6 +353,24 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 		{events: []Event{{At: at, Kind: EventBind, Session: "s1", Tab: "t1"}, {At: later, Kind: EventCleared, Tab: "t1"}}, name: "a clear ends the session and leaves the tab live", tab: with(func(tab *Tab) { tab.State = TabCleared })},
 		{events: []Event{{At: later, Kind: EventClosed, Tab: "t1"}, {At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"}}, name: "a closed tab takes no later event", tab: with(func(tab *Tab) { tab.State = TabClosed })},
 		{
+			events: []Event{{At: at, Kind: EventCommitRefused, Tab: "t1", Text: "run commit: is off"}, {At: later, By: "run", Commit: "c1", Kind: EventCommit, Subject: "feat: add it", Tab: "t1"}},
+			name:   "a commit ele run commit made clears the refusal before it",
+			tab: with(func(tab *Tab) {
+				tab.LastChange, tab.Commits, tab.LastEvent = at, []Commit{{At: later, By: "run", SHA: "c1", Subject: "feat: add it"}}, at
+			}),
+		},
+		{
+			events: []Event{
+				{At: at, Kind: EventCommitRefused, Tab: "t1", Text: "run commit: is off"},
+				{At: later, Commit: "c1", Kind: EventCommit, Subject: "feat: add it", Tab: "t1"},
+				{At: later.Add(time.Minute), By: "run", Commit: "c1", Kind: EventCommit, Subject: "feat: add it", Tab: "t1"},
+			},
+			name: "a commit ele run commit made, recorded first with nobody, clears the refusal before it",
+			tab: with(func(tab *Tab) {
+				tab.LastChange, tab.Commits, tab.LastEvent = at, []Commit{{At: later, By: "run", SHA: "c1", Subject: "feat: add it"}}, at
+			}),
+		},
+		{
 			events: []Event{{At: later, By: "run", Commit: "c1", Kind: EventCommit, Subject: "feat: add it", Tab: "t1"}, {At: later, Commit: "c1", Kind: EventCommit, Subject: "feat: add it", Tab: "t1"}},
 			name:   "a commit is kept once and is not the session's doing",
 			tab: with(func(tab *Tab) {
@@ -380,25 +398,43 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 		{
 			events: []Event{{At: at, ID: "q1", Kind: EventQuestion, Tab: "t1", Text: "Tea?"}, {At: at, Answer: "Tea", ID: "q1", Kind: EventAnswer}, {At: at, Kind: EventStop, Tab: "t1"}, {At: later, ID: "q1", Kind: EventDelivered, Tab: "t1"}},
 			name:   "a delivery sets it working",
-			tab:    with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at }),
+			tab:    with(func(tab *Tab) { tab.LastChange, tab.State, tab.Stopped = later, TabWorking, at }),
+		},
+		{
+			events: []Event{
+				{At: at, Checkout: "/w/gateway", ID: "v1", Kind: EventAligned, Plan: "notes/order-page", Tab: "t1", Text: "The page reads a dropped field.", Verdict: VerdictMisaligned},
+				{At: later, ID: "v1", Kind: EventDelivered, Tab: "t1"},
+			},
+			name: "a finding delivered changes what it holds and sets it working",
+			tab: with(func(tab *Tab) {
+				tab.LastChange, tab.State, tab.Verdicts = later, TabWorking, []string{"notes/order-page"}
+			}),
 		},
 		{events: []Event{{At: later, Kind: EventGone, Reason: "other", Tab: "t1"}, {At: later.Add(time.Minute), Kind: EventBind, Session: "s2", Tab: "t1"}}, name: "a gone tab takes no later event", tab: with(func(tab *Tab) { tab.State = TabGone })},
 		{events: []Event{{At: later, Kind: EventPermission, Tab: "t1"}}, name: "a permission prompt", tab: with(func(tab *Tab) { tab.State = TabPermission })},
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventPrompt, Tab: "t1"}}, name: "a prompt sets it working", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at })},
+		{events: []Event{{At: later, ID: "q1", Kind: EventQuestion, Tab: "t1", Text: "Tea?"}}, name: "a question changes what it holds", tab: with(func(tab *Tab) { tab.LastChange = later })},
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventRefused, Tab: "t1"}}, name: "a refusal is kept and sets it working", tab: with(func(tab *Tab) { tab.Refused, tab.State, tab.Stopped = true, TabWorking, at })},
+		{
+			events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventCommitRefused, Tab: "t1", Text: "run commit: is off"}},
+			name:   "a refused commit is kept and leaves the tab's state alone",
+			tab: with(func(tab *Tab) {
+				tab.LastChange, tab.CommitRefused, tab.State, tab.Stopped = later, "run commit: is off", TabStopped, at
+			}),
+		},
 		{
 			events: []Event{{At: later, Decisions: []string{"Kept the old route."}, Keeps: []string{"Order ids are cached 5m."}, Kind: EventReport, Tab: "t1", Text: "Added the endpoint."}},
 			name:   "a report",
 			tab: with(func(tab *Tab) {
 				tab.Report = &Report{At: later, Decisions: []string{"Kept the old route."}, Keeps: []string{"Order ids are cached 5m."}, Text: "Added the endpoint."}
-				tab.Reported = later
+				tab.LastChange, tab.Reported = later, later
 			}),
 		},
 		{
 			events: []Event{{At: at, Kind: EventReport, Tab: "t1", Text: "First."}, {At: later, Kind: EventReport, Tab: "t1", Text: "Second."}},
 			name:   "a second report keeps the first one's time",
 			tab: with(func(tab *Tab) {
-				tab.LastEvent, tab.Report, tab.Reported = later, &Report{At: later, Text: "Second."}, at
+				tab.LastChange, tab.LastEvent, tab.Report, tab.Reported = later, later, &Report{At: later, Text: "Second."}, at
 			}),
 		},
 		{events: []Event{{At: later, Kind: EventStop, Tab: "t1", Transcript: "/p/s1.jsonl"}}, name: "a stop names its time and transcript", tab: with(func(tab *Tab) { tab.State, tab.Stopped, tab.Transcript = TabStopped, later, "/p/s1.jsonl" })},
@@ -406,7 +442,7 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 		{
 			events: []Event{{At: at, Kind: EventAligned, Plan: "notes/order-page", Tab: "t1", Verdict: "holds"}, {At: later, Kind: EventAligned, Plan: "notes/order-page", Tab: "t1", Verdict: "holds"}},
 			name:   "a verdict names its plan once",
-			tab:    with(func(tab *Tab) { tab.Verdicts = []string{"notes/order-page"} }),
+			tab:    with(func(tab *Tab) { tab.LastChange, tab.Verdicts = later, []string{"notes/order-page"} }),
 		},
 		{events: []Event{{At: later, Kind: EventIdle, Tab: "t7"}}, name: "an event for a tab never spawned", tab: spawned},
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventIdle, Stopped: at, Tab: "t1"}}, name: "an idle after its stop", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabIdle, at })},
@@ -687,9 +723,10 @@ func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWorkOrACommit(t *test
 	}{
 		{kind: EventBackground, name: "a read-only tab short of a verdict", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
 		{kind: EventIdle, name: "a read-only tab with each verdict in", tab: Tab{Plans: []string{"notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
-		{kind: EventIdle, name: "a writing tab reported and committed", tab: Tab{Commits: []Commit{{At: stopped}}, Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
+		{kind: EventIdle, name: "a writing tab reported and committed", tab: Tab{Commits: []Commit{{At: stopped, By: ByRun}}, Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
 		{kind: EventIdle, name: "a writing tab reported and committed short of done", tab: Tab{Commits: []Commit{{At: stopped, Short: true}}, Report: &Report{At: stopped, Short: true}, Reported: stopped, Writes: true}},
 		{kind: EventBackground, name: "a writing tab reported and not committed", tab: Tab{Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
+		{kind: EventBackground, name: "a writing tab reported, its only commit made outside ele run commit", tab: Tab{Commits: []Commit{{At: stopped}}, Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
 		{kind: EventBackground, name: "a writing tab yet to report", tab: Tab{Writes: true}},
 	}
 	for _, test := range tests {
@@ -752,14 +789,16 @@ func TestTabClosableOnlyOnceItsWorkIsOver(t *testing.T) {
 		{name: "a read-only tab still working", tab: Tab{Plans: []string{"notes/order-page"}, State: TabWorking, Verdicts: []string{"notes/order-page"}}},
 		{closable: true, name: "a read-only tab with each verdict in", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, State: TabIdle, Verdicts: []string{"notes/order-page", "gateway/checkout-flow"}}},
 		{name: "a read-only tab with one verdict of two", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, State: TabIdle, Verdicts: []string{"notes/order-page"}}},
-		{closable: true, name: "a writing tab committed after its first report, then reported again", tab: Tab{Commits: []Commit{{At: at.Add(time.Second)}}, Report: &Report{At: at.Add(2 * time.Second)}, Reported: at, State: TabIdle, Writes: true}},
-		{name: "a writing tab committed before its report", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second)}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
-		{closable: true, name: "a writing tab committed in its report's second, git's time having no fraction", tab: Tab{Commits: []Commit{{At: at}}, Report: &Report{At: at.Add(700 * time.Millisecond)}, Reported: at.Add(700 * time.Millisecond), State: TabIdle, Writes: true}},
-		{name: "a writing tab committed short of done", tab: Tab{Commits: []Commit{{At: at, Short: true}}, Report: &Report{At: at, Short: true}, Reported: at, State: TabIdle, Writes: true}},
-		{name: "a writing tab committed with no report", tab: Tab{Commits: []Commit{{At: at}}, State: TabIdle, Writes: true}},
-		{name: "a writing tab reported and committed, stopped and not yet idle", tab: Tab{Commits: []Commit{{At: at}}, Report: reported, Reported: at, State: TabStopped, Writes: true}},
+		{closable: true, name: "a writing tab committed after its first report, then reported again", tab: Tab{Commits: []Commit{{At: at.Add(time.Second), By: ByRun}}, Report: &Report{At: at.Add(2 * time.Second)}, Reported: at, State: TabIdle, Writes: true}},
+		{name: "a writing tab committed before its report", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second), By: ByRun}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
+		{closable: true, name: "a writing tab committed in its report's second, git's time having no fraction", tab: Tab{Commits: []Commit{{At: at, By: ByRun}}, Report: &Report{At: at.Add(700 * time.Millisecond)}, Reported: at.Add(700 * time.Millisecond), State: TabIdle, Writes: true}},
+		{name: "a writing tab committed short of done", tab: Tab{Commits: []Commit{{At: at, By: ByRun, Short: true}}, Report: &Report{At: at, Short: true}, Reported: at, State: TabIdle, Writes: true}},
+		{name: "a writing tab committed short of done, the commit recorded so far with nobody", tab: Tab{Commits: []Commit{{At: at}}, Report: &Report{At: at, Short: true}, Reported: at, State: TabIdle, Writes: true}},
+		{name: "a writing tab committed with no report", tab: Tab{Commits: []Commit{{At: at, By: ByRun}}, State: TabIdle, Writes: true}},
+		{name: "a writing tab reported and committed, stopped and not yet idle", tab: Tab{Commits: []Commit{{At: at, By: ByRun}}, Report: reported, Reported: at, State: TabStopped, Writes: true}},
 		{name: "a writing tab reported and not committed", tab: Tab{Report: reported, Reported: at, State: TabIdle, Writes: true}},
-		{closable: true, name: "a writing tab reported, committed and idle", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second)}, {At: at}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
+		{closable: true, name: "a writing tab reported, committed and idle", tab: Tab{Commits: []Commit{{At: at.Add(-time.Second), By: ByRun}, {At: at, By: ByRun}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
+		{name: "a writing tab reported, its only commit since made outside ele run commit", tab: Tab{Commits: []Commit{{At: at}}, Report: reported, Reported: at, State: TabIdle, Writes: true}},
 		{name: "a writing tab with a read-only tab's verdicts", tab: Tab{Plans: []string{"notes/order-page"}, State: TabIdle, Verdicts: []string{"notes/order-page"}, Writes: true}},
 	}
 	for _, test := range tests {

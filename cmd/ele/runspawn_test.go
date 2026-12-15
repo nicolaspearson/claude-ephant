@@ -128,7 +128,7 @@ func TestRunCloseClosesATabThatReportedAgainAfterItsCommit(t *testing.T) {
 		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
 		ledger.Event{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
 		ledger.Event{At: second(1), Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."},
-		ledger.Event{At: second(2), Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+		ledger.Event{At: second(2), By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
 		ledger.Event{At: second(3), Kind: ledger.EventReport, Tab: "t1", Text: "Committed it."},
 		ledger.Event{At: second(4), Kind: ledger.EventStop, Tab: "t1"},
 		ledger.Event{At: second(4), Kind: ledger.EventIdle, Stopped: second(4), Tab: "t1"},
@@ -279,6 +279,20 @@ func TestRunCloseRefusesAShortCommittedTabOwedAnAnswer(t *testing.T) {
 	require.Equal(t, 1, code)
 	require.Equal(t, "ele: t1 has a question whose answer it has not been given\n", stderr)
 	require.Empty(t, launcher.closed)
+}
+
+func TestRunCloseRefusesATabWhoseOnlyCommitOutsideEleRunCommitCameBeforeItsReport(t *testing.T) {
+	seedTab(t,
+		ledger.Event{At: runStart.Add(-time.Minute), Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "chore: rebase onto main", Tab: "t1"},
+		ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."},
+		ledger.Event{Kind: ledger.EventStop, Tab: "t1"},
+		ledger.Event{Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"},
+	)
+
+	_, stderr, code := runSplit(t, "run", "close", "t1")
+
+	require.Equal(t, 1, code)
+	require.Equal(t, "ele: t1 is not reported, committed and idle\n", stderr)
 }
 
 func TestRunNextAndSpawnGoOnPastADeliveredPlan(t *testing.T) {
@@ -444,7 +458,7 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 		gateway, _, launcher := spawnFixture(t)
 		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
 		spawn(t, "gateway/checkout-flow")
-		for _, event := range []ledger.Event{{Kind: ledger.EventReport, Text: "Added the endpoint."}, {Commit: "c1", Kind: ledger.EventCommit}, {Kind: ledger.EventClosed}} {
+		for _, event := range []ledger.Event{{Kind: ledger.EventReport, Text: "Added the endpoint."}, {By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit}, {Kind: ledger.EventClosed}} {
 			event.Tab = "t1"
 			require.NoError(t, ledger.Append(directory, event))
 		}
@@ -453,6 +467,21 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 		spawn(t, "gateway/checkout-flow")
 
 		require.Len(t, launcher.opened, 2, "what the user left in a checkout whose last tab finished holds no tab")
+	})
+
+	t.Run("over changed paths a tab closed on a commit ele run commit did not make left", func(t *testing.T) {
+		gateway, _, launcher := spawnFixture(t)
+		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+		spawn(t, "gateway/checkout-flow")
+		for _, event := range []ledger.Event{{Kind: ledger.EventReport, Text: "Added the endpoint."}, {Commit: "c1", Kind: ledger.EventCommit}, {Kind: ledger.EventClosed}} {
+			event.Tab = "t1"
+			require.NoError(t, ledger.Append(directory, event))
+		}
+		writeFile(t, filepath.Join(gateway, "notes.txt"), "the user's own\n")
+
+		spawn(t, "gateway/checkout-flow")
+
+		require.Len(t, launcher.opened, 2, "the user closed it on their word that the item is committed")
 	})
 
 	t.Run("where nothing in the checkout holds a second tab", func(t *testing.T) {
@@ -518,7 +547,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 				spawnTab(t)
 				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
 				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
-				require.NoError(t, ledger.Append(directory, ledger.Event{Commit: "c1", Kind: ledger.EventCommit, Tab: "t1"}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Tab: "t1"}))
 				gone(t, "t1")
 				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
 			},
@@ -526,6 +555,42 @@ func TestRunSpawnRefuses(t *testing.T) {
 			opened: 1,
 			stderr: func(gateway string) string {
 				return "ele: " + gateway + " is dirty and tab t1, which worked there, is gone: 1 changed path; settle them first\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{Commit: "c1", Kind: ledger.EventCommit, Tab: "t1"}))
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
+			},
+			name:   "a dirty checkout a gone tab left after no commit but one ele run commit did not make",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint is reported and not committed in " + gateway + "\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				for _, event := range []ledger.Event{
+					{Kind: ledger.EventReport, Short: true, Text: "Added the endpoint; staging is next."},
+					{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true},
+					{Commit: "c2", Kind: ledger.EventCommit},
+					{Kind: ledger.EventClosed},
+				} {
+					event.Tab = "t1"
+					require.NoError(t, ledger.Append(directory, event))
+				}
+				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
+			},
+			name:   "a dirty checkout a tab committed short of done left, closed over a commit ele run commit did not make",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint was committed short of done, and 1 changed path is left uncommitted in " + gateway + "; settle them first\n"
 			},
 		},
 		{
@@ -702,7 +767,7 @@ func seedFinishing(t *testing.T) (string, *fakeLauncher) {
 		}
 	}
 	report := ledger.Event{Kind: ledger.EventReport, Text: "Added the endpoint."}
-	commit := ledger.Event{Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the endpoint"}
+	commit := ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the endpoint"}
 	stop, idle := ledger.Event{Kind: ledger.EventStop}, ledger.Event{Kind: ledger.EventIdle, Stopped: runStart}
 	verdict := func(ref string) ledger.Event {
 		return ledger.Event{Kind: ledger.EventAligned, Plan: ref, Verdict: "holds"}

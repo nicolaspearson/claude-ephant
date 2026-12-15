@@ -283,7 +283,7 @@ func TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict(t *testing.T
 	due := "ele: notes/order-page is due an alignment pass after " + first[:7] + "; ele run align opens it\n"
 
 	stdout, _ := command("status")
-	require.Equal(t, "Run "+runTestID+" of "+runRef+": manual, 1 tab live.\nTabs:\n- t1 gateway/checkout-flow add-endpoint: spawned, peer ele-"+runTestID+"-t1, 1 commit\n"+
+	require.Equal(t, "Run "+runTestID+" of "+runRef+": manual, 1 tab live.\nTabs:\n- t1 gateway/checkout-flow add-endpoint: spawned, peer ele-"+runTestID+"-t1, 1 commit, 1 outside ele run commit\n"+
 		"Alignment:\n- notes/order-page: due after "+first[:7]+"\n", stdout, "the plan that committed is not due, every other plan of the spec is")
 	_, stderr := command("spawn", "notes/order-page")
 	require.Equal(t, due, stderr)

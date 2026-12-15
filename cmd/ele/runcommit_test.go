@@ -75,6 +75,7 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
 		require.Equal(t, 1, code)
 		require.Equal(t, "ele: run commit: a commit short of done needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr, "auto-pilot's grant covers a tick, not work committed with none")
+		refused(t, directory, "t1", stderr)
 
 		writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
 		_, stderr, code = runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
@@ -106,6 +107,7 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 		_, stderr, code = runSplit(t, "run", "commit", "--message", "fix(checkout): align the endpoint", "--", "endpoint.go")
 		require.Equal(t, 1, code)
 		require.Equal(t, "ele: run commit: a commit after its tick needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its last commit\n", stderr, "one yes, one commit")
+		refused(t, directory, "t1", stderr)
 		require.Len(t, foldRun(t, directory).Tabs[0].Commits, 1)
 	})
 
@@ -148,13 +150,25 @@ func TestRunCommitRefuses(t *testing.T) {
 		}
 	}
 	tests := []struct {
-		after  func(t *testing.T, root string, directory string)
-		args   []string
-		name   string
-		plan   string
-		stderr string
+		after      func(t *testing.T, root string, directory string)
+		args       []string
+		name       string
+		plan       string
+		spansLines bool
+		stderr     string
+		unrecorded bool
 	}{
 		{name: "a box unticked beside the item's tick", plan: strings.Replace(ticked("add-endpoint"), "- [x] sketch", "- [ ] sketch", 1), stderr: flips("add-endpoint, sketch (unticked)")},
+		{
+			after: func(t *testing.T, root string, _ string) {
+				hook := filepath.Join(root, ".git", "hooks", "pre-commit")
+				writeFile(t, hook, "#!/bin/sh\necho 'lint: endpoint.go is not formatted' >&2\necho 'lint: run the formatter' >&2\nexit 1\n")
+				require.NoError(t, os.Chmod(hook, 0o755))
+			},
+			name:       "a commit git refuses, its reason spanning lines",
+			spansLines: true,
+			stderr:     "ele: run commit: git -C ",
+		},
 		{args: []string{"--message", commitSubject, "--", ".documentation", "endpoint.go"}, name: "a directory in place of its paths", stderr: "ele: run commit: .documentation is a directory; name each path of the change\n"},
 		{
 			after: func(t *testing.T, _ string, directory string) {
@@ -224,6 +238,7 @@ func TestRunCommitRefuses(t *testing.T) {
 			name:   "a picker answer to another question's id",
 			stderr: noYes,
 		},
+		{name: "a plan file that does not parse", plan: "---\nkind: plan\n", stderr: "ele: run commit: " + commitPlan + ": "},
 		{
 			after: func(t *testing.T, root string, directory string) {
 				require.NoError(t, ledger.Append(directory, ledger.Event{Checkout: root, Item: "alignment", Kind: ledger.EventSpawn, Paths: []string{commitPlan}, Plans: []string{"gateway/checkout-flow"}, Tab: "t2"}))
@@ -251,9 +266,10 @@ func TestRunCommitRefuses(t *testing.T) {
 		},
 		{name: "no box ticked", plan: strings.Replace(commitPlanOpen, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers\n", 1), stderr: flips("nothing")},
 		{
-			after:  func(t *testing.T, _ string, _ string) { t.Setenv("CLAUDE_CODE_SESSION_ID", "nested") },
-			name:   "outside the session the tab is bound to",
-			stderr: "ele: run commit is a run tab's; this session is not one\n",
+			after:      func(t *testing.T, _ string, _ string) { t.Setenv("CLAUDE_CODE_SESSION_ID", "nested") },
+			name:       "outside the session the tab is bound to",
+			stderr:     "ele: run commit is a run tab's; this session is not one\n",
+			unrecorded: true,
 		},
 		{args: []string{"--message", commitSubject, "--", "endpoint.go"}, name: "the plan file not among the paths", stderr: "ele: run commit: the plan file " + commitPlan + " is not among the paths; the tick rides in the item's commit\n"},
 		{name: "two boxes ticked", plan: strings.Replace(ticked("add-endpoint"), "- [ ] list-orders", "- [x] list-orders", 1), stderr: flips("add-endpoint, list-orders")},
@@ -295,7 +311,13 @@ func TestRunCommitRefuses(t *testing.T) {
 			require.NotContains(t, string(status), "A  ", "and stages nothing")
 			after, err := ledger.Read(directory)
 			require.NoError(t, err)
-			require.Equal(t, before, after)
+			if test.unrecorded {
+				require.Equal(t, before, after)
+				return
+			}
+			require.Equal(t, test.spansLines, strings.Count(stderr, "\n") > 1, stderr)
+			require.Equal(t, before, after[:len(after)-1], "the refusal is recorded for the coordinator, and nothing else")
+			refused(t, directory, os.Getenv("ELE_RUN_TAB"), stderr)
 		})
 	}
 
@@ -335,7 +357,7 @@ func TestRunCommitTakesAnAlignmentTabsPlanEditWithNoBoxTicked(t *testing.T) {
 	})
 
 	t.Run("an edit that ticks a box", func(t *testing.T) {
-		root, _ := aligning(t, ticked("add-endpoint"))
+		root, directory := aligning(t, ticked("add-endpoint"))
 		head := headOf(t, root)
 
 		_, stderr, code := runSplit(t, "run", "commit", "--message", subject, "--", commitPlan)
@@ -343,6 +365,7 @@ func TestRunCommitTakesAnAlignmentTabsPlanEditWithNoBoxTicked(t *testing.T) {
 		require.Equal(t, 1, code)
 		require.Equal(t, "ele: run commit: "+commitPlan+" ticks add-endpoint, and align-1 is in no plan: its commit changes the plan and ticks no box\n", stderr)
 		require.Equal(t, head, headOf(t, root))
+		refused(t, directory, "t2", stderr)
 	})
 }
 
@@ -392,6 +415,15 @@ func commitTab(t *testing.T, plan string) (string, string) {
 	writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
 	writeTranscript(t, "coordinator-two", typedPrompt("go on"))
 	return root, directory
+}
+
+// refused requires the ledger's last event to be the tab's refused commit, its reason as printed, on one line.
+func refused(t *testing.T, directory string, tab string, stderr string) {
+	t.Helper()
+	events, err := ledger.Read(directory)
+	require.NoError(t, err)
+	reason := strings.Join(strings.Fields(strings.TrimPrefix(stderr, "ele: ")), " ")
+	require.Equal(t, ledger.Event{At: events[len(events)-1].At, Kind: ledger.EventCommitRefused, Tab: tab, Text: reason}, events[len(events)-1])
 }
 
 func ticked(item string) string {

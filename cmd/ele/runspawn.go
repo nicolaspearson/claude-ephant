@@ -67,16 +67,18 @@ func closeRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	}
 	state := ledger.Fold(events)
 	tab := liveTab(state, arguments[0])
-	switch {
-	case tab == nil:
+	if tab == nil {
 		return failRun(stderr, fmt.Errorf("run %s has no live tab %s", resolved.id, arguments[0]))
-	case (tab.Closable() || tab.State == ledger.TabIdle && tab.CommittedShort()) && state.Awaiting(tab.ID):
+	}
+	// The user's to close, never the wait's.
+	onTheirWord := tab.State == ledger.TabIdle && tab.Writes && (tab.CommittedShort() || tab.CommittedOutside())
+	switch {
+	case (tab.Closable() || onTheirWord) && state.Awaiting(tab.ID):
 		return failRun(stderr, fmt.Errorf("%s has a question whose answer it has not been given", tab.ID))
-	// Taken: a short commit's tab is the user's to close, and the wait never closes it.
-	case tab.State == ledger.TabIdle && tab.CommittedShort():
-	case !tab.Closable() && tab.Writes:
+	case tab.Closable() || onTheirWord:
+	case tab.Writes:
 		return failRun(stderr, fmt.Errorf("%s is not reported, committed and idle", tab.ID))
-	case !tab.Closable():
+	default:
 		return failRun(stderr, fmt.Errorf("%s is not idle with a verdict recorded for each of its plans", tab.ID))
 	}
 	windowErr, err := closeTab(ctx, resolved.directory, *tab)
@@ -347,6 +349,8 @@ func (gate tabGate) held(ctx context.Context, state ledger.State, checkout strin
 	case last == nil || changed == 0:
 	case last.CommittedShort() && !last.Committed():
 		return fmt.Sprintf("%s was committed short of done, and %s left uncommitted in %s; settle them first", last.Item, plural(changed, "changed path is", "changed paths are"), checkout)
+	// A tab closed over a commit ele run commit did not make was closed on the user's word that its item is committed.
+	case last.State == ledger.TabClosed && last.CommittedOutside():
 	case last.Report != nil && !last.Committed():
 		return fmt.Sprintf("%s is reported and not committed in %s", last.Item, checkout)
 	case last.State == ledger.TabGone:

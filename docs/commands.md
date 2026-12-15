@@ -249,8 +249,10 @@ as its first argument.
 
 `status` prints the run's spec, mode and number of live tabs, its launcher
 where it is not `claude` and how it ended. Then it prints each tab with its
-plan, item, state, peer name, whether it reported, its commits and its open
-questions; each question with its tab and its answer, or `open`, an answer
+plan, item, state, peer name, whether it reported, its commits, how many of
+them `ele run commit` did not make, `commit refused` where its last
+`ele run commit` was refused, and its open questions; each question with its
+tab and its answer, or `open`, an answer
 the tab has not been given marked `undelivered`, and an auto-pilot answer
 marked `provisional`, `confirmed` or `overturned`; each action still open;
 each plan due an alignment pass or misaligned, read from the run's spec once
@@ -268,7 +270,10 @@ checkout git cannot read is named on stderr and the rest still printed.
 
 `status --tab <tab>` prints one tab instead, and records no commit: its plan,
 item, state and peer name; its report whole, under `Report:`, with its
-`Decisions:` and `Keep lines:`; and under `Questions:` each question the tab
+`Decisions:` and `Keep lines:`; under `Commits:` each commit recorded for
+it, one `ele run commit` did not make marked `(made outside ele run
+commit)`; a `Commit refused:` line with the reason where its last
+`ele run commit` was refused; and under `Questions:` each question the tab
 asked, with its answer or `open`, its `header:`, a `multi-select:` line where
 it lets you pick several, and an `option:` line for each option, in the order
 and the words the tab gave them, an option's description indented under it. It
@@ -280,17 +285,21 @@ names none.
 `wait` blocks until the run has something for its coordinator, prints it, one
 line each, and exits 0. It returns on what was recorded since the last `wait`
 returned: a question, a report, a tab waiting on a permission prompt, a tab
-gone other than by `abort`, a commit, and a `misaligned` verdict that still
-stands. It also returns, once for each, on:
+gone other than by `abort`, a commit, a refused `ele run commit` with its
+reason, and a `misaligned` verdict that still stands. A commit found in a
+tab's checkout that `ele run commit` did not make, yours, a rebase's or
+another session's, is printed ending `(made outside ele run commit)`. It
+also returns, once for each, on:
 
 - a writing tab idle with no report, or a read-only tab idle with a plan it
   was opened for and has recorded no verdict on, and in either case no
   question awaiting an answer or its delivery
-- a writing tab idle with its item reported, no commit recorded since its
-  first report, no agent or command of its own still running in the
-  background, and no question awaiting an answer or its delivery: its commit
-  was held, or `ele run commit` refused. It stays so until a commit is made
-  in its checkout
+- a writing tab idle with its item reported, no commit by `ele run commit`
+  recorded since its first report, no agent or command of its own still
+  running in the background, and no question awaiting an answer or its
+  delivery: its commit was held, `ele run commit` refused, or the only
+  commit since was made outside it. It stays so until the tab commits or
+  `close` takes it
 - a writing tab idle with its item committed short of done, its box
   unticked, and no question awaiting an answer or its delivery. `wait` does
   not close it: whether to leave the item is yours, and `close` takes it
@@ -302,7 +311,10 @@ stands. It also returns, once for each, on:
 - an answer its tab has not been given for 5 minutes
 
 The three times are fixed. A tab idle with a question awaiting its answer is
-not something `wait` returns on. After its lines it
+not something `wait` returns on. An idle tab is told again only once it has
+reported, asked a question, taken an answer or an alignment finding,
+recorded a verdict or been refused a commit: a turn typed in its window that
+records none of those tells its idle line no second time. After its lines it
 prints the notes filed since the last `wait` returned; a note alone does not
 end a wait. `--for` takes a time such as `90s` or `10m` and returns after
 that long with `Nothing new`; without it `wait` goes on until there is
@@ -396,11 +408,13 @@ spec is in, and on a spec that is not ready to run, which `ele spec check
 and wherever `next` says why no tab opens for the plan.
 
 `close` records the tab closed and closes its window. It takes a writing tab
-that is idle with its item reported and a commit recorded at or after its
-first report, a writing tab idle with its item committed short of done, and
-a read-only tab that is idle with a verdict recorded for each plan it was
-opened for; `wait` closes the same tabs by itself, but the short-committed
-one. `close` is refused for any other tab, for one with a question whose
+that is idle with its item reported and a commit by `ele run commit`
+recorded at or after its first report, a writing tab idle with its item
+committed short of done, a writing tab idle and reported whose checkout
+holds a commit since its report that `ele run commit` did not make, and a
+read-only tab that is idle with a verdict recorded for each plan it was
+opened for; `wait` closes the first and the last by itself, and leaves the
+other two to you. `close` is refused for any other tab, for one with a question whose
 answer it has not been given, for a tab that is not a live tab of the run,
 in a run tab and on a run that has ended, and fails where Rex does not close
 the window, the tab recorded closed all the same.
@@ -838,7 +852,9 @@ commit in a tab. It makes one commit of the named paths as they stand, and
 leaves out everything else that is staged. A named path git does not track
 yet, and does not ignore, is added first, and unstaged again where the commit
 fails, as on a hook. It pushes nothing. It is refused anywhere but in the
-session a live tab that writes is bound to, and then, in this order:
+session a live tab is bound to. From there each refusal is recorded with its
+reason for the run's coordinator, whose `wait` prints it as a `refused:`
+line: for a read-only tab, and then, in this order:
 
 - while the `run_commits` option is off; see
   [Options](data-and-privacy.md#options)

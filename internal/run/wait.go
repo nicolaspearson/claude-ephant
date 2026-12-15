@@ -26,6 +26,7 @@ const (
 	staleBind        = "bind"
 	staleClose       = "close"
 	staleIdle        = "idle"
+	staleShort       = "short"
 	staleSilent      = "silent"
 	staleUndelivered = "undelivered"
 )
@@ -65,8 +66,18 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 	waited := final.Waited
 	state := State{Mode: ModeManual}
 	var wake Wake
+	// firstIndex has where each tab's commit was first recorded: before the last wait returned, it has been told.
+	firstIndex := map[string]int{}
 	for index, event := range events {
-		if !state.apply(event) || index < waited {
+		key := event.Tab + " " + event.Commit
+		recorded, again := firstIndex[key]
+		if !state.apply(event) {
+			continue
+		}
+		if event.Kind == EventCommit && !again {
+			firstIndex[key] = index
+		}
+		if index < waited {
 			continue
 		}
 		tab := state.Tab(event.Tab)
@@ -78,7 +89,21 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 				wake.Lines = append(wake.Lines, fmt.Sprintf("misaligned: %s, by %s: %s", event.Plan, event.Tab, event.Text))
 			}
 		case EventCommit:
-			wake.Lines = append(wake.Lines, fmt.Sprintf("commit: %s %s %s", tab.ID, event.Commit[:min(7, len(event.Commit))], event.Subject))
+			// Who made it is judged on the final state: ele run wait can record a commit before ele run commit's own event.
+			made := final.Tab(event.Tab).commit(event.Commit)
+			line := fmt.Sprintf("commit: %s %s %s", tab.ID, event.Commit[:min(7, len(event.Commit))], made.Subject)
+			switch {
+			case made.Outside():
+				line += " (made outside ele run commit)"
+			// The event that says who made it follows in this wake, and tells the commit once.
+			case event.By == "":
+				continue
+			case again && recorded < waited:
+				line += " (the tab's own, by ele run commit; told before as made outside)"
+			}
+			wake.Lines = append(wake.Lines, line)
+		case EventCommitRefused:
+			wake.Lines = append(wake.Lines, fmt.Sprintf("refused: %s (%s %s): ele %s", tab.ID, tab.Plan, tab.Item, event.Text))
 		case EventGone:
 			// An abort marks every tab gone at once, and the coordinator ran it.
 			if event.Reason != EventAbort {
@@ -115,13 +140,13 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 				if unjudged := tab.Unjudged(); !tab.Writes && len(unjudged) > 0 {
 					line = fmt.Sprintf("idle: %s is idle with no verdict on %s", tab.ID, strings.Join(unjudged, ", "))
 				}
-				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastEvent, line)
+				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastChange, line)
 			} else if tab.Writes && tab.CommittedShort() && !tab.Committed() && !state.Awaiting(tab.ID) {
-				// Not closed by the wait: the item is left unticked, and whether to leave it is the user's.
-				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastEvent, fmt.Sprintf("idle: %s is idle, committed short of done", tab.ID))
+				// Not closed by the wait: the item is left unticked, and whether to leave it is the user's. Its mark is its
+				// own: a commit moves no LastChange, so the mark of a line told before the commit would hide this one.
+				once(Event{Reason: staleShort, Tab: tab.ID}, tab.LastChange, fmt.Sprintf("idle: %s is idle, committed short of done", tab.ID))
 			} else if tab.Writes && !tab.Committed() && !state.Awaiting(tab.ID) {
-				// Reported, not committed since: a held commit question or a refused ele run commit. No other line tells it.
-				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastEvent, fmt.Sprintf("idle: %s is idle, reported and not committed", tab.ID))
+				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastChange, fmt.Sprintf("idle: %s is idle, reported and not committed", tab.ID))
 			}
 		case TabSpawned:
 			if now.Sub(tab.Spawned) > bindWithin {

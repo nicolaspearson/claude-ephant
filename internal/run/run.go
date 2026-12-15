@@ -44,6 +44,7 @@ const (
 	EventCleared        = "cleared"
 	EventClosed         = "closed"
 	EventCommit         = "commit"
+	EventCommitRefused  = "commit-refused"
 	EventConfirm        = "confirm"
 	EventContinued      = "continued"
 	EventCoordinator    = "coordinator"
@@ -121,6 +122,11 @@ type Commit struct {
 	// Short marks a commit ele run commit made of an item its tab reported short of done, its box left unticked.
 	Short   bool
 	Subject string
+}
+
+// Outside is whether the commit was found on a tab's checkout with nothing yet saying ele run commit made it.
+func (c Commit) Outside() bool {
+	return c.By != ByRun
 }
 
 type Coordinator struct {
@@ -259,8 +265,10 @@ type Tab struct {
 	Base     string
 	Block    string
 	Checkout string
-	Commits  []Commit
-	Deny     []string
+	// CommitRefused is why ele run commit last refused the tab, empty once a commit of its own followed.
+	CommitRefused string
+	Commits       []Commit
+	Deny          []string
 	// Findings are the misaligned verdicts an align-<n> tab was opened to apply, held for it while it is live.
 	Findings []string
 	ID       string
@@ -268,6 +276,9 @@ type Tab struct {
 	// Landed counts the commits of State.Landed a read-only tab was opened after, as its spawn says: its verdict
 	// answers for those, and for none that landed while it read.
 	Landed int
+	// LastChange is the time of the tab's last event that changed what it owes or holds: a report, a question, an answer
+	// or finding delivered, a verdict or a refused commit. An idle tab is told again only once it has passed.
+	LastChange time.Time
 	// LastEvent is the time of the tab's last event but a commit, which is found on its checkout and is not the tab's doing.
 	LastEvent time.Time
 	// Path is the plan file's, relative to Checkout.
@@ -638,10 +649,16 @@ func (t Tab) Closable() bool {
 	return t.Committed()
 }
 
-// Committed is whether the tab reported and a commit, not a short one, was made on its checkout at or after its first
-// report.
+// Committed is whether the tab reported and ele run commit made a commit, not a short one, on its checkout at or after
+// its first report; a commit recorded before ele run commit's own event is not yet known to be short.
 func (t Tab) Committed() bool {
-	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return !commit.Short && t.since(commit) })
+	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return commit.By == ByRun && !commit.Short && t.since(commit) })
+}
+
+// CommittedOutside is whether the tab reported and a commit with no by was found on its checkout at or after its first
+// report.
+func (t Tab) CommittedOutside() bool {
+	return t.Report != nil && slices.ContainsFunc(t.Commits, func(commit Commit) bool { return commit.Outside() && t.since(commit) })
 }
 
 // CommittedShort is whether the tab committed, through ele run commit, an item it reported short of done.
@@ -669,6 +686,11 @@ func (t Tab) owesWork() bool {
 		return t.Report == nil
 	}
 	return len(t.Unjudged()) > 0
+}
+
+// commit is the tab's recorded commit of that sha, which must be recorded for it.
+func (t Tab) commit(sha string) Commit {
+	return t.Commits[slices.IndexFunc(t.Commits, func(commit Commit) bool { return commit.SHA == sha })]
 }
 
 // A commit carries git's time, to the second, so the first report's is taken to the second too.
@@ -775,7 +797,7 @@ func (s *State) apply(event Event) bool {
 		s.Ties = event.Ties
 	case EventWaited:
 		s.Waited = max(s.Waited, event.Through)
-	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
+	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventCommitRefused, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
 		return s.applyToTab(event)
 	default:
 		return false
@@ -814,14 +836,19 @@ func (s *State) applyToTab(event Event) bool {
 			if tab.Commits[at].By != "" || event.By == "" {
 				return false
 			}
-			tab.Commits[at].By, tab.Commits[at].Short = event.By, event.Short
+			tab.CommitRefused, tab.Commits[at].By, tab.Commits[at].Short = "", event.By, event.Short
 			return true
+		}
+		if event.By == ByRun {
+			tab.CommitRefused = ""
 		}
 		tab.Commits = append(tab.Commits, Commit{At: event.At, By: event.By, SHA: event.Commit, Short: event.Short, Subject: event.Subject})
 		if tab.Plan != "" {
 			s.Landed = append(s.Landed, Landed{Checkout: tab.Checkout, Plan: tab.Plan, SHA: event.Commit})
 		}
 		return true
+	case EventCommitRefused:
+		tab.CommitRefused = event.Text
 	case EventDelivered:
 		if verdict := s.verdict(event.ID); verdict != nil {
 			if verdict.Verdict != VerdictMisaligned || verdict.Checkout != tab.Checkout {
@@ -857,6 +884,10 @@ func (s *State) applyToTab(event Event) bool {
 		}
 	case EventStop:
 		tab.State, tab.Stopped, tab.Transcript = TabStopped, event.At, event.Transcript
+	}
+	switch event.Kind {
+	case EventAligned, EventCommitRefused, EventDelivered, EventQuestion, EventReport:
+		tab.LastChange = event.At
 	}
 	tab.LastEvent = event.At
 	return true
