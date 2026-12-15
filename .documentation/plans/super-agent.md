@@ -2068,17 +2068,24 @@ auto-pilot that answers what the spec already settles.
     `TestRunTabPrintsItsAssignmentOnlyInItsBoundSession`, seen red, shows
     `ele run tab` printing `item <item> of <plan path>`; RUN-TAB.md names
     the item alone; at the unit boundary, not yet in a live run
-- [ ] commit-origin: a commit `ele run commit` did not make reads as
+- [x] commit-origin: a commit `ele run commit` did not make reads as
       not the tab's own
-  - done when internal/run tests, seen red, have `Attention`'s
-    `commit:` line and `ele run status` mark a commit recorded with no
-    `by` as made outside `ele run commit`; a commit whose two events
-    arrive with the `by`-less one first give one `commit:` line, not
-    two; and a rebase's commits and another session's commit in the
-    checkout not read as the tab's commit of its item, so the wait
-    does not close the tab on them; and the super-agent skill's loop
-    has the coordinator say of a marked commit that the tab did not
-    make it
+  - done when cmd/ele and internal/run tests, seen red, have `ele run
+    wait`'s `commit:` line and `ele run status` mark a commit
+    recorded with no `by` as made outside `ele run commit`; a commit
+    whose two events arrive with the `by`-less one first give one
+    unmarked `commit:` line in a wake that holds both, and, where the
+    `by`-less one was told in an earlier wake, a second line saying
+    the tab made it; the wait close no tab on an outside commit, a
+    rebase's, another session's and a hand commit alike, nor a tab
+    that committed short of done whose `by`-less event came first;
+    and `ele run close <tab>` take a reported, idle tab whose
+    checkout holds an outside commit after its report; the
+    super-agent skill's loop has the coordinator say of a marked
+    commit that the tab did not make it, and ask the user before it
+    closes such a tab; and the super-agent spec's line that a user's
+    commit reads as the tab's, and its list of `RecordCommits`'
+    callers, say what the code does
   - as of 2026-12-15: from the inbox (2026-12-14 and 2026-12-15, from
     two-repo-run): the coordinator told the user a tab had committed,
     and that re-asking its commit question had worked, for the user's
@@ -2098,15 +2105,63 @@ auto-pilot that answers what the spec already settles.
     whether a hand commit of the item's own change, made after a
     refusal, lets the tab close, and whether a rebase's commits are
     recorded at all
-- [ ] commit-refusal: a refused `ele run commit` reaches the
-      coordinator, which can have the tab retry
-  - done when a cmd/ele test, seen red, has a refused `ele run commit`
-    record the refusal's reason in the ledger for its tab, and an
-    internal/run test, seen red, has `Attention` print it as a wake
-    line in place of `idle: <tab> is idle, reported and not
-    committed`; `ele run status` shows it; and the super-agent skill's
-    loop names what the coordinator does with one, a retry by the tab
-    included, never sending the user to the tab's window
+  - as of 2026-12-15 (premise check, at 33ee2d1): each claim above
+    holds. internal/run `RecordCommits` filters nothing and takes no
+    run lock, and cmd/ele `commitRun` appends its event after its git
+    write, so a wait pass between the two records the sha `by`-less
+    first; its callers are `ele run status`, `queue`, `wait`, `close`,
+    `align` and the overturn command (cmd/ele `recordCommits`,
+    `waitRun`, `closeRun`, `alignRun`). `Tab.Committed` and
+    `Tab.Closable` never read `by`, and the wait itself closes a
+    closable tab (cmd/ele `waitRun`, `closable`), so a hand commit
+    after a refusal closes its tab today, and nothing records a
+    choice to keep one open. A rebase's rewritten commits take a new
+    committer time and count; an upstream commit counts only where
+    committed after the report; what `<base>..HEAD` lists after a
+    real rebase was read from git's range rule, not run. `Attention`
+    prints two lines only where the `by`-less event applies first,
+    across two wakes too. `ele run status` prints a commit count for
+    a tab and no `by` (cmd/ele `writeRunSections`), `ele run status
+    --tab` no commits (`writeRunTab`). Only `commitRun`'s yes-window
+    reads `by`; `Landed`, internal/run `Cut` and cmd/ele
+    `tabGate.held` do not. A short commit recorded `by`-less first
+    reads `Committed` until its second event, so the wait can close
+    a tab that committed short. Ruled the same day: the wait closes
+    a tab only on a commit by `ele run commit`, and `ele run close`
+    takes a tab with an outside commit on the user's word; alignment
+    and the queue read outside commits as before, and whether the
+    spawn gate needs a change is checked at build
+  - asserted in the commit-origin commit: cmd/ele
+    `TestRunWaitReturnsOnEachCallForTheCoordinator`, seen red, shows
+    `ele run wait` marking a commit with no `by` `(made outside ele run
+    commit)`, telling one recorded with nobody and then by `ele run
+    commit` once, unmarked, in one wake, and as the tab's own after
+    all across two;
+    `TestRunWaitClosesNoTabOnACommitEleRunCommitDidNotMake`, seen red,
+    shows the wait closing no tab on an outside commit, nor on a short
+    one recorded so far with nobody, and `ele run close` taking the
+    tab; `TestRunStatusPrintsEachTabFromTheLedgerAlone` and
+    `TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions`, seen
+    red, show status counting and marking such commits;
+    `TestRunSpawnRefuses` and
+    `TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment` show the
+    spawn gate passing only a tab closed over one; the super-agent
+    skill's `commit:` bullet and the spec say the same; at the unit
+    boundary, not yet in a live run
+- [x] commit-refusal: a refused `ele run commit` reaches the
+      coordinator with its reason, and the tab retries or asks
+  - done when cmd/ele tests, seen red, have each refusal `ele run
+    commit` gives once its tab is resolved record its reason, on one
+    line, as a ledger event of a kind of its own, which leaves the
+    Stop hook's `refused` event and the tab's state alone, and `ele
+    run wait` print it as a wake line of its own;
+    `TestRunCommitRefuses` no longer holds the ledger unchanged; `ele
+    run status --tab` shows the tab's last refusal; the checkpoint
+    skill's RUN-TAB.md has the tab clear a refusal it can alone and
+    retry, and for one it cannot ask a question naming the refusal,
+    auto-pilot or not; the super-agent skill's loop names what the
+    coordinator does with the refusal line, never sending the user to
+    the tab's window; and the super-agent spec describes the event
   - as of 2026-12-15: from the inbox (2026-12-14, from two-repo-run):
     a tab whose `ele run commit` was refused went idle, and the
     coordinator could offer only the user's own commit, going to the
@@ -2117,6 +2172,46 @@ auto-pilot that answers what the spec already settles.
     committed` line, which a held commit question shares. Open: how
     the coordinator has the tab retry; whether anything but an answer
     to a tab's question reaches a tab is not checked
+  - as of 2026-12-15 (premise check, at 33ee2d1): the claims hold.
+    Every refusal of cmd/ele `commitRun` goes through `failRun` to
+    the tab's stderr, and `TestRunCommitRefuses` holds the ledger
+    unchanged; no run hook sees a tool's result. `EventRefused` is
+    the Stop hook's (cmd/ele `stopHook`), and its fold sets
+    `Tab.Refused`, which ends that hook's refusals for the tab's
+    life. The `reported and not committed` line is shared by a held
+    question, a refused commit, a tab whose steps failed before it
+    ran `ele run commit`, and a refusal under auto-pilot, which has
+    no commit question. Nothing reaches a tab but an answer to its
+    own open question or a misaligned verdict, both through cmd/ele
+    `promptHook`; `answerRun` refuses an answered question and
+    `noteRun` writes for the coordinator only. A tab can clear alone
+    a refusal of its subject, paths, checkpoint cover or tick; one
+    for want of the user's yes needs a new commit question, as does
+    a retry after a second report, since `saidCommit` counts from
+    the report's time and reads the tab's last commit question only;
+    `run_commits` off and a signing failure need the user. Ruled the
+    same day: no new channel to a tab; the tab retries or asks. Not
+    checked: whether the tab's bash guard lets a second `ele run
+    commit` through
+  - asserted in the commit-refusal commit: cmd/ele
+    `TestRunCommitRefuses`, seen red, shows each refusal it reaches, a
+    git failure spanning lines among them, appending one
+    `commit-refused` event with its reason on one line and nothing
+    else, and one outside the tab's session appending nothing; the
+    refusals of a tick-less commit and of an `align-<n>` tab's tick
+    are shown recorded in their own tests; a failed
+    `checkpoint.WriteState`, a committed plan git cannot read or that
+    does not parse, a plan file that cannot be read and an `align-<n>`
+    plan as last committed go through the same closure, untested;
+    `TestRunWaitReturnsOnEachCallForTheCoordinator` shows
+    the `refused:` wake line,
+    `TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions` the
+    `Commit refused:` line, and internal/run
+    `TestFoldMovesATabByItsEvents` the event leaving the tab's state
+    and the Stop hook's `refused` alone; RUN-TAB.md's A refused commit
+    section, the super-agent skill's `refused:` bullet and the spec
+    describe it; at the unit boundary, the skill text not yet run in a
+    live tab
 - [ ] permission-detail: a tab's permission prompt is recorded with
       the tool and command it waits on
   - done when a cmd/ele test, seen red, has the run's permission hook
@@ -2168,12 +2263,17 @@ auto-pilot that answers what the spec already settles.
     too, such as a report flag that has `ele run commit` want the
     user's yes under auto-pilot, as it does for a change that ticks
     nothing
-- [ ] idle-repeat: a tab idle again with nothing new does not wake
+- [x] idle-repeat: a tab idle again with nothing new does not wake
       the coordinator again
-  - done when an internal/run test, seen red, has `Attention` give a
-    tab's `idle:` line once, and not again after a turn of the tab,
-    started by the user's own typing in its window, that recorded
-    nothing new
+  - done when a cmd/ele test, seen red, has `ele run wait` give a
+    tab's `idle:` line once, not again after a turn of the tab that
+    recorded only `prompt`, `stop`, `idle`, `background`,
+    `continued`, a `/clear`'s bind or a permission prompt, and again
+    after one that recorded a report, a question, a delivered answer
+    or finding, a verdict or a commit refusal;
+    `TestRunWaitTellsEachThingOnce`'s second cycle expects nothing
+    new; and the super-agent spec's rule for a condition told once
+    says the same
   - as of 2026-12-15: from the inbox (2026-12-15, from two-repo-run):
     while the user worked in a tab's window the coordinator was woken
     about nine times with the same `idle:` line for it and narrated
@@ -2184,6 +2284,32 @@ auto-pilot that answers what the spec already settles.
     question, a commit or a delivered answer, and whether a turn the
     coordinator's answer started, ending idle the same way, wakes
     again
+  - as of 2026-12-15 (premise check, at 33ee2d1): the claims hold.
+    `Attention`'s three idle lines share one mark for a tab and are
+    told again once `Tab.LastEvent` passes it; internal/run
+    `State.applyToTab` moves `LastEvent` on every tab event but a
+    commit, and a turn with nothing new still writes `prompt`,
+    `stop` and `idle`. One line alone ends the wait (cmd/ele
+    `waitRun`). cmd/ele `promptHook` records a prompt with neither
+    text nor origin, so a typed turn cannot be told from a relayed
+    one; a turn that took an answer or finding records `delivered`.
+    The line repeated in the run was most likely `reported and not
+    committed`. The super-agent spec states the repeat as the rule,
+    and docs/super-agent.md already says the coordinator tells the
+    user once. Ruled the same day: only an event that changes what
+    the tab owes or holds makes the line new
+  - asserted in the idle-repeat commit: cmd/ele
+    `TestRunWaitTellsEachThingOnce`, seen red, shows `ele run wait`
+    telling a tab's idle line once, not again after a turn recording
+    only a prompt, a stop read as background or continued, a `/clear`
+    and its bind, or a permission prompt, and again after a report, a
+    refused commit, a question answered and delivered, a finding
+    delivered with no question before it, and a read-only tab's
+    verdict, the line for a commit short of done keeping a mark
+    of its own; internal/run `TestFoldMovesATabByItsEvents` shows each
+    of the five kinds, a delivered finding among them, moving
+    `Tab.LastChange`; the spec's rule for a condition told once says
+    the same; at the unit boundary
 - [ ] run-tab-model: a run's tabs take their model from a
       `run_tab_model` config option
   - done when a cmd/ele test, seen red, has `ele run spawn`
@@ -2387,9 +2513,8 @@ auto-pilot that answers what the spec already settles.
       checked
     - the run is paused at the session-outcome-events staging step, on the
       user
-  - blocked: commit-origin, commit-refusal, permission-detail,
-    question-wording, tick-evidence, idle-repeat; this run raised each,
-    and its re-run waits on them
+  - blocked: permission-detail, question-wording, tick-evidence; this
+    run raised each, and its re-run waits on them
   - next: run both halves again on items where auto-pilot meets an
     ordinary in-item question it may answer
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
@@ -2412,6 +2537,18 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-15, from the commit-origin checkpoint: a reported tab whose
+  only commit since is one made outside `ele run commit`, with a launch
+  of its own still out, such as a dev server, reads `background` and
+  never idle (internal/run `StopOutcome`), so `ele run close` refuses
+  it even on the user's word; the way out is closing its window, which
+  records it gone. The same holds for a reported tab with no commit
+- 2026-12-15, from the commit-origin checkpoint: where cmd/ele
+  `commitRun` fails after its git write, reading the commit's time or
+  appending its event, the sha stays recorded with no `by`, so the
+  tab's own commit reads as made outside and the wait never closes the
+  tab, with no refusal recorded; not seen happen
 
 ## Out of scope
 

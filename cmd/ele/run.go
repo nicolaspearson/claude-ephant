@@ -815,6 +815,18 @@ func writeRunSections(out *strings.Builder, state ledger.State) error {
 		if len(tab.Commits) > 0 {
 			fmt.Fprintf(out, ", %s", plural(len(tab.Commits), "commit", "commits"))
 		}
+		outside := 0
+		for _, commit := range tab.Commits {
+			if commit.Outside() {
+				outside++
+			}
+		}
+		if outside > 0 {
+			fmt.Fprintf(out, ", %d outside ele run commit", outside)
+		}
+		if tab.CommitRefused != "" {
+			fmt.Fprint(out, ", commit refused")
+		}
 		for _, question := range state.Questions {
 			if question.Tab == tab.ID && question.Open() {
 				fmt.Fprintf(out, ", %s open", question.ID)
@@ -856,6 +868,19 @@ func writeRunTab(out *strings.Builder, resolved resolvedRun, tab ledger.Tab) {
 		for _, keep := range tab.Report.Keeps {
 			fmt.Fprintf(out, "- %s\n", keep)
 		}
+	}
+	if len(tab.Commits) > 0 {
+		fmt.Fprintln(out, "Commits:")
+	}
+	for _, commit := range tab.Commits {
+		fmt.Fprintf(out, "- %s %s", short(commit.SHA), commit.Subject)
+		if commit.Outside() {
+			fmt.Fprint(out, " (made outside ele run commit)")
+		}
+		fmt.Fprintln(out)
+	}
+	if tab.CommitRefused != "" {
+		fmt.Fprintf(out, "Commit refused: ele %s\n", tab.CommitRefused)
 	}
 	titled := false
 	for _, question := range resolved.state.Questions {

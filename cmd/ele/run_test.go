@@ -1002,8 +1002,9 @@ func TestRunStatusPrintsEachTabFromTheLedgerAlone(t *testing.T) {
 		ledger.Event{At: at, Kind: ledger.EventIdle, Stopped: at, Tab: "t1"},
 		ledger.Event{At: at, Item: "show-order", Kind: ledger.EventSpawn, Peer: peer + "t2", Plan: "notes/order-page", Tab: "t2", Writes: true},
 		ledger.Event{At: at, Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
-		ledger.Event{At: at, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: show the order", Tab: "t2"},
+		ledger.Event{At: at, By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: show the order", Tab: "t2"},
 		ledger.Event{At: at, Commit: "c2", Kind: ledger.EventCommit, Subject: "test: cover the order page", Tab: "t2"},
+		ledger.Event{At: at, Kind: ledger.EventCommitRefused, Tab: "t2", Text: "run commit: is off"},
 		ledger.Event{At: at, Item: "alignment", Kind: ledger.EventSpawn, Peer: peer + "t3", Plan: "notes/order-page", Tab: "t3"},
 		ledger.Event{At: at, Item: "fix-typo", Kind: ledger.EventSpawn, Peer: peer + "t4", Plan: "gateway/checkout-flow", Tab: "t4", Writes: true},
 		ledger.Event{At: at, Kind: ledger.EventBind, Session: "s4", Tab: "t4"},
@@ -1015,7 +1016,7 @@ func TestRunStatusPrintsEachTabFromTheLedgerAlone(t *testing.T) {
 	headline := "Run " + runTestID + " of " + runRef + ": manual, 4 tabs live.\n"
 	printed := headline + `Tabs:
 - t1 gateway/checkout-flow add-endpoint: idle, peer ele-checkout-20261211-1-t1
-- t2 notes/order-page show-order: working, peer ele-checkout-20261211-1-t2, 2 commits
+- t2 notes/order-page show-order: working, peer ele-checkout-20261211-1-t2, 2 commits, 1 outside ele run commit, commit refused
 - t3 notes/order-page alignment: spawned, peer ele-checkout-20261211-1-t3
 - t4 gateway/checkout-flow fix-typo: stopped, peer ele-checkout-20261211-1-t4
 - t5 notes/order-page add-banner: gone, peer ele-checkout-20261211-1-t5
@@ -1086,6 +1087,9 @@ func TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions(t *testing.T) {
 		ledger.Event{At: at, Answer: "/orders", By: "user", ID: "q1", Kind: ledger.EventAnswer},
 		ledger.Event{At: at, Decisions: []string{"POST, since it creates", "No retry, since the caller has one"}, Keeps: []string{"The gateway rejects a body over 1 MB", "Orders are keyed by a ULID"}, Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint.\nIts test passes."},
 		ledger.Event{At: at, Header: "Commit", ID: "q2", Kind: ledger.EventQuestion, Options: []ledger.Option{{Label: "Commit (Recommended)"}, {Label: "Hold"}}, Recommended: "Commit (Recommended)", Tab: "t1", Text: "Commit add-endpoint: feat: add the endpoint"},
+		ledger.Event{At: at, By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "docs: sketch the endpoint", Tab: "t1"},
+		ledger.Event{At: at, Commit: "fed9876cba5432", Kind: ledger.EventCommit, Subject: "chore: rebase onto main", Tab: "t1"},
+		ledger.Event{At: at, Kind: ledger.EventCommitRefused, Tab: "t1", Text: "run commit: is off; the user turns it on outside a session: ele config set run_commits true"},
 		ledger.Event{At: at, Item: "show-order", Kind: ledger.EventSpawn, Peer: peer + "t2", Plan: "notes/order-page", Tab: "t2", Writes: true},
 		ledger.Event{At: at, ID: "q3", Kind: ledger.EventQuestion, Tab: "t2", Text: "Another tab's?"},
 		ledger.Event{At: at, Item: "alignment", Kind: ledger.EventSpawn, Peer: peer + "t3", Plans: []string{"notes/order-page", "notes/search"}, Tab: "t3"},
@@ -1110,6 +1114,10 @@ Decisions:
 Keep lines:
 - The gateway rejects a body over 1 MB
 - Orders are keyed by a ULID
+Commits:
+- abc1234 docs: sketch the endpoint
+- fed9876 chore: rebase onto main (made outside ele run commit)
+Commit refused: ele run commit: is off; the user turns it on outside a session: ele config set run_commits true
 Questions:
 - q1 (answered by user: /orders, undelivered): Which route?
   header: Route
@@ -1213,6 +1221,35 @@ func TestRunWaitClosesAFinishedTabAndNoOther(t *testing.T) {
 	require.Equal(t, 0, code)
 	require.Equal(t, "Nothing new in 20ms.\n", stdout)
 	require.Len(t, launcher.closed, 2, "a tab is closed once")
+}
+
+func TestRunWaitClosesNoTabOnACommitEleRunCommitDidNotMake(t *testing.T) {
+	outside := ledger.Event{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}
+	told := "report from t1 (gateway/checkout-flow add-endpoint): Added the endpoint.\ncommit: t1 abc1234 feat: add the endpoint (made outside ele run commit)\nidle: t1 is idle, reported and not committed\n"
+	tests := []struct {
+		name   string
+		report ledger.Event
+	}{
+		{name: "a commit of the user's own, a rebase's or another session's", report: ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}},
+		{name: "a short commit recorded so far with nobody", report: ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint."}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory := seedTab(t, test.report, outside, ledger.Event{Kind: ledger.EventStop, Tab: "t1"}, ledger.Event{Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"})
+
+			stdout, stderr, code := shortWait(t, "--for", "2s")
+
+			require.Equal(t, 0, code, stderr)
+			require.Equal(t, told, stdout)
+			require.Equal(t, []string{"t1"}, liveTabs(foldRun(t, directory)), "the wait closes a tab only on a commit ele run commit made")
+
+			stdout, stderr, code = runSplit(t, "run", "close", "t1")
+
+			require.Equal(t, 0, code, stderr)
+			require.Equal(t, "Closed t1.\n", stdout, "ele run close takes it on the user's word")
+			require.Equal(t, ledger.TabClosed, foldRun(t, directory).Tab("t1").State)
+		})
+	}
 }
 
 func TestRunWaitDoesNotReturnOnIdleAlone(t *testing.T) {
@@ -1357,7 +1394,7 @@ func TestRunWaitReadsATabIdleOnlyWhereItsTranscriptShowsNoHookContinuedItsStop(t
 			}
 			seeded := []ledger.Event{report}
 			if test.committed {
-				seeded = append(seeded, ledger.Event{Commit: "abc1234def", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"})
+				seeded = append(seeded, ledger.Event{By: ledger.ByRun, Commit: "abc1234def", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"})
 			}
 			seeded = append(seeded,
 				ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Commit add-endpoint: feat: add the endpoint"},
@@ -1454,7 +1491,24 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 		stdout string
 	}{
 		{after: 2*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventCleared, Tab: "t1"}}, name: "a cleared tab with no successor past its time", stdout: "stale: t1 has not bound within 2m of its /clear\n"},
-		{events: []ledger.Event{{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit recorded for a tab", stdout: "commit: t1 abc1234 feat: add the endpoint\n"},
+		{events: []ledger.Event{{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit did not make", stdout: "commit: t1 abc1234 feat: add the endpoint (made outside ele run commit)\n"},
+		{events: []ledger.Event{{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit made", stdout: "commit: t1 abc1234 feat: add the endpoint\n"},
+		{
+			events: []ledger.Event{
+				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+				{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+			},
+			name:   "a commit recorded with nobody, then as ele run commit's, in one wake",
+			stdout: "commit: t1 abc1234 feat: add the endpoint\n",
+		},
+		{
+			events: []ledger.Event{
+				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
+				{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+			},
+			name:   "a commit told as made outside, then recorded as ele run commit's",
+			stdout: "commit: t1 abc1234 feat: add the endpoint (the tab's own, by ele run commit; told before as made outside)\n",
+		},
 		{events: []ledger.Event{{Kind: ledger.EventGone, Reason: "other", Tab: "t1"}}, name: "a gone tab", stdout: "gone: t1 (other)\n"},
 		{events: []ledger.Event{{Kind: ledger.EventGone, Tab: "t1"}}, name: "a gone tab that gave no reason", stdout: "gone: t1 (no reason given)\n"},
 		{
@@ -1471,7 +1525,7 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
 				{Item: "alignment", Kind: ledger.EventSpawn, Landed: 1, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
 				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Text: "The page reads a field the endpoint dropped.", Verdict: ledger.VerdictMisaligned},
-				{Commit: "fed9876cba5432", Kind: ledger.EventCommit, Subject: "fix: keep the field", Tab: "t1"},
+				{By: ledger.ByRun, Commit: "fed9876cba5432", Kind: ledger.EventCommit, Subject: "fix: keep the field", Tab: "t1"},
 			},
 			name:   "a misaligned verdict a later commit passed",
 			stdout: "commit: t1 fed9876 fix: keep the field\n",
@@ -1482,6 +1536,11 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 			events: []ledger.Event{{From: "terminal", Kind: ledger.EventNote, Text: "An old note."}, {Kind: ledger.EventWaited, Through: 4}, {From: "tab t1", Kind: ledger.EventNote, Text: "Staging is down."}, question},
 			name:   "a question, with the notes filed since the last wait",
 			stdout: "question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\nNotes:\n- 2026-12-11 10:00Z from tab t1: Staging is down.\n",
+		},
+		{
+			events: []ledger.Event{{Kind: ledger.EventCommitRefused, Tab: "t1", Text: "run commit: is off; the user turns it on outside a session: ele config set run_commits true"}},
+			name:   "a refused commit",
+			stdout: "refused: t1 (gateway/checkout-flow add-endpoint): ele run commit: is off; the user turns it on outside a session: ele config set run_commits true\n",
 		},
 		{events: []ledger.Event{{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint.\nTests pass."}}, name: "a report, by its first line", stdout: "report from t1 (gateway/checkout-flow add-endpoint): Added the endpoint.\n"},
 		{after: 15*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventStop, Tab: "t1", Transcript: "/p/absent.jsonl"}}, name: "a stopped tab whose stop never ends, past its time", stdout: "stale: t1 stopped 15m ago and its transcript records no end to that stop\n"},
@@ -1527,7 +1586,7 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 		stdout, stderr, code := shortWait(t, "--for", "2s")
 
 		require.Equal(t, 0, code, stderr)
-		require.Equal(t, "commit: t2 "+head()[:7]+" feat: add the endpoint\n", stdout)
+		require.Equal(t, "commit: t2 "+head()[:7]+" feat: add the endpoint (made outside ele run commit)\n", stdout)
 	})
 
 	t.Run("a stop a hook continued, silent past its time", func(t *testing.T) {
@@ -1602,23 +1661,80 @@ func TestRunWaitTellsEachThingOnce(t *testing.T) {
 		require.Equal(t, 0, code, stderr)
 		require.Equal(t, want, stdout)
 	}
-	idle := "idle: t1 is idle with neither a report nor an open question\n"
+	minute := 0
+	turn := func(tab string, events ...ledger.Event) {
+		t.Helper()
+		at := runStart.Add(time.Duration(minute) * time.Minute)
+		minute++
+		ledger.Clock = func() time.Time { return at }
+		for _, event := range append(events, ledger.Event{Kind: ledger.EventStop}, ledger.Event{Kind: ledger.EventIdle, Stopped: at}) {
+			if event.Kind != ledger.EventAnswer {
+				event.Tab = tab
+			}
+			require.NoError(t, ledger.Append(directory, event))
+		}
+	}
+	// A stop the wait read as not the turn's end: a hook continued it, or a launch of the tab's own was still out.
+	stopped := func(kind string) []ledger.Event {
+		return []ledger.Event{{Kind: ledger.EventPrompt}, {Kind: ledger.EventStop}, {Kind: kind, Stopped: runStart.Add(time.Duration(minute) * time.Minute)}}
+	}
+	prompt := ledger.Event{Kind: ledger.EventPrompt}
+	nothing := "Nothing new in 20ms.\n"
+	unreported := "idle: t1 is idle with neither a report nor an open question\n"
+	uncommitted := "idle: t1 is idle, reported and not committed\n"
+	short := "idle: t1 is idle, committed short of done\n"
 
 	wait("question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\n")
-	wait("Nothing new in 20ms.\n")
+	wait(nothing)
 
-	for _, event := range []ledger.Event{{Answer: "Tea", By: "user", ID: "q1", Kind: ledger.EventAnswer}, {ID: "q1", Kind: ledger.EventDelivered, Tab: "t1"}, {Kind: ledger.EventStop, Tab: "t1"}, {Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"}} {
-		require.NoError(t, ledger.Append(directory, event))
-	}
-	wait(idle)
-	wait("Nothing new in 20ms.\n")
+	turn("t1", ledger.Event{Answer: "Tea", By: "user", ID: "q1", Kind: ledger.EventAnswer}, ledger.Event{ID: "q1", Kind: ledger.EventDelivered})
+	wait(unreported)
+	wait(nothing)
 
-	ledger.Clock = func() time.Time { return runStart.Add(time.Minute) }
-	for _, event := range []ledger.Event{{Kind: ledger.EventPrompt, Tab: "t1"}, {Kind: ledger.EventStop, Tab: "t1"}, {Kind: ledger.EventIdle, Stopped: runStart.Add(time.Minute), Tab: "t1"}} {
-		require.NoError(t, ledger.Append(directory, event))
-	}
-	wait(idle)
-	wait("Nothing new in 20ms.\n")
+	turn("t1", prompt)
+	wait(nothing)
+	turn("t1", stopped(ledger.EventBackground)...)
+	wait(nothing)
+	turn("t1", stopped(ledger.EventContinued)...)
+	wait(nothing)
+	turn("t1", ledger.Event{Kind: ledger.EventCleared}, ledger.Event{Kind: ledger.EventBind, Session: "s1"}, prompt)
+	wait(nothing)
+	turn("t1", prompt, ledger.Event{Kind: ledger.EventPermission, Text: "Claude needs your permission to use Bash"})
+	wait("permission: t1 waits on a permission prompt: Claude needs your permission to use Bash\n")
+
+	turn("t1", prompt, ledger.Event{Kind: ledger.EventReport, Short: true, Text: "Added the endpoint; staging is next."})
+	wait("report from t1 (gateway/checkout-flow add-endpoint): Added the endpoint; staging is next.\n" + uncommitted)
+	wait(nothing)
+	turn("t1", prompt)
+	wait(nothing)
+
+	turn("t1", prompt, ledger.Event{Kind: ledger.EventCommitRefused, Text: "run commit: is off"})
+	wait("refused: t1 (gateway/checkout-flow add-endpoint): ele run commit: is off\n" + uncommitted)
+	turn("t1", prompt, ledger.Event{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Short: true, Subject: "feat: add the endpoint"})
+	wait("commit: t1 abc1234 feat: add the endpoint\n" + short)
+	turn("t1", prompt)
+	wait(nothing)
+
+	turn("t1", prompt, ledger.Event{ID: "q2", Kind: ledger.EventQuestion, Text: "Coffee?"})
+	wait("question q2 from t1 (gateway/checkout-flow add-endpoint): Coffee?\n")
+	turn("t1", ledger.Event{Answer: "Coffee", By: "user", ID: "q2", Kind: ledger.EventAnswer}, ledger.Event{ID: "q2", Kind: ledger.EventDelivered})
+	wait(short)
+	wait(nothing)
+
+	both := []string{"gateway/checkout-flow", "notes/order-page"}
+	turn("t2", ledger.Event{Item: "alignment", Kind: ledger.EventSpawn, Plans: both}, ledger.Event{Kind: ledger.EventBind, Session: "s2"})
+	wait("idle: t2 is idle with no verdict on gateway/checkout-flow, notes/order-page\n")
+	turn("t2", prompt)
+	wait(nothing)
+	turn("t2", prompt, ledger.Event{Kind: ledger.EventAligned, Plan: both[0], Verdict: ledger.VerdictHolds})
+	wait("idle: t2 is idle with no verdict on notes/order-page\n")
+	wait(nothing)
+
+	turn("t2", prompt, ledger.Event{ID: "v1", Kind: ledger.EventAligned, Plan: both[1], Text: "The page reads a dropped field.", Verdict: ledger.VerdictMisaligned})
+	wait("closed: t2 (alignment)\n")
+	turn("t1", prompt, ledger.Event{ID: "v1", Kind: ledger.EventDelivered})
+	wait(short)
+	wait(nothing)
 }
 
 func TestRunWaitTellsOnceOfAWindowThatWouldNotClose(t *testing.T) {

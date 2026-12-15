@@ -31,8 +31,8 @@ const (
 
 var conventionalSubject = regexp.MustCompile(`^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: \S.*$`)
 
-// commitRun is the one git write a run makes: a tab's commit of its item. Each refusal comes before anything is
-// written, in the order the user would settle them.
+// commitRun is the one git write a run makes: a tab's commit of its item. Each refusal but git's own comes before any
+// git write, in the order the user would settle them.
 func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("run commit", stderr)
 	subject := flags.String("message", "", "the commit's one-line conventional subject")
@@ -44,8 +44,14 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	if err != nil {
 		return failRun(stderr, err)
 	}
+	// The ledger is the coordinator's only word of a refusal.
 	refuse := func(format string, values ...any) int {
-		return failRun(stderr, fmt.Errorf("run commit: "+format, values...))
+		refusal := fmt.Errorf("run commit: "+format, values...)
+		code := failRun(stderr, refusal)
+		if unrecorded := ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventCommitRefused, Tab: tab.ID, Text: oneLine(refusal.Error())}); unrecorded != nil {
+			failRun(stderr, unrecorded)
+		}
+		return code
 	}
 	switch {
 	case !tab.Writes:
