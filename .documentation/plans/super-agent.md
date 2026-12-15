@@ -2068,6 +2068,70 @@ auto-pilot that answers what the spec already settles.
     `TestRunTabPrintsItsAssignmentOnlyInItsBoundSession`, seen red, shows
     `ele run tab` printing `item <item> of <plan path>`; RUN-TAB.md names
     the item alone; at the unit boundary, not yet in a live run
+- [ ] run-tab-model: a run's tabs take their model from a
+      `run_tab_model` config option
+  - done when a cmd/ele test, seen red, has `ele run spawn`
+    launch a tab with `--model <model>` from `run_tab_model` for
+    the profile, and with no `--model` where the option is
+    empty; `ele config` lists the option, and the design spec's
+    Options list, README.md's options list,
+    docs/data-and-privacy.md's options table and the super-agent
+    spec's launch section describe it
+  - as of 2026-12-15: from the user: tabs take their model from
+    the launcher alone, fixed for the run's life, while ele's
+    subagents take theirs from `model_*` options through the
+    Agent hook, which never sees a tab. Ruled the same day: the
+    coordinator's model stays Claude Code's own (a `model` key
+    in the profile's settings, or `claude --model`), not an ele
+    option, since no hook switches a running session's model
+    (not checked) and ele opening the coordinator itself would
+    change how a run starts; and the option is named outside
+    `model_`, since cmd/ele
+    `TestEveryAgentFileMapsToAModelOptionAndBack` fails a
+    `model_` option with no agent file under plugin/agents. Open:
+    whether the option is read once at `ele run start`, fixed
+    like the launcher, or at each spawn; which profile's value
+    applies where the launcher sets another `CLAUDE_CONFIG_DIR`;
+    which `--model` wins where the launcher already carries one;
+    whether alignment tabs, which share cmd/ele `tabLaunch`,
+    take it too; and whether it takes only Claude Code's
+    aliases, as the design spec rules the `model_*` options
+- [ ] plan-groups: a plan's actions carry named groups that
+      `ele plan show` and `ele plan check` read
+  - done when an internal/plan test, seen red, reads each
+    action's group from the plan file, `ele plan show` prints
+    the next item's group with its open items, `ele plan check`
+    warns on an action outside every group in a plan that has
+    groups, and docs/plans.md describes the format
+  - as of 2026-12-15: promoted from a plan candidate; the
+    actions' order is the only grouping today, and no command
+    reads a group from it. Open: whether the closing action is
+    exempt from the outside-every-group warning
+- [ ] batch-pickup: `/ele:plan` pickup offers the next item's
+      group as one batch, worked to one checkpoint
+  - done when the plan skill's Pickup, outside a run tab, names
+    the next item's startable group siblings on its task card,
+    works the batch chosen to one checkpoint, and proposes a
+    tick for each item that checkpoint completes
+  - blocked: plan-groups
+  - as of 2026-12-15: promoted from a plan candidate (from
+    2026-11-22)
+- [ ] packages: a super-agent run stops at a package's end for
+      the user to test it locally
+  - done when a cmd/ele run test, seen red, has `ele run next`
+    name no item past a package whose items are all committed,
+    and `ele run spawn` refuse one, until the coordinator
+    records the user's pass, `ele run next` printing the
+    package's local test steps; and the super-agent skill asks push questions at
+    the package's end once no tab is live, as push-hold asks
+    them at the run's end
+  - blocked: plan-groups
+  - as of 2026-12-15: promoted from a plan candidate; from the
+    user during the console run (2026-12-12), ruled as the
+    package gating the run, not named checkpoints; push
+    questions there wait for no tab live (ruled 2026-12-15).
+    Open: whether one plan's package end stops every plan's
+    spawns, and where a package's local test steps are written
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup, first with auto-pilot off
       and then on, with `run_commits` set and an installed ele and plugin
