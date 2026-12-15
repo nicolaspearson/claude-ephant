@@ -2223,11 +2223,57 @@ auto-pilot that answers what the spec already settles.
     tab's; the user answered a permission prompt in trace-service's
     window and typed commands into first-seen-rpc's. No commit held, no
     `/clear`
-  - next: once commit-question-item is installed, restart the first half
-    with items that have code to build and do not wait on the user, such
-    as hyve-acquisition-gateway-api session-outcome-events
-    outcome-recorder, and exercise a hold,
-    an alignment pass and the coordinator's `/clear`
+  - as of 2026-12-15, read from the coordinators' and tabs' transcripts
+    and the run's ledger, clause by clause:
+    - first half, auto-pilot off: every question, commit questions
+      included, reached the coordinator's picker; its first five commits,
+      all before the commit-question-item build, include three the user
+      made by hand, the last after two through `ele run commit`; every
+      commit after that build went through `ele run commit`; picks that
+      only accepted a recommendation: 19 of 34
+    - a held commit appeared in `ele run queue`, `1 unpushed, 0
+      pushable`; the commit held was one from outside the run, held to
+      exercise the hold
+    - alignment passes ran after each commit, by the ledger, and found and
+      fixed done blockers left in other plans; whether one showed in `ele
+      run queue`'s or `ele run status`'s `Alignment:` section is not
+      checked
+    - each push command was shown only after the user's "Safe to push";
+      the first half's pushes carried only the pushable commits, one of
+      them not the run's; the second half's push commands were printed but
+      not run while the coordinator was read
+    - the coordinator's context, read with `/context` before its
+      `/clear`, was 268.4k of 1M tokens; after the `/clear` the new session
+      was recorded as coordinator with nothing typed, and
+      `/ele:super-agent <spec> auto` resumed the run on auto-pilot asking
+      which plans to spawn, half of what the cleared session had chosen
+      having become all-blocked, and which pending handoffs to close, one
+      of them already asked about before the `/clear`; whether a startup
+      handoff question counts as a re-ask is not ruled. Its context was
+      162.9k mid-half and 272.7k at the end
+    - second half, auto-pilot on: six session-outcome-events items were
+      built and ticked, and the config half of a seventh committed,
+      through `ele run commit`; a commit made outside the run, whose
+      author is not established, and a rebase's 14 commits, three of them
+      origin's, were recorded as tabs', so whether the user made no commit
+      this half is not settled; auto-pilot answered no question, every
+      question
+      being a commit, a ruling or a production matter, so the digest clause
+      held vacuously; one auto-pilot ticking commit went in past a
+      done-when that needs the user's evidence
+    - tabs: each item tab of the second half was closed by the run, one of
+      them against the user's choice to keep it open; first-half item tabs
+      closed by the run after their commits, three after the user's hand
+      commits, and its read-only alignment tabs closed by the run with none
+    - in both halves the user typed prompts Requirement 10 rules out
+      (status pulls, relayed tab state) and worked in tabs' windows
+    - whether any tab or coordinator ran a push or `rex capture` is not
+      checked
+    - the run is paused at the session-outcome-events staging step, on the
+      user
+  - next: work the inbox items this run raised, then run both halves again
+    on items where auto-pilot meets an ordinary in-item question it may
+    answer
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue
@@ -2264,6 +2310,39 @@ auto-pilot that answers what the spec already settles.
 - 2026-12-14, from two-repo-run: a tab's permission prompt is recorded
   only as "Claude needs your permission", so the user had to open the
   tab's window to see which command it wanted
+- 2026-12-15, from two-repo-run: a tab's question shows in its window as
+  `PreToolUse:AskUserQuestion hook error: ele run: recorded as q<n> for the
+  coordinator…`, which the user read as a failure though it is the
+  hand-off; the question hook's reason should open with words that read as
+  a delivery, not a failure, such as `question sent to the coordinator`,
+  and whether Claude Code can show a PreToolUse deny without the "hook
+  error" label is not checked. RUN-TAB.md's step 3 quotes the opening
+- 2026-12-15, from two-repo-run: under auto-pilot a tab committed its tick
+  of an item whose done-when needs the user's `task test` green, carrying
+  an acceptance the user gave for two other items over to it and leaving a
+  reword of the item unaccepted; neither reached the coordinator's picker
+  or the digest, and the coordinator told the user only after the commit.
+  The auto-pilot grant for a ticking commit should not cover a tick that
+  rests on a user's evidence or ruling the tab did not get
+- 2026-12-15, from two-repo-run: a tab that needed the user's acceptance
+  to tick said so in its report, and the coordinator told the user to type
+  "accept and tick" in the tab's window; the tab should ask it as a
+  question, so it reaches the coordinator's picker
+- 2026-12-15, from two-repo-run: rebasing a checkout onto a moved upstream
+  was recorded as the writing tab's work, 14 commits including three of
+  the upstream's, and the tab was closed though the user had chosen to keep
+  it open; earlier one commit was recorded twice in the same second, once
+  by `ele run commit` and once without `by`, and a commit made outside the
+  run in that checkout while a tab was live there was recorded as the
+  tab's, another case of the 2026-12-14 `Attention` line above. Whether
+  internal/run
+  `RecordCommits` races `ele run commit` and takes rewritten history as
+  new commits is not checked
+- 2026-12-15, from two-repo-run: while the user worked in a tab's window,
+  the coordinator was woken about nine times with the same `idle:` line
+  for it and narrated each, until it chose to handle the rest quietly; a
+  repeated idle wake for a tab whose state has not changed should not wake
+  the coordinator
 
 ## Out of scope
 
