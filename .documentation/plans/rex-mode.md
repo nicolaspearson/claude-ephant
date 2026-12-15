@@ -562,6 +562,11 @@ the user.
   multi-question call and the first option of a single-question two-option
   picker, and checks each against the answer recorded, since the planning
   run's two wrong answers under rex-picker-answers stay unexplained
+- 2026-12-15, from recipe-scope's review: `/ele:recipe scope`, which
+  recipe-scope's recipe-scope-skill adds, prints a table of links, unlinks
+  and records that no narrow form covers; rex-narrow-skills names plan,
+  review, checkpoint, pr and write-report, not recipe, and the Out of scope
+  line on recipe's wide questions covers a drafted skill, not this table
 
 ## Out of scope
 
