@@ -2068,6 +2068,122 @@ auto-pilot that answers what the spec already settles.
     `TestRunTabPrintsItsAssignmentOnlyInItsBoundSession`, seen red, shows
     `ele run tab` printing `item <item> of <plan path>`; RUN-TAB.md names
     the item alone; at the unit boundary, not yet in a live run
+- [ ] commit-origin: a commit `ele run commit` did not make reads as
+      not the tab's own
+  - done when internal/run tests, seen red, have `Attention`'s
+    `commit:` line and `ele run status` mark a commit recorded with no
+    `by` as made outside `ele run commit`; a commit whose two events
+    arrive with the `by`-less one first give one `commit:` line, not
+    two; and a rebase's commits and another session's commit in the
+    checkout not read as the tab's commit of its item, so the wait
+    does not close the tab on them; and the super-agent skill's loop
+    has the coordinator say of a marked commit that the tab did not
+    make it
+  - as of 2026-12-15: from the inbox (2026-12-14 and 2026-12-15, from
+    two-repo-run): the coordinator told the user a tab had committed,
+    and that re-asking its commit question had worked, for the user's
+    own `git commit` after a refusal; a rebase onto a moved upstream
+    was recorded as the writing tab's work, 14 commits, three of them
+    the upstream's, and the tab closed though the user had chosen to
+    keep it open; a commit made outside the run in a checkout with a
+    live tab was recorded as the tab's; and one commit was recorded
+    twice in the same second, once by `ele run commit` and once with
+    no `by`. Read from the code the same day, not run: internal/run
+    `RecordCommits` records every commit in `<base>..HEAD` of a live
+    writing tab's checkout as that tab's; `Tab`'s `Committed` counts
+    any of them after the report, whoever made it; the fold merges
+    two events for one sha and keeps the `by`, so no count doubles,
+    but `Attention` prints a line for each event the fold applies,
+    the second included where the `by`-less one came first. Open:
+    whether a hand commit of the item's own change, made after a
+    refusal, lets the tab close, and whether a rebase's commits are
+    recorded at all
+- [ ] commit-refusal: a refused `ele run commit` reaches the
+      coordinator, which can have the tab retry
+  - done when a cmd/ele test, seen red, has a refused `ele run commit`
+    record the refusal's reason in the ledger for its tab, and an
+    internal/run test, seen red, has `Attention` print it as a wake
+    line in place of `idle: <tab> is idle, reported and not
+    committed`; `ele run status` shows it; and the super-agent skill's
+    loop names what the coordinator does with one, a retry by the tab
+    included, never sending the user to the tab's window
+  - as of 2026-12-15: from the inbox (2026-12-14, from two-repo-run):
+    a tab whose `ele run commit` was refused went idle, and the
+    coordinator could offer only the user's own commit, going to the
+    tab, or leaving it, so the user typed commands into two tabs'
+    windows. Read from the code the same day, not run: cmd/ele
+    `commitRun`'s refusals print to the tab alone and write no event,
+    and the wake's only word is `Attention`'s `reported and not
+    committed` line, which a held commit question shares. Open: how
+    the coordinator has the tab retry; whether anything but an answer
+    to a tab's question reaches a tab is not checked
+- [ ] permission-detail: a tab's permission prompt is recorded with
+      the tool and command it waits on
+  - done when a cmd/ele test, seen red, has the run's permission hook
+    record the tool's name and its command or path with the event,
+    and `Attention`'s `permission:` line and `ele run status` print
+    them
+  - as of 2026-12-15: from the inbox (2026-12-14, from two-repo-run):
+    the prompt was recorded only as "Claude needs your permission", so
+    the user opened the tab's window to see which command it wanted.
+    Read from the code the same day: cmd/ele `permissionHook` records
+    the Notification's `message` alone. Not checked: whether a
+    Notification carries the tool call, whether Claude Code has a
+    hook at the permission dialog that does, and whether the tab's
+    transcript holds the pending call when the Notification fires
+- [ ] question-wording: the question hook's refusal reads as a
+      delivery
+  - done when a cmd/ele test, seen red, has `ele run hook question`'s
+    reason open `ele run: question sent to the coordinator as q<n>`,
+    and the checkpoint skill's RUN-TAB.md step 3 quotes that opening
+  - as of 2026-12-15: from the inbox (2026-12-15, from two-repo-run):
+    a tab's question shows in its window as
+    `PreToolUse:AskUserQuestion hook error: ele run: recorded as q<n>
+    for the coordinator…`, which the user read as a failure though it
+    is the hand-off. Not checked: whether Claude Code can show a
+    PreToolUse deny without the "hook error" label, and whether
+    anything but RUN-TAB.md reads the `recorded as` opening
+- [ ] tick-evidence: a tick that rests on the user's evidence or
+      ruling goes up as a question, auto-pilot or not
+  - done when the checkpoint skill's RUN-TAB.md has a tab whose
+    item's done-when needs evidence or a ruling only the user gives
+    ask for it through the question tool before it words the tick,
+    under auto-pilot too, an acceptance given for another item never
+    carried over, and a reword of the item it wants accepted asked
+    the same way; the super-agent skill's auto-pilot rules leave such
+    a question to the user, and its loop never tells the user to type
+    in a tab's window
+  - as of 2026-12-15: from the inbox (2026-12-15, from two-repo-run):
+    under auto-pilot a tab committed its tick of an item whose
+    done-when needs the user's `task test` green, carrying an
+    acceptance the user gave for two other items over to it and
+    leaving a reword of the item unaccepted; neither reached the
+    coordinator's picker or the digest, and the coordinator told the
+    user only after the commit. In the same run a tab that needed the
+    user's acceptance to tick said so in its report, and the
+    coordinator told the user to type "accept and tick" in the tab's
+    window. Read from the skill the same day: RUN-TAB.md's Under
+    auto-pilot grants the commit for an item judged done and names no
+    tick that rests on the user. Open: whether the binary can hold it
+    too, such as a report flag that has `ele run commit` want the
+    user's yes under auto-pilot, as it does for a change that ticks
+    nothing
+- [ ] idle-repeat: a tab idle again with nothing new does not wake
+      the coordinator again
+  - done when an internal/run test, seen red, has `Attention` give a
+    tab's `idle:` line once, and not again after a turn of the tab,
+    started by the user's own typing in its window, that recorded
+    nothing new
+  - as of 2026-12-15: from the inbox (2026-12-15, from two-repo-run):
+    while the user worked in a tab's window the coordinator was woken
+    about nine times with the same `idle:` line for it and narrated
+    each, until it chose to handle the rest quietly. Read from the
+    code the same day, not run: `Attention` reports an idle line once
+    for each `LastEvent` of the tab, which every turn in the tab
+    moves. Open: which events make an idle line new, a report, a
+    question, a commit or a delivered answer, and whether a turn the
+    coordinator's answer started, ending idle the same way, wakes
+    again
 - [ ] run-tab-model: a run's tabs take their model from a
       `run_tab_model` config option
   - done when a cmd/ele test, seen red, has `ele run spawn`
@@ -2271,9 +2387,11 @@ auto-pilot that answers what the spec already settles.
       checked
     - the run is paused at the session-outcome-events staging step, on the
       user
-  - next: work the inbox items this run raised, then run both halves again
-    on items where auto-pilot meets an ordinary in-item question it may
-    answer
+  - blocked: commit-origin, commit-refusal, permission-detail,
+    question-wording, tick-evidence, idle-repeat; this run raised each,
+    and its re-run waits on them
+  - next: run both halves again on items where auto-pilot meets an
+    ordinary in-item question it may answer
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue
@@ -2294,55 +2412,6 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-14, from two-repo-run: the coordinator told the user a tab had
-  committed, and that re-asking its commit question alone had worked, for
-  a commit the ledger records with no `ele run commit` behind it, the
-  user's own `git commit` after a refusal; internal/run `Attention` writes
-  `commit: <tab> <sha> <subject>` alike for a commit `ele run commit`
-  made and one it did not, so the wake line or `ele run status` should
-  say which
-- 2026-12-14, from two-repo-run: a tab whose `ele run commit` is refused
-  goes idle, and the coordinator has no way to have it retry: it can offer
-  the user's own commit, going to the tab, or leaving it, so the user
-  typed commands into two tabs' windows; the refusal should reach the
-  coordinator, or the tab retry, without the user visiting the window
-- 2026-12-14, from two-repo-run: a tab's permission prompt is recorded
-  only as "Claude needs your permission", so the user had to open the
-  tab's window to see which command it wanted
-- 2026-12-15, from two-repo-run: a tab's question shows in its window as
-  `PreToolUse:AskUserQuestion hook error: ele run: recorded as q<n> for the
-  coordinator…`, which the user read as a failure though it is the
-  hand-off; the question hook's reason should open with words that read as
-  a delivery, not a failure, such as `question sent to the coordinator`,
-  and whether Claude Code can show a PreToolUse deny without the "hook
-  error" label is not checked. RUN-TAB.md's step 3 quotes the opening
-- 2026-12-15, from two-repo-run: under auto-pilot a tab committed its tick
-  of an item whose done-when needs the user's `task test` green, carrying
-  an acceptance the user gave for two other items over to it and leaving a
-  reword of the item unaccepted; neither reached the coordinator's picker
-  or the digest, and the coordinator told the user only after the commit.
-  The auto-pilot grant for a ticking commit should not cover a tick that
-  rests on a user's evidence or ruling the tab did not get
-- 2026-12-15, from two-repo-run: a tab that needed the user's acceptance
-  to tick said so in its report, and the coordinator told the user to type
-  "accept and tick" in the tab's window; the tab should ask it as a
-  question, so it reaches the coordinator's picker
-- 2026-12-15, from two-repo-run: rebasing a checkout onto a moved upstream
-  was recorded as the writing tab's work, 14 commits including three of
-  the upstream's, and the tab was closed though the user had chosen to keep
-  it open; earlier one commit was recorded twice in the same second, once
-  by `ele run commit` and once without `by`, and a commit made outside the
-  run in that checkout while a tab was live there was recorded as the
-  tab's, another case of the 2026-12-14 `Attention` line above. Whether
-  internal/run
-  `RecordCommits` races `ele run commit` and takes rewritten history as
-  new commits is not checked
-- 2026-12-15, from two-repo-run: while the user worked in a tab's window,
-  the coordinator was woken about nine times with the same `idle:` line
-  for it and narrated each, until it chose to handle the rest quietly; a
-  repeated idle wake for a tab whose state has not changed should not wake
-  the coordinator
 
 ## Out of scope
 
