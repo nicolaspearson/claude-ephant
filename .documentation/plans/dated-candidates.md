@@ -588,6 +588,13 @@ capture.
 
 ## Inbox
 
+- 2026-12-16, from a plan candidate review: `ele forget` on a note that
+  superseded another makes the older note live again, which is right for a
+  note forgotten as a mistake and wrong for a candidate closed as done: as of
+  2026-11-22, forgetting a done candidate revived an earlier wording of the
+  same candidate. Should `ele forget` take a flag, or a done candidate close
+  another way, that keeps the superseded chain closed?
+
 ## Out of scope
 
 - Automatic expiry of untouched candidates: silently losing an idea is the
