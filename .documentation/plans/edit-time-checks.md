@@ -61,12 +61,78 @@ given by `--settings`, in a scratch directory:
   it was read, with the changed lines, and nothing naming a hook; the next
   Edit, its `old_string` holding nothing the hook changed, went through with
   no Read
-- not checked: any of the above for a hook in a plugin's `hooks/hooks.json`,
-  in a subagent, or for MultiEdit and Write; how a failed or refused call
-  shows in `tool_calls`; what a `PostToolBatch` hook's exit 1, exit 2 or
-  time-out does; whether `PostToolBatch` takes a matcher; whether the preview
-  limit on long hook output applies to it; what a Claude Code older than the
-  event does with a plugin naming it
+
+Probes of a `PostToolBatch` hook in a throwaway plugin's `hooks/hooks.json`,
+each one headless `claude -p` session loading it by `--plugin-dir`, with
+`--setting-sources project` and permissions from a settings file given by
+`--settings`, in a scratch directory:
+
+- as of 2026-12-16 (Claude Code 2.1.345): from the plugin it fired once per
+  batch, Read-only batches included, and once after a batch a subagent made,
+  whose input carried the parent's `session_id` with `agent_id` and
+  `agent_type` added; the batch holding the `Agent` call fired when the
+  subagent returned. `cwd` came with symlinks resolved, `/private/tmp/…` for a
+  session started in `/tmp/…`, as did `CLAUDE_PROJECT_DIR`, while the hook's
+  `$PWD` was the unresolved path. The input also carried `prompt_id`,
+  `permission_mode`, `model`, `effort` and `context_window`
+- as of 2026-12-16 (Claude Code 2.1.345): the session offered no MultiEdit
+  tool, its edit tools being Edit, Write and NotebookEdit; a Write call is
+  listed with its path in `tool_input.file_path`, as an Edit is. The 2.1.295
+  binary's strings name MultiEdit only in lists and maps of tool names, beside
+  Write and Edit, and bind it to no tool-name constant as they do Edit, Write
+  and NotebookEdit, so read from its strings and not run, 2.1.295 offers no
+  MultiEdit tool either
+- as of 2026-12-16 (Claude Code 2.1.345): each `tool_calls` entry holds only
+  `tool_name`, `tool_use_id`, `tool_input` and `tool_response`, and
+  `tool_response` is what the model received, with no error flag: a string
+  for Read, Edit and Write, and an array of content blocks for an Agent call. A
+  failed Edit, one the settings denied and one a `PreToolUse` hook refused by
+  exit 2 are each listed beside the call that worked, their responses
+  `<tool_use_error>String to replace not found in file.…`, `<tool_use_error>File
+  is in a directory that is denied by your permission settings.…` and
+  `PreToolUse:Edit hook error: [<command>]: <stderr>`; only a response
+  starting `The file <path> has been updated successfully.` or `File created
+  successfully at: <path>`, in some calls followed by a note in brackets that
+  the file state is current, tells a call that changed its file
+- as of 2026-12-16 (Claude Code 2.1.345): a `matcher` on the entry, `Edit|Write`
+  in one session and `Bash` in another, did not narrow it: the hook fired
+  after every batch, a batch of Reads included
+- as of 2026-12-16 (Claude Code 2.1.345): its `additionalContext` reached the
+  model after the line `PostToolBatch hook additional context:`, and the
+  transcript recorded it as a `hook_additional_context` attachment named
+  `PostToolBatch`. One of about 12,000 characters reached the model as a
+  `<persisted-output>` block, "Output too large (11.8KB)", the path of the
+  whole text under the session's `tool-results/` and a 2 KB preview
+- as of 2026-12-16 (Claude Code 2.1.345): exit 1 was recorded as a
+  `hook_non_blocking_error` holding its stderr, nothing reached the model and
+  the turn went on. Exit 2 ended the turn: no further model request, its
+  stderr recorded as `hook_stopped_continuation` naming the plugin, the
+  edits the prompt asked for after it never made, and the `claude -p` run
+  exiting 0 with an empty result. A hook over its `timeout` of 3 was recorded
+  as `hook_cancelled` at 3.1 to 3.6 s, nothing reached the model, the turn went
+  on, and the `sleep` child the hook started was gone by the run's end
+- as of 2026-12-16 (Claude Code 2.1.345): a hook that exited 0 without reading
+  its 230 KB input, from a batch of eight parallel Reads, was recorded as a
+  success with no error, and the turn went on
+- as of 2026-12-16 (Claude Code 2.1.345): after the plugin's hook rewrote an
+  edited file, the model received "Note: <path> changed on disk since you last
+  read it. That's usually deliberate, so take it as the current state rather
+  than reverting it…", then the changed lines, naming no hook; the next Edit,
+  its `old_string` holding the old indent, failed with "String to replace not
+  found in file". After the hook wrote other bytes and then the file's own
+  bytes back, the model received no note and the next Edit went through
+- as of 2026-12-16: the installed `ele`, which has no `edit-check`, exits 2
+  given `ele edit-check`, so an entry calling it bare would end the turn after
+  every batch where the installed `ele` is older than the plugin
+- as of 2026-12-16: the `@anthropic-ai/claude-code-darwin-arm64` binaries of
+  2.1.295 and 2.1.327 from npm each hold `hook_event_name:"PostToolBatch"` and
+  "Execution stopped by PostToolBatch hook", read from their strings, not run,
+  so 2.1.295, 2.1.327 and the installed 2.1.345 all have the event, and the
+  first version with it, at or below the 2.1.295 floor, was not looked for.
+  What a version without the event does with a plugin naming it not checked:
+  each of the three versions read has the event. 2.1.295 not run live: by the
+  user's ruling, an old binary run against the real `~/.claude` was a risk the
+  strings made unneeded
 
 The checkpoint log, read 2026-12-16, 2,841 records from 2026-10-15, classes
 matched by anchored patterns over the free-text `category`, good to about one
@@ -267,7 +333,7 @@ The code and the tools:
 
 ## Actions
 
-- [ ] edit-probe-plugin: probe the facts Context lists as not checked, with
+- [x] edit-probe-plugin: probe the facts Context lists as not checked, with
       the hook in a plugin's `hooks/hooks.json` loaded by a headless session:
       whether `PostToolBatch` fires once per batch there and in a subagent,
       with which `session_id` and `cwd`; whether its input lists MultiEdit and
@@ -289,6 +355,24 @@ The code and the tools:
     the note after a rewrite are each checked, or the one that could not be
     has gone to the user; any other says not checked with the reason; and a
     fact that undoes a Decision is put to the user before edit-hook starts
+  - asserted in the edit-probe-plugin commit: headless `claude -p` runs of
+    Claude Code 2.1.345 with a throwaway plugin's `PostToolBatch` hook, each
+    Context fact read from the hook's logged input, the stream-json output and
+    the session transcript, and `ele edit-check` run with the installed `ele`;
+    2.1.295 and 2.1.327 read from their npm binaries' strings, neither run,
+    2.1.295 by the user's ruling
+  - as of 2026-12-16: premise check: the Context lines on the code hold.
+    `plugin/hooks/hooks.json` has no `PostTool*` entry and no `if`;
+    `cmd/ele`'s `readHookInput` decodes the first JSON value through a 1 MiB
+    `LimitReader` and does not drain the rest of stdin; `cmd/ele`'s
+    `blockBudget` is 9,500; `README.md` gives 2.1.295 as the floor;
+    `plugin/hooks/pre/ele.ts` handles no tool call or result. The changelog
+    names `PostToolBatch` only under 2.1.328, in a line about managed
+    `PostToolUse` hooks, which dates no arrival; its unknown-event dialog line
+    is under 2.1.332, for `PreSkillShellCommand` named in a settings file
+  - as of 2026-12-16: only Claude Code 2.1.345 is installed here, and npm's
+    cache holds none newer than 2.0.73, so no version from the 2.1.295 floor
+    to 2.1.327 can be run without fetching one
 - [ ] edit-manifest-forms: `ele checkpoint ci` stores three more forms per
       check, each optional and each with the file suffixes it takes: a fixing
       form that rewrites the files given to it and no others, a file form that
@@ -347,7 +431,7 @@ The code and the tools:
       rewrote, each file left unformatted and each line kept, worded as facts,
       and is cut at 9,500 UTF-16 units with a line saying how many were left
       out. The entry's wrapper follows the probe's exit facts
-  - blocked: edit-manifest-forms, edit-probe-plugin
+  - blocked: edit-manifest-forms
   - done when tests have each gone red once for: no owner with the option set
     and nothing read from input; `config set` refusing the option without
     `--owner`, and a fifth value; a global entry written by hand not read; a
