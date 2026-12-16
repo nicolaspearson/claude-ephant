@@ -347,7 +347,22 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 		tab    Tab
 	}{
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventStop, Tab: "t1"}, {At: later.Add(time.Second), Kind: EventBackground, Stopped: at, Tab: "t1"}}, name: "a background launch read for an earlier stop changes nothing", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabStopped, later })},
-		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventBackground, Stopped: at, Tab: "t1"}}, name: "a background launch still out at the stop sets it working", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at })},
+		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventBackground, Stopped: at, Tab: "t1"}}, name: "a background launch still out at the stop sets it working", tab: with(func(tab *Tab) { tab.Background, tab.State, tab.Stopped = true, TabWorking, at })},
+		{
+			events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventBackground, Stopped: at, Tab: "t1"}, {At: later, Commit: "abc1234", Kind: EventCommit, Tab: "t1"}},
+			name:   "a background launch still out keeps the tab beside it past a commit found on its checkout",
+			tab: with(func(tab *Tab) {
+				tab.Background, tab.Commits, tab.State, tab.Stopped = true, []Commit{{At: later, SHA: "abc1234"}}, TabWorking, at
+			}),
+		},
+		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: at, Kind: EventBackground, Stopped: at, Tab: "t1"}, {At: later, Kind: EventPrompt, Tab: "t1"}}, name: "a background launch's tab back at work is no longer beside it", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at })},
+		{
+			events: []Event{{At: at, ID: "q1", Kind: EventQuestion, Tab: "t1", Text: "Tea?"}, {At: at, Kind: EventStop, Tab: "t1"}, {At: at, Kind: EventBackground, Stopped: at, Tab: "t1"}, {At: later, ID: "q1", Kind: EventQuestion, Tab: "t1", Text: "Tea?"}},
+			name:   "a background launch's tab keeps it past an event the fold ignores",
+			tab: with(func(tab *Tab) {
+				tab.Background, tab.LastChange, tab.LastEvent, tab.State, tab.Stopped = true, at, at, TabWorking, at
+			}),
+		},
 		{events: []Event{{At: later, Kind: EventBind, Session: "s1", Tab: "t1"}}, name: "a bind gives the session and working", tab: with(func(tab *Tab) { tab.Session, tab.State = "s1", TabWorking })},
 		{events: []Event{{At: later, Kind: EventBind, Session: "s1", Tab: "t1", Transcript: "/p/s1.jsonl"}}, name: "a bind names its transcript", tab: with(func(tab *Tab) { tab.Session, tab.State, tab.Transcript = "s1", TabWorking, "/p/s1.jsonl" })},
 		{events: []Event{{At: at, Kind: EventBind, Session: "s1", Tab: "t1"}, {At: later, Kind: EventCleared, Tab: "t1"}}, name: "a clear ends the session and leaves the tab live", tab: with(func(tab *Tab) { tab.State = TabCleared })},

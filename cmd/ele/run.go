@@ -641,8 +641,11 @@ func tabRun(subcommand string) (resolvedRun, ledger.Tab, error) {
 }
 
 func tabState(tab ledger.Tab) string {
-	if tab.State == ledger.TabPermission && tab.Asks != "" {
+	switch {
+	case tab.State == ledger.TabPermission && tab.Asks != "":
 		return fmt.Sprintf("%s (%s)", tab.State, tab.Asks)
+	case tab.Background:
+		return tab.State + " (its own launch out)"
 	}
 	return tab.State
 }

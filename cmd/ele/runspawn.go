@@ -70,8 +70,9 @@ func closeRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	if tab == nil {
 		return failRun(stderr, fmt.Errorf("run %s has no live tab %s", resolved.id, arguments[0]))
 	}
-	// The user's to close, never the wait's.
-	onTheirWord := tab.State == ledger.TabIdle && tab.Writes && (tab.CommittedShort() || tab.CommittedOutside())
+	// The user's to close, never the wait's. A tab stopped beside a launch of its own reads working, not idle, until ele
+	// run commit commits it.
+	onTheirWord := tab.Writes && (tab.State == ledger.TabIdle && (tab.CommittedShort() || tab.CommittedOutside()) || tab.Background && tab.CommittedOutside())
 	switch {
 	case (tab.Closable() || onTheirWord) && state.Awaiting(tab.ID):
 		return failRun(stderr, fmt.Errorf("%s has a question whose answer it has not been given", tab.ID))

@@ -2404,12 +2404,17 @@ auto-pilot that answers what the spec already settles.
     pickup, the super-agent skill's rules and its report line, the
     spec and the docs say the same. At the unit boundary, the skill
     text read, not run in a live tab
-- [ ] close-background: `ele run close` closes a reported tab that
+- [x] close-background: `ele run close` closes a reported tab that
       reads `background` on the user's word
-  - done when a cmd/ele test, seen red, has `ele run close` close a
-    reported tab that reads `background`, its only commit since one
-    made outside `ele run commit` or none, on the user's word, as it
-    closes an idle one
+  - done when cmd/ele and internal/run tests, seen red, have
+    `ele run close` close a reported writing tab whose last stop read
+    `background`, kept by a `Tab` field that any later state change
+    clears, where it would close the same tab idle, its commit since
+    its report made outside `ele run commit`, and refuse it once the
+    tab has gone back to work; `ele run status` shows such a tab as
+    working with its own launch out; the super-agent skill's
+    `commit:` line asks to close it as it asks for an idle one; and
+    help, docs/commands.md and the super-agent spec say the same
   - as of 2026-12-16: from the inbox (2026-12-15, from the
     commit-origin checkpoint): a reported tab whose only commit since
     is one made outside `ele run commit`, or none, with a launch of
@@ -2418,6 +2423,45 @@ auto-pilot that answers what the spec already settles.
     refuses it even on the user's word; the way out is closing its
     window, which records it gone, and the run never sends the user
     to a tab's window. Read from the code, not run
+  - as of 2026-12-16 (premise check, at 90b42ae): the claim holds.
+    internal/run `StopOutcome` reads `background` for a reported
+    writing tab with a launch of its own out whose only commit since
+    is outside `ele run commit`, or none (`Tab.Committed` counts only
+    a commit `by: run`), and the fold sets it `working` with nothing
+    kept of why; cmd/ele `closeRun` closes a writing tab only from
+    `idle` (`Tab.Closable`, and the user's-word case for a short or
+    outside commit), so it refuses this one. Nothing in a `Tab` tells
+    a tab stopped beside a dev server from one mid-turn, so a close
+    of a `working` tab needs a fold field to hold that. `ele run
+    close` refuses an idle reported tab with no commit too, so the
+    done-when's "or none" would make a background tab easier to close
+    than an idle one; and cmd/ele `tabGate.held` keeps a checkout
+    held after a closed tab reported and not committed. The super-agent
+    skill's `commit:` line asks to close only a tab `ele run status`
+    shows `idle`, and its stale line does send the user to the tab's
+    window for a tab stopped beside its own command, so the evidence
+    line's "never sends the user to a tab's window" is wrong there.
+    Not checked: whether an agent's hand-back turn records a prompt
+  - ruled 2026-12-16: a fold field tells a tab stopped beside its own
+    launch from one mid-turn, not a --force flag, which would close a
+    tab mid-turn; a background tab is closed only where the same tab
+    idle would be, so a tab with no commit is not, as an idle one is
+    not; and the skill's commit: line reaches it, a close the
+    coordinator never asks about being no fix
+  - asserted in the close-background commit: cmd/ele
+    `TestRunCloseClosesATabStoppedBesideItsOwnLaunchWhereItWouldIdle`,
+    seen red, shows `ele run status` printing such a tab as
+    `working (its own launch out)` and `ele run close` closing a
+    reported tab whose last stop read `background` with a commit
+    since its report made outside `ele run commit`, and refusing it
+    once back at work, while owed an answer, and with no commit;
+    internal/run `TestFoldMovesATabByItsEvents`, seen red, shows
+    `Tab.Background` set by the read, kept past a commit and cleared
+    by a prompt. The super-agent skill's `commit:` line, stale line
+    and resume step ask to close it; help, docs/commands.md and the
+    spec say the same. At the unit boundary, not run in a live tab;
+    the hand-back the premise check left not checked records a
+    `prompt`, as the run-idle item's 2026-12-12 evidence shows
 - [x] idle-repeat: a tab idle again with nothing new does not wake
       the coordinator again
   - done when a cmd/ele test, seen red, has `ele run wait` give a

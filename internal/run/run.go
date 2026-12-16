@@ -265,10 +265,13 @@ type State struct {
 type Tab struct {
 	// Asks is the tool call the tab's permission dialog asks about, as its PermissionRequest hook recorded it in this
 	// turn, or the Notification's message where none was; a turn's prompt and its stop clear it.
-	Asks     string
-	Base     string
-	Block    string
-	Checkout string
+	Asks string
+	// Background is whether the tab's last stop was read as stopped beside a launch of its own still out, not mid-turn;
+	// any later event of the tab clears it, a commit apart, which is found on its checkout.
+	Background bool
+	Base       string
+	Block      string
+	Checkout   string
 	// CommitRefused is why ele run commit last refused the tab, empty once a commit of its own followed.
 	CommitRefused string
 	Commits       []Commit
@@ -901,7 +904,7 @@ func (s *State) applyToTab(event Event) bool {
 	case EventAligned, EventCommitRefused, EventDelivered, EventQuestion, EventReport:
 		tab.LastChange = event.At
 	}
-	tab.LastEvent = event.At
+	tab.Background, tab.LastEvent = event.Kind == EventBackground, event.At
 	return true
 }
 

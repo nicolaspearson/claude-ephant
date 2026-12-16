@@ -344,7 +344,9 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
   tab that has not started within 2 minutes or has recorded nothing, its
   transcript not growing either, for 15, and no command of its own revives
   one. A tab stopped beside a command it started that never ends, such as a
-  dev server, lands here too. Look at the tab's window, which
+  dev server, lands here too. Where it reported and the only commit since is
+  one made outside the run, the coordinator asks whether that commit is its
+  item and closes the tab on your yes. Look at the tab's window, which
   carries the name the coordinator gives you. A trust or login dialog there
   is yours to answer, and the tab then starts. Closing the window of a tab
   that had started records it gone, and its item can be opened again. A tab

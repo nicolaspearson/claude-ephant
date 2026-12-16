@@ -1392,7 +1392,7 @@ func TestRunWaitDoesNotReturnOnIdleAlone(t *testing.T) {
 			require.NotEqual(t, ledger.EventStale, event.Kind)
 		}
 		status, _, _ := runSplit(t, "run", "status")
-		require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: working, peer ele-"+runTestID+"-t1\n")
+		require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: working (its own launch out), peer ele-"+runTestID+"-t1\n")
 	})
 }
 

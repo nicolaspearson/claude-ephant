@@ -266,8 +266,9 @@ From there
 `wait` reads the session's transcript: the tab is `idle` once no hook kept
 that turn going, and `working` again where one did, or where an agent or a
 command it started in the background is still running and it has not yet
-committed, or, read-only, given each verdict. It is `cleared` between a
-`/clear` and the next session's start, and at the end `gone` or `closed`.
+committed, or, read-only, given each verdict; `status` shows that last kind
+as `working (its own launch out)`. It is `cleared` between a `/clear` and the
+next session's start, and at the end `gone` or `closed`.
 `status` first records each commit past the base of a live tab that writes; a
 checkout git cannot read is named on stderr and the rest still printed.
 
@@ -417,13 +418,15 @@ and wherever `next` says why no tab opens for the plan.
 that is idle with its item reported and a commit by `ele run commit`
 recorded at or after its first report, a writing tab idle with its item
 committed short of done, a writing tab idle and reported whose checkout
-holds a commit since its report that `ele run commit` did not make, and a
-read-only tab that is idle with a verdict recorded for each plan it was
-opened for; `wait` closes the first and the last by itself, and leaves the
-other two to you. `close` is refused for any other tab, for one with a question whose
-answer it has not been given, for a tab that is not a live tab of the run,
-in a run tab and on a run that has ended, and fails where Rex does not close
-the window, the tab recorded closed all the same.
+holds a commit since its report that `ele run commit` did not make, the
+same tab stopped beside an agent or command of its own still running, such
+as a dev server, and a read-only tab that is idle with a verdict recorded for
+each plan it was opened for; `wait` closes the first and the last by itself,
+and leaves the others to you. `close` is refused for any other tab, one gone
+back to work included, for one with a question whose answer it has not been
+given, for a tab that is not a live tab of the run, in a run tab and on a run
+that has ended, and fails where Rex does not close the window, the tab
+recorded closed all the same.
 
 `align` and `aligned` keep each plan true to what the other plans commit. A
 commit recorded for one plan of the spec makes each plan tied to it due an
