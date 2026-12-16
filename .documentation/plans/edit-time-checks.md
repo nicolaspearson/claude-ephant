@@ -432,6 +432,10 @@ The code and the tools:
       and is cut at 9,500 UTF-16 units with a line saying how many were left
       out. The entry's wrapper follows the probe's exit facts
   - blocked: edit-manifest-forms
+  - as of 2026-12-16: by edit-probe-plugin's Context, neither Claude Code
+    2.1.345, seen live, nor the 2.1.295 floor, read from its strings, offers a
+    MultiEdit tool; by the user's ruling, this item's pickup drops the
+    MultiEdit call from its body and the MultiEdit test from its done-when
   - done when tests have each gone red once for: no owner with the option set
     and nothing read from input; `config set` refusing the option without
     `--owner`, and a fifth value; a global entry written by hand not read; a
