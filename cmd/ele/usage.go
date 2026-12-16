@@ -144,9 +144,19 @@ func writeUsage(stdout io.Writer, report dto.Usage, owner string, project string
 				grouped(skill.Tokens.Input), grouped(skill.Tokens.CacheWrite), grouped(skill.Tokens.CacheRead), grouped(skill.Tokens.Output))
 		}
 	}
+	if len(report.Agents) > 0 {
+		fmt.Fprintln(table, "\nSubagent model calls by agent type\tmodel\teffort\tsubagents\tcalls\tinput, uncached\tcache write\tcache read\toutput")
+		for _, agent := range report.Agents {
+			fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", cmp.Or(agent.Name, "launch not found"), cmp.Or(agent.Model, "-"), cmp.Or(agent.Effort, "-"), grouped(agent.Subagents), grouped(agent.Calls),
+				grouped(agent.Tokens.Input), grouped(agent.Tokens.CacheWrite), grouped(agent.Tokens.CacheRead), grouped(agent.Tokens.Output))
+		}
+	}
 	table.Flush()
 	if len(report.Skills) > 0 || report.NoWindow.Calls > 0 {
 		fmt.Fprintln(stdout, "\nA call's context is the tokens it read: uncached input, cache write and cache read.")
+	}
+	if len(report.Agents) > 0 {
+		fmt.Fprintln(stdout, "\nA subagent call's model and effort are its own line's; its launch is the one whose agent id names the call's transcript file.")
 	}
 	if tokensReported {
 		fmt.Fprintf(stdout, "\nInput read from cache: main %s, subagents %s.\n", cachedShare(main), cachedShare(subagents))

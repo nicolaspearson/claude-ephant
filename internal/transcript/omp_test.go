@@ -151,6 +151,22 @@ func TestFormatNamesOmpAgentsAndSkillsAsEleDoes(t *testing.T) {
 	require.Equal(t, []string{"ele:checkpoint"}, eventNames(events, EventCommand))
 }
 
+func TestFormatNamesOmpTaskSubagentsAndWhatEachRanAt(t *testing.T) {
+	format := ompFormat(t, ompMain, "", "")
+	_, events := ompParse(t, format, ompLineAt("j1", `"type":"message","message":{"role":"assistant","model":"claude-opus-5-5","requestControls":{"effort":{"topLevel":"medium","tail":"high"}},"usage":{"input":1,"output":1,"cacheRead":0,"cacheWrite":0},"content":[{"type":"toolCall","id":"toolu_9","name":"task","arguments":{"tasks":[{"agent":"explorer","name":"Premise","task":"look"},{"name":"Other","task":"look"}]}}]}`))
+	require.Equal(t, "medium", events[0].Attributes["effort"], "a message's top-level effort")
+	require.Equal(t, []string{"ele:explorer", "task"}, eventNames(events, EventAgent))
+	require.Equal(t, "Premise", events[1].Attributes["agentId"], "a task's name is its subagent's file name")
+	require.Equal(t, "toolu_9", events[2].Attributes["toolUseId"])
+
+	_, events = ompParse(t, format, ompLineAt("j2", `"type":"custom","customType":"job_result","data":{"toolCallId":"toolu_9","toolName":"task","result":{"content":[],"details":{"progress":[{"id":"Premise","resolvedModel":"anthropic/claude-opus-5-5:medium","resolvedThinkingLevel":"medium","status":"completed"}]}}}`))
+	require.Len(t, events, 1)
+	require.Equal(t, EventLaunch, events[0].Kind)
+	require.Equal(t, map[string]any{"agentId": "Premise", "resolvedEffort": "medium", "resolvedModel": "anthropic/claude-opus-5-5:medium", "toolUseId": "toolu_9"}, events[0].Attributes)
+
+	require.Nil(t, format.Line([]byte(ompLineAt("j3", `"type":"custom","customType":"other","data":{}`))))
+}
+
 func TestFormatReadsOmpTitles(t *testing.T) {
 	format := ompFormat(t, ompMain, "", "")
 	generated, custom := Title(format.Line([]byte(`{"type":"title","v":1,"title":"Omp support","source":"auto","pad":"  "}`)))

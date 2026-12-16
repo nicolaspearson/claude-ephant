@@ -333,7 +333,7 @@ quality held."
     this item's build printed 20 skill and command lines, checkpoint first
     with 1,743 main-thread calls at a median context of 312,151 tokens, and
     an `in no run` line of 2,446 calls at a median of 266,824
-- [ ] launch-record: the `agent` event carries the launch's model and effort,
+- [x] launch-record: the `agent` event carries the launch's model and effort,
       and each subagent's `tokens` events join the launch that started them,
       so `ele usage` can total tokens by agent type. First a dated line under
       this item on what Claude Code and omp write for a launch, read from one
@@ -345,6 +345,53 @@ quality held."
     the model and effort of each, a test over a fixture launch asserts the
     join and has gone red once, and what Claude Code or omp does not write is
     written under this item
+  - asserted in the launch-record commit: cmd/ele tests over a Claude Code
+    fixture launch and an omp one whose repeated task name omp renamed, each
+    subagent's calls joined to its launch in `ele usage` by agent type, model
+    and effort, a launch before `--since` included; seen red under mutation;
+    a build reindexing 228 archived claude-ephant transcripts printed the
+    table with no call under `launch not found`. By the user's ruling, a
+    Claude Code launch that passed no effort keeps none on its event, as the
+    parent's side records none
+  - as of 2026-12-16 (Claude Code 2.1.345), read from two real sessions: the
+    launch's `Agent` tool_use has an `id` and, when passed, `model` and
+    `effort`; its tool result's `toolUseResult` has `agentId` and
+    `resolvedModel`, and, for a foreground launch only, `totalTokens` and
+    `usage`. The subagent's file is `<session>/subagents/agent-<agentId>.jsonl`;
+    its assistant lines carry `agentId`, `effort`, `requestedModel` and
+    `message.model`. The `.meta.json` beside it, which the archive does not
+    copy, holds `agentType`, `model` and `toolUseId`, and `effort` only when
+    the launch passed one
+  - as of 2026-12-16 (omp 19.6.1), read from one real session: the `task`
+    call has one id for all its tasks and no model or effort; each task's
+    `name` is its subagent's file name, `<parent file>/<name>.jsonl`, whose
+    header names `parentSession` and whose `session_init` holds
+    `resolvedModel` as `provider/model:effort` and `parentToolCallId`. Each
+    assistant message carries `model`, `usage` and `requestControls.effort`
+    with `topLevel` and `tail`. A later `custom` `job_result` line in the
+    parent gives each task's `index` in the call, `id`, `resolvedModel` and
+    `resolvedThinkingLevel`; a name the session already used gets `-2` in
+    its file and that `id`. The archive already copies the subagent files.
+    Before this item `internal/transcript` read none of `job_result`,
+    `session_init` or `requestControls`; it now reads `job_result` and
+    `requestControls.effort.topLevel`
+  - as of 2026-12-16: not written, so not recorded. Claude Code writes no
+    effort on the parent's side for a launch that passed none, ele's agents
+    included, so the `agent` event has no `effort` for them and the usage
+    table takes each call's effort from the subagent's own line. omp's `task`
+    call names no model or effort; they come from its later `job_result`'s
+    `resolvedModel` and `resolvedThinkingLevel`, recorded as `resolvedModel`
+    and `resolvedEffort`. What omp's `requestControls.effort` `tail`
+    controls, beside the `topLevel` ele records, not checked
+  - as of 2026-12-16: this item's build, reindexed in a throwaway data
+    directory from 228 archived claude-ephant transcripts of the last few
+    days, Claude Code's and omp's, printed `ele usage --project
+    claude-ephant` with 13 rows by agent type, model and effort, such as
+    `ele:checkpoint-reviewer` on claude-opus-5-5 at high, 93 subagents and
+    2,149 calls, and `ele:explorer` at medium, 53 subagents and 1,708 calls,
+    and no call under `launch not found`. Of 253 `agent` events,
+    232 carried an `agentId`; 19 of the other 21 were launches the auto-mode
+    classifier refused, whose results name no subagent
 - [ ] checkpoint-baseline: the measures cost-after will repeat, taken over the
       30 days before this item's date with `--since` and `--until`, and
       written under this item with the commit and the commands: per
@@ -360,7 +407,6 @@ quality held."
       the measures go a line naming matt-pocock-port's three reviewer items,
       whose effect is read apart, and the margins requirement 4 is judged by,
       as the user rules them
-  - blocked: launch-record
   - done when the measures are written with their commands and date range,
     each rerun once from its command gives the same figure, the user's margins
     for requirement 4 are written beside them, and the line naming

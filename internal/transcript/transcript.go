@@ -45,12 +45,22 @@ type Entry struct {
 }
 
 type block struct {
-	Content json.RawMessage `json:"content"`
-	Input   map[string]any  `json:"input"`
-	IsError bool            `json:"is_error"`
-	Name    string          `json:"name"`
-	Text    string          `json:"text"`
-	Type    string          `json:"type"`
+	Content   json.RawMessage `json:"content"`
+	ID        string          `json:"id"`
+	Input     map[string]any  `json:"input"`
+	IsError   bool            `json:"is_error"`
+	Name      string          `json:"name"`
+	Text      string          `json:"text"`
+	ToolUseID string          `json:"tool_use_id"`
+	Type      string          `json:"type"`
+}
+
+// launchResult is what a launch's result names of the subagent it started: Claude Code's toolUseResult, or, as
+// launches, each task an omp job_result reports, which Format translates.
+type launchResult struct {
+	AgentID       string         `json:"agentId"`
+	Launches      []claudeLaunch `json:"launches"`
+	ResolvedModel string         `json:"resolvedModel"`
 }
 
 type usage struct {
@@ -69,6 +79,7 @@ type line struct {
 		Type      string          `json:"type"`
 	} `json:"attachment"`
 	CustomTitle      string `json:"customTitle"`
+	Effort           string `json:"effort"`
 	Entrypoint       string `json:"entrypoint"`
 	IsCompactSummary bool   `json:"isCompactSummary"`
 	IsMeta           bool   `json:"isMeta"`
@@ -85,9 +96,11 @@ type line struct {
 	SessionID               string `json:"sessionId"`
 	SourceToolAssistantUUID string `json:"sourceToolAssistantUUID"`
 	Timestamp               string `json:"timestamp"`
-	Type                    string `json:"type"`
-	UUID                    string `json:"uuid"`
-	WorkingDirectory        string `json:"cwd"`
+	// Raw: a tool's result is a string for some tools and an object for others.
+	ToolUseResult    json.RawMessage `json:"toolUseResult"`
+	Type             string          `json:"type"`
+	UUID             string          `json:"uuid"`
+	WorkingDirectory string          `json:"cwd"`
 }
 
 // ContextTokens is what a main-thread response read and wrote: the context the next turn starts from.
@@ -108,6 +121,9 @@ func Parse(raw []byte) ([]Entry, []dto.TranscriptEvent, error) {
 	}
 	if parsed.Type == "attachment" && parsed.Attachment != nil {
 		return nil, attachmentEvents(parsed), nil
+	}
+	if parsed.Type == launchesLine {
+		return nil, launchEvents(parsed, nil), nil
 	}
 	if parsed.Message == nil || (parsed.Type != "user" && parsed.Type != "assistant") {
 		return nil, nil, nil

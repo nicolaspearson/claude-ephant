@@ -15,6 +15,9 @@ import (
 // HeadBytes is how much of a file's start Detect needs: omp's title slot and session header.
 const HeadBytes = 64 << 10
 
+// launchesLine is ele's own line type for an omp job_result, which Claude Code has no line for.
+const launchesLine = "ele-launches"
+
 // The plugin's skill directory and agent file names: omp 19.4.9 drops the plugin prefix as of 2026-12-08, so these names get theirs back.
 var (
 	eleAgents = []string{"architect", "checkpoint-reviewer", "explorer", "plan-reviewer", "report-reviewer", "review-reader"}
@@ -64,11 +67,13 @@ type claudeBlock struct {
 	Type      string          `json:"type"`
 }
 
-// The Claude Code line Parse and the other readers take, holding only what a translated line sets.
+// The Claude Code line Parse and the other readers take, holding only what a translated line sets; launchesLine is
+// ele's own type.
 type claudeLine struct {
 	AITitle          string            `json:"aiTitle,omitempty"`
 	Attachment       *claudeAttachment `json:"attachment,omitempty"`
 	CustomTitle      string            `json:"customTitle,omitempty"`
+	Effort           string            `json:"effort,omitempty"`
 	IsCompactSummary bool              `json:"isCompactSummary,omitempty"`
 	IsMeta           bool              `json:"isMeta,omitempty"`
 	IsSidechain      bool              `json:"isSidechain,omitempty"`
@@ -93,8 +98,18 @@ type claudeOrigin struct {
 	Kind string `json:"kind"`
 }
 
+// TaskIndex is an omp task's place in its call; a Claude Code launch has none.
+type claudeLaunch struct {
+	AgentID   string `json:"agentId"`
+	Effort    string `json:"effort,omitempty"`
+	Model     string `json:"model,omitempty"`
+	TaskIndex *int   `json:"taskIndex,omitempty"`
+	ToolUseID string `json:"toolUseId"`
+}
+
 type claudeToolResult struct {
-	Status string `json:"status"`
+	Launches []claudeLaunch `json:"launches,omitempty"`
+	Status   string         `json:"status,omitempty"`
 }
 
 type ompBlock struct {
@@ -116,7 +131,21 @@ type ompHeader struct {
 type ompLine struct {
 	Content    json.RawMessage `json:"content"`
 	CustomType string          `json:"customType"`
-	Details    struct {
+	Data       struct {
+		Result struct {
+			Details struct {
+				Progress []struct {
+					ID                    string `json:"id"`
+					Index                 *int   `json:"index"`
+					ResolvedModel         string `json:"resolvedModel"`
+					ResolvedThinkingLevel string `json:"resolvedThinkingLevel"`
+				} `json:"progress"`
+			} `json:"details"`
+		} `json:"result"`
+		ToolCallID string `json:"toolCallId"`
+		ToolName   string `json:"toolName"`
+	} `json:"data"`
+	Details struct {
 		Args   string `json:"args"`
 		Name   string `json:"name"`
 		Source string `json:"source"`
@@ -128,8 +157,13 @@ type ompLine struct {
 		Details     struct {
 			Async *struct{} `json:"async"`
 		} `json:"details"`
-		IsError    bool   `json:"isError"`
-		Model      string `json:"model"`
+		IsError         bool   `json:"isError"`
+		Model           string `json:"model"`
+		RequestControls struct {
+			Effort struct {
+				TopLevel string `json:"topLevel"`
+			} `json:"effort"`
+		} `json:"requestControls"`
 		Role       string `json:"role"`
 		Synthetic  bool   `json:"synthetic"`
 		ToolCallID string `json:"toolCallId"`
@@ -196,7 +230,8 @@ func DetectReader(reader *bufio.Reader) Format {
 	return Detect(head)
 }
 
-// Line returns raw for Claude Code; for omp, a Claude Code-shaped line, or nil when the line holds nothing ele reads.
+// Line returns raw for Claude Code; for omp, a Claude Code-shaped line, ele's own launchesLine for a task's
+// job_result, or nil when the line holds nothing ele reads.
 func (f Format) Line(raw []byte) []byte {
 	if !f.omp {
 		return raw
@@ -226,6 +261,15 @@ func (f Format) Line(raw []byte) []byte {
 		if !f.customMessage(parsed, &out) {
 			return nil
 		}
+	case "custom":
+		if parsed.CustomType != "job_result" || parsed.Data.ToolName != "task" {
+			return nil
+		}
+		result := &claudeToolResult{}
+		for _, task := range parsed.Data.Result.Details.Progress {
+			result.Launches = append(result.Launches, claudeLaunch{AgentID: task.ID, Effort: task.ResolvedThinkingLevel, Model: task.ResolvedModel, TaskIndex: task.Index, ToolUseID: parsed.Data.ToolCallID})
+		}
+		out.Type, out.ToolUseResult = launchesLine, result
 	case "message":
 		if parsed.Message == nil || !f.message(parsed, &out) {
 			return nil
@@ -307,6 +351,7 @@ func (f Format) message(parsed ompLine, out *claudeLine) bool {
 			}
 		}
 		out.Type, out.Message = "assistant", &claudeMessage{Content: content, ID: out.UUID, Model: message.Model}
+		out.Effort = message.RequestControls.Effort.TopLevel
 		if counts := message.Usage; counts != nil {
 			out.Message.Usage = &usage{CacheCreationInputTokens: counts.CacheWrite, CacheReadInputTokens: counts.CacheRead, InputTokens: counts.Input, OutputTokens: counts.Output}
 		}
@@ -365,7 +410,7 @@ func (f Format) toolUses(call ompBlock) []claudeBlock {
 		shared := argument("context")
 		tasks, _ := call.Arguments["tasks"].([]any)
 		var uses []claudeBlock
-		for _, item := range tasks {
+		for index, item := range tasks {
 			task, _ := item.(map[string]any)
 			agent, _ := task["agent"].(string)
 			description, _ := task["name"].(string)
@@ -373,7 +418,9 @@ func (f Format) toolUses(call ompBlock) []claudeBlock {
 			if shared != "" {
 				brief = shared + "\n\n" + brief
 			}
-			uses = append(uses, use("Agent", map[string]any{"description": description, "prompt": brief, "subagent_type": agentName(agent)}))
+			// As of 2026-12-16 (omp 19.6.1), a task's name is its subagent's file name unless the session already used
+			// it, when omp adds -2; its job_result, matched by the task's place in the call, gives the name used.
+			uses = append(uses, use("Agent", map[string]any{"agentId": description, "description": description, "prompt": brief, "subagent_type": agentName(agent), "taskIndex": index}))
 		}
 		return uses
 	}

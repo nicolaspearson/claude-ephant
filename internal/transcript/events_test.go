@@ -217,6 +217,26 @@ func TestParseEventsKeepsALongToolErrorHeadAndTail(t *testing.T) {
 	}
 }
 
+func TestParseEventsNamesALaunchsSubagentAndEachCallsEffort(t *testing.T) {
+	base := `"sessionId":"s1","timestamp":"2026-10-15T10:00:00Z","uuid":"u1"`
+	parse := func(raw string) []dto.TranscriptEvent {
+		t.Helper()
+		_, events, err := Parse([]byte(raw))
+		require.NoError(t, err)
+		return events
+	}
+
+	launch := parse(`{"type":"assistant",` + base + `,"effort":"high","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":2},"content":[{"type":"tool_use","id":"toolu_1","name":"Agent","input":{"description":"Review","effort":"high","model":"opus","prompt":"go","subagent_type":"ele:checkpoint-reviewer"}}]}}`)
+	require.Len(t, launch, 2)
+	require.Equal(t, "high", launch[0].Attributes["effort"], "a call's effort is its line's")
+	require.Equal(t, map[string]any{"description": "Review", "effort": "high", "model": "opus", "toolUseId": "toolu_1"}, launch[1].Attributes)
+
+	result := parse(`{"type":"user",` + base + `,"toolUseResult":{"agentId":"a1b2","resolvedModel":"claude-opus-5-5","status":"async_launched"},"message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Launched"}]}}`)
+	require.Equal(t, []dto.TranscriptEvent{{Attributes: map[string]any{"agentId": "a1b2", "resolvedModel": "claude-opus-5-5", "toolUseId": "toolu_1"}, Kind: EventLaunch, SessionID: "s1", Timestamp: "2026-10-15T10:00:00Z", UUID: "u1"}}, result)
+
+	require.Empty(t, parse(`{"type":"user",`+base+`,"toolUseResult":"Error: no such file","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2","content":"x"}]}}`), "a result that is only text names no subagent")
+}
+
 func TestParseEventsTruncatesALongReason(t *testing.T) {
 	_, events, err := Parse([]byte(`{"type":"user","isMeta":true,"message":{"content":"Stop hook feedback:\n` + strings.Repeat("x", 400) + `"}}`))
 	require.NoError(t, err)

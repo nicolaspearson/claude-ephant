@@ -597,7 +597,11 @@ which keeps the turn going, is not counted as injected bytes;
 the skill or command run holding them, as `ele events --during` reads a run,
 with a line for calls in no run: per skill, the calls, the first quartile,
 median and third quartile of their context, the tokens each call read
-(uncached input, cache write and cache read), and their token sums.
+(uncached input, cache write and cache read), and their token sums. Then the
+subagents' model calls by agent type, model and effort, each call's model and
+effort as its own line records them, with how many subagents made them, the
+calls and token sums; a call whose launch was not found is listed as
+`launch not found`.
 `--owner`, `--project`, `--since` and `--until` narrow it; `--no-sync` reads
 without syncing first.
 

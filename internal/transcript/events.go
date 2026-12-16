@@ -17,6 +17,7 @@ const (
 	EventCompaction = "compaction"
 	EventHookBlock  = "hook-block"
 	EventInjection  = "injection"
+	EventLaunch     = "launch" // never stored: the index folds it into the agent event of the launch it names
 	EventReply      = "reply"
 	EventSkill      = "skill"
 	EventTokens     = "tokens"
@@ -62,13 +63,26 @@ func StopContext(attachmentType string, hookEvent string, content json.RawMessag
 	return strings.Join(parts, "\n"), true
 }
 
-func agentAttributes(input map[string]any) map[string]any {
+// An omp task names its subagent at launch, as agentId; a Claude Code launch's result names it later.
+func agentAttributes(id string, input map[string]any) map[string]any {
 	attributes := map[string]any{}
 	if description, _ := input["description"].(string); description != "" {
 		attributes["description"] = Truncate(description)
 	}
 	if background, _ := input["run_in_background"].(bool); background {
 		attributes["background"] = true
+	}
+	for _, key := range []string{"agentId", "effort", "model"} {
+		if value, _ := input[key].(string); value != "" {
+			attributes[key] = value
+		}
+	}
+	if id != "" {
+		attributes["toolUseId"] = id
+	}
+	// A translated line's numbers decode as float64.
+	if index, ok := input["taskIndex"].(float64); ok {
+		attributes["taskIndex"] = int(index)
 	}
 	prompt, _ := input["prompt"].(string)
 	if reviewers := Reviewers(prompt); len(reviewers) > 0 {
@@ -164,6 +178,40 @@ func hookBlockAttributes(said string) map[string]any {
 	return attributes
 }
 
+func launchEvents(parsed line, blocks []block) []dto.TranscriptEvent {
+	var result launchResult
+	if len(parsed.ToolUseResult) == 0 || json.Unmarshal(parsed.ToolUseResult, &result) != nil {
+		return nil
+	}
+	launches := result.Launches
+	if result.AgentID != "" {
+		for _, block := range blocks {
+			if block.Type == "tool_result" && block.ToolUseID != "" {
+				launches = append(launches, claudeLaunch{AgentID: result.AgentID, Model: result.ResolvedModel, ToolUseID: block.ToolUseID})
+				break
+			}
+		}
+	}
+	var events []dto.TranscriptEvent
+	for _, launch := range launches {
+		if launch.ToolUseID == "" || launch.AgentID == "" {
+			continue
+		}
+		attributes := map[string]any{"agentId": launch.AgentID, "toolUseId": launch.ToolUseID}
+		if launch.Model != "" {
+			attributes["resolvedModel"] = launch.Model
+		}
+		if launch.Effort != "" {
+			attributes["resolvedEffort"] = launch.Effort
+		}
+		if launch.TaskIndex != nil {
+			attributes["taskIndex"] = *launch.TaskIndex
+		}
+		events = append(events, dto.TranscriptEvent{Attributes: attributes, Kind: EventLaunch, SessionID: parsed.SessionID, Timestamp: parsed.Timestamp, UUID: parsed.UUID})
+	}
+	return events
+}
+
 func lineEvents(parsed line, text string, blocks []block) []dto.TranscriptEvent {
 	base := dto.TranscriptEvent{Entrypoint: parsed.Entrypoint, SessionID: parsed.SessionID, Timestamp: parsed.Timestamp, UUID: parsed.UUID, WorkingDirectory: parsed.WorkingDirectory}
 	event := func(kind string, name string, attributes map[string]any) dto.TranscriptEvent {
@@ -188,7 +236,7 @@ func lineEvents(parsed line, text string, blocks []block) []dto.TranscriptEvent 
 				events = append(events, event(EventToolError, "", toolErrorAttributes(parsed, block)))
 			}
 		}
-		return events
+		return append(events, launchEvents(parsed, blocks)...)
 	}
 	if tokens, ok := tokenEvent(parsed, base); ok {
 		events = append(events, tokens)
@@ -207,7 +255,7 @@ func lineEvents(parsed line, text string, blocks []block) []dto.TranscriptEvent 
 				events = append(events, event(EventSkill, skill, nil))
 			}
 		case "Agent", "Task":
-			events = append(events, event(EventAgent, agentType(block.Input), agentAttributes(block.Input)))
+			events = append(events, event(EventAgent, agentType(block.Input), agentAttributes(block.ID, block.Input)))
 		}
 	}
 	return events
@@ -246,6 +294,9 @@ func tokenEvent(parsed line, base dto.TranscriptEvent) (dto.TranscriptEvent, boo
 		"cacheWrite": counts.CacheCreationInputTokens,
 		"input":      counts.InputTokens,
 		"output":     counts.OutputTokens,
+	}
+	if parsed.Effort != "" {
+		base.Attributes["effort"] = parsed.Effort
 	}
 	base.Key = "message:" + message.ID
 	base.Kind = EventTokens

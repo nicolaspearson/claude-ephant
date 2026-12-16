@@ -3,6 +3,7 @@ package dto
 import "time"
 
 type Usage struct {
+	Agents          []UsageAgent // most calls first
 	Injections      []UsageCount
 	MainTokens      UsageTokens
 	NoWindow        UsageSkill // the main thread's model calls in no skill's or command's window
@@ -13,6 +14,17 @@ type Usage struct {
 	Skills          []UsageSkill // most calls first
 	SubagentTokens  UsageTokens
 	Tools           []UsageCount
+}
+
+// UsageAgent is the subagents' model calls of one agent type at one model and effort, each call's as its own line
+// records them, and how many subagents made them. Name is empty for calls whose launch was not found.
+type UsageAgent struct {
+	Calls     int
+	Effort    string
+	Model     string
+	Name      string
+	Subagents int
+	Tokens    UsageTokens
 }
 
 // UsageCount splits a total between the main thread and subagents: calls for a tool, bytes for an injection.

@@ -31,6 +31,7 @@ type entryWriter struct {
 	directories *sql.Stmt
 	entries     *sql.Stmt
 	events      *sql.Stmt
+	launches    *sql.Stmt
 	recorded    map[dto.ProjectDirectory]bool
 	search      *sql.Stmt
 }
@@ -85,7 +86,19 @@ func newEntryWriter(ctx context.Context, tx *sql.Tx) (*entryWriter, error) {
 		_ = search.Close()
 		return nil, err
 	}
-	return &entryWriter{calls: calls, directories: directories, entries: entries, events: events, recorded: map[dto.ProjectDirectory]bool{}, search: search}, nil
+	// An omp task call starts several subagents, its agent events telling them apart by taskIndex; a Claude Code
+	// launch's event has none, its call starting one.
+	launches, err := tx.PrepareContext(ctx, `UPDATE events SET attributes = json_patch(attributes, ?)
+		WHERE session = ? AND kind = '`+transcript.EventAgent+`' AND json_extract(attributes, '$.toolUseId') = ? AND coalesce(json_extract(attributes, '$.taskIndex'), -1) = ?`)
+	if err != nil {
+		_ = calls.Close()
+		_ = directories.Close()
+		_ = entries.Close()
+		_ = events.Close()
+		_ = search.Close()
+		return nil, err
+	}
+	return &entryWriter{calls: calls, directories: directories, entries: entries, events: events, launches: launches, recorded: map[dto.ProjectDirectory]bool{}, search: search}, nil
 }
 
 func (w *entryWriter) close() {
@@ -93,7 +106,35 @@ func (w *entryWriter) close() {
 	_ = w.directories.Close()
 	_ = w.entries.Close()
 	_ = w.events.Close()
+	_ = w.launches.Close()
 	_ = w.search.Close()
+}
+
+// foldLaunch writes what a launch's result names into the launch's agent event: the call's line precedes its result's,
+// so where it is indexed at all, this sync or an earlier one already has it.
+// Ids are matched as writeEvent stored them, redacted.
+func (w *entryWriter) foldLaunch(ctx context.Context, event dto.TranscriptEvent) error {
+	toolUseID, _ := event.Attributes["toolUseId"].(string)
+	agentID, _ := event.Attributes["agentId"].(string)
+	taskIndex, ok := event.Attributes["taskIndex"].(int)
+	if !ok {
+		taskIndex = -1
+	}
+	toolUseID = redact.Redact(toolUseID)
+	patch := map[string]any{"agentId": redact.Redact(agentID)}
+	for _, key := range []string{"resolvedEffort", "resolvedModel"} {
+		if value, _ := event.Attributes[key].(string); value != "" {
+			patch[key] = redact.Redact(value)
+		}
+	}
+	encoded, err := json.Marshal(patch)
+	if err != nil {
+		return err
+	}
+	if _, err = w.launches.ExecContext(ctx, string(encoded), event.SessionID, toolUseID, taskIndex); err != nil {
+		return fmt.Errorf("record a launch's subagent: %w", err)
+	}
+	return nil
 }
 
 // The call's line precedes its result's, so where it is indexed at all, this sync or an earlier one already has it.
@@ -156,6 +197,9 @@ func (w *entryWriter) write(ctx context.Context, row entryRow, source string, su
 func (w *entryWriter) writeEvent(ctx context.Context, event dto.TranscriptEvent, place eventPlace) (bool, error) {
 	if err := w.recordDirectory(ctx, place.directory, place.project); err != nil {
 		return false, err
+	}
+	if event.Kind == transcript.EventLaunch {
+		return false, w.foldLaunch(ctx, event)
 	}
 	attributes := map[string]any{}
 	if event.Kind == transcript.EventToolError {
