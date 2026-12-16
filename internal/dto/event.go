@@ -44,6 +44,7 @@ type EventQuery struct {
 	Project string
 	Session string
 	Since   time.Time
+	Until   time.Time // the range stops before it
 }
 
 type TranscriptEvent struct {

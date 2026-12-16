@@ -272,7 +272,7 @@ quality held."
 
 ## Actions
 
-- [ ] context-by-skill: `ele usage` reports, per skill, the main-thread model
+- [x] context-by-skill: `ele usage` reports, per skill, the main-thread model
       calls inside its windows with the median and quartiles of their context
       and their token sums, and a line for calls in no window. A skill's
       window also opens at a later run of it in the same session, for
@@ -294,6 +294,45 @@ quality held."
     red once; `ele usage` in a real project prints the per-skill lines and the
     no-window line; and the share of logged checkpoints joined is re-measured
     and written under this item
+  - asserted in the context-by-skill commit: cmd/ele tests over a fixture
+    session with a run its skill call opens and one a `--start` freeze
+    opens, each joined to its own log line by session, and by repository and
+    time under `--join time`; `--until` tests on usage, events and stats;
+    each seen red under mutation; `ele usage` on this project printed 20
+    skill and command lines and the `in no run` line; the joined share is
+    re-measured and written under the item
+  - as of 2026-12-16: premise check: the item's code claims hold.
+    `internal/index` `duringCondition` opens a window only at a main-thread
+    `skill` or `command` event of the name, one skill a query, and returns a
+    condition on the `events` table, not a list of windows; a window closes at
+    another skill or command, or at a prompt once checkpoint's closing call,
+    a Bash `ele checkpoint log`, has run, or after 2 hours. `ele usage` groups
+    `tokens` events by `subagent` alone (`internal/index` `Index.Usage`).
+    `cmd/ele` `parseSince` is the one lower bound for `usage`, `events` and
+    `checkpoint stats`, its error text naming `--since`; none takes an end
+    date. `internal/checkpoint` `Append` adds `date`, `head`, `repository`
+    and `duration`, and `checkpoint.Session()` already gives it the session;
+    `ele checkpoint stats` reads only the log and imports no index
+  - as of 2026-12-16: what the build meets. A freeze shows in the index only
+    as an `entries` row's text, `Bash:` and the command cut at 300 runes
+    (`internal/transcript` `ToolLine`). The index keeps a session's
+    `project`, the main repository's folder name, not a path, while a log
+    line's `repository` is the worktree's own top level. The 43% join of
+    Context is recorded only as prose in the research, with no method to
+    rerun. `internal/transcript` `ContextTokens` counts output beside input
+    and cache reads and writes; no code computes quartiles
+  - as of 2026-12-16: re-measured with this item's build, `ele checkpoint
+    stats --since 2026-11-16 --until 2026-12-16 --join time --no-sync`: of
+    1,161 logged checkpoints, 940 (80%) joined a checkpoint run by repository
+    and time and 221 (19%) none; no line in the range carries a session, as
+    `ele checkpoint log` wrote none before this item. Medians per joined
+    checkpoint: full, 567 joined, 40 main-thread tool calls, 8,542,917
+    main-thread and 3,016,795 subagent tokens; small, 373 joined, 16 tool
+    calls, 3,358,279 and 910,773. The earlier floor was 486 of 1,127 (43%)
+  - as of 2026-12-16: `ele usage --project claude-ephant --since 7d` with
+    this item's build printed 20 skill and command lines, checkpoint first
+    with 1,743 main-thread calls at a median context of 312,151 tokens, and
+    an `in no run` line of 2,446 calls at a median of 266,824
 - [ ] launch-record: the `agent` event carries the launch's model and effort,
       and each subagent's `tokens` events join the launch that started them,
       so `ele usage` can total tokens by agent type. First a dated line under
@@ -321,7 +360,7 @@ quality held."
       the measures go a line naming matt-pocock-port's three reviewer items,
       whose effect is read apart, and the margins requirement 4 is judged by,
       as the user rules them
-  - blocked: context-by-skill, launch-record
+  - blocked: launch-record
   - done when the measures are written with their commands and date range,
     each rerun once from its command gives the same figure, the user's margins
     for requirement 4 are written beside them, and the line naming

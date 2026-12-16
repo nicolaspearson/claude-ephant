@@ -34,14 +34,14 @@ const usage = `usage:
   ele checkpoint optout <root> <glob>...
   ele checkpoint record [<root>]
   ele checkpoint snapshot < <prompt-hook.json>
-  ele checkpoint stats [--since <YYYY-MM-DD|Nd>]
+  ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
   ele config get [--owner <name> | --profile <name>] <key>
   ele config list [--owner <name>] [--profile <name>]
   ele config set [--owner <name> | --profile <name>] <key> <value>
   ele config unset [--owner <name> | --profile <name>] <key>
   ele context [--owner <name>] [--project <name>]
   ele context --size
-  ele events [--during <skill>] [--kind <kind>] [--name <name>] [--owner <name>] [--project <name>] [--session <id>] [--since <YYYY-MM-DD|Nd>] [--limit <n>] [--no-sync]
+  ele events [--during <skill>] [--kind <kind>] [--name <name>] [--owner <name>] [--project <name>] [--session <id>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--limit <n>] [--no-sync]
   ele flag bad [--owner <name>] [--project <name>] [--session <id> [--at <time>]] <why>
   ele flag good [--owner <name>] [--project <name>] [--session <id> [--at <time>]] <why>
   ele flag list [--owner <name>] [--project <name>]
@@ -123,7 +123,7 @@ const usage = `usage:
   ele ticket corpus --tickets <numbers> --out <directory> [--clean] [--cli glab|gh]
   ele ticket ledger record --manifest <file> --records <file> [--ledger <file>]
   ele ticket ledger rulings --manifest <file> [--ledger <file>]
-  ele usage [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--no-sync]
+  ele usage [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--no-sync]
   ele version`
 
 // Set by startSync for the sync it runs, whose output goes to sync.log.

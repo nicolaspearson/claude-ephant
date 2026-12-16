@@ -83,7 +83,7 @@ func TestMain(m *testing.M) {
 		err = os.Setenv("ELE_HOME", filepath.Join(home, "data"))
 	}
 	// A profile, session or run tab the test's own shell runs under would leak into every test.
-	for _, variable := range []string{"CLAUDE_CONFIG_DIR", "ELE_HARNESS", "ELE_RUN", "ELE_RUN_TAB", "PI_CODING_AGENT_DIR", "PI_CONFIG_DIR", "PI_SESSION_FILE", "PI_SESSION_ID", "XDG_DATA_HOME"} {
+	for _, variable := range []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "ELE_HARNESS", "ELE_RUN", "ELE_RUN_TAB", "PI_CODING_AGENT_DIR", "PI_CONFIG_DIR", "PI_SESSION_FILE", "PI_SESSION_ID", "XDG_DATA_HOME"} {
 		if err == nil {
 			err = os.Unsetenv(variable)
 		}

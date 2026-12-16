@@ -1,9 +1,12 @@
 package index
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
 )
@@ -24,6 +27,11 @@ func (x *Index) Usage(ctx context.Context, query dto.UsageQuery) (dto.Usage, err
 		condition, sinceArguments := sinceCondition("timestamp", query.Since)
 		conditions = append(conditions, condition)
 		arguments = append(arguments, sinceArguments...)
+	}
+	if !query.Until.IsZero() {
+		condition, untilArguments := untilCondition("timestamp", query.Until)
+		conditions = append(conditions, condition)
+		arguments = append(arguments, untilArguments...)
 	}
 	whereKind := func(kind string) string {
 		return " WHERE " + strings.Join(append([]string{kind}, conditions...), " AND ")
@@ -67,7 +75,59 @@ func (x *Index) Usage(ctx context.Context, query dto.UsageQuery) (dto.Usage, err
 	if usage.Injections, err = x.usageCounts(ctx, `SELECT name, sum(iif(subagent = 0, json_extract(attributes, '$.bytes'), 0)) AS main, sum(iif(subagent = 1, json_extract(attributes, '$.bytes'), 0)) AS subagents FROM events`+where("injection")+` GROUP BY name`, arguments); err != nil {
 		return dto.Usage{}, fmt.Errorf("count injections: %w", err)
 	}
+	if usage.Skills, usage.NoWindow, err = x.usageBySkill(ctx, query, " AND "+strings.Join(append([]string{"subagent = 0"}, conditions...), " AND "), arguments); err != nil {
+		return dto.Usage{}, fmt.Errorf("count model calls by skill: %w", err)
+	}
 	return usage, nil
+}
+
+// usageBySkill puts each main-thread model call in the skill or command run holding it, or in none.
+func (x *Index) usageBySkill(ctx context.Context, query dto.UsageQuery, conditions string, arguments []any) ([]dto.UsageSkill, dto.UsageSkill, error) {
+	runs, err := x.sessionWindows(ctx, windowScope{owner: query.Owner, project: query.Project, since: query.Since, until: query.Until})
+	if err != nil {
+		return nil, dto.UsageSkill{}, err
+	}
+	rows, err := x.db.QueryContext(ctx, tokensSelect+conditions, arguments...)
+	if err != nil {
+		return nil, dto.UsageSkill{}, err
+	}
+	defer rows.Close()
+	contexts := map[string][]int{}
+	sums := map[string]dto.UsageTokens{}
+	for rows.Next() {
+		var session, timestamp string
+		var subagent bool
+		var tokens dto.UsageTokens
+		if err = rows.Scan(&session, &timestamp, &subagent, &tokens.Input, &tokens.CacheWrite, &tokens.CacheRead, &tokens.Output); err != nil {
+			return nil, dto.UsageSkill{}, err
+		}
+		skill := ""
+		if at, parseErr := time.Parse(time.RFC3339Nano, timestamp); parseErr == nil {
+			if i := windowAt(runs[session], at); i >= 0 {
+				skill = runs[session][i].Skill
+			}
+		}
+		contexts[skill] = append(contexts[skill], tokens.Input+tokens.CacheWrite+tokens.CacheRead)
+		sums[skill] = addTokens(sums[skill], tokens)
+	}
+	if err = rows.Err(); err != nil {
+		return nil, dto.UsageSkill{}, err
+	}
+	var skills []dto.UsageSkill
+	var none dto.UsageSkill
+	for name, values := range contexts {
+		slices.Sort(values)
+		skill := dto.UsageSkill{Calls: len(values), ContextLower: quantile(values, 0.25), ContextMedian: quantile(values, 0.5), ContextUpper: quantile(values, 0.75), Name: name, Tokens: sums[name]}
+		if name == "" {
+			none = skill
+			continue
+		}
+		skills = append(skills, skill)
+	}
+	slices.SortFunc(skills, func(left dto.UsageSkill, right dto.UsageSkill) int {
+		return cmp.Or(right.Calls-left.Calls, strings.Compare(left.Name, right.Name))
+	})
+	return skills, none, nil
 }
 
 func (x *Index) usageCounts(ctx context.Context, selected string, arguments []any) ([]dto.UsageCount, error) {

@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
+	"github.com/nicolaspearson/claude-ephant/internal/dto"
+	"github.com/nicolaspearson/claude-ephant/internal/index"
 )
 
 type hookInput struct {
@@ -324,18 +326,48 @@ func checkpointSnapshot(ctx context.Context, args []string, stdin io.Reader, std
 
 func checkpointStats(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("checkpoint stats", stderr)
-	since := flags.String("since", "", "only checkpoints from this local day (YYYY-MM-DD) or this many days back (7d); 30d by default")
+	join := flags.String("join", "session", "how a logged checkpoint finds its run in the session index: session, by the line's session where it has one, else by repository and time; or time, every line by repository and time")
+	noSync := flags.Bool("no-sync", false, "read the session index without syncing first")
+	since := flags.String("since", "", "only checkpoints from this local day (YYYY-MM-DD) or this many days back (7d); by default 30 days back from --until, or from today")
+	until := flags.String("until", "", "only checkpoints before this local day (YYYY-MM-DD) or this many days back (7d)")
 	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
 		return rejectCall(flags, err, stdout, stderr)
 	}
-	from, err := parseSince(cmp.Or(*since, "30d"), time.Now())
+	if *join != "session" && *join != "time" {
+		fmt.Fprintf(stderr, "ele: --join takes session or time, not %q\n", *join)
+		return 2
+	}
+	from, to, err := parseRange(*since, *until, time.Now())
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 2
 	}
+	// 30 days back from the end of the range by default, so an --until alone is never an empty range.
+	if *since == "" {
+		from = cmp.Or(to, time.Now())
+		from = time.Date(from.Year(), from.Month(), from.Day()-30, 0, 0, 0, 0, from.Location())
+	}
 	logPath, err := checkpoint.LogPath()
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	searchIndex, err := syncedIndex(ctx, *noSync, stderr, "the cost per checkpoint")
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	defer searchIndex.Close()
+	windows, err := searchIndex.Windows(ctx, dto.WindowQuery{Since: from, Skill: "checkpoint", Until: to})
 	if err == nil {
-		err = checkpoint.WriteStats(stdout, logPath, from)
+		err = checkpoint.WriteStats(stdout, logPath, checkpoint.StatsQuery{
+			JoinTime: *join == "time",
+			// A line holds a linked worktree's own top level; the index names a session's project for its main repository.
+			Project: func(root string) string { return filepath.Base(index.RepositoryRoot(root)) },
+			Since:   from,
+			Until:   to,
+			Windows: windows,
+		})
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)

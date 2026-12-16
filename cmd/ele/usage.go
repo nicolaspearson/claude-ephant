@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -40,10 +41,11 @@ func usageReport(ctx context.Context, args []string, stdout io.Writer, stderr io
 	owner := flags.String("owner", "", "only this owner")
 	project := flags.String("project", "", "only this project")
 	since := flags.String("since", "", "only from this local day (YYYY-MM-DD) or this many days back (7d)")
+	until := flags.String("until", "", "only before this local day (YYYY-MM-DD) or this many days back (7d)")
 	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
 		return rejectCall(flags, err, stdout, stderr)
 	}
-	from, err := parseSince(*since, time.Now())
+	from, to, err := parseRange(*since, *until, time.Now())
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 2
@@ -69,16 +71,16 @@ func usageReport(ctx context.Context, args []string, stdout io.Writer, stderr io
 		return 1
 	}
 	defer searchIndex.Close()
-	report, err := searchIndex.Usage(ctx, dto.UsageQuery{Owner: *owner, Project: *project, Since: from})
+	report, err := searchIndex.Usage(ctx, dto.UsageQuery{Owner: *owner, Project: *project, Since: from, Until: to})
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
-	writeUsage(stdout, report, *owner, *project, from)
+	writeUsage(stdout, report, *owner, *project, from, to)
 	return 0
 }
 
-func writeUsage(stdout io.Writer, report dto.Usage, owner string, project string, since time.Time) {
+func writeUsage(stdout io.Writer, report dto.Usage, owner string, project string, since time.Time, until time.Time) {
 	scope := ""
 	if owner != "" {
 		scope += " for " + owner
@@ -88,6 +90,9 @@ func writeUsage(stdout io.Writer, report dto.Usage, owner string, project string
 	}
 	if !since.IsZero() {
 		scope += " since " + since.Format(time.DateOnly)
+	}
+	if !until.IsZero() {
+		scope += " before " + until.Format(time.DateOnly)
 	}
 	fmt.Fprintf(stdout, "%s, %s%s.\n", plural(report.Sessions, "session", "sessions"), plural(report.Prompts, "prompt", "prompts"), scope)
 	if report.Sessions == 0 {
@@ -128,7 +133,21 @@ func writeUsage(stdout io.Writer, report dto.Usage, owner string, project string
 			fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", row.name, grouped(row.main), grouped(row.subagent), grouped((row.main+row.subagent)/report.Sessions))
 		}
 	}
+	if len(report.Skills) > 0 || report.NoWindow.Calls > 0 {
+		fmt.Fprintln(table, "\nMain-thread model calls by skill or command run\tcalls\tcontext p25\tmedian\tp75\tinput, uncached\tcache write\tcache read\toutput")
+		for _, skill := range append(slices.Clip(report.Skills), report.NoWindow) {
+			if skill.Calls == 0 {
+				continue
+			}
+			name := cmp.Or(skill.Name, "in no run")
+			fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", name, grouped(skill.Calls), grouped(skill.ContextLower), grouped(skill.ContextMedian), grouped(skill.ContextUpper),
+				grouped(skill.Tokens.Input), grouped(skill.Tokens.CacheWrite), grouped(skill.Tokens.CacheRead), grouped(skill.Tokens.Output))
+		}
+	}
 	table.Flush()
+	if len(report.Skills) > 0 || report.NoWindow.Calls > 0 {
+		fmt.Fprintln(stdout, "\nA call's context is the tokens it read: uncached input, cache write and cache read.")
+	}
 	if tokensReported {
 		fmt.Fprintf(stdout, "\nInput read from cache: main %s, subagents %s.\n", cachedShare(main), cachedShare(subagents))
 	}

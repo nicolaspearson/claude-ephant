@@ -1,6 +1,7 @@
 # Log fields
 
-The values each field of `ele checkpoint log`'s record takes.
+The values each field of `ele checkpoint log`'s record takes. `log` adds `date`,
+`head`, `repository`, `session` and `duration` itself; leave them out.
 
 - `also_raised_by`: optional; the other sources that raised a finding merged into
   this one, so the severity table still credits each.

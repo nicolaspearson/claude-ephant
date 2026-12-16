@@ -3,14 +3,42 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/nicolaspearson/claude-ephant/internal/dto"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 )
+
+func TestRunEventsKeepsARunAFreezeOpensAndStopsBeforeUntil(t *testing.T) {
+	checkpointCostFixture(t)
+	messages := func(args ...string) []string {
+		t.Helper()
+		output, code := runCommand(t, append([]string{"events", "--kind", "tokens", "--session", "s1", "--no-sync"}, args...)...)
+		require.Equal(t, 0, code, output)
+		var found []string
+		for line := range strings.Lines(output) {
+			// The line saying how many more matched.
+			if strings.HasPrefix(line, "ele: ") {
+				continue
+			}
+			var event dto.Event
+			require.NoError(t, json.Unmarshal([]byte(line), &event))
+			found = append(found, event.Timestamp[14:16])
+		}
+		return found
+	}
+
+	require.Equal(t, []string{"01", "02", "03", "04", "11", "12", "13"}, messages("--during", "checkpoint"), "the freeze with --start opens a run of its own after the first closed")
+	require.Equal(t, []string{"01", "02", "03", "04", "11", "12", "13"}, messages("--during", "checkpoint", "--limit", "0"))
+	require.Equal(t, []string{"12", "13"}, messages("--during", "checkpoint", "--limit", "2"), "the newest, as without --during")
+	require.Empty(t, messages("--until", "2026-10-15"))
+	require.Len(t, messages("--since", "2026-10-15", "--until", "2026-10-16"), 8)
+}
 
 func TestRunEventsPrintsOneJSONObjectPerLine(t *testing.T) {
 	home := recallFixture(t)

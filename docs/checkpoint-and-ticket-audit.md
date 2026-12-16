@@ -88,8 +88,12 @@ Each run is logged to `logs/checkpoints.jsonl` in the
 The copies of reviewed files stay under `~/.claude/cache/`, whatever
 `CLAUDE_CONFIG_DIR` says.
 `/ele:checkpoint-stats [YYYY-MM-DD|Nd]` reports from it: which reviewer found
-what, how much was refuted, what the re-review and the checks caught, and how
-long runs took. Use it to tune the skill, not to judge the code. A run over a
+what, how much was refuted, what the re-review and the checks caught, how long
+runs took, and what each cost by mode: the main thread's tool calls and the
+main thread's and subagents' tokens, from the checkpoint run in your sessions
+that logged it, found by the session each line records, or by repository and
+time for a line from before ele recorded one. Use it to tune the skill, not to
+judge the code. A run over a
 repository under `$TMPDIR`, `/tmp` or `/private/tmp`, such as a test fixture in
 a session scratchpad, is logged but left out of the report, which says how many
 it left out. Reviews of a merge

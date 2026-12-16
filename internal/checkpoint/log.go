@@ -36,7 +36,14 @@ func Append(ctx context.Context, root string, record map[string]any, logPath str
 	line["date"] = now.UTC().Format("2006-01-02T15:04:05Z")
 	line["head"] = strings.TrimSpace(head)
 	line["repository"] = root
-	run, runErr := RunFile(ctx, root, Session())
+	// The session joins the line to its run in the session index; only the harness's is trusted, so one the record
+	// carries is dropped.
+	delete(line, "session")
+	session := Session()
+	if session != "" {
+		line["session"] = session
+	}
+	run, runErr := RunFile(ctx, root, session)
 	// A review logged mid-checkpoint leaves that run's clock running.
 	timed := runErr == nil && !IsReview(record)
 	if startedSeconds, ok := startedAt(run); timed && ok {

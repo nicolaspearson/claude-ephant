@@ -89,7 +89,7 @@ Mining
 Checkpoint
   checkpoint density  comment density of the diff against its file and its peers
   checkpoint log      append a checkpoint's record to the log
-  checkpoint stats    what checkpoints found and which stage found it, then reviews apart; --since, default 30d
+  checkpoint stats    what checkpoints found, which stage found it and what each cost, then reviews apart; --since, default 30 days before --until or today
   checkpoint base     the merge-base a branch checkpoint diffs against
   checkpoint check    whether the last checkpoint covers every changed path
   checkpoint freeze   write the diff for the reviewers and open the run
@@ -122,11 +122,11 @@ var purposes = map[string]string{
 	"checkpoint freeze":           "Write each named path's diff against HEAD, or --base, into <dir> with the fingerprint the re-review compares, print its line count and mode, and how many dirty paths past 200 went unfingerprinted, and open or extend this session's run for two hours; --start, or a freeze two hours after the last, restarts the run's clock. Takes each path literally, never as a glob, and diffs its bytes, never a textconv, though a file git's attributes mark binary still diffs as binary; refuses one with no change, one holding a newline, a repository with no commit yet, a directory, an untracked symlink to one, an untracked one inside a nested repository, one inside .git, one not relative to the root as git prints it, and a <dir> holding another root's checkpoint files.",
 	"checkpoint gate":             "The Stop hook: block, once per turn, a turn whose reply claims done after changing files since the prompt's snapshot, unless a checkpoint is recorded or open, the skill ran that turn, the reply names both a quality and a prose pass, or the paths are opted out; nothing with the checkpoint_gate option off.",
 	"checkpoint hash":             "Print the fingerprint of the working tree's changed paths, a symlink hashed by its link text as git does, to compare with a freeze's.",
-	"checkpoint log":              "Read a checkpoint's or review's record on stdin, refuse one the stats would misread, and append it with its date, HEAD, repository and, for a checkpoint, duration since the freeze that opened the run. A review, scope mr or local-branch, leaves an open checkpoint run's clock running.",
+	"checkpoint log":              "Read a checkpoint's or review's record on stdin, refuse one the stats would misread, and append it with its date, HEAD, repository, the session where the harness names one and, for a checkpoint, duration since the freeze that opened the run. A review, scope mr or local-branch, leaves an open checkpoint run's clock running.",
 	"checkpoint optout":           "Exempt the paths matching each glob from the checkpoint gate for this session; refuses a glob matching an arbitrary path, such as * or **, or over half the repository's tracked and untracked paths.",
 	"checkpoint record":           "Mark what this session's open run froze as reviewed, as its last freeze saw it, and end the run; refuses with no open run, or when a frozen path moved since that freeze.",
 	"checkpoint snapshot":         "The UserPromptSubmit hook: save the working tree's state at the turn's first prompt, the baseline the gate compares against.",
-	"checkpoint stats":            "What the log's checkpoints found and which stage found it since --since, 30 days back by default; then review runs apart, with how often the user skipped their findings and what the filter dropped.",
+	"checkpoint stats":            "What the log's checkpoints found and which stage found it, from --since, by default 30 days back from --until or from today, to before --until; what each cost, by mode, from the checkpoint run in the session index that logged it, found by the line's session or by repository and time; then review runs apart, with how often the user skipped their findings and what the filter dropped.",
 	"config get":                  "One option's value: the override for the owner, or the profile where the option varies by profile, else the global value, else the default. A config.json that does not parse, or holds a known option of the wrong kind, reads as defaults, said on stderr.",
 	"config list":                 "Each option's value, where it comes from and what it does, and any stored key no option takes or set for an axis its option does not vary by.",
 	"config set":                  "Store an option's value in config.json, globally, for --owner, or for --profile where the option varies by profile. Refuses inside a Claude Code or omp session.",
@@ -207,7 +207,7 @@ var purposes = map[string]string{
 	"ticket claims":               "Flag open GitHub tickets labelled wayfinder:map that grant themselves execution, and wayfinder:task tickets naming a source path; with numbers, only those tickets.",
 	"ticket corpus":               "Write each ticket of a map or a list, or each Actions and Inbox item of one or more plans, twice, whitespace collapsed and raw, with a manifest of keys and hashes and a table of each ticket's blockers; with --compare, read a ticket back after a write.",
 	"ticket ledger":               "With record, append a line per audited item carrying the hash of the text the audit read, refusing the whole set on a key or method the audit did not read or run; with rulings, print each earlier ruling on a manifest item and whether its text has changed since.",
-	"usage":                       "Tool calls, injected bytes and tokens across sessions, main and subagents.",
+	"usage":                       "Tool calls, injected bytes and tokens across sessions, main and subagents, and the main thread's model calls by the skill or command run holding them.",
 	"version":                     "The release tag stamped at build; otherwise the version Go stamped, or devel where it stamped none.",
 }
 

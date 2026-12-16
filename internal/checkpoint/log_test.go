@@ -39,6 +39,19 @@ func TestAppendAddsDateHeadRepositoryAndKeepsTheRecord(t *testing.T) {
 	require.NotContains(t, lines[0], "duration", "no duration without a freeze time")
 }
 
+func TestAppendCarriesTheSessionInPlaceOfOneSupplied(t *testing.T) {
+	root, logPath := repository(t)
+	record := map[string]any{"session": "forged"}
+
+	require.NoError(t, Append(context.Background(), root, record, logPath, time.Now()))
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "this-session")
+	require.NoError(t, Append(context.Background(), root, record, logPath, time.Now()))
+
+	lines := logLines(t, logPath)
+	require.NotContains(t, lines[0], "session", "no session where the harness names none")
+	require.Equal(t, "this-session", lines[1]["session"])
+}
+
 func TestAppendDropsNotesFromAnOlderSkill(t *testing.T) {
 	root, logPath := repository(t)
 	record, problems, err := Problems(strings.NewReader(valid))

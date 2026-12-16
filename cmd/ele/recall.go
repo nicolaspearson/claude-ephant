@@ -311,7 +311,23 @@ func parseInterspersed(flags *flag.FlagSet, args []string) ([]string, error) {
 	return positional, nil
 }
 
-func parseSince(value string, now time.Time) (time.Time, error) {
+// The range stops before --until's day.
+func parseRange(since string, until string, now time.Time) (time.Time, time.Time, error) {
+	from, err := parseDay("--since", since, now)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	to, err := parseDay("--until", until, now)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	if !from.IsZero() && !to.IsZero() && !to.After(from) {
+		return time.Time{}, time.Time{}, fmt.Errorf("--until %s is not after --since %s, so the range is empty", to.Format(time.DateOnly), from.Format(time.DateOnly))
+	}
+	return from, to, nil
+}
+
+func parseDay(flag string, value string, now time.Time) (time.Time, error) {
 	if value == "" {
 		return time.Time{}, nil
 	}
@@ -325,7 +341,7 @@ func parseSince(value string, now time.Time) (time.Time, error) {
 	}
 	since, err := time.ParseInLocation(time.DateOnly, value, now.Location())
 	if err != nil {
-		return time.Time{}, fmt.Errorf("--since takes YYYY-MM-DD or a number of days like 7d, not %q", value)
+		return time.Time{}, fmt.Errorf("%s takes YYYY-MM-DD or a number of days like 7d, not %q", flag, value)
 	}
 	return since, nil
 }
@@ -414,7 +430,7 @@ func recall(ctx context.Context, args []string, stdout io.Writer, stderr io.Writ
 		fmt.Fprintf(stderr, "ele: --limit %d is not a positive number\n", *limit)
 		return 2
 	}
-	from, err := parseSince(*since, time.Now())
+	from, err := parseDay("--since", *since, time.Now())
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 2

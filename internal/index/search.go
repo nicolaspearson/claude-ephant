@@ -45,6 +45,11 @@ func sinceCondition(column string, since time.Time) (string, []any) {
 		[]any{since.Format(time.DateOnly), since.UTC().Format("2006-01-02T15:04:05.000Z")}
 }
 
+func untilCondition(column string, until time.Time) (string, []any) {
+	return fmt.Sprintf("(length(%[1]s) = 10 AND %[1]s < ? OR length(%[1]s) > 10 AND %[1]s < ?)", column),
+		[]any{until.Format(time.DateOnly), until.UTC().Format("2006-01-02T15:04:05.000Z")}
+}
+
 type Result struct {
 	Kind         string
 	NoteID       string

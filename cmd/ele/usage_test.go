@@ -63,3 +63,18 @@ func TestRunUsageReportsPerOwner(t *testing.T) {
 	require.Equal(t, 0, code, output)
 	require.Equal(t, "0 sessions, 0 prompts in gateway since 2026-10-16.\n", output)
 }
+
+func TestRunUsageSplitsMainThreadCallsBySkillRun(t *testing.T) {
+	checkpointCostFixture(t)
+
+	output, code := runCommand(t, "usage", "--project", "gateway", "--no-sync")
+	require.Equal(t, 0, code, output)
+	// Contexts 1,110 to 6,110 by 1,000: quartiles interpolate between the nearest two of the six.
+	require.Regexp(t, `\ncheckpoint +6 +2,360 +3,610 +4,860 +60 +600 +21,000 +30\n`, output, "both runs, the one a freeze opened included; the subagent's call is not the main thread's")
+	require.Regexp(t, `\nin no run +1 +7,110 +7,110 +7,110 +10 +100 +7,000 +5\n`, output)
+	require.Contains(t, output, "\nA call's context is the tokens it read: uncached input, cache write and cache read.\n")
+
+	output, code = runCommand(t, "usage", "--project", "gateway", "--since", "2026-10-14", "--until", "2026-10-15", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "0 sessions, 0 prompts in gateway since 2026-10-14 before 2026-10-15.\n", output, "--until stops the range before its day")
+}

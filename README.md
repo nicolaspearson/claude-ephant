@@ -139,10 +139,10 @@ omp:
 
 ### Improving ele
 
-| Skill                   | What it does                                           | Guide                                                                                |
-| ----------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `/ele:checkpoint-stats` | Report what checkpoints found and which stage found it | [What checkpoints found](docs/checkpoint-and-ticket-audit.md#what-checkpoints-found) |
-| `/ele:mine`             | Judge past checkpoint runs and review cycles           | [Mining](docs/improving-ele.md#mining)                                               |
+| Skill                   | What it does                                                           | Guide                                                                                |
+| ----------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `/ele:checkpoint-stats` | Report what checkpoints found, which stage found it and what each cost | [What checkpoints found](docs/checkpoint-and-ticket-audit.md#what-checkpoints-found) |
+| `/ele:mine`             | Judge past checkpoint runs and review cycles                           | [Mining](docs/improving-ele.md#mining)                                               |
 
 Claude starts most of these when what you say calls for one. `/ele:plan`,
 `/ele:spec`, `/ele:super-agent`, `/ele:dev`, `/ele:review`,

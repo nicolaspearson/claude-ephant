@@ -14,7 +14,8 @@ one of them, and otherwise needs `--owner`.
 A `YYYY-MM-DD` you type to `--since`, `--until` or `--due`, or write in a
 plan's `after:`, is a day on your clock, from its local midnight, as is a
 number of days back such as `7d`, which the `--since` of `recall`, `events`,
-`usage` and `checkpoint stats` takes; ele stores times in UTC and turns the day
+`usage` and `checkpoint stats` takes, and the `--until` of the last three,
+which stops the range before that day; ele stores times in UTC and turns the day
 into UTC before comparing. `--due`'s time is local too; an RFC 3339 time, which
 `stop-check --replay`'s `--since` and `--until` take, and `after:`'s `HH:MMZ`
 carry their offset.
@@ -28,7 +29,7 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | Command                 | What it does                                                                                     |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `/ele:checkpoint`       | Review a change in subagents before it is reported done; see [Checkpoint](checkpoint-and-ticket-audit.md#checkpoint) |
-| `/ele:checkpoint-stats` | What checkpoints found and which stage found it, then reviews apart, over the last 30 days or since the date or `Nd` given; see [What checkpoints found](checkpoint-and-ticket-audit.md#what-checkpoints-found) |
+| `/ele:checkpoint-stats` | What checkpoints found, which stage found it and what each cost, then reviews apart, over the last 30 days or since the date or `Nd` given; see [What checkpoints found](checkpoint-and-ticket-audit.md#what-checkpoints-found) |
 | `/ele:dev`              | Take a task too small for a plan from an agreed done-when to a checkpoint; see [Dev](dev.md) |
 | `/ele:flag`             | Flag a moment of the session as good or bad with why, or `list` the project's flags; see [Flags](notes-and-recall.md#flags) |
 | `/ele:handoff`          | Write the handoff the next session opens with, or `list` pending and closed ones; see [Handoffs](handoffs-and-reminders.md#handoffs) |
@@ -567,7 +568,7 @@ either side of each part of it unless `--context` is set, and twice that many
 before the note when nothing matches it.
 
 ```text
-ele events [--during <skill>] [--kind <kind>] [--name <name>] [--owner <name>] [--project <name>] [--session <id>] [--since <YYYY-MM-DD|Nd>] [--limit <n>] [--no-sync]
+ele events [--during <skill>] [--kind <kind>] [--name <name>] [--owner <name>] [--project <name>] [--session <id>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--limit <n>] [--no-sync]
 ```
 
 Skill calls, typed commands, subagent launches, hook blocks, compactions,
@@ -577,21 +578,28 @@ the newest 200 by default; `--limit 0` prints all. `--kind` keeps one kind:
 `tokens` or `tool-error`. `--name` keeps one skill, command, subagent type or
 hook, an injection's with its matcher as `PostToolUse:Edit`, or `skills` for
 the skill list. `--during <skill>` keeps only events inside a run of that skill
-or command. `--owner`, `--project`, `--session` and `--since` narrow to one
+or command; a checkpoint run also opens at an `ele checkpoint freeze` with
+`--start`, as a later checkpoint in a session makes no skill call of its own.
+`--owner`, `--project`, `--session`, `--since` and `--until` narrow to one
 owner, project, session or window; `--no-sync` reads without syncing first. A
 hook block or injection carries `eleVersion` in its attributes: the ele that
 session was running at the time, as its hooks recorded it, which is not always
 the hook that made the event. Events from before ele recorded it have none.
 
 ```text
-ele usage [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--no-sync]
+ele usage [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--no-sync]
 ```
 
 Sessions, prompts, tool calls, bytes injected by hooks and the skill list, reply
 length and API tokens, main thread and subagents apart. A Stop hook's context,
 which keeps the turn going, is not counted as injected bytes;
-`ele events --kind hook-block` lists it. `--owner`, `--project`
-and `--since` narrow it; `--no-sync` reads without syncing first.
+`ele events --kind hook-block` lists it. Then the main thread's model calls by
+the skill or command run holding them, as `ele events --during` reads a run,
+with a line for calls in no run: per skill, the calls, the first quartile,
+median and third quartile of their context, the tokens each call read
+(uncached input, cache write and cache read), and their token sums.
+`--owner`, `--project`, `--since` and `--until` narrow it; `--no-sync` reads
+without syncing first.
 
 ```text
 ele stop-check --replay --since <time> [--until <time>]
@@ -699,7 +707,7 @@ each.
 | `ele checkpoint check`                          | `/ele:checkpoint`, `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
 | `ele checkpoint close`, `density`, `freeze`, `hash`, `optout`, `record` | `/ele:checkpoint` |
 | `ele checkpoint log`                            | `/ele:checkpoint` and `/ele:review`                |
-| `ele checkpoint stats [--since <YYYY-MM-DD\|Nd>]` | `/ele:checkpoint-stats`                            |
+| `ele checkpoint stats`                          | `/ele:checkpoint-stats`                            |
 | `ele ticket corpus`, `ele ticket ledger`        | `/ele:ticket-audit` and `/ele:plan-audit`          |
 | `ele ticket claims`                             | `/ele:ticket-claims`                               |
 | `ele mine`                                      | `/ele:mine`; `ele mine --report` reports what it stored |
@@ -731,7 +739,7 @@ ele checkpoint log [<root>] < <record.json>
 ele checkpoint optout <root> <glob>...
 ele checkpoint record [<root>]
 ele checkpoint snapshot < <prompt-hook.json>
-ele checkpoint stats [--since <YYYY-MM-DD|Nd>]
+ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
 ele ticket claims [--quiet] [<number>...]
 ele ticket corpus --compare <number> --expect <file> [--note] [--cli glab|gh]
 ele ticket corpus --map <number> [--tickets <numbers>] --out <directory> [--clean] [--cli glab|gh]
@@ -975,7 +983,16 @@ sessions' opt-outs and baselines, once untouched for 7 days; a record stays.
 `density` measures the comment share of the diff since `--ref`. `gate` and
 `snapshot` read their hook's input on stdin, and run by hand on a terminal they
 say so and exit 1, rather than wait. `stats` reports what checkpoints
-found since `--since`, 30 days back by default.
+found from `--since`, by default 30 days back from `--until` or from today, to
+before `--until`, then what
+each cost: it syncs first, unless `--no-sync`, and joins each logged checkpoint
+to the checkpoint run in the session index that logged it, by the session
+`log` writes into the line, and by its repository and time where the line has
+none, or for every line with `--join time`. By mode, it prints the medians of
+the main thread's tool calls and of the main thread's and subagents' tokens,
+with the share joined each way and the share not joined.
+`log` adds the date, `HEAD`, the repository, the session where the harness
+names one and, for a checkpoint, the duration.
 `ticket claims` flags open GitHub tickets labelled `wayfinder:map` that grant
 themselves execution and `wayfinder:task` tickets naming a source path, only the
 numbered ones when given; `--quiet` prints nothing when none is flagged. A

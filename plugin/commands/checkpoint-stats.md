@@ -1,6 +1,6 @@
 ---
 allowed-tools: Bash(ele checkpoint stats:*)
-description: What checkpoints found and which stage found it, to tune the ele:checkpoint skill
+description: What checkpoints found, which stage found it and what each cost, to tune the ele:checkpoint skill
 disable-model-invocation: true
 ---
 
@@ -56,6 +56,12 @@ Report what each section says about the skill, not the code:
   their own line. Full mode's median beside small's is the cost to weigh
   against what the extra reviewers find. Runs logged before duration existed,
   or with no freeze behind them, carry none; say how many.
+- **Cost.** Each checkpoint joined to the checkpoint run in the session index
+  that logged it, by the line's session, else by its repository and time. The
+  medians of the main thread's tool calls and of its and the subagents' tokens,
+  by mode, are what a checkpoint costs a session; full beside small is the cost
+  of the extra reviewers. Say the shares joined and not joined: the medians
+  stand only for the joined checkpoints.
 - **Reviews.** `/ele:review` runs, apart from the checkpoints above. The skip rate is the share of
   answered findings the user skipped: the reviewers' precision on other
   people's changes, which checkpoint cannot measure because it acts on what it

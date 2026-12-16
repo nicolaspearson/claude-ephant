@@ -577,22 +577,107 @@ func TestRunCheckpointSnapshotKeepsTheBaselineOfATurnStillRunning(t *testing.T) 
 	require.Contains(t, gateHook(t, transcriptFile(t, "PROMPT:go", editMain, doneClaim), false), `"hookSpecificOutput"`)
 }
 
+func TestRunCheckpointStatsJoinsEachRunToItsLogLine(t *testing.T) {
+	checkpointCostFixture(t)
+	logPath := filepath.Join(t.TempDir(), "checkpoints.jsonl")
+	t.Setenv("CHECKPOINT_LOG", logPath)
+	// Stats leave out a repository under the temp directory, where the fixture's is; one gone from disk names its project.
+	record := func(date string, mode string, session string) string {
+		if session != "" {
+			session = `"session":"` + session + `",`
+		}
+		return `{"change":{"files":1,"lines":10},"date":"2026-10-15T` + date + `Z","findings":[],"mode":"` + mode + `","mutations":{"run":0},"repository":"/w/corp/gateway","rereview":"ran",` + session + `"scope":"uncommitted"}` + "\n"
+	}
+	writeFile(t, logPath, record("10:04:30", "full", "s1")+record("10:13:30", "small", "s1")+record("10:13:40", "small", "")+record("10:30:00", "small", "other"))
+
+	output, code := runCheckpointStats(t, "--since", "2026-10-01", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "\nCost per checkpoint, from the run in the session index that logged it: 2 joined by session (50%), 1 by repository and time (25%), 1 not joined (25%)\n",
+		"the skill's run and the one a freeze opened each join their own line; a line with no session joins by time; one whose session holds no run stays out")
+	require.Regexp(t, `\nfull +1 +3 +6345 +53\n`, output, "the skill's run: the Skill call and two Bash calls, three main-thread calls and the subagent's one")
+	require.Regexp(t, `\nsmall +2 +4 +15345 +0\n`, output, "the freeze's run: four tool calls in three main-thread calls, twice")
+
+	output, code = runCheckpointStats(t, "--since", "2026-10-01", "--join", "time", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, ": 0 joined by session (0%), 3 by repository and time (75%), 1 not joined (25%)\n", "--join time joins a line that carries a session by its repository and time")
+	require.Regexp(t, `\nfull +1 +3 +6345 +53\n`, output)
+
+	output, code = runCheckpointStats(t, "--since", "2026-10-01", "--until", "2026-10-15", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.True(t, strings.HasPrefix(output, "Since 2026-10-01, before 2026-10-15: 0 checkpoints logged."), output)
+	output, code = runCheckpointStats(t, "--since", "2026-10-01", "--until", "2026-10-16", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.True(t, strings.HasPrefix(output, "Since 2026-10-01, before 2026-10-16: 4 checkpoints logged."), output)
+}
+
 func TestRunCheckpointStatsRefusesBadArguments(t *testing.T) {
 	t.Setenv("CHECKPOINT_LOG", filepath.Join(t.TempDir(), "checkpoints.jsonl"))
 
 	for _, args := range [][]string{{"7"}, {"--since", "7d", "7"}} {
 		output, code := runCheckpointStats(t, args...)
 		require.Equal(t, 2, code, "a bare number of days is refused")
-		require.True(t, strings.HasPrefix(output, "ele checkpoint stats [--since <YYYY-MM-DD|Nd>]\n"), output)
+		require.True(t, strings.HasPrefix(output, "ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]\n"), output)
 	}
 
 	output, code := runCheckpointStats(t, "--since", "last week")
 	require.Equal(t, 2, code)
 	require.Equal(t, "ele: --since takes YYYY-MM-DD or a number of days like 7d, not \"last week\"\n", output)
 
+	output, code = runCheckpointStats(t, "--until", "monday")
+	require.Equal(t, 2, code)
+	require.Equal(t, "ele: --until takes YYYY-MM-DD or a number of days like 7d, not \"monday\"\n", output)
+
+	output, code = runCheckpointStats(t, "--since", "2026-10-15", "--until", "2026-10-15")
+	require.Equal(t, 2, code)
+	require.Equal(t, "ele: --until 2026-10-15 is not after --since 2026-10-15, so the range is empty\n", output)
+
+	output, code = runCheckpointStats(t, "--join", "repository")
+	require.Equal(t, 2, code)
+	require.Equal(t, "ele: --join takes session or time, not \"repository\"\n", output)
+
 	output, code = runCheckpointStats(t, "--baseline")
 	require.Equal(t, 2, code, "the mined baseline moved to ele mine --report")
 	require.Contains(t, output, "flag provided but not defined: -baseline")
+}
+
+// checkpointCostFixture syncs session s1 in the corp repository gateway: a checkpoint run its skill call opens, from 10:01
+// to the prompt after its log call, and one a freeze with --start opens, from 10:11 to the next prompt, then a call in
+// no run.
+func checkpointCostFixture(t *testing.T) {
+	t.Helper()
+	home := recallFixture(t)
+	gateway := filepath.Join(home, "w", "corp", "gateway")
+	line := func(minute string, body string) string {
+		return `{"cwd":"` + gateway + `","sessionId":"s1","timestamp":"2026-10-15T10:` + minute + `:00Z","uuid":"s1-` + minute + `",` + body + "}\n"
+	}
+	prompt := func(minute string, text string) string {
+		return line(minute, `"type":"user","message":{"content":"`+text+`"}`)
+	}
+	call := func(minute string, cacheRead string, tools ...string) string {
+		content := strings.Join(tools, ",")
+		if content == "" {
+			content = `{"type":"text","text":"Done."}`
+		}
+		return line(minute, `"type":"assistant","message":{"id":"m`+minute+`","usage":{"input_tokens":10,"cache_creation_input_tokens":100,"cache_read_input_tokens":`+cacheRead+`,"output_tokens":5},"content":[`+content+`]}`)
+	}
+	tool := func(name string, key string, value string) string {
+		return `{"type":"tool_use","name":"` + name + `","input":{"` + key + `":"` + value + `"}}`
+	}
+	writeFile(t, filepath.Join(home, ".claude", "projects", "-gateway", "s1.jsonl"),
+		prompt("00", "check it")+
+			call("01", "1000", tool("Skill", "skill", "ele:checkpoint"))+
+			call("02", "2000", tool("Bash", "command", "git status"))+
+			call("04", "3000", tool("Bash", "command", "ele checkpoint log "+gateway))+
+			prompt("10", "go on")+
+			call("11", "4000", tool("Bash", "command", "ele checkpoint freeze "+gateway+" /s --start -- a.go"))+
+			call("12", "5000", tool("Read", "file_path", gateway+"/a.go"), tool("Grep", "pattern", "x"))+
+			call("13", "6000", tool("Bash", "command", "ele checkpoint log "+gateway))+
+			prompt("20", "thanks")+
+			call("21", "7000"))
+	writeFile(t, filepath.Join(home, ".claude", "projects", "-gateway", "s1", "subagents", "agent-1.jsonl"),
+		line("03", `"type":"assistant","isSidechain":true,"message":{"id":"m03","usage":{"input_tokens":1,"cache_creation_input_tokens":1,"cache_read_input_tokens":50,"output_tokens":1},"content":[{"type":"text","text":"Reviewed."}]}`))
+	output, code := runCommand(t, "sync")
+	require.Equal(t, 0, code, output)
 }
 
 func checkpointRepository(t *testing.T) (string, string) {
@@ -684,6 +769,9 @@ func TestRunCheckpointStatsWindowsBySince(t *testing.T) {
 	output, code = runCheckpointStats(t)
 	require.Equal(t, 0, code, output)
 	require.True(t, strings.HasPrefix(output, "Since "+today.AddDate(0, 0, -30).Format(time.DateOnly)+":"), output)
+	output, code = runCheckpointStats(t, "--until", "2026-01-02", "--no-sync")
+	require.Equal(t, 0, code, output)
+	require.True(t, strings.HasPrefix(output, "Since 2025-12-03, before 2026-01-02:"), "an --until alone reaches 30 days back from it, not from today: "+output)
 }
 
 func runGit(t *testing.T, root string, args ...string) {

@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/nicolaspearson/claude-ephant/internal/dto"
 )
 
 type Finding struct {
@@ -55,8 +57,19 @@ type Run struct {
 	Rereview      string
 	Reviewed      string
 	Scope         string
+	Session       string
 	Target        string
 	Timed         bool
+	When          time.Time
+}
+
+// StatsQuery bounds the stats and gives the session index's checkpoint runs, for each logged checkpoint to join one.
+type StatsQuery struct {
+	JoinTime bool                     // join every line by repository and time, though it carries a session
+	Project  func(root string) string // the session index's project for a log line's repository
+	Since    time.Time
+	Until    time.Time // the range stops before it
+	Windows  []dto.Window
 }
 
 type counted[K comparable] struct {
@@ -64,8 +77,8 @@ type counted[K comparable] struct {
 	key   K
 }
 
-// Load counts a line it cannot read as unreadable and skips it. A missing file loads as empty.
-func Load(path string, since time.Time) (Loaded, error) {
+// Load counts a line it cannot read as unreadable and skips it. A missing file loads as empty. A zero until bounds nothing.
+func Load(path string, since time.Time, until time.Time) (Loaded, error) {
 	var loaded Loaded
 	file, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -89,6 +102,7 @@ func Load(path string, since time.Time) (Loaded, error) {
 				}
 				switch {
 				case when.Before(since):
+				case !until.IsZero() && !when.Before(until):
 				case under(run.Repository, temporary):
 					loaded.Temporary++
 				default:
@@ -373,8 +387,8 @@ func WriteMostCommon[K comparable](w io.Writer, keys []K, format func(K) string)
 	}
 }
 
-func WriteStats(w io.Writer, logPath string, since time.Time) error {
-	logged, err := Load(logPath, since)
+func WriteStats(w io.Writer, logPath string, query StatsQuery) error {
+	logged, err := Load(logPath, query.Since, query.Until)
 	if err != nil {
 		return err
 	}
@@ -394,7 +408,11 @@ func WriteStats(w io.Writer, logPath string, since time.Time) error {
 	if len(reviews) > 0 {
 		runs += fmt.Sprintf(" and %d review%s", len(reviews), plural(len(reviews)))
 	}
-	fmt.Fprintf(w, "Since %s: %s logged. %s\n\n", since.Format(time.DateOnly), runs, starts)
+	bounds := "Since " + query.Since.Format(time.DateOnly)
+	if !query.Until.IsZero() {
+		bounds += ", before " + query.Until.Format(time.DateOnly)
+	}
+	fmt.Fprintf(w, "%s: %s logged. %s\n\n", bounds, runs, starts)
 	if logged.Unreadable > 0 {
 		fmt.Fprintf(w, "%d log line%s unreadable or missing a field the report reads; skipped.\n\n", logged.Unreadable, plural(logged.Unreadable))
 	}
@@ -403,6 +421,7 @@ func WriteStats(w io.Writer, logPath string, since time.Time) error {
 	}
 	if len(checkpoints) > 0 {
 		Report(w, checkpoints)
+		WriteCost(w, checkpoints, query)
 	}
 	if len(reviews) > 0 {
 		if len(checkpoints) > 0 {
@@ -536,7 +555,9 @@ func parseRun(line string) (Run, time.Time, bool) {
 	run.Replaces, _ = object["replaces"].(bool)
 	run.Repository, _ = object["repository"].(string)
 	run.Reviewed, _ = object["reviewed"].(string)
+	run.Session, _ = object["session"].(string)
 	run.Target, _ = object["target"].(string)
+	run.When = when
 	run.Scope = "uncommitted"
 	if scope, present := object["scope"]; present {
 		run.Scope, _ = scope.(string)

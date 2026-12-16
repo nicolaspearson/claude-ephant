@@ -5,8 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
 	"github.com/nicolaspearson/claude-ephant/internal/transcript"
@@ -39,44 +42,8 @@ var (
 	sentenceEnd = regexp.MustCompile(`[.!?](\s|$)`)
 )
 
-// A subagent's skill call ends no run: its events fall inside its parent's. Each strftime bound is a second loose,
-// whatever a timestamp's precision, so the index can narrow to it; julianday then decides.
-func duringCondition(during string) (string, []any) {
-	skill := during[strings.LastIndex(during, ":")+1:]
-	names := []any{skill, len(skill) + 1, ":" + skill}
-	runEvent := func(alias string) string {
-		return alias + ".session = events.session AND " + alias + ".subagent = 0 AND " + alias + ".kind IN ('" + transcript.EventCommand + "', '" + transcript.EventSkill + "')"
-	}
-	named := func(alias string) string {
-		return "(" + alias + ".name = ? OR substr(" + alias + ".name, -?) = ?)"
-	}
-	closesRun, closesArguments := "1", []any(nil)
-	if calls := closingCalls[skill]; len(calls) > 0 {
-		// A later run's closing call is not this one's.
-		closing := `SELECT 1 FROM entries closing WHERE closing.session = events.session AND closing.subagent = 0 AND closing.kind = '` + transcript.KindTool + `'
-			AND closing.text LIKE 'Bash: %' AND (` + strings.Repeat("instr(closing.text, ?) > 0 OR ", len(calls)) + `0) AND closing.timestamp > opener.timestamp
-			AND NOT EXISTS (SELECT 1 FROM events reopener WHERE ` + runEvent("reopener") + ` AND ` + named("reopener") + `
-				AND reopener.timestamp > opener.timestamp AND reopener.timestamp < closing.timestamp)`
-		closesRun = `(EXISTS (` + closing + ` AND closing.timestamp < prompt.timestamp)
-			OR NOT EXISTS (` + closing + ` AND closing.timestamp <= strftime('%Y-%m-%dT%H:%M:%SZ', opener.timestamp, '+2 hours', '+1 second')
-				AND julianday(closing.timestamp) <= julianday(opener.timestamp) + 2.0 / 24))`
-		for _, call := range calls {
-			closesArguments = append(closesArguments, call)
-		}
-		closesArguments = append(closesArguments, names...)
-		closesArguments = append(closesArguments, closesArguments...)
-	}
-	condition := `EXISTS (SELECT 1 FROM events opener WHERE ` + runEvent("opener") + ` AND ` + named("opener") + `
-		AND opener.timestamp <= events.timestamp AND opener.timestamp >= strftime('%Y-%m-%dT%H:%M:%SZ', events.timestamp, '-2 hours', '-1 second')
-		AND julianday(events.timestamp) <= julianday(opener.timestamp) + 2.0 / 24
-		AND NOT EXISTS (SELECT 1 FROM events closer WHERE ` + runEvent("closer") + ` AND NOT ` + named("closer") + `
-			AND closer.timestamp > opener.timestamp AND closer.timestamp <= events.timestamp)
-		AND NOT EXISTS (SELECT 1 FROM entries prompt WHERE prompt.session = events.session AND prompt.subagent = 0 AND prompt.kind IN ` + promptKinds + `
-			AND prompt.timestamp > opener.timestamp AND prompt.timestamp <= events.timestamp AND ` + closesRun + `))`
-	return condition, append(append(append([]any{}, names...), names...), closesArguments...)
-}
-
-// Events returns the newest matches up to the limit, oldest first, and how many matched in all.
+// Events returns the newest matches up to the limit, oldest first, and how many matched in all. A subagent's events fall
+// inside its parent's runs, and its skill calls end none.
 func (x *Index) Events(ctx context.Context, query dto.EventQuery) ([]dto.Event, int, error) {
 	var conditions []string
 	var arguments []any
@@ -100,23 +67,50 @@ func (x *Index) Events(ctx context.Context, query dto.EventQuery) ([]dto.Event, 
 		conditions = append(conditions, condition)
 		arguments = append(arguments, sinceArguments...)
 	}
-	if query.During != "" {
-		condition, duringArguments := duringCondition(query.During)
+	if !query.Until.IsZero() {
+		condition, untilArguments := untilCondition("timestamp", query.Until)
 		conditions = append(conditions, condition)
-		arguments = append(arguments, duringArguments...)
+		arguments = append(arguments, untilArguments...)
+	}
+	var runs map[string][]dto.Window
+	if query.During != "" {
+		var err error
+		if runs, err = x.sessionWindows(ctx, windowScope{owner: query.Owner, project: query.Project, session: query.Session, since: query.Since, until: query.Until}); err != nil {
+			return nil, 0, err
+		}
+		skill := skillName(query.During)
+		for session, windows := range runs {
+			if runs[session] = slices.DeleteFunc(windows, func(window dto.Window) bool { return window.Skill != skill }); len(runs[session]) == 0 {
+				delete(runs, session)
+			}
+		}
+		if len(runs) == 0 {
+			return nil, 0, nil
+		}
+		conditions = append(conditions, "session IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(runs)), ", ")+")")
+		for _, session := range slices.Sorted(maps.Keys(runs)) {
+			arguments = append(arguments, session)
+		}
 	}
 	where := ""
 	if len(conditions) > 0 {
 		where = " WHERE " + strings.Join(conditions, " AND ")
 	}
+	// A run is worked out from rows the database cannot join, so each event is matched to one here, and counted and
+	// limited after.
+	limit := query.Limit
 	var total int
-	if err := x.db.QueryRowContext(ctx, `SELECT count(*) FROM events`+where, arguments...).Scan(&total); err != nil {
-		return nil, 0, fmt.Errorf("count events: %w", err)
+	if runs == nil {
+		if err := x.db.QueryRowContext(ctx, `SELECT count(*) FROM events`+where, arguments...).Scan(&total); err != nil {
+			return nil, 0, fmt.Errorf("count events: %w", err)
+		}
+	} else {
+		limit = 0
 	}
 	selected := `SELECT attributes, id, kind, name, owner, profile, project, session, source, subagent, timestamp FROM events` + where
-	if query.Limit > 0 {
+	if limit > 0 {
 		selected = `SELECT * FROM (` + selected + ` ORDER BY timestamp DESC, id DESC LIMIT ?)`
-		arguments = append(arguments, query.Limit)
+		arguments = append(arguments, limit)
 	}
 	rows, err := x.db.QueryContext(ctx, `SELECT attributes, kind, name, owner, profile, project, session, source, subagent, timestamp FROM (`+selected+`) ORDER BY timestamp, id`, arguments...)
 	if err != nil {
@@ -130,6 +124,12 @@ func (x *Index) Events(ctx context.Context, query dto.EventQuery) ([]dto.Event, 
 		if err = rows.Scan(&attributes, &event.Kind, &event.Name, &event.Owner, &event.Profile, &event.Project, &event.Session, &event.Source, &event.Subagent, &event.Timestamp); err != nil {
 			return nil, 0, err
 		}
+		if runs != nil {
+			at, parseErr := time.Parse(time.RFC3339Nano, event.Timestamp)
+			if parseErr != nil || windowAt(runs[event.Session], at) < 0 {
+				continue
+			}
+		}
 		if err = event.DecodeAttributes(attributes); err != nil {
 			return nil, 0, fmt.Errorf("read event attributes: %w", err)
 		}
@@ -137,6 +137,12 @@ func (x *Index) Events(ctx context.Context, query dto.EventQuery) ([]dto.Event, 
 	}
 	if err = rows.Err(); err != nil {
 		return nil, 0, err
+	}
+	if runs != nil {
+		total = len(events)
+		if query.Limit > 0 && len(events) > query.Limit {
+			events = events[len(events)-query.Limit:]
+		}
 	}
 	for i, event := range events {
 		if event.Kind == transcript.EventHookBlock && !event.Subagent && event.Attributes["changed"] != nil {

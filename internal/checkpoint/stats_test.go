@@ -275,7 +275,7 @@ func statsReviewFinding(source string, verdict string, outcome string) string {
 func writeStats(t *testing.T, logPath string, days int) string {
 	t.Helper()
 	var output bytes.Buffer
-	require.NoError(t, WriteStats(&output, logPath, statsNow.AddDate(0, 0, -days)))
+	require.NoError(t, WriteStats(&output, logPath, StatsQuery{Since: statsNow.AddDate(0, 0, -days)}))
 	return output.String()
 }
 

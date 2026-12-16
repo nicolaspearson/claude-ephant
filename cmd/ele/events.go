@@ -22,7 +22,7 @@ var eventKinds = []string{transcript.EventAgent, transcript.EventCommand, transc
 
 func events(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("events", stderr)
-	during := flags.String("during", "", "only events inside a run of this skill or command, such as checkpoint: from its call to a prompt after its closing call, another skill or command, or two hours on")
+	during := flags.String("during", "", "only events inside a run of this skill or command, such as checkpoint: from its call, or checkpoint's freeze with --start, to a prompt after its closing call, another skill or command, or two hours on")
 	kind := flags.String("kind", "", "only this kind: "+strings.Join(eventKinds, ", "))
 	limit := flags.Int("limit", 200, "print only the newest `n`; 0 prints every match")
 	name := flags.String("name", "", "only this name: the skill, command, subagent type, hook (an injection's includes its matcher, PostToolUse:Edit), or skills for the skill list")
@@ -31,6 +31,7 @@ func events(ctx context.Context, args []string, stdout io.Writer, stderr io.Writ
 	project := flags.String("project", "", "only this project")
 	session := flags.String("session", "", "only this session")
 	since := flags.String("since", "", "only events from this local day (YYYY-MM-DD) or this many days back (7d)")
+	until := flags.String("until", "", "only events before this local day (YYYY-MM-DD) or this many days back (7d)")
 	if err := flags.Parse(args); err != nil || flags.NArg() > 0 || *limit < 0 {
 		return rejectCall(flags, err, stdout, stderr)
 	}
@@ -38,7 +39,7 @@ func events(ctx context.Context, args []string, stdout io.Writer, stderr io.Writ
 		fmt.Fprintf(stderr, "ele: unknown kind %q; use %s\n", *kind, strings.Join(eventKinds, ", "))
 		return 2
 	}
-	from, err := parseSince(*since, time.Now())
+	from, to, err := parseRange(*since, *until, time.Now())
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 2
@@ -64,7 +65,7 @@ func events(ctx context.Context, args []string, stdout io.Writer, stderr io.Writ
 		return 1
 	}
 	defer searchIndex.Close()
-	found, total, err := searchIndex.Events(ctx, dto.EventQuery{During: *during, Kind: *kind, Limit: *limit, Name: *name, Owner: *owner, Project: *project, Session: *session, Since: from})
+	found, total, err := searchIndex.Events(ctx, dto.EventQuery{During: *during, Kind: *kind, Limit: *limit, Name: *name, Owner: *owner, Project: *project, Session: *session, Since: from, Until: to})
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1

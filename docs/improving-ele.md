@@ -15,7 +15,8 @@ anything in a Claude Code session does; see
   [Flags](notes-and-recall.md#flags)
 - **Checkpoint stats.** `/ele:checkpoint-stats [YYYY-MM-DD|Nd]` reads the
   checkpoint log and reports which reviewer found what, how much was refuted,
-  what the re-review and the checks caught, and how long runs took; see
+  what the re-review and the checks caught, how long runs took and what each
+  cost; see
   [What checkpoints found](checkpoint-and-ticket-audit.md#what-checkpoints-found)
 - **Mining.** `/ele:mine` judges past checkpoint runs and review cycles,
   including those from before the checkpoint log started, so the figures

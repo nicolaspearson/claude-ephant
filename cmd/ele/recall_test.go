@@ -91,7 +91,7 @@ func TestDistinctiveWords(t *testing.T) {
 	require.Equal(t, []string{"größe", "resume", "session-start", "again"}, distinctiveWords("Für die Größe: resume the session-start, and resume it again."))
 }
 
-func TestParseSince(t *testing.T) {
+func TestParseDay(t *testing.T) {
 	zone := time.FixedZone("UTC+4", 4*60*60)
 	now := time.Date(2026, 10, 15, 2, 0, 0, 0, zone)
 	tests := []struct {
@@ -105,12 +105,12 @@ func TestParseSince(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			since, err := parseSince(test.value, now)
+			since, err := parseDay("--since", test.value, now)
 			require.NoError(t, err)
 			require.Equal(t, test.since, since)
 		})
 	}
-	_, err := parseSince("last week", now)
+	_, err := parseDay("--since", "last week", now)
 	require.ErrorContains(t, err, "YYYY-MM-DD")
 }
 
