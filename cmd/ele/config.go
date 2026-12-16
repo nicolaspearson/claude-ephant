@@ -254,6 +254,16 @@ func offDefaults(settings config.Config, scope config.Scope) []string {
 	return lines
 }
 
+func profileModel(name string) (string, error) {
+	dataDirectory, err := datadir.Path()
+	if err != nil {
+		return "", err
+	}
+	value, _ := loadConfig(dataDirectory, io.Discard).Value(name, config.Scope{Profile: noteProfile()})
+	alias, _ := value.Value.(string)
+	return alias, nil
+}
+
 func resolveConfigScope(owner string, profileName string, here bool) (configScope, error) {
 	dataDirectory, err := datadir.Path()
 	if err != nil {

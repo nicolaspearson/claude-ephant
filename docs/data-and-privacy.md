@@ -362,13 +362,15 @@ omp 19.4.9. `ele config list` names the profile it reports on: pass
 | `report_voice` | empty | An absolute or `~/` path to your own voice file, which `/ele:write-report` and `/ele:pr` draft from in place of the shipped one; set per owner with `--owner`. `set` refuses a path naming no readable file, and `unset` returns to the shipped one |
 | `review_voice`     | empty   | An absolute or `~/` path to your own voice file, which `/ele:review` drafts comments from in place of the shipped one; set per owner with `--owner`. `set` refuses a path naming no readable file, and `unset` returns to the shipped one |
 | `run_commits`      | `false` | On, a [run](commands.md#specs-and-runs) tab may commit its item with `ele run commit`, after its checkpoint and on your yes in the coordinator or under auto-pilot; off, it refuses. It is your setting, not a security boundary: `set` refuses only where `CLAUDECODE` is set, and a session that drives Rex can run it in a shell tab. [Super-agent](super-agent.md#letting-tabs-commit) has the exception to add to your own Git rule |
+| `run_tab_model` | empty | The model a [run](commands.md#specs-and-runs)'s tabs start on, passed as `--model` to each tab's launcher, read in the coordinator's profile when the tab opens; empty, or a launcher that carries its own `--model`, leaves the launcher's |
 
 A `config.json` that does not parse reads as all defaults, so the checkpoint gate
 stays on; `ele status` says so.
 
-The `model_` options take Claude Code's aliases only, never a full model ID, and
-`set` refuses anything else; a full ID written into `config.json` by hand reads
-as a broken file. An alias your account cannot use fails that agent's launches
-until `ele config unset --profile <name> <key>` reverts it.
+The `model_` options and `run_tab_model` take Claude Code's aliases only, never
+a full model ID, and `set` refuses anything else; a full ID written into
+`config.json` by hand reads as a broken file. An alias your account cannot use
+fails a `model_` option's agent launches until
+`ele config unset --profile <name> <key>` reverts it.
 `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` overrides
-every one of them.
+every `model_` option.

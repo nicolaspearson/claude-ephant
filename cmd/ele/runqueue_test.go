@@ -126,6 +126,17 @@ func TestRunAlignOpensAOneOffWritingTabWhereNoItemTabIs(t *testing.T) {
 		require.Empty(t, finding(t, "t3", "s3"), "a finding is delivered once")
 	})
 
+	t.Run("where no tab writes there, with run_tab_model set", func(t *testing.T) {
+		_, _, launcher, _ := misalignedGateway(t, false)
+		writeFile(t, filepath.Join(os.Getenv("ELE_HOME"), "config.json"), `{"profiles": {"claude": {"run_tab_model": "sonnet"}}}`)
+
+		_, stderr, code := runSplit(t, "run", "align")
+
+		require.Equal(t, 0, code, stderr)
+		require.Len(t, launcher.opened, 2)
+		require.Equal(t, []string{"claude", "-n", "ele-" + runTestID + "-t3", "--model", "sonnet", "--", "/ele:plan run tab t3 of run " + runTestID + ": apply the alignment findings for checkout-flow.md, the plan only."}, launcher.opened[1].Arguments, "an alignment tab takes the option as a spawned one does")
+	})
+
 	t.Run("where another plan's commit lands before the tab reads its finding", func(t *testing.T) {
 		_, notesRepository, _, commit := misalignedGateway(t, false)
 		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)

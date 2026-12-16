@@ -415,8 +415,9 @@ func tabLaunch(resolved resolvedRun, tab string, opening tabOpening, writes bool
 		return ledger.Launch{}, err
 	}
 	peer := "ele-" + resolved.id + "-" + tab
+	words := strings.Fields(resolved.state.Launcher)
 	launch := ledger.Launch{
-		Arguments:   append(strings.Fields(resolved.state.Launcher), "-n", peer),
+		Arguments:   append(words, "-n", peer),
 		Directory:   opening.checkout,
 		Environment: append([]string{runVariable + "=" + resolved.id, runTabVariable + "=" + tab, runDenyVariable + "=" + string(denied)}, ledger.GitBlock(opening.remotes...)...),
 		Label:       peer,
@@ -427,6 +428,17 @@ func tabLaunch(resolved resolvedRun, tab string, opening tabOpening, writes bool
 	// A tab starts from the login shell's environment, where a data directory set only for this session is unset.
 	if home := os.Getenv("ELE_HOME"); home != "" {
 		launch.Environment = append(launch.Environment, "ELE_HOME="+home)
+	}
+	// A launcher's own --model wins: which of two --model flags Claude Code takes is not checked. The option is read in
+	// the coordinator's profile: spawn and align run in its session, whatever profile the launcher gives the tab.
+	if !slices.ContainsFunc(words, func(word string) bool { return word == "--model" || strings.HasPrefix(word, "--model=") }) {
+		model, err := profileModel("run_tab_model")
+		if err != nil {
+			return ledger.Launch{}, err
+		}
+		if model != "" {
+			launch.Arguments = append(launch.Arguments, "--model", model)
+		}
 	}
 	if resolved.state.PluginDir != "" {
 		launch.Arguments = append(launch.Arguments, "--plugin-dir", resolved.state.PluginDir)

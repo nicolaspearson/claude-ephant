@@ -399,7 +399,9 @@ take, the tab's id and the checkout, or why `spawn` would open none for it:
 `spawn` opens a tab for the next free item of one plan, named as the spec
 lists it. The tab is a Rex window in the plan's checkout, running the run's
 launcher with `-n <peer>`, the name the coordinator rings it by,
-`--plugin-dir` where the run has one, and the opening prompt
+`--model` with [`run_tab_model`](data-and-privacy.md#options) for the
+coordinator's profile where it is set and the launcher carries no `--model` of
+its own, `--plugin-dir` where the run has one, and the opening prompt
 `/ele:plan run tab <tab> of run <id>: pick up <item> in <plan path>.` Its
 environment carries `ELE_RUN`, `ELE_RUN_TAB`, `ELE_RUN_DENY`, the spec's
 `deny:` globs for the repository as a JSON array, git settings under which

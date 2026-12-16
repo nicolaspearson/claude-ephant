@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/nicolaspearson/claude-ephant/internal/config"
-	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 )
 
 const reviewReaderOption = "model_review_reader"
@@ -58,14 +57,12 @@ func subagentModel(_ context.Context, args []string, stdin io.Reader, stdout io.
 	if named != (name == reviewReaderOption) {
 		return 0
 	}
-	dataDirectory, err := datadir.Path()
+	alias, err := profileModel(name)
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
-	value, err := loadConfig(dataDirectory, io.Discard).Value(name, config.Scope{Profile: noteProfile()})
-	alias, _ := value.Value.(string)
-	if err != nil || alias == "" {
+	if alias == "" {
 		return 0
 	}
 	encoded, err := json.Marshal(alias)

@@ -294,6 +294,9 @@ overrides and what each does.
 - **`review_voice`**, empty: your own voice file for `/ele:review`'s comments
 - **`run_commits`**, off: lets a run's tab commit its item with
   `ele run commit`, after its checkpoint and on your yes or under auto-pilot
+- **`run_tab_model`**, empty: the model a run's tabs start on, read in the
+  coordinator's profile; empty, or a launcher with its own `--model`, keeps
+  the launcher's
 
 ## Update
 

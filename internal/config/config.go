@@ -187,6 +187,14 @@ var Options = []Option{
 		Kind:        KindBoolean,
 		Name:        "run_commits",
 	},
+	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model a run's tabs start on, read in the coordinator's profile and passed as --model to each tab's launcher unless it carries its own; empty for the launcher's.",
+		Kind:        KindChoice,
+		Name:        "run_tab_model",
+	},
 }
 
 func CheckScope(name string, scope Scope) error {

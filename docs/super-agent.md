@@ -267,6 +267,19 @@ full, and use a wrapper script for an argument that holds a space. It
 belongs to the run: every tab of the run starts with it, and a resumed run
 keeps the one it was started with.
 
+A tab starts on the launcher's model unless you set
+[`run_tab_model`](data-and-privacy.md#options), which ele passes to each
+tab's launcher as `--model`, alignment tabs included. In a terminal:
+
+```text
+ele config set --profile <name> run_tab_model opus
+```
+
+It takes one of Claude Code's aliases, is read in the coordinator's profile
+each time a tab opens, and gives way to a launcher that carries its own
+`--model`. Where your launcher points a tab at another profile, set it in the
+coordinator's.
+
 ## Letting tabs commit
 
 `ele run commit` refuses until you turn the `run_commits`

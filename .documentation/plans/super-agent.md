@@ -2509,15 +2509,18 @@ auto-pilot that answers what the spec already settles.
     of the five kinds, a delivered finding among them, moving
     `Tab.LastChange`; the spec's rule for a condition told once says
     the same; at the unit boundary
-- [ ] run-tab-model: a run's tabs take their model from a
+- [x] run-tab-model: a run's tabs take their model from a
       `run_tab_model` config option
-  - done when a cmd/ele test, seen red, has `ele run spawn`
-    launch a tab with `--model <model>` from `run_tab_model` for
-    the profile, and with no `--model` where the option is
-    empty; `ele config` lists the option, and the design spec's
+  - done when a cmd/ele test, seen red, has `ele run spawn` and
+    `ele run align` launch a tab with `--model <model>` from
+    `run_tab_model` for the coordinator's profile, read at each
+    launch, with no `--model` where the option is empty or the
+    launcher already carries one; the option takes Claude Code's
+    aliases alone; `ele config` lists it; and the design spec's
     Options list, README.md's options list,
-    docs/data-and-privacy.md's options table and the super-agent
-    spec's launch section describe it
+    docs/data-and-privacy.md's options table, the super-agent
+    spec's launch section, `ele run spawn`'s help,
+    docs/commands.md and docs/super-agent.md describe it
   - as of 2026-12-15: from the user: tabs take their model from
     the launcher alone, fixed for the run's life, while ele's
     subagents take theirs from `model_*` options through the
@@ -2537,6 +2540,46 @@ auto-pilot that answers what the spec already settles.
     whether alignment tabs, which share cmd/ele `tabLaunch`,
     take it too; and whether it takes only Claude Code's
     aliases, as the design spec rules the `model_*` options
+  - as of 2026-12-16 (premise check, at 32ce8cf): the claims hold.
+    Every tab, both alignment tabs included, opens through cmd/ele
+    `tabLaunch` (via `tabGate.openTab`), which appends `-n <peer>`,
+    `--plugin-dir` and the prompt to the launcher's words, so one
+    place takes `--model`. internal/config `Options` holds every
+    option and `ele config` lists them from it; the only kind that
+    fits is `KindChoice` with the `model_*` options' aliases
+    (`modelChoices`), there being no free-text kind. Spawn runs in
+    the coordinator's process, so a per-profile option resolves to
+    the coordinator's profile, which is the tab's where the launcher
+    is `env CLAUDE_CONFIG_DIR=<the coordinator's> claude`, as
+    `ele run start` suggests, and not where it is a plain `claude`
+    from another profile or a wrapper. As of Claude Code 2.1.345, by
+    its bundled strings, `--model` takes an alias or a full model
+    name; what it does with two `--model` flags is not checked. The
+    done-when leaves out three places describing spawn's arguments:
+    `ele run spawn`'s help, docs/commands.md and docs/super-agent.md
+  - ruled 2026-12-16: read at each launch, not fixed at start,
+    since `ele config set` is refused in a session and a change
+    mid-run is the user's; the coordinator's profile, which is the
+    tab's for the launcher `ele run start` suggests; a launcher's
+    own `--model` wins, which rests on nothing unchecked; every tab
+    takes it, alignment tabs included; aliases alone, as the
+    `model_*` options take
+  - asserted in the run-tab-model commit: cmd/ele
+    `TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment`, seen
+    red, has `ele run spawn` launch a tab with `--model opus` from
+    `run_tab_model` in the coordinator's profile, another
+    profile's value unread, with no `--model` where the option is
+    unset, and none of its own where the launcher carries
+    `--model x` or `--model=haiku`; and
+    `TestRunAlignOpensAOneOffWritingTabWhereNoItemTabIs`, seen
+    red, has `ele run align`'s tab take it, the config written
+    after the run's earlier tabs opened, so it is read at each
+    launch. The option is a choice of Claude Code's aliases in
+    internal/config `Options`, which `ele config` lists; the
+    design spec, README.md, docs/data-and-privacy.md, the
+    super-agent spec, `ele run spawn`'s help, docs/commands.md and
+    docs/super-agent.md describe it. At the unit boundary, not run
+    in a live tab
 - [ ] plan-groups: a plan's actions carry named groups that
       `ele plan show` and `ele plan check` read
   - done when an internal/plan test, seen red, reads each

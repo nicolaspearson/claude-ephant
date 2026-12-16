@@ -462,11 +462,32 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 	t.Run("with the run's launcher and plugin directory", func(t *testing.T) {
 		plugin := t.TempDir()
 		_, _, launcher := spawnFixture(t, "--launcher", "hclaude  --model x", "--plugin-dir", plugin)
+		writeFile(t, filepath.Join(os.Getenv("ELE_HOME"), "config.json"), `{"profiles": {"claude": {"run_tab_model": "opus"}}}`)
 
 		spawn(t, "gateway/checkout-flow")
 
 		require.Len(t, launcher.opened, 1)
-		require.Equal(t, []string{"hclaude", "--model", "x", "-n", peer("t1"), "--plugin-dir", plugin, "--", prompt("t1", "add-endpoint", "checkout-flow.md")}, launcher.opened[0].Arguments)
+		require.Equal(t, []string{"hclaude", "--model", "x", "-n", peer("t1"), "--plugin-dir", plugin, "--", prompt("t1", "add-endpoint", "checkout-flow.md")}, launcher.opened[0].Arguments, "the launcher's own --model wins over run_tab_model")
+	})
+
+	t.Run("with run_tab_model set and a launcher naming its own --model= model", func(t *testing.T) {
+		_, _, launcher := spawnFixture(t, "--launcher", "claude --model=haiku")
+		writeFile(t, filepath.Join(os.Getenv("ELE_HOME"), "config.json"), `{"profiles": {"claude": {"run_tab_model": "opus"}}}`)
+
+		spawn(t, "gateway/checkout-flow")
+
+		require.Len(t, launcher.opened, 1)
+		require.Equal(t, []string{"claude", "--model=haiku", "-n", peer("t1"), "--", prompt("t1", "add-endpoint", "checkout-flow.md")}, launcher.opened[0].Arguments)
+	})
+
+	t.Run("with run_tab_model set for the coordinator's profile", func(t *testing.T) {
+		_, _, launcher := spawnFixture(t)
+		writeFile(t, filepath.Join(os.Getenv("ELE_HOME"), "config.json"), `{"profiles": {"claude": {"run_tab_model": "opus"}, "work": {"run_tab_model": "haiku"}}}`)
+
+		spawn(t, "gateway/checkout-flow")
+
+		require.Len(t, launcher.opened, 1)
+		require.Equal(t, []string{"claude", "-n", peer("t1"), "--model", "opus", "--", prompt("t1", "add-endpoint", "checkout-flow.md")}, launcher.opened[0].Arguments, "the option is read for the profile spawn runs in, the coordinator's")
 	})
 
 	t.Run("in another repository while a tab writes in the first", func(t *testing.T) {
