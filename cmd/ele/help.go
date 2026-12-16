@@ -28,7 +28,7 @@ Notes
   forget                       move mistaken notes out of the index; --restore brings them back
 
 Plans
-  plan start      work through a plan file, one item per session
+  plan start      work through a plan file, one item or one group's batch per session
   plan show       a plan's counts, previous item, blocked items, next item and its group
   plan list       active plans; --all adds done and superseded
   plan done       close a plan once its last item is done

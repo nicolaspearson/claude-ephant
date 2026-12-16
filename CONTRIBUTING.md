@@ -201,8 +201,9 @@ The specs under [`.documentation/specs/`](.documentation/specs/) describe the
 current design: behaviour, constraints and the reason for each decision. They
 hold no history; git keeps it.
 
-The plans under `.documentation/plans/` are ele plans, worked one item a
-session with `/ele:plan`; [Plans](docs/plans.md) describes the format.
+The plans under `.documentation/plans/` are ele plans, worked one item, or one
+group's batch, a session with `/ele:plan`; [Plans](docs/plans.md) describes
+the format.
 
 ### Agent models
 

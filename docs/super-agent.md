@@ -18,7 +18,7 @@ It runs only when you type it.
 - [`/ele:dev`](dev.md) is for a task one session finishes, with one
   done-when and no plan file
 - [`/ele:plan`](plans.md) is for work in one repository that spans sessions:
-  a plan file, one item a session
+  a plan file worked one item, or one group's batch, a session
 - [`/ele:spec`](specs.md) and `/ele:super-agent` are for a programme: a spec
   that says what must be delivered and which plan delivers each part, and a
   run that works those plans in tabs. The plans are usually in several
@@ -68,8 +68,8 @@ answers are kept.
 
 ## What a tab does, and never does
 
-A tab works one item, as `/ele:plan` pickup works it anywhere, with these
-differences:
+A tab works one item, never a batch, as `/ele:plan` pickup works an item
+anywhere, with these differences:
 
 - It asks you nothing in its own window. A question it would ask is recorded
   for the coordinator and no dialog opens; the answer reaches the tab with

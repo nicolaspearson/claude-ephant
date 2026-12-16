@@ -2644,14 +2644,75 @@ auto-pilot that answers what the spec already settles.
     bullets, the plan skill's format list and template,
     `ele plan show` and `ele plan check`'s help and
     docs/commands.md describe it. At the unit boundary
-- [ ] batch-pickup: `/ele:plan` pickup offers the next item's
+- [x] batch-pickup: `/ele:plan` pickup offers the next item's
       group as one batch, worked to one checkpoint
-  - done when the plan skill's Pickup, outside a run tab, names
-    the next item's startable group siblings on its task card,
-    works the batch chosen to one checkpoint, and proposes a
-    tick for each item that checkpoint completes
+  - done when the plan skill's Pickup, outside a run tab, offers
+    on its task card the next item with its group's siblings
+    startable now as one batch first, the next item alone second
+    and another item third, and works a chosen batch through one
+    premise explorer, every item quoted whole and findings
+    written under each, to one checkpoint, going on past an item
+    that stalls; the checkpoint's §3, §7, §8 and
+    references/PLAN.md propose a tick for each item it completes
+    and a dated progress line for each it does not, one question
+    per item, an acceptance counting for its own item alone; the
+    design spec's pickup bullet and Not doing line,
+    plan-practices.md, docs/plans.md, README.md,
+    docs/super-agent.md, the super-agent spec, `ele plan start`'s
+    help and the plan skill's description say a session works one
+    item or one group's batch; and a fresh Claude Code session
+    in a throwaway repository with a grouped plan shows the task
+    card offering the batch
   - as of 2026-12-15: promoted from a plan candidate (from
     2026-11-22)
+  - as of 2026-12-16 (premise check, at f73d915): buildable in
+    skill and doc text alone. Nothing in cmd/ele keys on one item
+    outside a run tab: the Stop hook, `ele checkpoint record` and
+    `log` (no item field) and `ele plan check` count no ticks per
+    commit; internal/plan `Previous` reads several uncommitted
+    ticks as one. A run tab never sees a batch: cmd/ele
+    `tickRefusal` refuses a commit ticking anything but the tab's
+    item. The one-item text: Pickup steps 2 to 6 and its front
+    matter; the checkpoint's §3, §7, §8 and references/PLAN.md,
+    whose per-item acceptance rule lives only in RUN-TAB.md; the
+    design spec's pickup bullet and its "Not doing: … grouping
+    several items into one session"; plan-practices.md's "each
+    item ends in its own checkpoint"; "one item a session" in
+    docs/plans.md, README.md, docs/super-agent.md, the super-agent
+    spec and `ele plan start`'s help. `ele plan show`'s group list
+    marks held items and the closing action, so startable reads
+    off it; a sibling held only by another sibling reads held. No
+    plan has a group yet, and no eval covers Pickup outside a run
+    tab
+  - ruled 2026-12-16: startable now means not done, not held and
+    not the closing action unless it is next, as the group list
+    marks; a sibling held by another waits for a later pickup;
+    one checkpoint, a question per item for its tick or progress
+    line, the commit split left to the checkpoint's §9; a stalled
+    item takes a progress line while the rest go on. Rejected: a
+    multi-select card, siblings held by batch members, one
+    question for every tick, stopping the batch on a stall
+  - asserted in the batch-pickup commit: at the text, the plan
+    skill's Pickup offers the next item with its group's
+    siblings startable now as a batch first, the item alone
+    second and another item third, outside a run tab only,
+    checks those siblings for work already done, briefs one
+    explorer with each item quoted whole, writes findings under
+    each and goes on past a stalled item to one checkpoint; the
+    checkpoint's §2, §3 and §8 read, quote and re-review each
+    item, and §7 with references/PLAN.md proposes a tick or
+    progress line per item, a question each, an acceptance
+    counting for its item alone, a shared commit named by its
+    first item; the design spec, plan-practices.md,
+    docs/plans.md, README.md, CONTRIBUTING.md,
+    docs/super-agent.md, the super-agent spec, `ele help` and
+    the skill's description say one item or one group's batch.
+    Live in Claude Code 2.1.345, in a throwaway repository with
+    a grouped plan: the task card offered the next item and its
+    one startable sibling as the batch, named the held sibling
+    and the closing action as not offered, and the session then
+    worked both under one explorer into the checkpoint; the
+    per-item tick questions were not reached live
 - [ ] packages: a super-agent run stops at a package's end for
       the user to test it locally
   - done when a cmd/ele run test, seen red, has `ele run next`

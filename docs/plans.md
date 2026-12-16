@@ -1,10 +1,11 @@
 # Plans
 
-A plan is a fixed list of work, done one item a session, with ele carrying your
-place across `/clear`. It is a Markdown file in the repository it changes, under
-`.documentation/plans/`, so it is reviewed and versioned with the code. The
-file is the list and its checkboxes are the state: ele stores only which plans
-are active, and, once one closes, its item names and which were ticked.
+A plan is a fixed list of work, done one item, or one group's batch, a session,
+with ele carrying your place across `/clear`. It is a Markdown file in the
+repository it changes, under `.documentation/plans/`, so it is reviewed and
+versioned with the code. The file is the list and its checkboxes are the
+state: ele stores only which plans are active, and, once one closes, its item
+names and which were ticked.
 
 A plan is not a tracker. It has no assignees, and ele writes no tickets.
 
@@ -205,14 +206,19 @@ commit there is none; any other git failure takes the previous item's place
 as a line naming the error, and the rest of the plan shows as usual.
 
 `/ele:plan` with no argument picks up where you left off. It checks whether the
-next item is already done in the commits and uncommitted changes since the last
-tick, and if so runs `/ele:checkpoint` over them to propose the tick. Once a
-tick is written it waits for you to commit it before checking the next item; if
-no tick is proposed, or you decline it, that item is the one in hand. Then it
-shows the item with related notes, and asks to start. Once you say yes, an
-`ele:explorer` agent re-checks what the item claims about the code before
-anything is built on it, and Claude triages the inbox. In a run tab, a session
-a [run](commands.md#specs-and-runs) opened for one item, it takes the plan and
+next item, and the items of its group startable now, are already done in the
+commits and uncommitted changes since the last tick, since a batch stopped
+before its checkpoint leaves work for several, and if so runs
+`/ele:checkpoint` over them to propose the ticks. Once a tick is written it
+waits for you to commit it before checking the next item; if no tick is
+proposed, or you decline it, that item is the one in hand. Then it
+shows the item with related notes, and asks to start. Where other items of its
+[group](#the-format) are startable now, not done, not held and not the closing
+action, it offers them with the item as one batch first, the item alone second
+and another item third. Once you say yes, an `ele:explorer` agent re-checks
+what the items claim about the code before anything is built on them, and
+Claude triages the inbox. In a run tab, a session a
+[run](commands.md#specs-and-runs) opened for one item, it takes the plan and
 item `ele run tab` prints and asks no start question, and it does not wait for
 your commit: its checkpoint sends the tick and the commit up as one question
 for the run's coordinator to ask you, and on your yes, or under auto-pilot
@@ -226,9 +232,11 @@ answer from, a task card, a table or a diff, is inside the question. Until
 your next typed message, its questions raise no notes ask of their own; its
 edits and other changes still do.
 
-Once the work is done, `/ele:plan` runs `/ele:checkpoint`. When the change
-completes the item, the checkpoint proposes the tick with its evidence line;
-otherwise a dated progress line. Both are written only on your approval.
+Once the work is done, `/ele:plan` runs `/ele:checkpoint` once, over a batch's
+items too. For each item the change completes, the checkpoint proposes the tick
+with its evidence line; otherwise a dated progress line, so an item that
+stalled stays open while the rest are ticked. Each is a question of its own,
+written only on your approval.
 
 ```sh
 ele plan show               # the active plan: counts, previous item, blocked items, next item and its group

@@ -138,10 +138,10 @@ paths only, the reviewer reads them:
 - Linter, formatter and `.editorconfig` settings, so no reviewer duplicates what
   the gate enforces.
 
-If the work came from a ticket, fetch it; from a plan item, read it from the
-plan file; from a done-when the user confirmed, with their task and chosen design,
-or `/ele:dev`'s mini plan less its inbox. A checkpoint that cannot say what was
-asked cannot say whether it was delivered.
+If the work came from a ticket, fetch it; from a plan item, or a pickup's batch
+of them, read each from the plan file; from a done-when the user confirmed, with
+their task and chosen design, or `/ele:dev`'s mini plan less its inbox. A
+checkpoint that cannot say what was asked cannot say whether it was delivered.
 
 §2 is done when the CI check list exists and every brief field it gathers has a
 value or is stated empty.
@@ -155,12 +155,12 @@ One brief, shared by every reviewer, every path absolute:
 - The change list, untracked files marked as such.
 - The paths §1 found staged differently from the working tree.
 - The convention file paths.
-- What was asked — the ticket, or the user's request in their words. An item
+- What was asked — the ticket, or the user's request in their words. Each item
   is quoted whole: a plan item's line and body, a fetched ticket's body and
   comments, or a confirmed done-when with the task in the user's words and the
   chosen design, without which every file the design touches reads as unasked;
-  `/ele:dev`'s mini plan holds all three and the user's answers. Say which of its
-  requirements this change sets out to deliver, where it delivers only some.
+  `/ele:dev`'s mini plan holds all three and the user's answers. Per item, say
+  which of its requirements the change sets out to deliver.
 - **Observed**: with a quoted item, what was run or measured toward it — a
   real-session run, a measurement — and where its output is. This is evidence,
   not the author's case, and the spec reviewer has no other way to see it.
@@ -308,20 +308,20 @@ unverified, or handed to Stopping early.
 Per repository the change touches, `ele plan list --project <name>` names its
 active plans; if it fails, say so and go on. `(cd <root> && ele plan show <path>)`
 gives each one's next item, `<path>` as the listing prints it — `ele plan show`
-refuses a path outside the cwd's checkout. Read the item the change worked on
-from the plan file itself: usually the next one, never assumed to be. No active
-plan, or none the change worked on: say so and go on. A plan in a repository the
+refuses a path outside the cwd's checkout. Read each item the change worked on
+from the plan file: usually the next one, never assumed to be. No active plan,
+or none the change worked on: say so and go on. A plan in a repository the
 change does not touch is out of scope: name it, write nothing.
 
 When the change worked on an active plan's item: read `references/PLAN.md`;
-it proposes the item's tick or progress line, writes it on approval, makes the
-write a fix §8 re-reviews, and says what a held tick is. Run `ele run tab`: where it exits 0 this is a run tab, so read `references/RUN-TAB.md` first; its exit 1, `ele: not a run tab`, is an expected answer, not a failure.
+it proposes each item's tick or progress line, writes each on approval, makes
+the write a fix §8 re-reviews, and says what a held tick is. Run `ele run tab`: where it exits 0 this is a run tab, so read `references/RUN-TAB.md` first; its exit 1, `ele: not a run tab`, is an expected answer, not a failure.
 
 §7 is done when each touched repository's plan state is reported — no active
-plan, no item worked on, the item with a proposed tick or progress line, or the
-item already ticked — and any approved write is in the file, with `ele plan
-check` and any CI check reading `.documentation/` run since and no warning on
-its line left open.
+plan, no item worked on, each item worked on with a proposed tick or progress
+line, or already ticked — and any approved write is in the file, with
+`ele plan check` and any CI check reading `.documentation/` run since and no
+warning on its line left open.
 
 ## 8. Re-review the fixes
 
@@ -348,8 +348,8 @@ or, where that type is not listed, the general agent passing `effort: high`, wit
 
 - Both frozen diffs, the files the fixes touched and the findings they fixed
 - The brief's Settled, Report only and Errors fields, Report only also naming `regate.log` where §6 wrote one
-- When the spec reviewer ran, §7 wrote a line or held a tick: the item quoted
-  whole as the brief quotes it, what the change sets out to deliver and the
+- When the spec reviewer ran, §7 wrote a line or held a tick: each such item
+  quoted whole as the brief quotes it, what the change sets out to deliver and the
   brief's Observed field; for a held tick, also the commits holding its work
   where any are committed
 

@@ -314,8 +314,8 @@ How a draft finds the ADRs it is held to, and how an ADR is numbered:
   line says what will be observable
 - **Sized for one session, or one fresh context window** (OpenSpec,
   to-tickets); "one giant 'implement the feature' task" a red flag
-  (OpenSpec). Already: one item a session, ele carrying the place across
-  `/clear`
+  (OpenSpec). Already: one item, or one group's batch, a session, ele
+  carrying the place across `/clear`
 - **Specific enough to complete without other context** (spec-kit
   `/tasks`). Already: a session after `/clear` works from the item alone, and
   `convert` carries the spec's detail into it
@@ -332,8 +332,9 @@ How a draft finds the ADRs it is held to, and how an ADR is numbered:
 - **Blocking edges between items, worked as a frontier** (to-tickets,
   implement-spec). Already: `blocked:` and `after:`, the next item derived
 - **Phases: setup, foundation, one per story, polish, each ending in a
-  checkpoint** (spec-kit). Rejected: `blocked:` edges carry order, and each
-  item ends in its own checkpoint
+  checkpoint** (spec-kit). Partly: a `###` group worked as one batch ends in
+  one checkpoint; the fixed phase list is rejected, since `blocked:` edges
+  carry order
 - **Prefactoring first; expand-contract for a wide refactor** (to-tickets).
   Rejected as rules: ordering and technique are the author's, set in the
   rounds and held by `blocked:` edges
@@ -344,8 +345,9 @@ How a draft finds the ADRs it is held to, and how an ADR is numbered:
   which survive rewording; the reviewer's coverage table traces requirements
 - **Tickets with "Blocked by" and acceptance criteria** (to-tickets).
   Already: `blocked:` and `done when` lines
-- **Tasks grouped under headings** (OpenSpec). Already: `###` subheadings
-  inside `## Actions` count, in file order
+- **Tasks grouped under headings** (OpenSpec). Already: a `###` heading
+  inside `## Actions` starts a group; pickup offers the next item with its
+  group's items startable now as one batch
 - **Parallel markers and waves** (spec-kit `[P]`, Kiro; implement-spec's
   worktrees). Rejected: running items in parallel changes how a plan runs,
   and is a plan of its own
@@ -364,7 +366,7 @@ How a draft finds the ADRs it is held to, and how an ADR is numbered:
   output** (OpenSpec, spec-kit `/implement`, Claude Code). Already: the tick
   line
 - **Build in a fresh session from the written spec** (Claude Code). Already:
-  one item a session after `/clear`, from the plan file
+  one item, or one group's batch, a session after `/clear`, from the plan file
 - **Explicit approval between phases** (Kiro's standard specs). Already:
   `new` shows the plan and starts it on approval
 

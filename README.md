@@ -47,9 +47,9 @@ before it is called done.
   your CI runs and runs it, makes every new test fail once to prove it can,
   and re-reviews its own fixes. A Stop hook holds a "done" claimed over
   changed files without one
-- **Plans that survive `/clear`.** `/ele:plan` works a plan one item a
-  session, ele keeping your place, and `/ele:plan-audit` finds the premises the
-  code has since moved past
+- **Plans that survive `/clear`.** `/ele:plan` works a plan one item, or one
+  group's batch, a session, ele keeping your place, and `/ele:plan-audit` finds
+  the premises the code has since moved past
 - **Small tasks, agreed and checked.** `/ele:dev` agrees what done looks like,
   explores the code in subagents before asking you anything, weighs designs
   from separate architects where there is a real choice, and ends in a
@@ -114,7 +114,7 @@ As of 2026-11-14, on the author's own work across two Claude Code accounts:
 | Skill              | What it does                                                                     | Guide                                          |
 | ------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `/ele:dev`         | Take a task too small for a plan from an agreed done-when to a checkpoint        | [Dev](docs/dev.md)                             |
-| `/ele:plan`        | Work a plan one item a session, or write a new one                               | [Plans](docs/plans.md)                         |
+| `/ele:plan`        | Work a plan one item, or one group's batch, a session, or write a new one        | [Plans](docs/plans.md)                         |
 | `/ele:plan-audit`  | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
 | `/ele:recipe`      | Keep a procedure you will run again as a skill of your own, or audit your skills | [Recipes](docs/recipes.md)                     |
 | `/ele:spec`        | Write a cross-repository spec, gate it ready, and plan each repository from it   | [Specs](docs/specs.md)                         |

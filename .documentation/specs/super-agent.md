@@ -7,7 +7,7 @@ A programme is work that spans plans, usually in several repositories. ele gives
 Three levels, by the size of the work:
 
 - `/ele:dev`: a task one session finishes, with one done-when and no plan file ([dev.md](dev.md))
-- `/ele:plan`: work in one repository that spans sessions, a plan file worked one item a session (design spec, Plans)
+- `/ele:plan`: work in one repository that spans sessions, a plan file worked one item, or one group's batch, a session (design spec, Plans)
 - `/ele:spec` and `/ele:super-agent`: a programme, a spec with one plan or more and a run over them. A single plan in one repository reaches this level through `/ele:spec adopt`, under Readiness, since a run takes a spec and never a bare plan
 
 Each level names the one above where the work outgrows it, and none starts it: `/ele:dev`'s size stops tell the user to run `/ele:plan new <name>`, and `/ele:plan new` step 1, for work that spans repositories, names `/ele:spec new <name>` and asks whether to go on with a plan here. Here it asks rather than stopping outright, because a plan that waits on other repositories through `blocked:` lines is a working shape the user may still want; what the level above adds is the gate and the run. All three skills are invoked only by the user.
