@@ -2328,16 +2328,23 @@ auto-pilot that answers what the spec already settles.
     and for a re-asked answered one; RUN-TAB.md step 3 quotes the
     opening, and docs/super-agent.md tells the user the labelled
     line is the hand-off. At the unit boundary
-- [ ] tick-evidence: a tick that rests on the user's evidence or
+- [x] tick-evidence: a tick that rests on the user's evidence or
       ruling goes up as a question, auto-pilot or not
   - done when the checkpoint skill's RUN-TAB.md has a tab whose
     item's done-when needs evidence or a ruling only the user gives
-    ask for it through the question tool before it words the tick,
-    under auto-pilot too, an acceptance given for another item never
-    carried over, and a reword of the item it wants accepted asked
-    the same way; the super-agent skill's auto-pilot rules leave such
-    a question to the user, and its loop never tells the user to type
-    in a tab's window
+    put what the tick rests on, and any reword of the item it wants
+    accepted, old text beside new, in the item's commit question,
+    auto-pilot or not, a `Commit` counting for that item alone and
+    the reword written only on it; the plan skill's run-tab pickup
+    and the super-agent spec's Pickup bullet let a tab ask that
+    reword; cmd/ele tests, seen red, have `ele run answer --by
+    auto-pilot` refuse a commit question and `ele run commit` want
+    the user's picker yes for a tab that asked its commit question
+    since its report, auto-pilot or not; the super-agent skill's
+    auto-pilot rules and its `report from` line leave such a
+    question to the user and never send the user to a tab's window
+    for evidence, an acceptance or a ruling; and the super-agent
+    spec, docs/super-agent.md and docs/commands.md say the same
   - as of 2026-12-15: from the inbox (2026-12-15, from two-repo-run):
     under auto-pilot a tab committed its tick of an item whose
     done-when needs the user's `task test` green, carrying an
@@ -2353,6 +2360,50 @@ auto-pilot that answers what the spec already settles.
     too, such as a report flag that has `ele run commit` want the
     user's yes under auto-pilot, as it does for a change that ticks
     nothing
+  - as of 2026-12-16 (premise check, at 508b256): the claims hold.
+    RUN-TAB.md's Under auto-pilot has a tab write the tick and commit
+    with no question once it judges the item done, and names no tick
+    resting on the user, no acceptance from another item and no
+    reword; its §7 says to ask nothing while wording the tick. The
+    plan skill's run-tab pickup writes a reword as a dated line and
+    asks none, and covers only a title or `## Context` line, not a
+    done-when; the super-agent spec's "Pickup asks no start question"
+    bullet says the same. cmd/ele `commitRun` wants the user's yes
+    under auto-pilot only for a change that ticks nothing
+    (`tickRefusal`); `ele run report` has no flag but `--short`; and
+    cmd/ele `autoPilotMay` does not refuse an auto-pilot answer to a
+    commit question, which only the super-agent skill forbids, its
+    reason being that under auto-pilot a tab asks one only for a
+    commit that ticks nothing. The super-agent skill's auto-pilot
+    rules name no evidence or ruling only the user gives, and its
+    `report from` line has no route for a report saying the tab needs
+    the user, which is where "type accept and tick in the tab's
+    window" came from (inferred). Its loop rightly sends the user to a
+    tab's window for a permission prompt, a tab committed short of
+    done, an idle tab with nothing owed and the stale lines, so the
+    done-when's "never tells the user to type in a tab's window" is
+    wider than the failure. No test or eval covers RUN-TAB's
+    auto-pilot section: plugin/evals/run-tab-checkpoint runs manual
+  - ruled 2026-12-16: the ask goes in the commit question, not a
+    question of its own; the binary holds both ends with no new
+    flag, asking being the signal, though it cannot catch a tab that
+    misjudges and never asks; the window rule is narrowed to
+    evidence, acceptances and rulings, the loop's other sends to a
+    tab's window standing; and a reword is asked in the same commit
+    question, without it the tick judged against the item as written
+  - asserted in the tick-evidence commit: cmd/ele
+    `TestRunAnswerByAutoPilotRefuses`, seen red, refuses an
+    auto-pilot answer to a commit question, and
+    `TestRunCommitMakesOneCommitOfTheNamedPaths`, seen red, has
+    `ele run commit` under auto-pilot refuse a tab that asked its
+    commit question since its report until the user's picker yes,
+    and commit for one that asked none since. RUN-TAB.md §7, §9 and
+    Under auto-pilot put a tick resting on the user's evidence,
+    ruling or a reword to accept in the commit question, an
+    acceptance counting for its item alone; the plan skill's run-tab
+    pickup, the super-agent skill's rules and its report line, the
+    spec and the docs say the same. At the unit boundary, the skill
+    text read, not run in a live tab
 - [ ] close-background: `ele run close` closes a reported tab that
       reads `background` on the user's word
   - done when a cmd/ele test, seen red, has `ele run close` close a
@@ -2617,8 +2668,6 @@ auto-pilot that answers what the spec already settles.
       checked
     - the run is paused at the session-outcome-events staging step, on the
       user
-  - blocked: tick-evidence; this run raised it, and its re-run waits
-    on it
   - next: run both halves again on items where auto-pilot meets an
     ordinary in-item question it may answer
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one

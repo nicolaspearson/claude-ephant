@@ -111,10 +111,32 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 		require.Len(t, foldRun(t, directory).Tabs[0].Commits, 1)
 	})
 
-	t.Run("under auto-pilot, with no yes anywhere", func(t *testing.T) {
+	t.Run("under auto-pilot, a tab that asked its commit question", func(t *testing.T) {
+		_, directory := commitTab(t, ticked("add-endpoint"))
+		writeTranscript(t, "coordinator-one")
+		require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
+		// Asked a minute after its report, as a tab asks, not at the report's instant.
+		require.NoError(t, ledger.Append(directory, ledger.Event{
+			At: runStart.Add(time.Minute), ID: "q2", Kind: ledger.EventQuestion, Options: []ledger.Option{{Label: "Commit (Recommended)"}, {Label: "Hold"}},
+			Recommended: "Commit (Recommended)", Tab: "t1", Text: "Commit add-endpoint: the tick rests on your task test green",
+		}))
+
+		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+		require.Equal(t, 1, code)
+		require.Equal(t, "ele: run commit: add-endpoint asked its commit question, so its commit needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr, "a tab asks under auto-pilot only for a tick resting on the user")
+		refused(t, directory, "t1", stderr)
+
+		writeTranscript(t, "coordinator-one", pickerLines("toolu_01", "[q2 gateway/checkout-flow add-endpoint] Commit add-endpoint: the tick rests on your task test green", "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
+		_, stderr, code = runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+		require.Equal(t, 0, code, stderr, "on the user's yes it commits")
+	})
+
+	t.Run("under auto-pilot, with no question since its report and no yes anywhere", func(t *testing.T) {
 		root, directory := commitTab(t, ticked("add-endpoint"))
 		writeTranscript(t, "coordinator-one")
 		require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
+		// A report after the question moves the window past it, as for a tab that asked nothing since its report.
+		require.NoError(t, ledger.Append(directory, ledger.Event{At: runStart.Add(time.Minute), Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
 
 		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
 

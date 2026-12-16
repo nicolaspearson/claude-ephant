@@ -31,6 +31,21 @@ const (
 
 var conventionalSubject = regexp.MustCompile(`^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: \S.*$`)
 
+func askedCommit(state ledger.State, tab ledger.Tab, since time.Time) bool {
+	asked := commitQuestionOf(state, tab)
+	return asked != nil && !asked.At.Before(since)
+}
+
+func commitQuestionOf(state ledger.State, tab ledger.Tab) *ledger.Question {
+	var asked *ledger.Question
+	for at, question := range state.Questions {
+		if question.Tab == tab.ID && strings.HasPrefix(question.Text, commitQuestion+tab.Item) {
+			asked = &state.Questions[at]
+		}
+	}
+	return asked
+}
+
 // commitRun is the one git write a run makes: a tab's commit of its item. Each refusal but git's own comes before any
 // git write, in the order the user would settle them.
 func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
@@ -103,6 +118,9 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 		return refuse("a commit %s needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to %s since %s", noTick, tab.Item, after)
 	case resolved.state.Mode != ledger.ModeAutoPilot:
 		return refuse("auto-pilot is off, and no picker answer in a coordinator's transcript says Commit to %s since %s", tab.Item, after)
+	// Under auto-pilot a tab asks about a tick only where it rests on the user: evidence, a ruling or a reword to accept.
+	case askedCommit(resolved.state, tab, since):
+		return refuse("%s asked its commit question, so its commit needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to %s since %s", tab.Item, tab.Item, after)
 	}
 	sha, err := ledger.CommitPaths(ctx, tab.Checkout, *subject, paths)
 	if err != nil {
@@ -154,12 +172,7 @@ func runCommitsOn() bool {
 // user's is only the session's word. Best-effort: a transcript line is unsigned, so this stops a session that is
 // mistaken, not one that forges.
 func saidCommit(state ledger.State, tab ledger.Tab, since time.Time) bool {
-	var asked *ledger.Question
-	for at, question := range state.Questions {
-		if question.Tab == tab.ID && strings.HasPrefix(question.Text, commitQuestion+tab.Item) {
-			asked = &state.Questions[at]
-		}
-	}
+	asked := commitQuestionOf(state, tab)
 	if asked == nil {
 		return false
 	}

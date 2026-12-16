@@ -117,6 +117,16 @@ the same question holding its progress line, and `Commit` commits the work
 so far with the item left unticked; so does a change after the item's
 tick, such as an alignment fix. Both ask even on auto-pilot.
 
+A tick that rests on something only you can give, a check you run such as
+`task test` green, or a ruling such as accepting a coverage gap, asks too,
+even on auto-pilot: the commit question says what the tick rests on, and
+your `Commit` counts for that item alone. An acceptance you gave for one item
+is never taken for another. Where the tick needs a reword of the item
+accepted, the same question shows the old text beside the new, and the tab
+writes the reword only on `Commit`. The coordinator never answers a commit
+question for you, and never sends you to a tab's window to give evidence or a
+ruling.
+
 Pick `Hold` and the tab writes a progress line and stops with nothing
 committed. Answer in your own words and the tab does what you said; where
 that leaves the commit open, it writes a progress line and stops the same
@@ -140,7 +150,8 @@ and asks you to commit the tick.
 `ele run commit` checks your yes itself. It refuses unless
 [`run_commits`](#letting-tabs-commit) is on, the message is a conventional
 commit, the checkpoint's record covers the paths, the plan file ticks
-exactly the tab's item, the tab has reported, and, with auto-pilot off, the
+exactly the tab's item, the tab has reported, and, with auto-pilot off, for
+a commit that ticks nothing, or where the tab asked its commit question, the
 coordinator's own transcript shows you picked `Commit` for that item in the
 picker. An answer the coordinator only claims you gave is not enough.
 
@@ -159,7 +170,8 @@ auto-pilot on
 ```
 
 With it on, the coordinator may answer a tab's question for you, and a tab
-commits its item once its checkpoint passes, without the commit question.
+commits its item once its checkpoint passes, without the commit question,
+unless its tick rests on evidence or a ruling only you give.
 
 The coordinator answers only with the option the tab marked recommended, or
 with another of the tab's options that a requirement or decision of the spec
@@ -168,6 +180,8 @@ inside these bounds; anything else still comes to you:
 
 - never a push, a deploy, a tracker write, a change to live infrastructure,
   a change to a requirement, or a permission prompt
+- never a commit question, nor a question asking for evidence, an acceptance
+  or a ruling only you give
 - not where the tab cannot prove its change or its gate cannot pass
 - not a step outside the tab's item
 - not a question ambiguous in a way that changes the result

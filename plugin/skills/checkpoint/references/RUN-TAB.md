@@ -16,6 +16,16 @@ the user: they go up as one question, and on a yes the tab commits through
 Judge the item and word its tick, or its progress line, as
 `references/PLAN.md` says. Ask nothing here and write no tick yet.
 
+A tick that rests on what only the user gives is never assumed: §9's commit
+question asks for it, auto-pilot or not, saying what the tick rests on.
+That is evidence such as a check they run, `task test` green or a
+real-session run, or a ruling such as accepting a coverage gap. An
+acceptance or ruling the user gave counts only for the item and the question
+it answered: one given for another item is never carried over. A reword of
+the item that the tick needs accepted, its title, its done-when or a
+`## Context` line, goes in the same question, the old text beside the new,
+and is written only on `Commit`; without it, the item is judged as written.
+
 A progress line, for an item short of done, goes into the report below, run
 with `--short`, and up with the same question as a tick, which then commits
 the work done so far with the item left unticked. `ele run commit` takes a
@@ -43,8 +53,10 @@ order:
    `Commit <item>:`, `<item>` being the item's name alone, the word after
    `item` in `ele run tab`'s line, with no plan path: `Commit proxy-client:`,
    and for an `align-<n>` tab `Commit align-<n>:`. It holds the tick line
-   with its asserted line, or the progress line, the subject and the paths.
-   Its options are `Commit (Recommended)` and `Hold`.
+   with its asserted line, or the progress line, the subject and the paths,
+   and, for a tick that rests on the user, what it rests on, and any reword
+   it needs accepted, old beside new, as §7 says. Its options are
+   `Commit (Recommended)` and `Hold`.
 3. The call comes back refused, its reason starting
    `ele run: sent to the coordinator as`, under Claude Code's
    `PreToolUse:AskUserQuestion hook error:` label.
@@ -56,7 +68,8 @@ order:
 The answer arrives in the next prompt's context, as a line under
 `From the coordinator of run <id>:` naming the question and the answer.
 
-- **Commit**: write the tick, or for an item short of done its progress line;
+- **Commit**: write the tick and any reword the question held, or for an item
+  short of done its progress line;
   an `align-<n>` tab's change, or one after the item's tick, has neither,
   and its commit flips no box. Run its `ele plan check`, and let §8
   re-review the write, as `references/PLAN.md` says. Finish §10 to §12, so
@@ -79,7 +92,8 @@ written.
 
 `ele run tab` prints the run's mode after the plan's path. Where it prints
 `auto-pilot`, the user has switched it on for the run and §9 asks no commit
-question for a change that ticks the item. In this order:
+question for a change that ticks the item, unless the tick rests on the user,
+as below. In this order:
 
 1. Run `ele run report`, as in §9.
 2. Write the tick; an `align-<n>` tab's change has none, and its commit
@@ -93,10 +107,14 @@ question for a change that ticks the item. In this order:
 A change that ticks nothing, an item short of done or one after the item's
 tick, still goes up as §9's question, auto-pilot or not: auto-pilot's grant
 covers an item judged done, and `ele run commit` refuses such a change
-without the user's yes. An `align-<n>` tab's plan edit is the exception and
-commits as above. Read the mode again with `ele run tab` before step 2, not
-from an earlier turn: the user can switch it back. Under `manual`, §9's
-question is asked.
+without the user's yes. So does a tick that rests on the user's evidence or
+ruling, or wants a reword accepted, as §7 says: auto-pilot's grant does not
+cover what only the user can give. Once the tab has asked its commit
+question, `ele run commit` wants the user's own yes, and the coordinator
+answers no commit question by auto-pilot. An `align-<n>` tab's plan edit is
+the exception and commits as above. Read the mode again with `ele run tab`
+before step 2, not from an earlier turn: the user can switch it back. Under
+`manual`, §9's question is asked.
 
 §9 is done under auto-pilot when the report is recorded and the commit is
 made.
@@ -124,8 +142,8 @@ with `git`. What the refusal names decides the next step, auto-pilot or not:
   transcript says Commit to <item> since …`. Ask §9's question again, from
   its step 2, its text holding the refusal as printed after the subject and
   the paths, and commit on the answer. Under auto-pilot this refusal comes
-  only for a change that ticks nothing, or once the user has switched the
-  mode back.
+  only for a change that ticks nothing, a tab that asked its commit
+  question, or once the user has switched the mode back.
 - **Anything else**, such as `run_commits` being off, a signing failure or a
   plan file that does not parse as last committed, is the user's to settle.
   Ask one question through the question tool: its text the refusal as

@@ -363,13 +363,15 @@ or no question of the run, for a question already answered, and for one whose
 tab is gone or closed.
 
 With `--by auto-pilot` the coordinator answers without asking you. It is
-refused while the run's mode is `manual`; for a question that lets you pick
-several; unless the answer is the option the tab marked recommended or, with
-`--cite <id>`, another of the question's options, the id being a requirement
-or decision of the run's spec, such as `R2` or `D1`; and once the spec file
-differs from the one auto-pilot was granted against. Such an answer is
-provisional. `digest` lists each provisional answer with its question, tab,
-item and what settled it, the recommendation or the id cited.
+refused while the run's mode is `manual`; for a commit question, one opening
+`Commit` and a space, since only your own yes lets a tab commit; for a
+question that lets you pick several; unless the answer is the option the tab
+marked recommended or, with `--cite <id>`, another of the question's options,
+the id being a requirement or decision of the run's spec, such as `R2` or
+`D1`; and once the spec file differs from the one auto-pilot was granted
+against. Such an answer is provisional. `digest` lists each provisional
+answer with its question, tab, item and what settled it, the recommendation
+or the id cited.
 `confirm <question>...` marks the ones you accept. `overturn <question> <text>...`
 marks one you reject, and adds a dated line under `## Inbox` of the plan of
 the tab that asked, in its checkout: the question, the answer, the item, your
@@ -893,14 +895,19 @@ line: for a read-only tab, and then, in this order:
   or after the tab's report and its last commit through `ele run commit`. An
   answer in your own words that starts `Commit` is not a yes, and neither is
   an answer recorded with `ele run answer` by itself
+- under auto-pilot, for a tab that asked its commit question at or after its
+  report and its last commit through `ele run commit`, unless you said yes
+  as above
 
 Under auto-pilot the yes is not needed for a commit that ticks the item: a
 commit short of done, or after the item's tick, still needs it, since
-auto-pilot's grant rests on the item being judged done. Where it is needed,
-it is read from the coordinator's transcript, a file of yours that a
-session's shell can write to, so the check stops a session that is
-mistaken, not one that forges an answer; a commit is local and can be
-undone.
+auto-pilot's grant rests on the item being judged done. So does a tick that
+rests on evidence or a ruling only you give, such as a check you run or a
+gap you accept: the tab asks for it in its commit question, and having asked,
+it needs your yes. Where it is needed, it is read from the coordinator's
+transcript, a file of yours that a session's shell can write to, so the check
+stops a session that is mistaken, not one that forges an answer; a commit is
+local and can be undone.
 
 `run tab` prints the tab's assignment, `Run <id> tab <tab>: item <item> of
 <plan path>; <mode>`, and exits 0. A read-only tab, one that changes nothing

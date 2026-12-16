@@ -45,7 +45,8 @@ and sends the tick and the commit up as one question for the run's coordinator
 to ask you. On your yes the tab writes the tick and commits the item itself,
 with [`ele run commit`](commands.md#used-by-the-skills-and-hooks). Under
 auto-pilot it asks no commit question: it reports, writes the tick and
-commits.
+commits, unless the item stops short of done or is already ticked, or the
+tick rests on evidence or a ruling only you give.
 
 The conventions reviewer reads your `CLAUDE.md`, under `$CLAUDE_CONFIG_DIR` or
 `~/.claude`, and the repository's.

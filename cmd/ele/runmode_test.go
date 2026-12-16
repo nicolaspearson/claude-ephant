@@ -26,6 +26,14 @@ func TestRunAnswerByAutoPilotRefuses(t *testing.T) {
 		{args: []string{"--cite", "Q1", "q1", "Coffee"}, name: "a cite that is no requirement or decision of the spec", stderr: "ele: Q1 is no requirement or decision of " + specPath + "\n"},
 		{args: []string{"--cite", "R1", "q1", "Water"}, name: "a cited answer that is no option of the question", stderr: "ele: Water is no option of q1; auto-pilot answers with one of: Tea (Recommended), Coffee\n"},
 		{
+			args: []string{"q3", "Commit (Recommended)"},
+			change: func(t *testing.T, _ string, directory string) {
+				require.NoError(t, ledger.Append(directory, ledger.Event{ID: "q3", Kind: ledger.EventQuestion, Options: []ledger.Option{{Label: "Commit (Recommended)"}, {Label: "Hold"}}, Recommended: "Commit (Recommended)", Tab: "t1", Text: "Commit add-endpoint: the tick rests on your task test green"}))
+			},
+			name:   "a commit question",
+			stderr: "ele: q3 is a commit question; auto-pilot answers none, since only the user's own yes lets the tab commit\n",
+		},
+		{
 			args: []string{"q3", "Tea (Recommended)"},
 			change: func(t *testing.T, _ string, directory string) {
 				require.NoError(t, ledger.Append(directory, ledger.Event{ID: "q3", Kind: ledger.EventQuestion, MultiSelect: true, Options: []ledger.Option{{Label: "Tea (Recommended)"}, {Label: "Milk"}}, Recommended: "Tea (Recommended)", Tab: "t1", Text: "Which extras?"}))

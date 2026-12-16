@@ -97,7 +97,7 @@ Before step 1, run `ele run tab`; where it exits 0, this session is one a run op
 - Step 1 takes the plan and the item `ele run tab` prints, and asks nothing
 - Step 2's stop for the user's commit does not apply: its checkpoint commits through `ele run commit`, and the tab then stops; it works only the item `ele run tab` prints and takes no next one, the next item being another tab's
 - Step 3 asks no start question, the spawn being the start, and still reads `ele recall`
-- Step 4 writes a reword it would ask about as a dated line under the item, and changes neither the title nor `## Context`
+- Step 4 writes a reword it would ask about as a dated line under the item, and changes neither the title nor `## Context`; a reword the tick needs accepted, a done-when's included, goes up in the item's commit question, as `checkpoint/references/RUN-TAB.md` says, in the skills directory holding this skill's base directory, and is written only on `Commit`
 - Step 6 runs `ele:checkpoint`, which in a run tab has the tab run `ele run report` with what was done, each decision taken and its notes as `--keep` lines, before it puts the tick and the commit up as one question
 - An item named `align-<n>`, whose tab opens with `/ele:plan run tab <tab> of run <id>: apply the alignment findings for <plan path>, the plan only.`, is not in the plan: its work is the findings `ele run status` lists under `Alignment:` for the plan, written as edits to the plan file only and committed like any item, with no box ticked
 - A `misaligned` finding that arrives in a prompt's context, for a plan in this checkout, is applied to that plan as edits before the item goes on

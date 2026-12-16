@@ -37,6 +37,8 @@ func autoPilotMay(state ledger.State, asked ledger.Question, answer string, cite
 		labels[at] = option.Label
 	}
 	switch {
+	case strings.HasPrefix(asked.Text, commitQuestion):
+		return fmt.Errorf("%s is a commit question; auto-pilot answers none, since only the user's own yes lets the tab commit", asked.ID)
 	case asked.MultiSelect:
 		return fmt.Errorf("%s lets the user pick several options; auto-pilot answers no such question", asked.ID)
 	case cite == "" && asked.Recommended == "":
