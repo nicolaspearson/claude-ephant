@@ -432,9 +432,14 @@ Not doing, with the reason:
 Each with its source (P pstack §5, D determinism §7, C consolidation §8,
 N new from this pass) and my recommendation.
 
-Already ruled, 2026-12-16: the Matt Pocock ports start from the latest
-commit of the local skills repository, not from a release, and may improve
-on the source or fix its problems.
+Ruled by the user on 2026-12-16, in answer to these questions: every
+recommendation below is accepted as written, so each "Recommend" is now the
+decision. The reply left two things unsettled: which active plans pause,
+which question 1 leaves to the user, and the lower hint and earlier
+handoffs, which question 2 decides only after its measurement. Ruled
+earlier the same day: the Matt Pocock ports start from the latest commit
+of the local skills repository, not from a release, and may improve on the
+source or fix its problems.
 
 1. **Where to start, and how many plans** (N). Seven plans are active, and
    plan-audit asks which to close once more than three are. Recommend one
