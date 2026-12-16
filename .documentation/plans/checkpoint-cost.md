@@ -1,0 +1,715 @@
+---
+kind: plan
+created: 2026-12-16
+spec: .documentation/specs/checkpoint-and-ticket-audit.md
+---
+
+# Checkpoint: lower cost, exact mechanical steps, quality held
+
+## Why
+
+Checkpoint is the largest single cost in a session that the user can change:
+at least 24% of output tokens, and a main-thread model call inside one
+re-reads about 266k tokens of context. Its mechanical steps, the change list,
+the regate set, the commit commands, the CI check list, the mutations and the
+log record, are done by hand from prose, and the log shows the result:
+thousands of free-text categories and over a hundred names for the gate. This
+plan measures where the cost sits, moves the mechanical steps into the binary,
+takes the skill listing off the reviewers that carry it, and shortens the fix
+loop, with measures and an eval showing review quality held. The user's words
+for it: "Cut what checkpoint costs and make its mechanical steps exact, with
+quality held."
+
+## Requirements
+
+1. Main-thread context per call is reported by skill, and each subagent
+   launch's model, effort and tokens are recorded, before any hint changes.
+2. Against a baseline dated before the first change and read through the same
+   window, a checkpoint's median parent tool calls, median main-thread tokens
+   and median subagent tokens, by mode, are lower.
+3. Scope, the regate set, the commit commands, the convention paths, mutation
+   results and the log's categories and gate-check names come from the binary
+   or are refused by it, and the CI check list is kept and replayed by the
+   binary once a session derives it.
+4. Quality is held: confirmed blocker and defect findings per full checkpoint
+   at the first review are not lower than the baseline by more than a margin,
+   and the refuted share is not higher by more than a margin, both margins set
+   at the baseline; and the seeded-defect eval misses after no defect it
+   caught before.
+
+## Context
+
+- As of 2026-12-16: [the research](../research/synthesis.md) ranked this work
+  (its section 4, rows 1, 2, 4, 5, 7 and 8) and the user accepted every
+  recommendation in its section 5. Its figures below are from that date and
+  are not re-measured here
+- As of 2026-12-16: over the 30 days from 2026-11-16, cache reads were 68% of
+  weighted token cost, the main thread held 78% of them, and its median model
+  call carried 244k tokens of context. Main calls inside checkpoint windows
+  took 24.3% of output tokens, each re-reading about 266k cached tokens. `ele
+  events --during checkpoint` opens a window only at a main-thread skill call
+  or typed command named checkpoint, so it saw about 43% of logged checkpoints
+  (486 of 1,127 matched); most of the rest were later checkpoints in a session
+  that had already called it. Every checkpoint figure from it is a floor
+- As of 2026-12-16: the weights behind "weighted" (cache read 0.1, cache write
+  1.25, output 5) are an assumption, and on a subscription these are usage
+  limits, not money
+- As of 2026-12-16: each model call is stored as a `tokens` event with input,
+  output, cache read and cache write, the model's name and a subagent flag
+  (`internal/transcript`, `tokenEvent`). No event carries the skill that was
+  active; `internal/index` `duringCondition` works a skill's window out at
+  query time, one skill a query. `ele usage` sums tokens by main thread and
+  subagent only (`internal/dto`, `Usage`). `ele usage`, `ele events` and `ele
+  checkpoint stats` take a `--since` and no end date
+- As of 2026-12-16: the `agent` event carries the subagent type, a
+  description, the background flag and the reviewer files, not the launch's
+  model or effort (`internal/transcript`, `agentAttributes`), and nothing
+  joins a subagent's tokens to its launch but a regex in `internal/mining`.
+  The archive copies only `.jsonl` files (`internal/archive`, `Sync`). An
+  observation of 2026-12-08, not re-checked: Claude Code writes a metadata
+  file beside each subagent transcript with its agent type and model, an
+  effort on each line, and the launch's totals in the parent's tool result.
+  What omp writes is not checked
+- As of 2026-12-16: `ele checkpoint log` checks severity, origin, stage and
+  verdict against fixed lists, category only for kebab-case and source only
+  for being non-empty (`internal/checkpoint`, `Problems` and
+  `findingProblems`). A gate finding's check name can sit only in `source`,
+  and `references/PLAN-GATE.md` names `ele plan check` as the `source` of a
+  plan-file finding, tells the session to read the command's warnings from the
+  log, its exit status being no red check, and gives a change list of plan
+  files alone only that check and the CI checks reading `.documentation/`. It
+  already refuses a checkpoint record without a `mutations` field and an
+  `also_raised_by` that is an empty list. `/ele:review` logs its runs through
+  the same command and launches checkpoint's reviewer files, having none of
+  its own. A log line carries no session: `Append` adds the date, the head,
+  the repository and the duration. `ele checkpoint stats` prints categories in
+  two most-common lists only (`internal/checkpoint`, `Report`), and
+  `internal/mining` counts findings by category
+- As of 2026-12-16, counted afresh from the log and not the research's
+  figures: 4,666 distinct categories, 3,122 of them used once, and 124 names
+  for a gate source. 18.9% of findings carried `origin: fix` (4,547 of
+  24,056), nine in ten of those nits or quality notes; `origin` and `severity`
+  are written by the session that made the fix
+- As of 2026-12-16: the bugs reviewer, the small-mode reviewer and the
+  stand-in for a missing `ele:checkpoint-reviewer` launch as the general agent
+  at `effort: high`, and the re-reviewer as `ele:checkpoint-reviewer`
+  (checkpoint skill, Review and Re-review). About 1,135 general-agent launches
+  in 30 days named a reviewer file. The spec's Cost bullets keep the first two
+  "on the session's model" and say that an agent type without the Skill tool
+  receives no skill list, a fact the spec dates 2026-10-16 and this plan has
+  not re-checked
+- As of 2026-12-16: ele's agents load together at session start, so a session
+  missing `ele:checkpoint-reviewer` misses any other ele agent too
+- As of 2026-12-16: `plugin/agents/review-reader.md` declares `model: inherit`
+  with Glob, Grep and Read; `plugin/agents/checkpoint-reviewer.md` declares
+  sonnet, effort high, with Bash, Glob, Grep and Read;
+  `plugin/agents/explorer.md` declares sonnet, effort medium. A new agent
+  needs a `model_<agent>` option in `internal/config`, an entry in `eleAgents`
+  in `internal/transcript`, entries in the tests that hold those lists to the
+  agent files (`cmd/ele`, `TestEveryAgentFileMapsToAModelOptionAndBack` and
+  `TestEveryAgentFileNamesItsEffort`), and the lines CONTRIBUTING's Agent
+  models lists. `ele subagent-model` does nothing for a general-agent launch
+  (`cmd/ele`, `modelOption`)
+- As of 2026-12-16: under omp the extension sends an agent's effort only as a
+  suffix on a chosen model, and chooses none for `model: inherit` without a
+  `model_` option, so both are dropped there (`plugin/hooks/pre/ele.ts`,
+  `before_subagent_spawn`). Whether omp applies an agent file's `tools:` is
+  not checked. omp-support's Decisions count only a result from its live-check
+  runbook
+- As of 2026-12-16: plan and dev launch the general agent where `ele:explorer`
+  or `ele:architect` is not listed, ticket-audit's and plan-audit's method
+  subagents name no type and so run on the session's model, and mine launches
+  a general agent a batch. How many launches each makes is not measured
+- As of 2026-12-16: only `ele checkpoint record` keeps copies of reviewed
+  bytes, and it ends the run, deleting the run's markers but its start time;
+  `checkpoint-<repo>.delta.diff` diffs against the last record
+  (`internal/checkpoint`, `Record`, `Freeze` and `freezeDelta`). So inside a
+  run the re-reviewer is given two whole diffs, and a rework before the record
+  starts a whole-diff checkpoint. The skill's "goes red once, in this run" and
+  "Every review runs fresh" make each mutation rerun in each checkpoint
+- As of 2026-12-16: no Go code mutates source or runs a user's test command,
+  and no ele command runs a subprocess under a timeout (`context.WithTimeout`
+  appears in one test and no command's code). The log counts a mutation as
+  failed when its test went red for the stated reason and as inconclusive when
+  it did not compile or did not land. A checkpoint over two repositories logs
+  once, against the one the change is mostly in. The user's `mutation-batch`
+  recipe is the working model: a file of mutations, an anchor that must occur
+  exactly once, a 600-second limit, the file restored whatever happens. Since
+  2026-10-15, 518 of 14,069 logged mutations were inconclusive (3.7%). How
+  many tool calls a mutation costs today is not measured; the research found
+  the claimed saving unsupported. Not checked: the Bash tool stops a
+  foreground command at its own limit, 2 minutes by default and 10 at most
+- As of 2026-12-16: `ele checkpoint freeze` takes only the paths it is given.
+  The skill's Scope makes two `ele checkpoint` calls and three git calls, and
+  between the change list and the freeze it takes unrelated work off the list,
+  runs the formatter and linter, and reads the status again for staged files
+  the formatter rewrote. `internal/checkpoint` `DirtyPaths` already lists
+  changed and untracked paths and `renamedPaths` the renames; nothing produces
+  the staged-differently list. The binary reads no CI configuration and names
+  no convention file outside `internal/mining`. Outside a run tab the commit
+  commands are skill prose; inside one, `ele run commit` builds the commit
+  (`internal/run`, `CommitPaths`)
+- As of 2026-12-16: the checkpoint skill's gate capture ends in one `gate
+  exit` line, the status of the last command in the group; on 2026-12-12 that
+  hid a failed `task check` behind `gate exit 0`. The line is read by the
+  brief's Report only field, the Review and Gate steps, the re-review brief,
+  `reviewers/bugs.md` and `references/REGATE.md`, whose rounds each start from
+  a mark file in the scratchpad and whose per-package commands and reading of
+  which check reads which file are the session's
+- As of 2026-12-16: the spec has a comment-only edit rerun the checks over the
+  file's text and the tests naming it, a directive comment rerun its tool's
+  checks and the tests where a compiler or test runner reads it, a coverage
+  run over the whole module rerun whole on any other Go edit, each check the
+  last full run never reached run, and a file whose readers cannot be bounded
+  rerun the full gate. The Stop gate counts an `ele checkpoint` subcommand as
+  work unless `cmd/ele`'s `eleNotWork` lists it, as it lists `base`, `check`,
+  `density`, `hash`, `log`, `record` and `stats`, and not `freeze` or `close`
+- As of 2026-12-16: `plugin/skills/checkpoint/SKILL.md` is 499 lines at HEAD
+  against the skill lint's limit of under 500 (`internal/skilllint`,
+  `maxSkillLines`). rex-mode's and matt-pocock-port's items edit the same file
+- As of 2026-12-16: the research's parent breakdown put a checkpoint at about
+  36 tool calls, some 5 of them the bookkeeping this plan moves; it read one
+  profile's runs only and is an undercount of runs
+- As of 2026-12-16: `plugin/evals/run-tab-checkpoint` already runs a
+  checkpoint in the eval sandbox with Homebrew's git, `/usr/bin/git` failing
+  there. `plugin/evals/plan-new-review` grades launches of `ele:explorer` and
+  `ele:plan-reviewer` there, so ele's agents load and launch in the sandbox.
+  Not checked: `ele:checkpoint-reviewer` over a frozen diff
+- As of 2026-12-16: gate-sessions' record-merge and foreign-edits change
+  `Record`, freeze, `references/DELTA.md` and the Stop gate's saved state;
+  matt-pocock-port's test-antipatterns, design-heuristics and
+  agent-writing-reference change what the reviewers hunt; rex-mode's
+  rex-ask-checkpoint changes how the tick is asked
+
+## Decisions
+
+- Measure before changing any hint. The lower `compact_hint_at` and earlier
+  handoffs are ruled by the user at hint-decision, with the by-skill figures
+  in hand
+- The baseline is taken after the two measurement items and before every item
+  that changes what a checkpoint or a session does, so both sides are read
+  through the same window and by the same commands over fixed date ranges.
+  cost-after reads them again 14 days after the release carrying the last of
+  its blockers. matt-pocock-port's three reviewer items change what reviewers
+  hunt in the same window, so the baseline names them and their effect is read
+  apart
+- Quality is judged three ways: confirmed findings per checkpoint by stage,
+  the refuted share, and an eval with seeded defects that launches the
+  reviewers as the skill does. The eval costs model calls and runs on the
+  user's word
+  - rejected: log measures alone, because the changed reviewers would be
+    judged only by what they themselves report
+- A requirement cost-after finds unmet goes to the user, who rules keep,
+  revert or follow-up before the plan closes. Each change reverts by its
+  commit; the reviewer change alone reverts by pointing the skill's launch
+  rows back at the general agent
+- The category list is fixed in ele with an `other`, so stats compare across
+  owners. `ele checkpoint log` refuses a category off it and prints the list.
+  Old records are not rewritten: stats maps them through a table in the
+  binary, unmapped ones counting as `other`
+  - rejected: storing an unknown category as `other`, because the model then
+    has no reason to learn the list
+  - rejected: a list per owner, because counts would not compare
+- One new agent, `ele:session-reviewer`, runs the bugs reviewer and the
+  small-mode reviewer: `model: inherit`, effort high, Bash, Glob, Grep and
+  Read, no Skill tool. Its option is `model_session_reviewer`, empty for the
+  session's model. Where ele's agents are not listed, the general agent stays
+  the fallback for every reviewer, since the new agent is missing there too
+  - rejected: `ele:checkpoint-reviewer` with its model set to inherit, because
+    the conventions reviewer would leave sonnet for the session's model
+  - rejected: no typed agent for the bugs reviewer, the earlier ruling,
+    because each general-agent launch carries the skill listing
+- ticket-audit's and plan-audit's method subagents launch `ele:explorer`, and
+  plan's and dev's fallbacks pass an effort as checkpoint's do. mine's batch
+  agents stay general, since they write digests
+- A freeze that starts a run replaces any earlier run's copies with copies of
+  what it froze, and a later freeze in the run prints a fixes-only diff
+  against them, so bytes from a run no reviewer finished are never a basis. A
+  mutation `ele mutate` saw go red is credited later in the session while the
+  test files it was given and the mutated file are byte-identical to then
+  - rejected: a fixes-only diff with every mutation rerun, because the rerun
+    was about five minutes of the run that prompted this
+  - rejected: measuring time per stage first, because the copies are needed
+    either way and the log gains what each re-gate and re-review covered
+- `ele mutate` runs the test command itself, under a time limit with its
+  output captured to a file, and takes a batch file. It never writes a
+  mutation whose anchor does not occur exactly once, keeps the original bytes
+  in a journal until restored, and writes its counts into the open run, from
+  which `ele checkpoint log` takes them. A mutation is red only where a
+  failing test's line names the test the call expects to fail, and the command
+  passed unmutated first; an unmatched anchor, a build failure, a time-out or
+  a failure it cannot read is inconclusive, a failure of another test alone is
+  reported as its own result, and only a red is ever credited. A lock the
+  system releases when the process ends, held for the life of a call, tells a
+  running mutation's journal from a killed one's
+- The CI check list is derived by the first checkpoint in a repository, as
+  now, and kept by `ele checkpoint ci` with a hash of the CI and task files;
+  later checkpoints read it back until a hash moves. Each check is stored with
+  what it reads, as the session derives it, since the binary cannot tell that
+  from a command; the gate checks ele itself adds for plan files are known to
+  the binary by name
+  - rejected: the binary parsing GitLab, GitHub and Taskfile configuration,
+    because it is a parser for three formats and their includes, anchors and
+    matrices
+- `ele checkpoint scope` lists and refuses; the freeze stays its own call,
+  after the formatter and with unrelated work left off
+  - rejected: one call that lists and freezes, because the formatter's edits
+    would land after the freeze and another session's files on the change list
+- freeze-copies and scope-command wait on gate-sessions' record-merge and
+  foreign-edits, which change the same code
+- A gate finding's `source` is `gate` and its `check` the check's name
+- The skills send a record version, a number each item that adds a log rule
+  raises by one. `ele checkpoint log` holds a record to the rules of its
+  number and no later, takes a record without one as an older skill's, and
+  refuses a number above its own with a line saying to upgrade ele, so an
+  older skill still logs against a newer binary and leaving a field out dodges
+  no rule
+- Each new `ele checkpoint` subcommand that reads, or writes only ele's
+  manifest, joins `eleNotWork`
+- Every item that edits the checkpoint skill removes at least as many lines as
+  it adds
+- Claude Code first; each omp counterpart is its own blocked item
+
+## Actions
+
+- [ ] context-by-skill: `ele usage` reports, per skill, the main-thread model
+      calls inside its windows with the median and quartiles of their context
+      and their token sums, and a line for calls in no window. A skill's
+      window also opens at a later run of it in the same session, for
+      checkpoint at a freeze that starts a run. `ele checkpoint log` writes
+      the session into each line from now on, and `ele checkpoint stats` joins
+      each logged checkpoint to its window, by session where the line has one
+      and by repository and time where it has not, and prints by mode the
+      medians of the parent's tool calls and of main-thread and subagent
+      tokens, with the share joined each way and the share not joined; `--join
+      time` joins every line by repository and time, so two ranges compare.
+      `ele usage`, `ele events` and `ele checkpoint stats` take `--until`, a
+      day the range stops before. design.md's Events and Usage report
+      sections, the spec's Log bullet, `references/LOG.md`, `docs/commands.md`
+      and each command's `--help` say so
+  - done when a test over a fixture session with two checkpoint runs, one
+    opened by a skill call and one only by a starting freeze, counts both and
+    joins each to its log record, and has gone red once; tests for `--until`
+    and for `--join time` over a line that carries a session have each gone
+    red once; `ele usage` in a real project prints the per-skill lines and the
+    no-window line; and the share of logged checkpoints joined is re-measured
+    and written under this item
+- [ ] launch-record: the `agent` event carries the launch's model and effort,
+      and each subagent's `tokens` events join the launch that started them,
+      so `ele usage` can total tokens by agent type. First a dated line under
+      this item on what Claude Code and omp write for a launch, read from one
+      real transcript of each; the archive keeps whatever extra file that
+      needs. design.md's Events and Mining sections, `docs/commands.md`, `ele
+      usage --help` and, where the archive copies a new file,
+      `docs/data-and-privacy.md`'s account of the archive say so
+  - done when `ele usage` in a real project prints tokens by agent type with
+    the model and effort of each, a test over a fixture launch asserts the
+    join and has gone red once, and what Claude Code or omp does not write is
+    written under this item
+- [ ] checkpoint-baseline: the measures cost-after will repeat, taken over the
+      30 days before this item's date with `--since` and `--until`, and
+      written under this item with the commit and the commands: per
+      checkpoint, by mode, the medians context-by-skill's stats print;
+      confirmed findings by stage and severity; the refuted share by source;
+      the fix-origin share; the inconclusive mutation share; median duration;
+      and, each as a rate per checkpoint or per day, general-agent launches
+      naming a reviewer file and audit-agents' count once it is taken. Each
+      says which profiles it read and what share of logged checkpoints it
+      joined. Confirmed findings are also cut by mode, requirement 4 being
+      judged on full checkpoints. Every join here is by repository and time,
+      with `--join time`, since few lines in the range carry a session. Beside
+      the measures go a line naming matt-pocock-port's three reviewer items,
+      whose effect is read apart, and the margins requirement 4 is judged by,
+      as the user rules them
+  - blocked: context-by-skill, launch-record
+  - done when the measures are written with their commands and date range,
+    each rerun once from its command gives the same figure, the user's margins
+    for requirement 4 are written beside them, and the line naming
+    matt-pocock-port's three reviewer items is there
+- [ ] hint-decision: with context-by-skill's and launch-record's reports in
+      hand, put to the user whether `compact_hint_at` drops, whether handoffs
+      come earlier, and which skills should do their work in a subagent, each
+      with the figure behind it; write the rulings into this plan's Decisions
+      with the date each took effect, so cost-after reads its effect apart,
+      and any work they call for into its Inbox
+  - blocked: checkpoint-baseline
+  - done when each of the three questions has a ruling written with its figure
+- [ ] eval-launch-probe: one eval case in which the session launches
+      `ele:checkpoint-reviewer` over a frozen diff in the sandbox and prints
+      its reply, to settle whether a case can launch a reviewer as the skill
+      does. Where it cannot, the user rules before eval-seeded starts whether
+      cases given to the session itself are proof enough for the new agent
+  - done when, on the user's word, the case is run and what launched and what
+    was refused is written under this item, with the user's ruling where the
+    launch failed
+- [ ] eval-seeded: `plugin/evals/checkpoint-seeded-*`, five to ten cases. Each
+      first-review case is a frozen diff with one planted defect and a brief,
+      launched as the checkpoint skill launches its bugs or small-mode
+      reviewer at the commit under test, and graded on the reply naming the
+      defect. One clean diff is graded on naming none. At least one re-review
+      case plants its defect in a fix, with the inputs the skill gives its
+      re-reviewer. Each case records the agent type launched and the inputs
+      given. Each case runs three times, a defect counting as caught at two. A
+      defect missed by the suite's run before session-reviewer lands goes to
+      the user, to be replaced or kept as a known miss. CONTRIBUTING's Evals
+      lists them
+  - blocked: checkpoint-baseline, eval-launch-probe
+  - done when each defect case's grader has gone red on a reply that does not
+    name its defect and the clean case's on a reply that names one, and, on
+    the user's word, the suite is run at the commit that adds it, before
+    session-reviewer and freeze-copies land, and its verdicts are written
+    under this item
+- [ ] session-reviewer: `plugin/agents/session-reviewer.md`, `model: inherit`,
+      effort high, with Bash, Glob, Grep and Read; the checkpoint skill
+      launches it for the bugs reviewer and the small-mode reviewer, the
+      general agent staying the fallback where ele's agents are not listed.
+      First, one recent `ele:checkpoint-reviewer` transcript is read for a
+      skill-listing injection and the result written under this item; one
+      found goes to the user before the agent is built, the item's reason
+      being gone. `model_session_reviewer` in `internal/config`, `eleAgents`,
+      the tests holding the agent lists, and the lines in design.md's Names
+      and Integration, the spec's Cost bullets and its In the plugin list,
+      CONTRIBUTING's Agent models, `docs/data-and-privacy.md`'s Models and
+      Options and README's Options. A dated line in recipe-scope's Context
+      while that plan is active, since subagent listing injections move its
+      baseline
+  - blocked: checkpoint-baseline, eval-seeded
+  - done when a real full checkpoint's bugs reviewer and a real small
+    checkpoint's reviewer each run as `ele:session-reviewer` on the session's
+    model at effort high, as launch-record reports them, with no skill-listing
+    injection in the transcript, one of them running a scratch probe through
+    Bash; and `task check FORCE=1` passes
+- [ ] session-reviewer-omp: under omp the agent runs on the session's model at
+      effort high with its tool list applied, or what omp cannot do is written
+      under this item with the fallback the extension takes
+  - blocked: session-reviewer
+  - done when the live omp runbook omp-support's Decisions require shows a
+    checkpoint launching the agent, with the model and effort it ran at
+- [ ] audit-agents: first count, over 30 days, the general-agent launches from
+      plan's and dev's fallbacks, ticket-audit, plan-audit and mine, written
+      under this item and in the baseline. Then ticket-audit's and
+      plan-audit's method subagents launch `ele:explorer`, and every launch of
+      `ele:explorer` or `ele:architect` in plan and dev, pickup's included,
+      has a general-agent fallback that passes an effort. The skills,
+      `reference/explorer.md` where its rules need a line for an audit, the
+      checkpoint spec's Ticket-audit section and design.md's Agents bullet say
+      so. A dated line in recipe-scope's Context while that plan is active
+  - blocked: checkpoint-baseline
+  - done when a plan-audit and a ticket-audit over one fixed corpus, run
+    before and after, each report every method with its cites, and the after
+    run raises every finding at major or above that the before run raised or
+    says why not; and a fallback launch in a session without the ele agents
+    carries an effort
+- [ ] ci-manifest: `ele checkpoint ci <root>` stores the check list a session
+      derives: per check a name, a command, its form forced past any cache,
+      its kind (build, format, lint, test or other), what it reads (paths, or
+      the whole tree), whether a coverage threshold makes it rerun whole, and
+      a per-package form of the forced command where it has one. With it go a
+      hash of every CI and task file the session read and of the listing of
+      each CI directory, and it prints the list back until a hash moves or
+      `--refresh` is given. `ele checkpoint gate-run <root> <scratchpad>
+      [--only <check>[=<packages>]...] [--plan <path>...] [--reads <path>...]`
+      prints each command before running it, runs the checks in the
+      background, captures each with its own exit status, to the repository's
+      gate log or with `--only` to its regate log, records the round's start
+      mark, the path list as it stood then and the checks the round was to
+      run, and still ends the log in the `gate exit` line, non-zero where any
+      check failed. Without `--only` it starts a checkpoint's gate: it
+      replaces the gate log, deletes the regate log, and runs every check, or
+      with `--reads` only those whose stored paths take one of the paths
+      given, a check stored as reading the whole tree left out, which is how a
+      change list of plan files alone runs its narrower gate. With `--only` it
+      is a rerun round: it appends to the regate log and runs each named
+      check's forced form, per package where packages are given. With `--plan`
+      it adds the plan-file checks `references/PLAN-GATE.md` names, which the
+      binary knows by name and whose warnings it captures without their exit
+      status turning the gate red. Both commands join `eleNotWork`. The
+      skill's Gather, Review, Gate and Re-review steps, the brief's Report
+      only field, `reviewers/bugs.md`, `references/PLAN-GATE.md`,
+      `references/REGATE.md`, the spec, `docs/checkpoint-and-ticket-audit.md`,
+      `docs/commands.md` and each command's `--help` say so
+  - blocked: checkpoint-baseline
+  - done when a second checkpoint in a repository reads the manifest with no
+    CI file read in its transcript; an edit to a CI file, and a workflow file
+    added beside it, each make the next one re-derive it; a test with a
+    failing first check and a passing last one ends in a non-zero `gate exit`
+    naming the failed check; a test of `--only` appends each named check's
+    status to the regate log, leaves the gate log alone, and runs the forced
+    form, for the packages given where they are; a test of `--reads` over a
+    plan file with `--plan`, in a fixture that also holds a whole-tree check,
+    replaces the gate log, runs the docs check and the plan check alone,
+    captures a plan warning and ends in `gate exit 0`; each test having gone
+    red once
+- [ ] log-vocabulary: `ele checkpoint log` holds a record of this item's
+      version number to these rules. A category comes only from a fixed list
+      with `other`, drawn from the log's commonest categories and from the
+      named hunts in checkpoint's reviewer files, which review launches too. A
+      finding at the gate stage has `source: gate` and names its check in a
+      `check` field, refused where it is absent, or where the manifest of the
+      repository the finding names, the logged one unless it says another, and
+      the binary's plan-file checks do not hold the name. A finding on a
+      plan's tick or progress line says so in a `plan_line` field, `form` or
+      `claim`, which the list's plan-line categories require and no other
+      takes. Each verdict says how far it got: read, traced or run. A record
+      of an earlier number, or of none, is an older skill's: its categories
+      are mapped as old records are and nothing of these rules refused in it.
+      Stats and mining map old records through a table, an old gate-stage
+      finding's source becoming `gate` and its old source the check, and stats
+      prints gate findings by check, `other`'s share of all findings, the form
+      and claim counts, the evidence levels by source, and how many records
+      since this item were taken as older. The checkpoint skill's Log step and
+      `references/LOG.md`, `references/PLAN-GATE.md`, the review skill's log
+      step, the spec's Log bullet, the review spec's log lines,
+      `docs/improving-ele.md` and design.md's Mining say what changed
+  - blocked: ci-manifest, matt-pocock-port/design-heuristics,
+    matt-pocock-port/test-antipatterns; the list takes the hunts those two add
+  - next: when this item ticks, propose the correction skill as a plan
+    candidate, the list it waited on being there
+  - done when a log call of this item's version is refused for a category off
+    the list, with the list printed, for a gate finding with no `check`, for
+    one with a `check` off the manifest, for a plan-line category with no
+    `plan_line`, and for a finding with no evidence level; a record of an
+    earlier version with a free-text category is stored and counted as older;
+    a plan-file gate finding is stored; stats over a fixture prints the form
+    and claim counts and an old gate finding under its mapped check; a test
+    for each has gone red once; and the unmapped share of the existing log's
+    findings is written under this item
+- [ ] mutate-command: first, a dated line under this item on how many tool
+      calls a mutation costs today, from one week of transcripts. Then `ele
+      mutate --file <path> --old <text> --new <text> --expect <test> [--test
+      <path>]... -- <test command>`, and `--batch <path>` for many. It holds a
+      per-repository lock for the life of the call, one the system releases
+      when the process ends, and refuses where another call holds it. Once per
+      call or batch it runs the command unmutated, under a time limit with its
+      output captured to a file, and refuses where that is not green. Then,
+      per mutation, it writes the original bytes to a journal, then the
+      mutation; runs the command the same way; restores the bytes and clears
+      the journal; and prints one of: red, with the failing line that names
+      the expected test, found by the patterns of the runners it knows; green;
+      other, where only another test failed; or inconclusive, saying which of
+      a build failure, a time-out, a failure it cannot read, or an anchor that
+      does not occur exactly once, a mutation it never writes. With this
+      session's run open in the file's repository, its last freeze under two
+      hours old, it adds the result to that run's counts, counting an
+      unmatched anchor as inconclusive, as the log does today; the counts
+      outlast the record as the start time does and are cleared by the log or
+      by a freeze that starts a run. With none it says the result is not
+      counted, so a mutation before the checkpoint still does not count. The
+      journal is per repository. One left with no lock held, by a killed run,
+      makes the next `ele mutate` restore the file where it still holds the
+      mutated bytes and refuse where it does not, naming the journal and `ele
+      mutate --discard`, which clears it; `ele checkpoint freeze` refuses in
+      any session while a journal is there or a call holds the lock. A batch
+      longer than the Bash tool's limit runs in the background. `ele
+      checkpoint log` takes the `mutations` counts of a record of this item's
+      version number from every run of this session whose counts are not yet
+      cleared, summed, no longer refusing one without the field, and refuses
+      counts the session sends, except a count of mutations made by hand,
+      which the log keeps apart; an older skill's own counts are kept as
+      written. The checkpoint skill's Verify and Log steps,
+      `references/LOG.md`, `docs/checkpoint-and-ticket-audit.md`,
+      `docs/commands.md`, `ele mutate --help` and the spec, its sentence on
+      which commands the skills run included, say so
+  - blocked: checkpoint-baseline
+  - done when a batch of six mutations prints, in turn, inconclusive for an
+    anchor that occurs twice, inconclusive for one that does not compile,
+    inconclusive for one whose test exceeds the limit, red, green, and other
+    for one only another test catches, and leaves every file byte-identical; a
+    command red before any mutation is refused; a second call, and a freeze,
+    during a running one are each refused and the first still prints its true
+    result; a run killed mid-test leaves a journal the next call restores
+    from, a freeze refuses on, and a call refuses on where the file was edited
+    since, until `--discard`; a logged line of this version carries the run's
+    counts, those of a second repository's run included, with no `mutations`
+    field sent; tests for the restore, each refusal, the lock, the build
+    failure, the other-test failure and the journal have each gone red once;
+    and the tool calls per mutation after are written beside the figure before
+- [ ] freeze-copies: a freeze that starts a run, by `--start` or after the
+      two-hour lapse, replaces any earlier copies with copies of what it
+      froze, kept per session and repository beside the run's markers and
+      swept with them, with the fingerprint of the last freeze a review was
+      given, the starting one or a rework's. A later freeze in the same run
+      also writes a fixes-only diff against them, over the paths of both
+      freezes so that a path a fix returned to HEAD or deleted still shows,
+      and the re-reviewer is given it in place of the two whole diffs. A
+      rework before the record goes on in the same run: the skill's Scope says
+      when its freeze leaves out `--start`, and the rework's reviewers read
+      only what moved. Branch scope, a capped freeze and a file outside git
+      keep no copies and the two whole diffs. The log gains whether the run
+      held a rework, which checks each re-gate reran, by their manifest names,
+      and which reviewer files the re-review read, and stats prints them, runs
+      with a rework apart. The skill's Scope, Re-review and Log steps,
+      `references/DELTA.md`, `references/LOG.md`, the spec's run and record
+      bullets, `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md` and
+      `ele checkpoint freeze --help` say so
+  - blocked: checkpoint-baseline, ci-manifest, eval-seeded,
+    gate-sessions/foreign-edits, gate-sessions/record-merge; the last two
+    rewrite `Record`, the delta and the sweep
+  - done when a test freezes, edits one path and freezes again, and the
+    fixes-only diff holds that edit alone; a test returns a frozen path to
+    HEAD and the diff shows its removal; a test starts a new run over the same
+    paths and gets a whole diff; a branch-scope freeze writes no copies; a
+    logged line with a rework and a re-gate is stored and printed by stats;
+    each has gone red once; and a real checkpoint with a fix gives its
+    re-reviewer that diff, its transcript showing a Read of each reviewer file
+    that applied, and a real rework before a record goes on in its run
+- [ ] mutate-credit: a mutation `ele mutate` recorded as red, with its
+      `--test` files, is credited in a later checkpoint of the same session
+      while those files and the mutated file hash as they did then; one given
+      no `--test` file, and one not red, is never credited. The credits live
+      per session and repository beside the run's markers, outlasting a record
+      and swept with them. The skill's "in this run" rule,
+      `references/LOG.md`, the spec, `docs/checkpoint-and-ticket-audit.md`,
+      `docs/commands.md` and `ele mutate --help` say when a red is carried and
+      when it reruns
+  - blocked: freeze-copies, mutate-command
+  - done when a test records a red, changes neither file and sees it credited
+    after a record; changes the test file, then the mutated file, and sees it
+    rerun each time; records one with no `--test` file and sees it rerun; each
+    having gone red once; and the log's mutation counts say how many were
+    credited
+- [ ] log-faults: the log's known faults. A checkpoint logged `rereview:
+      skipped` whose bytes at the record differ from the last freeze a review
+      was given is refused, from the fingerprint freeze-copies keeps, in a
+      record of this item's version number; a duration logged as 0 after a
+      re-review is first reproduced, then fixed, or written here as not
+      reproduced; and an empty `also_raised_by` is read as absent and no
+      longer refused, as mutate-command has already done for a record without
+      a `mutations` field. The checkpoint skill's Log step,
+      `references/LOG.md` and the spec's Log bullet say what changed
+  - blocked: freeze-copies, mutate-command
+  - done when a test for each fault fixed, the loosened refusal included, has
+    gone red once; a rework with no later fix logs `rereview: skipped` and is
+    stored; and each fault not fixed has its reason written here
+- [ ] scope-command: `ele checkpoint scope <root>` runs the coverage check and
+      prints the change list with untracked files marked, the
+      staged-differently and rename lists, and the diff's size, refusing
+      unmerged paths. The skill's Scope runs it again after the formatter, in
+      place of its second status read, and the freeze stays its own call over
+      the paths the session keeps. The skill's Scope keeps what needs
+      judgement; `eleNotWork`, the spec, `docs/commands.md` and `ele
+      checkpoint scope --help` say so
+  - blocked: checkpoint-baseline, gate-sessions/foreign-edits,
+    gate-sessions/record-merge; they change how the gate reads a session's
+    paths and what the coverage check prints
+  - done when a test over a tree with a rename, an untracked directory and a
+    path staged differently prints all three lists, a tree mid-merge is
+    refused, each having gone red once, and a real checkpoint's Scope makes no
+    git call
+- [ ] regate-command: `ele checkpoint regate <root> <scratchpad>` prints the
+      `gate-run` call to make, with `--only` and each check's packages where
+      the manifest has a per-package form, without it where the gate must run
+      whole, which replaces both logs as a full rerun does today and repeats
+      the `--reads` the gate started with, and with `--plan` for each plan
+      file edited since the mark. It names the manifest's checks that read a
+      file edited since the last round's start mark or gone from the path list
+      kept at it: by Go's package graph, by a search of test sources for other
+      files, and by what the manifest says each check reads. A comment-only
+      edit, judged for Go and for the languages whose comments the binary
+      reads and treated as a code edit elsewhere, gets the checks over its
+      text and the tests naming it; a directive comment its tool's checks, and
+      the tests too where a compiler or test runner reads it; any other Go
+      edit the whole of a check a coverage threshold makes run whole; a
+      tracked file no reader is found for, and one whose readers it cannot
+      bound, the full gate; and each check gate-run recorded the gate as due
+      to run, and its logs hold no result for, is added.
+      `references/REGATE.md` keeps only what stays judgement; `eleNotWork`,
+      the spec's regate bullet, `docs/commands.md` and `ele checkpoint regate
+      --help` say so
+  - blocked: ci-manifest
+  - done when a test edits one Go file and one Markdown file a test reads and
+    gets exactly their two checks, the Go one by its package; a Markdown file
+    only a lint reads gets that lint alone; a file a test reads through a glob
+    gets that test or the full gate; a comment-only edit gets the lint and
+    format checks and no compiling test; a `//go:build` edit gets its
+    package's tests; an edit to `go.mod` gets the full gate; a deleted file
+    gets its readers; a plan file edited since the mark gets `--plan`; a gate
+    started with `--reads` adds no check it was not to run; a second round
+    lists only what was edited since the first; each having gone red once
+- [ ] commits-command: `ele checkpoint commits <root> --subject <subject>
+      [--split <glob>=<subject>...]` prints the `add` and `commit` commands
+      over the paths the run's last freeze named, never a dirty path off it,
+      each path in exactly one commit and a rename by both names, the subjects
+      being the session's: a path no split's glob takes goes to the
+      `--subject` commit. It refuses a split whose glob takes no path, or a
+      path another split took, and prints nothing in a run tab, where `ele run
+      commit` commits. The skill's Commit message step, `eleNotWork`, the
+      spec, `docs/commands.md` and `ele checkpoint commits --help` say so
+  - blocked: scope-command
+  - done when tests for a glob that takes no path, a path two splits take, a
+    path no split takes, a rename and a dirty path the freeze did not name
+    have each gone red once, and a real checkpoint's printed commands come
+    from the command
+- [ ] conventions-command: `ele checkpoint conventions <root> -- <path>...`
+      prints the user's global instructions file and the files it imports,
+      each `CLAUDE.md` and `AGENTS.md` from the root down to each path's
+      directory, and the linter, formatter and `.editorconfig` files it knows
+      by name. What those files point to in prose stays the skill's to follow.
+      The skill's Gather step, `eleNotWork`, the spec's bullet on the brief's
+      convention files, `docs/checkpoint-and-ticket-audit.md`,
+      `docs/commands.md` and `ele checkpoint conventions --help` say so
+  - blocked: checkpoint-baseline
+  - done when a test with a changed file under a directory holding its own
+    `CLAUDE.md`, and a global file importing another, prints all four files,
+    having gone red once
+- [ ] eval-after: on the user's word, the seeded suite is run again once the
+      new reviewer agent and the fixes-only re-review are in, and its verdicts
+      written beside eval-seeded's
+  - blocked: eval-seeded, freeze-copies, session-reviewer
+  - done when both sets of verdicts sit side by side under this item, each
+    first-review case's record shows `ele:session-reviewer` launched and the
+    re-review case's the fixes-only diff given, and a defect caught before and
+    missed after has gone to the user
+- [ ] cost-after: checkpoint-baseline's measures are taken again by its
+      commands over the 14 days after the release carrying the last of this
+      item's blockers, and written beside the baseline, joined with `--join
+      time` as the baseline was and by session beside it, runs that held a
+      rework apart, with audit-agents' count again as a rate, `other`'s share
+      of the findings logged since log-vocabulary, how many records were taken
+      as an older skill's, the evidence levels of open bugs findings, a
+      verdict on each of the four requirements, requirement 1's from what
+      launch-record wrote as missing, and what moved for a reason outside this
+      plan, hint-decision's rulings included. A requirement not met goes to
+      the user, as the Decisions say, and the question of a proof subagent is
+      put again with the evidence levels
+  - blocked: audit-agents, checkpoint-baseline, commits-command,
+    conventions-command, eval-after, hint-decision, log-faults,
+    log-vocabulary, mutate-credit, regate-command
+  - next: when the last blocker ticks, write `after:` 14 days past the release
+    that carries it
+  - done when both sets of measures sit side by side under this item, each
+    requirement has a verdict, and each one not met has the user's ruling
+    written here
+- [ ] Fold each Decision through `/ele:plan-audit close
+      .documentation/plans/checkpoint-cost.md`, then what this plan built and
+      its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
+      .documentation/plans/checkpoint-cost.md`, and delete this plan
+
+## Inbox
+
+## Out of scope
+
+- Edit-time checks from a hook: a later plan, after its probes and this plan's
+  manifest (ruled 2026-12-16, from the research's merged questions)
+- A proof subagent for each open bugs finding: reviewers can already probe;
+  the evidence level is recorded here and cost-after puts the question again
+  (ruled 2026-12-16, from the research's merged questions)
+- Dropping the re-review or thinning review on small diffs: not on the
+  evidence so far, a confirmed blocker or defect having come from 8% of small
+  re-reviews (ruled 2026-12-16, from the research)
+- Stats share mode, check names printed without package paths: no effect on
+  cost or exactness (ruled 2026-12-16, from the planning rounds)
+- A correction skill built on the category list: to be taken up once
+  log-vocabulary has landed (ruled 2026-12-16, from the research's merged
+  questions)
+- Pre-edit context injection: Claude Code already loads a directory's rules on
+  a read (ruled 2026-12-16, from the research)
+- Freeze, record and commit taking another live session's hunks, and the Stop
+  hook's session id after `/clear`: gate-sessions ruled the first out of scope
+  on 2026-12-10 and owns the second (ruled 2026-12-16, from the planning
+  rounds)
+- Four checkpoint faults raised with the log faults: the author writing its
+  own reading of a ruling into Settled, a tick claiming reds that never
+  happened, how a file outside git is frozen, and plugin agents always
+  launching in the background: none bears on cost or the mechanical steps
+  (ruled 2026-12-16, from the plan's audit)
