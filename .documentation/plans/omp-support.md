@@ -95,8 +95,14 @@ reachable and as dependable under omp as under Claude Code.
   registration order, and `session_stop` handlers' `additionalContext` texts
   are concatenated under `continue: true`. ele's one `session_stop` handler
   runs `ele checkpoint gate` (10 s timeout) then `ele stop-check` (30 s),
-  40 s at worst; stop-check stops its own scan after 10 s. Drop on timeout
-  seen live: not checked
+  40 s at worst; stop-check stops its own scan after 10 s. As of 2026-12-16,
+  omp 19.6.1's `runner.ts` times, orders and joins handlers the same way.
+  Drop on timeout seen live 2026-12-14, omp 19.5.1 print mode: the one
+  handler with a stub gate at 8 s and stop-check at 25 s timed out, and omp
+  dropped its whole result, the gate's text included
+- As of 2026-12-16, after stop-handlers: ele registers a `session_stop`
+  handler per command, the gate's at 10 s and stop-check's at 28 s, each
+  inside omp's 30 s
 - As of 2026-12-09: `internal/harness` `Current` reads `ELE_HARNESS`, then
   `CLAUDE_CODE_SESSION_ID`, then `PI_SESSION_ID`; its callers include
   `ele remember`, flag, checkpoint, plan, reminder, `ele context` and
@@ -325,7 +331,7 @@ reachable and as dependable under omp as under Claude Code.
     `/ele:checkpoint-stats` ran its command, and a typed `/ele:checkpoint`
     showed in `ele events` as command `ele:checkpoint`; in print mode
     `/ele:setup` printed its warning on stderr
-- [ ] stop-handlers: split `ele.ts`'s `session_stop` handler into one for
+- [x] stop-handlers: split `ele.ts`'s `session_stop` handler into one for
       `ele checkpoint gate` and one for `ele stop-check`, the latter's
       subprocess timeout under omp's 30 s; design.md's omp Integration
       bullet, `stop-check.md` and `checkpoint-and-ticket-audit.md` say so
@@ -336,6 +342,48 @@ reachable and as dependable under omp as under Claude Code.
     it, stop-check's text is seen dropped before the split and delivered
     after it; if it is not dropped before the split, that is written here as
     a dated line and the stop-handler Decision goes back to the user
+  - as of 2026-12-16, premise check, omp 19.6.1 read from its binary: every
+    code claim held. `plugin/hooks/pre/ele.ts` has one `session_stop`
+    handler, `guarded`, looping `ele checkpoint gate` (10 s) then `ele
+    stop-check` (30 s) through `run`, joining contexts with a blank line
+    under `continue: true` and notifying each `message`; stop-check runs
+    whatever the gate returns. omp's `runner.ts` times each handler call at
+    30 s on its own (only `session_shutdown` 2 s, no setting but
+    `tool_call`'s), drops a timed-out handler's result, runs an event's
+    handlers in registration order, and joins `session_stop` results'
+    `additionalContext` with a blank line under `continue: true`, so two
+    handlers deliver what one does today
+  - as of 2026-12-16: `omp/ele.test.ts`'s fake host keeps one handler per
+    event (`handlers.set`), so a second `on("session_stop")` overwrites the
+    first; the test needs a list per event, and the "keeps every handler"
+    test compares event names only, so it misses a lost handler. Its stub
+    `ele` cannot sleep
+  - as of 2026-12-16: the before-split half of the done-when was seen live
+    on 2026-12-14, omp 19.5.1 print mode, a stub `ele` with the gate at 8 s
+    and stop-check at 25 s: omp printed `handler timed out after 30000ms`
+    and the session file held neither text, the gate's included. The
+    `omp-live-check` runbook has no stub-timing step, so the stub is this
+    item's own. The three docs say the order and an advisory `continue` but
+    no handler count or timeout; none is wrong, each gains the split
+  - as of 2026-12-16, built: `ele.ts` registers a `session_stop` handler per
+    command, the gate's at 10 s and stop-check's at 28 s; `omp/ele.test.ts`'s
+    fake host keeps every handler per event, its stop test asserts two
+    handlers each returning its own context, and its handler-list test counts
+    `session_stop` twice, both red against HEAD's `ele.ts`. Live, omp 19.6.1
+    `omp -p` from a throwaway repository with the installed plugin hidden per
+    the runbook and a stub `ele` on `PATH` whose gate takes 8 s and
+    stop-check 25 s, each printing a marker: HEAD's `plugin/` printed
+    `handler timed out after 30000ms` and the session file held neither
+    marker; the clone's `plugin/` timed nothing out, the session file held
+    both, and the reply, asked to repeat any marker, gave the gate's then
+    stop-check's, a blank line between
+  - asserted in the stop-handlers commit: `task test-omp` passes, the
+    two-handler stop test and the handler-list test red against HEAD's
+    single handler and under mutation; live, omp 19.6.1 `omp -p` per the
+    live-check Decision with a stub `ele` whose gate takes 8 s and
+    stop-check 25 s: HEAD's `plugin/` timed the handler out and neither
+    text reached the session file, the clone's delivered both, the gate's
+    first
 - [ ] nesting-probe: run omp from a Claude Code shell and Claude Code from
       an omp shell, each with and without `ELE_HARNESS` set from the
       extension's `session_start`, and record the env each harness's tool
@@ -367,6 +415,11 @@ reachable and as dependable under omp as under Claude Code.
       handler logs each Stop as an ele event and `ele stop-check --replay`
       reads them for omp sessions, with `stop-check.md` and design.md's
       Events updated
+  - as of 2026-12-10, from the gate-sessions review: log each Stop under
+    `ctx.sessionManager.getSessionId()`, the id omp's Bash tool sets as
+    `PI_SESSION_ID`, not the `session_stop` event's id, which omp 19.4.9
+    replaces with a fresh UUID on a context reset (read from its bundle, not
+    seen live), and say which id `--replay` matches its Stops against
   - done when `task check FORCE=1` passes with tests, seen red, for the
     logged Stop and for replay reading it; and `--replay` over omp sessions
     made after the change, under the live-check Decision, agrees with the
@@ -410,12 +463,6 @@ reachable and as dependable under omp as under Claude Code.
       done .documentation/plans/omp-support.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-10, from the gate-sessions review: omp-replay should log each Stop
-  under `ctx.sessionManager.getSessionId()`, the id omp's Bash tool sets as
-  `PI_SESSION_ID`, not the `session_stop` event's id, which omp 19.4.9
-  replaces with a fresh UUID on a context reset (read from its bundle, not
-  seen live), and say which id `--replay` matches its Stops against
 
 ## Out of scope
 

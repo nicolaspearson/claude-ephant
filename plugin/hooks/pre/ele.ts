@@ -206,8 +206,10 @@ export default function ele(pi: ExtensionAPI) {
 			return undefined;
 		}),
 	);
-	on(
-		"session_stop",
+	// One handler per command: as of 2026-12-16 (omp 19.6.1) omp gives each handler 30 s and drops a timed-out
+	// handler's whole result, so a slow stop-check must not share the gate's handler. omp runs an event's handlers in
+	// registration order and joins their context.
+	const stop = (args: string[], timeoutMs: number) =>
 		guarded(async (event: { session_file?: string; session_id: string; stop_hook_active?: boolean }, ctx) => {
 			if (!event.session_file) return undefined;
 			const input = {
@@ -216,21 +218,16 @@ export default function ele(pi: ExtensionAPI) {
 				stop_hook_active: event.stop_hook_active ?? false,
 				transcript_path: event.session_file,
 			};
-			const contexts: string[] = [];
-			for (const [args, timeoutMs] of [
-				[["checkpoint", "gate"], 10_000],
-				[["stop-check"], 30_000],
-			] as const) {
-				const result = await run([...args], input, ctx, timeoutMs);
-				if (!result) continue;
-				const { context, message } = parseOutput(result.stdout);
-				if (context) contexts.push(context);
-				if (message) ctx.ui.notify(message, "info");
-			}
+			const result = await run(args, input, ctx, timeoutMs);
+			if (!result) return undefined;
+			const { context, message } = parseOutput(result.stdout);
+			if (message) ctx.ui.notify(message, "info");
 			// Advisory, not a block: ele never forces a stop, and neither command adds context once stop_hook_active is set.
-			return contexts.length > 0 ? { additionalContext: contexts.join("\n\n"), continue: true } : undefined;
-		}),
-	);
+			return context ? { additionalContext: context, continue: true } : undefined;
+		});
+	on("session_stop", stop(["checkpoint", "gate"], 10_000));
+	// Ended under omp's 30 s, so a slow stop-check's handler returns nothing rather than omp timing it out.
+	on("session_stop", stop(["stop-check"], 28_000));
 	on(
 		"session_shutdown",
 		guarded(async (_event, ctx) => {

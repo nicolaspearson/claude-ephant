@@ -12,7 +12,7 @@
 
 - Input: stdin JSON with `session_id`, `transcript_path`, `cwd`, `stop_hook_active`
 - Exits 0 silently when `cwd` has no owner. `stop_hook_active` true suppresses the block and the run line only; a message cannot loop
-- Under omp, which reads no `hooks.json`, ele's extension runs it from `session_stop` with the same input, after the checkpoint gate, and returns its context as an advisory `continue`, not a block; its `systemMessage` is shown as written. The transcript reads through `transcript.Format`, and a subagent's edits come from `<session>/*.jsonl`, the files omp keeps beside the session's own, one level deep as for Claude Code; `--replay` reads an omp session's main thread only
+- Under omp, which reads no `hooks.json`, ele's extension runs it from its own `session_stop` handler with the same input, after the checkpoint gate's, ending it at 28 s, inside the 30 s omp gives each handler as of 2026-12-16 (omp 19.6.1), and returns its context as an advisory `continue`, not a block; its `systemMessage` is shown as written. The transcript reads through `transcript.Format`, and a subagent's edits come from `<session>/*.jsonl`, the files omp keeps beside the session's own, one level deep as for Claude Code; `--replay` reads an omp session's main thread only
 
 ## What it reads
 

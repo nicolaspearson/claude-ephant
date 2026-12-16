@@ -46,12 +46,12 @@ function load(
 		models?: Model[];
 	} = {},
 ) {
-	const handlers = new Map<string, Handler>();
+	const handlers = new Map<string, Handler[]>();
 	const commands = new Map<string, Command>();
 	const sent: object[] = [];
 	const notes: Array<[string, string]> = [];
 	ele({
-		on: (event: string, handler: Handler) => handlers.set(event, handler),
+		on: (event: string, handler: Handler) => handlers.set(event, [...(handlers.get(event) ?? []), handler]),
 		...(options.commands === "absent"
 			? {}
 			: {
@@ -73,9 +73,19 @@ function load(
 		ui: { notify: (text: string, level: string) => notes.push([text, level]) },
 		...(options.models ? { models: { current: () => options.models![0], list: () => options.models! } } : {}),
 	};
-	const fire = (event: string, payload: object = {}) => handlers.get(event)!({ type: event, ...payload }, ctx);
+	// One after another, as omp runs an event's handlers.
+	const fireAll = async (event: string, payload: object = {}) => {
+		const results: unknown[] = [];
+		for (const handler of handlers.get(event)!) results.push(await handler({ type: event, ...payload }, ctx));
+		return results;
+	};
+	const fire = async (event: string, payload: object = {}) => {
+		const results = await fireAll(event, payload);
+		if (results.length !== 1) throw new Error(`${event} has ${results.length} handlers; use fireAll`);
+		return results[0];
+	};
 	const typed = (text: string) => fire("input", { source: "interactive", text });
-	return { commands, ctx, fire, handlers, notes, sent, typed };
+	return { commands, ctx, fire, fireAll, handlers, notes, sent, typed };
 }
 
 function calls(): string[] {
@@ -117,17 +127,20 @@ describe("ele's omp extension", () => {
 		expect(calls()).toEqual(["sync --background\t"]);
 	});
 
-	test("a stop continues with both hooks' context and shows their message", async () => {
+	test("a stop runs the gate and stop-check as two handlers, each continuing with its own context", async () => {
 		process.env.ELE_FAKE_GATE = JSON.stringify({ hookSpecificOutput: { additionalContext: "A", hookEventName: "Stop" } });
 		process.env.ELE_FAKE_STOP = JSON.stringify({
 			hookSpecificOutput: { additionalContext: "B", hookEventName: "Stop" },
 			systemMessage: "Context 160k.",
 		});
-		const { fire, notes } = load();
+		const { fireAll, notes } = load();
 
-		const result = await fire("session_stop", { session_file: "/s/file.jsonl", session_id: "sid", stop_hook_active: false });
+		const results = await fireAll("session_stop", { session_file: "/s/file.jsonl", session_id: "sid", stop_hook_active: false });
 
-		expect(result).toEqual({ additionalContext: "A\n\nB", continue: true });
+		expect(results).toEqual([
+			{ additionalContext: "A", continue: true },
+			{ additionalContext: "B", continue: true },
+		]);
 		expect(notes).toEqual([["Context 160k.", "info"]]);
 		const [gate, stop] = calls();
 		expect(gate).toStartWith("checkpoint gate\t");
@@ -141,10 +154,10 @@ describe("ele's omp extension", () => {
 	});
 
 	test("a quiet stop lets the turn end", async () => {
-		const { fire } = load();
+		const { fireAll } = load();
 
-		expect(await fire("session_stop", { session_file: "/s/file.jsonl", session_id: "sid" })).toBeUndefined();
-		expect(await fire("session_stop", { session_id: "sid" })).toBeUndefined();
+		expect(await fireAll("session_stop", { session_file: "/s/file.jsonl", session_id: "sid" })).toStrictEqual([undefined, undefined]);
+		expect(await fireAll("session_stop", { session_id: "sid" })).toStrictEqual([undefined, undefined]);
 	});
 
 	test("an ele agent spawns on its front matter's model and effort, or the user's model option", async () => {
@@ -201,11 +214,11 @@ describe("ele's omp extension", () => {
 
 	test("without ele on PATH every handler resolves and the user is warned once", async () => {
 		process.env.PATH = path.join(scratch, "empty");
-		const { fire, notes } = load();
+		const { fire, fireAll, notes } = load();
 
 		await fire("session_start");
 		await fire("session_clear");
-		expect(await fire("session_stop", { session_file: "/s/file.jsonl", session_id: "sid" })).toBeUndefined();
+		expect(await fireAll("session_stop", { session_file: "/s/file.jsonl", session_id: "sid" })).toStrictEqual([undefined, undefined]);
 		expect(await fire("before_subagent_spawn", { agent: "explorer" })).toEqual({ model: ["sonnet:medium"] });
 		await fire("session_shutdown");
 
@@ -283,7 +296,7 @@ describe("ele's omp extension", () => {
 		test(`a host whose registerCommand is ${commands} keeps every handler`, async () => {
 			const { handlers, typed } = load({ commands });
 
-			expect([...handlers.keys()].sort()).toEqual([
+			expect([...handlers].flatMap(([event, list]) => list.map(() => event)).sort()).toEqual([
 				"before_agent_start",
 				"before_subagent_spawn",
 				"input",
@@ -291,6 +304,7 @@ describe("ele's omp extension", () => {
 				"session_compact",
 				"session_shutdown",
 				"session_start",
+				"session_stop",
 				"session_stop",
 				"session_switch",
 			]);
