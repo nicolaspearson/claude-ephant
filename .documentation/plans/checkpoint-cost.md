@@ -689,8 +689,8 @@ quality held."
 
 ## Out of scope
 
-- Edit-time checks from a hook: a later plan, after its probes and this plan's
-  manifest (ruled 2026-12-16, from the research's merged questions)
+- Edit-time checks from a hook: edit-time-checks plans them (ruled 2026-12-16,
+  from the research's merged questions)
 - A proof subagent for each open bugs finding: reviewers can already probe;
   the evidence level is recorded here and cost-after puts the question again
   (ruled 2026-12-16, from the research's merged questions)
@@ -702,8 +702,6 @@ quality held."
 - A correction skill built on the category list: to be taken up once
   log-vocabulary has landed (ruled 2026-12-16, from the research's merged
   questions)
-- Pre-edit context injection: Claude Code already loads a directory's rules on
-  a read (ruled 2026-12-16, from the research)
 - Freeze, record and commit taking another live session's hunks, and the Stop
   hook's session id after `/clear`: gate-sessions ruled the first out of scope
   on 2026-12-10 and owns the second (ruled 2026-12-16, from the planning

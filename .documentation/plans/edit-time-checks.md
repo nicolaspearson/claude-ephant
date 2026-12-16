@@ -1,0 +1,599 @@
+---
+kind: plan
+created: 2026-12-16
+spec: .documentation/specs/design.md
+---
+
+# Edit-time checks: the repository's mechanical checks, as advice
+
+## Why
+
+As of 2026-12-16, about 7% of the findings a checkpoint logs are mechanical:
+ordering, format and wrap, pointers, lint. A quarter of those are made by a
+fix, and most are found by a reviewer subagent, the dearest place to find
+something a tool can see. Run when the edit is made, the same checks cost a
+fraction of a second and their findings never reach a reviewer.
+
+## Requirements
+
+1. The repository's own formatter and linter, then ordering and wrap, run at
+   edit time, once per batch and only for files they match, read from the CI
+   manifest. The formatter is applied to the files a batch edited; every other
+   check's output is advice to the model, and no edit is ever denied or held.
+2. Off by default, opted into per owner. Where the repository has no CI
+   manifest, the hook does nothing.
+3. Each check's hints and rewrites are counted, with how often a hint was not
+   acted on, and at the trial's end the user keeps or turns off each of the
+   option's values on those counts.
+4. Over a two-week trial against a baseline taken before it, in the
+   repositories the hook ran in, findings in the mechanical classes (ordering,
+   format and wrap, lint) at the gate, review and re-review, and those made by
+   a fix, are lower, read per class; the result is written in the plan before
+   the option's default is reconsidered.
+
+## Context
+
+Probes, each one headless `claude -p` session with hooks from a settings file
+given by `--settings`, in a scratch directory:
+
+- as of 2026-12-16 (Claude Code 2.1.345): a `PostToolBatch` hook fired once
+  after a batch of three parallel Reads and once after a batch of three
+  parallel Edits. Its input carried `cwd`, `session_id`, `transcript_path` and
+  `tool_calls`, each call with `tool_name`, `tool_use_id`, `tool_input` and
+  `tool_response`, so each edited file's path, and for a Read the file's
+  content. Its `additionalContext` reached the model and the transcript
+  recorded it as a `hook_additional_context` attachment named `PostToolBatch`
+- as of 2026-12-16 (Claude Code 2.1.345): a `PostToolUse` hook with matcher
+  `Edit|Write` fired once per successful Edit, three times for that batch, its
+  context recorded under the name `PostToolUse:Edit`; in a second session it
+  did not fire for an Edit that failed
+- as of 2026-12-16 (Claude Code 2.1.345): a `PostToolUse` handler carrying
+  `"if": "Edit(*.go)"` ran for the two `.go` files of the batch and not for
+  the `.md` file
+- as of 2026-12-16 (Claude Code 2.1.345): after a `PostToolUse` hook rewrote
+  the file just edited, Claude Code told the model the hook had modified the
+  file and to read it before an Edit aimed at a reformatted region. The next
+  Edit, whose `old_string` held a line's old indent, failed with "String to
+  replace not found in file"; an Edit whose `old_string` held no indent went
+  through with no Read
+- as of 2026-12-16 (Claude Code 2.1.345): after a `PostToolBatch` hook rewrote
+  the file, the model received a note that the file had changed on disk since
+  it was read, with the changed lines, and nothing naming a hook; the next
+  Edit, its `old_string` holding nothing the hook changed, went through with
+  no Read
+- not checked: any of the above for a hook in a plugin's `hooks/hooks.json`,
+  in a subagent, or for MultiEdit and Write; how a failed or refused call
+  shows in `tool_calls`; what a `PostToolBatch` hook's exit 1, exit 2 or
+  time-out does; whether `PostToolBatch` takes a matcher; whether the preview
+  limit on long hook output applies to it; what a Claude Code older than the
+  event does with a plugin naming it
+
+The checkpoint log, read 2026-12-16, 2,841 records from 2026-10-15, classes
+matched by anchored patterns over the free-text `category`, good to about one
+part in five:
+
+- as of 2026-12-16: 1,762 of 24,098 findings (7.3%) fall in the four classes:
+  ordering 924, format and wrap 506, pointers 232, lint 100. From 2026-11-16,
+  807 of 11,323 (7.1%)
+- as of 2026-12-16: 432 of the 1,762 carry `origin: fix`, 229 of them format
+  and wrap; from 2026-11-16, 213 of 807
+- as of 2026-12-16: ordering was found at review 776 times, at re-review 147
+  and at the gate once; lint at the gate 87 times of 100; format and wrap at
+  review 258, re-review 213 and the gate 35
+- as of 2026-12-16: of the 924 ordering findings, 646 have a summary about
+  alphabetical or sorted order; 39 came from the bugs reviewer and those
+  sampled were about the order of steps. Of the 232 pointer findings about 142
+  carry a label a pattern could detect
+- as of 2026-12-16: a log line carries its repository and no owner; the one
+  log holds every owner's checkpoints
+
+The code and the tools:
+
+- as of 2026-12-16: `plugin/hooks/hooks.json` registers no `PostToolUse` or
+  `PostToolBatch` hook and no entry carries an `if` field. Every ele hook
+  reads its input through `cmd/ele`'s `readHookInput`, at most 1 MiB. Every
+  entry but session-start and sync turns a failure into an exit code: the run
+  tab's question hook and two guards into exit 2, the rest into exit 1.
+  SessionStart, the Stop hooks and the run tab's prompt hook return
+  `additionalContext`; no hook does after a tool call
+- as of 2026-12-16: no non-test code in `cmd/ele` or `internal/` runs a
+  subprocess under a deadline, and none runs a formatter or a linter
+- as of 2026-12-16: `internal/config` `Options` has a global value with an
+  override per owner or, for an option marked `ByProfile`, per profile, and
+  `ele config set` changes the global value unless `--owner` or, for a
+  `ByProfile` option, `--profile` is given; its kinds are boolean, choice,
+  folder, integer and path. `auto_note_writes` is off by default, set per
+  owner and read in-process by `stop-check`; `cmd/ele`'s
+  `TestRunStopCheckReasonFollowsAutoNoteWrites` covers it for this owner and
+  another
+- as of 2026-12-16: `internal/index` `GitRoot` walks a path up to its
+  checkout's root, a linked worktree's being its own, and returns the
+  directory it was given where none is above it; `Projects.Resolve` gives a
+  directory's project and owner. `internal/checkpoint`'s `repositoryPath`
+  makes a path relative to a root it is given, symlinks resolved
+- as of 2026-12-16: `cmd/ele`'s `eleIsWork` counts any `ele` subcommand typed
+  in Bash as work unless `eleNotWork` lists it
+- as of 2026-12-16: `internal/transcript` records a hook's
+  `additionalContext`, other than a Stop hook's, as an `injection` event named
+  for the hook, with its bytes and no content, and `ele usage` sums those
+  bytes per name. It records a failed tool call as a `tool-error` event with
+  the error's text, which `ele events --kind tool-error --name Edit` lists.
+  Nothing records which rule a hook fired or what the model did next, outside
+  the checkpoint gate's `disputed` attribute
+- as of 2026-12-16: `cmd/ele`'s `backupParts` copies the data directory's
+  `logs/` whole; stop-check keeps one state file per session, removed after 7
+  days. Session-start, the checkpoint gate and snapshot, and stop-check record
+  their build under `hook-versions/` when it changes, and the stop-check spec
+  spells out the `eleNotWork` list
+- A spec fact dated 2026-10-23, measured on the start block: Claude Code shows
+  the model a 2,000-character preview of hook output past 10,000 characters,
+  and the start block is cut at 9,500 UTF-16 units
+- as of 2026-12-16: of this repository's CI checks, `gofmt -s -l`, `go vet`,
+  `go vet` with the `shadow` tool, `staticcheck` and `rumdl check` bear on
+  format and lint for Go and Markdown, beside `shellcheck` and `actionlint`,
+  and each only lists what it finds; `gofmt -s -l` exits 0 on an unformatted
+  file, and `staticcheck` runs with `-f stylish`, which names a file once and
+  prints its findings beneath without the path. The commands that rewrite,
+  `gofmt -s -w` and `rumdl fmt`, are in `task format`, which CI does not run.
+  `.rumdl.toml` turns line width off and holds an exclude list and ignores
+  keyed by path; `rumdl fmt` given an excluded file by name left it alone, and
+  `rumdl check` on a clean file exits 0 and prints a line of success naming no
+  file (rumdl 0.3.2). No check covers ordering or wrap
+- as of 2026-12-16, warm caches, one run each: `gofmt -s -l` on one file took
+  0.01 s, `rumdl check` on one file 0.04 s, `go vet` on one package 0.32 s,
+  `go vet` with `shadow` on one package 0.16 s, `staticcheck` on one package
+  0.25 to 0.30 s. Cold runs not checked
+- as of 2026-12-16: `README.md` gives Claude Code 2.1.295 as the oldest
+  supported; Claude Code's changelog first names `PostToolBatch` under
+  2.1.328, where it says the event receives most calls refused before they
+  ran, not marked as refused
+- as of 2026-12-16: `plugin/skills/checkpoint/SKILL.md` is 499 lines and
+  `internal/skilllint` refuses a skill of 500
+- as of 2026-12-16: `plugin/hooks/pre/ele.ts`, the omp extension, registers no
+  handler for a tool call or its result
+- as of 2026-12-16: checkpoint-cost's ci-manifest item stores per check, among
+  other fields, a name, a command, a kind (build, format, lint, test or
+  other), what it reads and a per-package form its reruns use; it stores no
+  form that rewrites and none taking single files, and prints a stored list
+  back until a hash of the CI and task files moves. Its log-vocabulary item
+  has a gate finding's line carry its check's name. gate-sessions rejected a
+  ledger written by tool hooks for starting one or two `ele` processes per
+  tool call at a cost not measured
+
+## Decisions
+
+- One `PostToolBatch` hook carries every check: it runs once however many
+  edits a batch holds, so one lint run per package and one hint, and its
+  context has a name of its own in `ele usage`. The file match is made in the
+  binary from the manifest, `hooks.json` being static
+  - rejected: a `PostToolUse` handler per file kind with `if`, because three
+    parallel edits start three processes and three lint runs of one package,
+    and the kinds would be fixed in the plugin rather than read from the
+    repository
+- The hook formats in place and lints as advice. It keeps a file's bytes, runs
+  the format check's fixing form on the file where it lies, and keeps the
+  result only where every hunk the formatter changed touches or adjoins a line
+  that already differs from the file's HEAD version, or the file is new;
+  otherwise it puts the bytes back, where the file still holds what the
+  formatter left, and names the file in the hint; a formatter that fails, by
+  the exit statuses its form is stored with, or is stopped at its limit has
+  the bytes put back whatever the file holds, a half-written file being the
+  worse outcome. So the hook rewrites only around lines already changed since
+  HEAD, as when a new field realigns its neighbours, and the tool reads its
+  own configuration for the path. Two costs are taken: an `ele` killed after
+  the formatter ran and before the bytes are put back leaves the formatter's
+  result, and another writer's change made while a formatter that failed or
+  was stopped ran is lost. ele's own two checks read the file after any
+  fixing. With `lint` on, what each check reports for the edited files after
+  that goes back as the hint, with no fix flag. A further cost is a file
+  changing under the session, which Claude Code announces, and now and then an
+  Edit that fails once on a re-indented line
+  - rejected: reporting what the formatter would change, because it spends a
+    hint and a tool call on every unformatted edit and works only where the
+    model acts on it
+  - rejected: judging a copy of the HEAD version with the check, because a
+    tool configured by path judges a copy elsewhere by other rules, and a
+    check that only lists has no exit status to read
+- The checks are read from checkpoint-cost's manifest and from nowhere else.
+  The manifest gains, per check, three forms for the hook, each optional and
+  each with the file suffixes it takes: a fixing form that rewrites the files
+  it is given, a file form that checks them, and a package form that checks
+  the packages it is given. A form that checks must print one finding per line
+  naming its file. The per-package form the gate's reruns use is left as it
+  is. The session that derives the list finds the three forms in the
+  repository's task files, as it finds the rest. A check lacking the form the
+  hook needs is left out, and a manifest stored before the forms existed is
+  stale for the hook. The binary reads no CI or task file; a repository whose
+  manifest is missing or stale gets nothing from the hook, ele's own checks
+  included
+- What bounds the commands the hook runs: only `ele checkpoint ci` writes a
+  manifest; each command is one the checkpoint's gate or formatter step
+  already runs in that repository; a manifest whose hashes have moved is not
+  used; and the owner opted in. The hook does nothing in a run tab, whose Bash
+  guard its commands would run outside
+- The option is read for the owner of each edited file's repository, not of
+  the session's directory, and has no global value: `ele config set` refuses
+  it without `--owner`, a value written into the file by hand is not read, and
+  a file in a repository no owner covers is left alone. A stored member the
+  binary no longer takes is dropped on read and named by `ele config list`, so
+  retiring a value resets nothing. So nothing is formatted or linted in a
+  repository whose owner has not opted in
+- ele ships two checks of its own, ordering and wrap, each a value of the
+  option beside `format` and `lint`, so each is turned on, measured and
+  retired alone. They are the early copy of a rule: the repository's CI owns a
+  rule a team wants, and for a work repository the rule is proposed to the
+  team by the user, never installed by ele
+- Every hint is logged by ele, and the user retires a check. A hint is
+  repeated when the same check reports the same finding, by its fingerprint,
+  for the same file at a later batch of the session that edits the file; a
+  repeated finding is logged and not sent again, so an ignored hint costs its
+  bytes once. A finding leaves the session's held set at a later batch editing
+  its file where its check ran to the end, its output was read and the finding
+  is gone; `ele session-start` clears the held findings at a compaction, the
+  model having lost the hint. Not acted on is the share, among hints whose
+  file the session edited again, still standing at the session's last batch
+  editing the file where its check ran and was read, with the hints whose file
+  it never edited again counted beside it. A file left unformatted is a hint
+  like any other, by check and file. The report prints the figures per check
+  and changes nothing
+  - rejected: ele turning a check off past a threshold, because a check could
+    vanish on one noisy fortnight
+  - rejected: judging by the checkpoint log alone, because it cannot tell an
+    ignored hint from a check that never fired
+- The option is off by default and nothing here turns it on in the user's data
+  before the trial; a test, a headless run or a timing that needs it on uses a
+  data directory of its own. Where no owner has it set, `ele edit-check`
+  leaves before reading its input, and that path's cost is measured under a
+  limit the user sets before the `hooks.json` entry lands: the process started
+  after every batch is the cost gate-sessions would not pay unmeasured
+- The trial starts after checkpoint-cost's cost-after has read its 14 days, so
+  neither plan's change moves the other's numbers. The baseline is the 14 days
+  before the option is turned on; both windows are read by one command, over
+  the repositories the hint log shows the hook ran in during the trial. The
+  2026-12-16 reading above is the earlier, rougher one
+- The hook never holds a session up: each check has 5 seconds and the checks
+  of one call 10, under a hook `timeout` of 15; a check that runs over its own
+  5 is stopped with its children, logged, left out and not run again in that
+  session; one that fails to start, or is cut short by the call's limit, is
+  logged and left out; and the command exits 0 with no output on any error of
+  its own. What the entry does where the installed `ele` lacks the command
+  follows the probe's exit facts
+- Where the user stops the work at one of its checks, the cost over the limit,
+  a check's sampled share too low or the trial called off, the items that can
+  no longer be done move to Out of scope with the ruling, so the plan can
+  close
+- Claude Code first; the omp half is its own item, built only where the trial
+  keeps the hook
+
+## Actions
+
+- [ ] edit-probe-plugin: probe the facts Context lists as not checked, with
+      the hook in a plugin's `hooks/hooks.json` loaded by a headless session:
+      whether `PostToolBatch` fires once per batch there and in a subagent,
+      with which `session_id` and `cwd`; whether its input lists MultiEdit and
+      Write calls with their paths; how an Edit that failed, one the user's
+      settings denied and one a `PreToolUse` hook refused each show in
+      `tool_calls`, and what in `tool_response` tells a call that changed its
+      file; what its exit 1, exit 2 and time-out do to the turn; whether it
+      takes a matcher; whether its `additionalContext` reaches the model, and
+      past 10,000 characters whole or as a preview; what a hook that exits
+      without reading a large input does; and what the model is told after the
+      hook rewrites an edited file, after an Edit then aimed at a region it
+      reformatted, and after it writes a file back with the bytes it had. From
+      Claude Code's changelog and, where one can be run, an older version: the
+      first version with the event, and what a version before it does with a
+      plugin naming it
+  - done when each has a dated Context line with the Claude Code version;
+    firing from a plugin, the MultiEdit and Write paths, how a failed or
+    refused call shows, the exit and time-out behaviour, an unread input and
+    the note after a rewrite are each checked, or the one that could not be
+    has gone to the user; any other says not checked with the reason; and a
+    fact that undoes a Decision is put to the user before edit-hook starts
+- [ ] edit-manifest-forms: `ele checkpoint ci` stores three more forms per
+      check, each optional and each with the file suffixes it takes: a fixing
+      form that rewrites the files given to it and no others, a file form that
+      checks the files given to it, and a package form for the hook that
+      checks the packages given to it, the fixing and file forms each
+      honouring the tool's own excludes for a file named to it. A file form
+      and a package form print one finding per line naming its file, with the
+      line's number after the path where the tool gives one. A fixing form is
+      stored with the exit statuses that mean it ran, since a formatter may
+      exit otherwise with what it could not fix left over. The per-package
+      form ci-manifest stores for reruns is not touched. The stored list
+      carries a number saying it was derived with the forms asked for, and the
+      printed list shows the forms and, for a list without the number, that
+      the hook will not use it. A reference file of the checkpoint skill tells
+      the session where to find the forms, the task or script that formats, to
+      store a form whose output has that shape, `staticcheck -f text` for one,
+      and to leave one out where the tool has none;
+      `plugin/skills/checkpoint/SKILL.md` gains no net line
+  - blocked: checkpoint-cost/ci-manifest
+  - done when tests for a manifest with and without each form, one without the
+    number printed as unused by the hook, and a stored fixing form printed
+    back have each gone red once; a manifest derived for this repository holds
+    `gofmt -s -w` and `rumdl fmt` as fixing forms, `rumdl fmt`'s exit status
+    with an unfixable finding left recorded here, `rumdl check` with a file
+    form, and package forms for `go vet`, `shadow` and `staticcheck` whose
+    output over a fixture names the file on each finding's line; the
+    checkpoint spec's account of the manifest and `docs/commands.md` say what
+    the three forms are, checked against `ele checkpoint ci --help`; and `task
+    check FORCE=1` passes
+- [ ] edit-hook: `ele edit-check` runs from a `PostToolBatch` entry in
+      `plugin/hooks/hooks.json`. A new option `edit_checks`, of a new list
+      kind taking any of `format`, `lint`, `ordering` and `wrap` separated by
+      commas, empty by default, set only per owner and refusing a value
+      outside the four, says which checks run. Where no owner has it set the
+      command leaves before reading its input and writes nothing, its build
+      included; past that it records its build as stop-check does. Otherwise
+      it reads the input, up to 16 MiB, and takes the Edit, MultiEdit and
+      Write calls the probe's facts show changed their file, finding each
+      path's checkout root with `internal/index` `GitRoot`, the root that keys
+      the manifest and where the checks run, and its owner with
+      `Projects.Resolve`; a subagent's batch is taken as the probe's facts
+      allow. A file is dropped where no `.git` lies above it, no owner covers
+      it, the option is empty for its owner, the repository has no current
+      manifest carrying the forms number, or the session is a run tab. Per
+      repository left, with `format` on, each check with a fixing form whose
+      suffixes take an edited file runs it over those files as the format
+      Decision says. With `lint` on, each format or lint check then runs its
+      file form over the edited files its suffixes take, or else its package
+      form over the directories holding them, with no fix flag; a check with
+      neither form, or none whose suffixes take an edited file, is left out.
+      Of a check's output the lines naming an edited file's path are kept; a
+      run with no such line is clean for the edited files where it exits 0 or
+      its output names some other file in that one-finding-per-line shape, and
+      is unread and not hinted where it exits otherwise and names no file at
+      all. The hint, one `additionalContext`, names each file a formatter
+      rewrote, each file left unformatted and each line kept, worded as facts,
+      and is cut at 9,500 UTF-16 units with a line saying how many were left
+      out. The entry's wrapper follows the probe's exit facts
+  - blocked: edit-manifest-forms, edit-probe-plugin
+  - done when tests have each gone red once for: no owner with the option set
+    and nothing read from input; `config set` refusing the option without
+    `--owner`, and a fifth value; a global entry written by hand not read; a
+    stored member no longer taken dropped, named by `ele config list`, and the
+    other options kept; the option set for the session's owner and the edited
+    file under another owner; a file no owner covers; a batch of Reads; input
+    past 1 MiB holding one Edit still checked, and input past 16 MiB or
+    malformed exiting 0; a Write and a MultiEdit call each taken; `format` off
+    rewriting nothing and `lint` off hinting nothing; a new file formatted
+    whole; a failed and a refused Edit leaving their files untouched; a file
+    outside any repository; a repository with no manifest, a stale one and one
+    without the forms number; a run tab; a fixing form rewriting only the
+    edited file of two unformatted ones; a formatter's hunk away from any line
+    changed since HEAD put back and the file named; a realigned neighbour of
+    an added field kept; a file another writer changed during a formatter that
+    ran to its end left as it is; a fixing form that failed, and one killed at
+    the time limit, each leaving the file's bytes as they were, the second
+    with no child running; a file the tool excludes neither rewritten nor
+    hinted; a check with no fixing form left out; a finding the formatter
+    cannot fix hinted with `lint` on; a line for an unedited file of the same
+    package left out; a clean run that prints a line naming no file read as
+    clean; a failed run naming no file at all not hinted; a package run naming
+    only an unedited file read, the edited file clean and its held finding
+    released; a Markdown edit running no Go check; a hint past the size limit.
+    Before the entry is added, the user has set, written here, the limit the
+    path with no owner opted in must stay under, and 30 timed runs of that
+    path sit here under it, 27 replaying an input captured from a batch of
+    three large Reads and 3 from real sessions with a settings-file hook, each
+    with the bytes of its input and no hook error in the transcript; over it,
+    the entry is not added and the question goes to the user. A headless
+    session with the plugin loaded and the option on receives the hint after a
+    batch of two edits, once, a `go vet` or `staticcheck` line in it; one with
+    the entry pointed at an `ele` lacking the command, and one whose command
+    outlasts the `timeout`, each end their turn with no error shown and
+    nothing held. `README.md` gives the first Claude Code version the probe
+    confirms for the event as the oldest supported, or says what an older one
+    does. `hooks.json`'s description, design.md's Integration, Events and
+    Configuration, the last with how the option is resolved and what the start
+    block shows for it, `docs/data-and-privacy.md`'s and `README.md`'s
+    Options, and `docs/commands.md`'s command and Used by the skills and hooks
+    row name the hook, the option, its list kind and its owner-only rule,
+    checked against `ele edit-check --help`
+- [ ] edit-hint-log: `ele edit-check` appends to a log of its own under the
+      data directory's `logs/`. One line per batch and repository that got
+      past the option: date, session, the repository's root, project and
+      owner, profile, each edited file, and how it ended, hinted, clean, or
+      the reason it stopped; a batch stopped before any file is placed carries
+      the owner of the process's working directory, or none, and no root or
+      project. One line per finding hinted, file formatted, file left
+      unformatted with its reason, and check left out, did not start, cut
+      short, over its time or unread: those fields with the check, the file
+      and the finding's fingerprint, a hash of the check, its message and,
+      where the output gives a line number, the text of that line, never the
+      number, so the log holds no source text. A session's fingerprints
+      already hinted, by file, and its checks that ran over their own 5
+      seconds, no other, are kept in a state file of its own, written by
+      rename and removed after 7 days as stop-check's is; a finding found
+      there is not hinted again and is logged as repeated, a finding leaves it
+      as the Decision on logging hints says, and `ele session-start` at a
+      compaction clears the findings and keeps the checks that ran over. `ele
+      edit-check stats [--owner <name>] [--project <name>] [--since <date>]
+      [--until <date>]`, for the working directory's owner unless told, each
+      date in the forms `ele checkpoint stats --since` takes, `--project`
+      matching the project `Projects.Resolve` gives a root, prints per check
+      and repository: hints, hints whose file a later batch of the session
+      edited, those still standing at the session's last such batch where the
+      check ran and was read, and their share, files formatted, files left by
+      reason, checks left out, not started, cut short, over their time or
+      unread, and batches by how they ended. `edit-check stats` joins
+      `eleNotWork`
+  - blocked: edit-hook
+  - done when tests for a finding hinted once and then held back, a finding
+    whose line moved held back, a finding that changed hinted again, the same
+    finding in another session hinted, a hint followed by a clean batch
+    editing its file counted as edited again and not repeated, a hint whose
+    file is never edited again counted apart, a hint fixed two batches later
+    not counted as standing, a finding whose check did not run or was unread
+    at a later batch still held and still standing, the held findings cleared
+    and the checks that ran over kept at a compaction, a finding fixed and
+    brought back hinted again, a file left unformatted held back at the next
+    batch, a check that ran over not run again, one that did not start logged,
+    one cut short by the call's limit logged and run again at the next batch,
+    unread output logged, malformed input logged under the working directory's
+    owner, a batch of two owners' files written as two lines, another owner's
+    lines left out by default, and the stats' counts over a fixture log have
+    each gone red once; design.md's Storage and Integration, with what
+    session-start clears, the stop-check spec's not-work list,
+    `docs/data-and-privacy.md`, its Backup section and `ele backup --help`
+    name the log and the state file, and `docs/commands.md` says what the
+    command prints, checked against `ele edit-check stats --help`
+- [ ] edit-class-stats: `ele checkpoint stats --classes [--project <name>]...
+      [--since <date>] [--until <date>]`, each date in the forms `ele
+      checkpoint stats --since` takes, prints, for each of ordering, format
+      and wrap, and lint, the findings by stage, by origin and by mode, with
+      the count of checkpoints of each mode, and plain `ele checkpoint stats`
+      takes `--project` too. A finding is placed by its category, from a
+      mapping of log-vocabulary's list kept in the binary and printed, and a
+      gate finding by its check's kind, which `ele checkpoint log` writes onto
+      the line from the manifest as it validates the check's name; a gate
+      finding whose line has no kind is counted as unplaced and the count
+      printed. `--project` matches the project `Projects.Resolve` gives the
+      line's repository. First the list is read: a class with no category in
+      it goes to the user before anything is built
+  - blocked: checkpoint-cost/log-vocabulary
+  - done when the mapping is written here; tests over a fixture log for a
+    category in each class, one in none, a gate finding's kind written at the
+    log and placed by it, one without a kind counted unplaced, the `--project`
+    filter and the window have each gone red once; `docs/commands.md` and the
+    checkpoint spec's Log bullet say what it prints, checked against `ele
+    checkpoint stats --help`
+- [ ] edit-ordering: the `ordering` check, ele's own, for Go files: top-level
+      Test functions, a type's methods, a struct's fields and an interface's
+      methods, read with `go/ast`. It hints only for a list that was in byte
+      order in the file's HEAD version and is not after the batch, naming the
+      first element out of place; a new file's lists are checked whole. First,
+      50 of the log's ordering findings in the personal owner's repositories,
+      drawn at random, are read against this rule and counted here as caught,
+      not caught or cannot tell; caught under a third of the first two, the
+      check goes to the user before it is built
+  - blocked: edit-hint-log
+  - done when the three counts are written here; tests for a field appended
+    out of order, a list already unsorted at HEAD left alone, a new file, and
+    a file that does not parse giving no hint have each gone red once; a test
+    through `ele edit-check` has gone red once for `ordering` on giving the
+    hint and its log line and `ordering` off giving neither; replayed over the
+    last 20 commits of this repository that touch a Go file, each against its
+    parent, the hints and any a reader would call wrong are counted here;
+    design.md's Integration and `docs/` give the rule, and say it is the early
+    copy of a rule the repository's own lint should hold where a team wants it
+- [ ] edit-wrap: the `wrap` check, ele's own, for Markdown files. A file's
+      width is the length of its longest prose line at HEAD once the longest
+      tenth are set aside; where that is at most 100 columns, a prose line the
+      batch added that runs past it is hinted, by file and line. Tables, code
+      blocks, headings, link definitions and a line holding one unbreakable
+      word are left out, as is a file new in the batch. First, 50 of the log's
+      format and wrap findings in the personal owner's repositories, drawn at
+      random, are read against this rule and counted here as caught, not
+      caught or cannot tell; caught under a third of the first two, the check
+      goes to the user before it is built
+  - blocked: edit-hint-log
+  - done when the three counts are written here; tests for a long added line,
+    a long line in a table, a file whose width is over 100, a line of one long
+    link, a file new in the batch, and a long line already there at HEAD have
+    each gone red once; a test through `ele edit-check` has gone red once for
+    `wrap` on giving the hint and its log line and `wrap` off giving neither;
+    replayed over the last 20 commits of this repository that touch a plan
+    file, each against its parent, the hints and any false one are counted
+    here; design.md's Integration and `docs/` give the rule
+- [ ] edit-batch-cost: measure what the hook costs with the option on, all
+      four values: the wall time of `ele edit-check` for a batch of two Go
+      edits and of two Markdown edits in this repository, warm and after a
+      change to the package, 10 runs each, and for a batch of Reads, 30 runs;
+      and the bytes of each hint
+  - blocked: edit-ordering, edit-wrap
+  - done when the medians and the slowest run of each sit under this item as
+    dated lines, and the user, shown them with the two checks' replay counts,
+    has said, written here, whether the trial goes ahead and with which values
+- [ ] edit-trial-start: turn the option on, not before the release carrying
+      edit-class-stats is 14 days old, so the baseline's gate lines carry
+      their kind. The user sets, written here, the share not acted on past
+      which a value is put to them for turning off and the fall that counts as
+      lower. Then the user sets `edit_checks` for the personal owner to the
+      values edit-batch-cost's ruling kept, `ele config set` being refused
+      inside a session; that covers every repository of that owner with a
+      current manifest, and `ele checkpoint ci --refresh` is run in each that
+      is to count, named here
+  - blocked: checkpoint-cost/cost-after, edit-batch-cost, edit-class-stats
+  - next: once each named repository has shown a batch, write `after:` 14 days
+    on under edit-trial-result
+  - done when the two figures the user set, the repositories, the date the
+    option was turned on and the trial's start sit under this item; `ele
+    config get edit_checks` prints the values for the personal owner; each
+    named repository's printed manifest shows its forms; `ele edit-check
+    stats` shows a batch from a real session in each, on or after the date the
+    option was turned on, and the day the last of them does is written here as
+    the trial's start; and the release carrying edit-class-stats is at least
+    14 days older than the date the option was turned on
+- [ ] edit-trial-result: read the trial. `ele checkpoint stats --classes` over
+      the 14 days from the trial's start and over the 14 days before the date
+      the option was turned on, each limited by `--project` to the
+      repositories `ele edit-check stats` shows the hook ran in during the
+      trial, with the refuted share of the conventions and prose sources from
+      `ele checkpoint stats` under the same `--project`; `ele edit-check
+      stats` over the trial, lint's share read knowing a package that did not
+      build between two edits is hinted too; the bytes of `PostToolBatch`
+      injections from `ele usage`; the Edit errors reading "String to replace
+      not found" in each window, from `ele events --kind tool-error --name
+      Edit`; and any release in either window that changed what reviewers
+      hunt, named and read apart. Then the user rules, each ruling written
+      here: for each of the option's values keep or turn off; whether the
+      option's default changes; and whether the checkpoint skill's fix-loop
+      lines on ordering and the formatter shrink. Each ruling that asks for a
+      change is proposed as a plan candidate through `/ele:remember`. Where
+      every check is retired, this item's change removes the `hooks.json`
+      entry with the lines of its description, design.md's Integration,
+      `docs/commands.md` and `README.md` that describe a running hook, and the
+      rest of the removal is the candidate
+  - blocked: edit-trial-start
+  - done when both windows sit side by side under this item, requirement 4 has
+    a verdict per class, each ruling is written here and each follow-on is a
+    candidate or declined
+- [ ] edit-hook-omp: the omp half, where the trial keeps the hook: probe which
+      omp event follows a tool call and what it carries, as dated Context
+      lines with the omp version, then run `ele edit-check` from
+      `plugin/hooks/pre/ele.ts` with Claude Code-shaped input, in the main
+      agent, and return its hint as context
+  - blocked: edit-trial-result
+  - done when the probe's lines are in Context, a test in the extension's
+    suite has gone red once, the live-check runbook has a step that sees the
+    hint in a real omp session, and design.md's Integration names the handler;
+    or the user has ruled the hook retired and this item is moved to Out of
+    scope
+- [ ] Fold each Decision through `/ele:plan-audit close
+      .documentation/plans/edit-time-checks.md`, then what this plan built and
+      its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
+      .documentation/plans/edit-time-checks.md`, and delete this plan
+
+## Inbox
+
+## Out of scope
+
+- Pre-edit context injection: Claude Code already loads a directory's rules on
+  a read (ruled 2026-12-16, from the user's request)
+- A pointer check: the user's own edit guard already asks before an edit adds
+  a document pointer to a comment, and a third of the pointer findings are
+  stale pointers no pattern tells from a valid one (ruled 2026-12-16, from the
+  planning rounds)
+- Denying or holding an edit: output is advice (ruled 2026-12-16, from the
+  user's request)
+- The binary reading CI configuration, or asking for a check list where there
+  is no manifest: the hook does nothing there (ruled 2026-12-16, from the
+  research's questions)
+- Installing an ordering or wrap rule in a work repository's CI: proposed to
+  the team by the user (ruled 2026-12-16, from the research's questions)
+- Changing the option's default, and shrinking the checkpoint skill's fix-loop
+  lines: each waits for the trial's result (ruled 2026-12-16, from the user's
+  request)
+- Ordering in YAML, configuration keys and test tables, wrap in code comments,
+  notebooks, and checks for restated names or abbreviations: none until the
+  two shipped checks have a trial behind them (ruled 2026-12-16, from the
+  planning rounds)
+- A hook active only inside the checkpoint's fix loop, through a skill's own
+  hooks: not probed for a plugin skill, and the batch hook covers the fix loop
+  (ruled 2026-12-16, from the planning rounds)
+- Running the hook in a run tab: its commands would run outside the tab's Bash
+  guard (ruled 2026-12-16, from the plan's review)
+- Turning off one of a repository's linters from ele: a noisy linter is
+  quietened in the repository's own lint configuration (ruled 2026-12-16, from
+  the plan's review)
