@@ -85,15 +85,16 @@ before it is called done.
 
 ### In the author's own use
 
-As of 2026-11-14, on the author's own work across two Claude Code accounts:
+As of 2026-12-16, on the author's own work across two Claude Code accounts and
+omp:
 
-- 790 sessions and 2,224 notes since 2026-09-09, kept apart under three owners
-- 1,635 checkpoints in the month since the checkpoint log began on 2026-10-15,
-  fixing 9,795 findings before the work was called done, with 823 more checked
-  and refuted
-- Re-reviews of those fixes caught 1,831 problems a fix had introduced, and 261
+- 1,678 sessions and 4,617 notes since 2026-09-09, kept apart under four owners
+- 2,818 checkpoints in the two months since the checkpoint log began on
+  2026-10-15, fixing 19,066 findings before the work was called done, with
+  1,317 more checked and refuted
+- Re-reviews of those fixes caught 3,893 problems a fix had introduced, and 595
   the first review missed
-- 6,518 mutations of code under new tests, 6,129 of which made the test fail
+- 14,107 mutations of code under new tests, 13,437 of which made the test fail
   as it should
 
 ## Skills at a glance
