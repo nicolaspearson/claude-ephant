@@ -2938,6 +2938,17 @@ auto-pilot that answers what the spec already settles.
       user
   - next: run both halves again on items where auto-pilot meets an
     ordinary in-item question it may answer
+  - as of 2026-12-16, readiness for the rerun: the installed ele is
+    `v1.6.1-0.20261216081933-dffbdd0353ca+dirty` and the plugin cache
+    dffbdd0, so tabs carry plan-groups, batch-pickup and packages;
+    `run_commits` is true for all four owners. The run is live in
+    manual mode with one tab, t549 (session-outcome-events
+    outcome-staging-publish), idle, three of its questions open
+    (session outcome fixes 1 and 2, the non-JSON MSISDN body) and one
+    action open (the trace-service owner message). No plan the spec
+    lists has a `###` group, so no package or batch is exercised. Not
+    checked: which next items will raise an ordinary question auto-pilot
+    may answer, since `ele run next` refuses under omp
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue
