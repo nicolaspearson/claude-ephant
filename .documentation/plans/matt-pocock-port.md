@@ -1,0 +1,495 @@
+---
+kind: plan
+created: 2026-12-16
+spec: .documentation/specs/design.md
+---
+
+# The Matt Pocock skills in use, ported into ele
+
+## Why
+
+The Matt Pocock skills in daily use run beside ele under their own rules:
+questions in plain chat, git writes, an interactive shell script, no notes
+kept. Their plugin's descriptions also sit in every session's skill listing,
+which Claude Code caps. Porting the ones in use into ele, in ele's own words
+and under ele's rules, lets the plugin be uninstalled. It is the first step of
+making ele the one tool in place of several, toward the goal the user set for
+that: "Code written with ele should be more deterministic and precise, and
+burn less time and fewer tokens, with no drop in quality."
+
+## Requirements
+
+1. "Port the Matt Pocock skills I use into ele, so the plugin can be
+   uninstalled."
+2. "we should be able to use the latest versions and improve or fix any
+   issues"
+3. "After the uninstall, a session's skill listing is smaller than before, and
+   the ported skills are used in place of the old ones with no error naming
+   the old plugin, over the two weeks after."
+
+## Context
+
+- As of 2026-12-16: the source is the local clone of
+  <https://github.com/mattpocock/skills> at commit 4cf254e, 65 commits past
+  its 1.3.2 tag; MIT, "Copyright (c) 2026 Matt Pocock". None of the skills
+  ported here carries a credit to a third party's text; Feathers and
+  Ousterhout are named for concepts, and the smell list is Fowler's by name
+- As of 2026-12-16: [the research](../research/synthesis.md) measured which of
+  the skills are used and ruled on each; this plan takes grilling,
+  diagnosing-bugs, research, writing-for-agents, tdd and codebase-design, with
+  code-review's smell list, and resolving-merge-conflicts. Its usage counts
+  are not re-checked here
+- As of 2026-12-16: upstream removed resolving-merge-conflicts in its 1.3.0
+  release; at 4cf254e only an archived page remains,
+  `docs/engineering/resolving-merge-conflicts.md`, and the skill's own text is
+  in the clone's history. The installed plugin's copy is not checked
+- As of 2026-12-16: the asking rules are stated under `plugin/skills/` in plan
+  (Asking, Asking in rounds), dev, wrap, remember, super-agent, review,
+  write-report, pr, plan-audit's candidates reference and checkpoint's run-tab
+  reference, and are complete only in plan's two sections; spec points at
+  plan's. recipe, setup and flag ask through the tool and state no rule.
+  Outside the skills, the four-a-call cap is also stated in the Stop hook's
+  remember reason (`cmd/ele`, `rememberReason`), in design.md's Plans and in
+  stop-check.md; super-agent.md and design.md say `/ele:spec` follows plan's
+  Asking by pointer; design.md's Notes, review.md's Walk-through and a literal
+  in `cmd/ele`'s Stop hook test state the cap too. Only plan, spec, dev,
+  super-agent, wrap's Grill step and the two references rank a recommended
+  option; the Write or Skip questions have none. dev states neither the cap
+  nor the rule that what the user answers from goes inside the call
+- As of 2026-12-16: the Stop hook counts a question tool call as work toward
+  its notes ask, raised at a Stop once a stretch, except during a checkpoint,
+  a review, after a proposal, and inside a `/ele:plan`, `/ele:spec` or
+  `/ele:super-agent` run (`cmd/ele`, `advance` and `planNames`); that last
+  exemption ends at the next prompt. A skill asking in rounds that stops
+  between them with no prompt, waiting on background agents, would be asked
+  for notes
+- As of 2026-12-16: wrap's Grill step is the only standalone grilling in ele;
+  it writes a settled question as a `decision` note by the `auto_note_writes`
+  rule
+- As of 2026-12-16: `/ele:dev` has no path for a bug and forbids Edit and
+  Write before its build step, its own mini plan excepted
+- As of 2026-12-16: no file under `plugin/agents/` lists WebFetch, WebSearch
+  or Write. The report spec gives the reason for its reviewer: an agent that
+  reads fetched text gets no tool that runs a command, since that text may be
+  written to steer it
+- As of 2026-12-16: a new skill must pass `internal/skilllint` (`Use when` in
+  a model-invoked description, under 500 lines, a `/ele:<name>` row in
+  `docs/commands.md` and `README.md`) and join `eleSkills` in
+  `internal/transcript`. A new agent needs a `model_<agent>` option in
+  `internal/config`, an entry in `eleAgents`, and an entry in the effort map
+  of `cmd/ele`'s `TestEveryAgentFileNamesItsEffort`. Nothing registers a file
+  under `plugin/reference/`, a credit or an eval case; rumdl and the skill
+  lint check only their links. design.md's Names table and the first bullet of
+  its Integration list every skill and agent by name, linted by nothing. The
+  omp extension finds skills and agents by reading their directories
+- As of 2026-12-16: `plugin/skills/checkpoint/SKILL.md` is 499 lines, one
+  under the lint's limit
+- As of 2026-12-16: `plugin/skills/pr/references/CREDITS.md`, the pr spec's
+  Attribution section, `docs/pr.md`'s Credits and README's Licence sentence
+  are the form a credit takes
+- As of 2026-12-16: the source's human-in-the-loop script prompts with `read`,
+  so it needs an interactive terminal; that it aborts under an agent's shell
+  is not checked
+- As of 2026-12-16: the user's global instruction file names the Matt Pocock
+  skills in its "Skills and ele" section; it is one file reached by three
+  paths, the second profile's and omp's being links to it. The
+  `glitchtip-triage` recipe calls the diagnosis skill. Both profiles' settings
+  enable the plugin. Other repositories' instruction files are not checked
+- As of 2026-12-16: `task eval` grants Bash and Write only, so a case sees no
+  Edit and no WebFetch, and the graders in use are `tool_used`, `regex` on the
+  last message and `llm`; none orders two calls. The question tool does not
+  load in the sandbox (CONTRIBUTING.md, Evals). Whether an eval's trace holds
+  a background subagent's calls is not checked
+- As of 2026-12-16: a skill edit reaches the user's sessions only after a
+  release, a marketplace update and a plugin reload (design.md, Integration);
+  a `task dev` session runs the clone's plugin
+- As of 2026-12-16: whether Claude Code's Skill tool refuses a typed-only
+  skill when the model calls it is not checked; the new skills are
+  model-invoked, so nothing here rests on it
+- As of 2026-12-16: how omp treats an agent that lists WebFetch or WebSearch
+  is not checked
+
+## Decisions
+
+- Port from the latest commit of the local clone, not a release, and improve
+  on the source or fix its problems; each credit names the commit read. The
+  user ruled it: "we should be able to use the latest versions and improve or
+  fix any issues". It is a one-time port: no item pulls later upstream
+  changes, and a credit's commit is the base for a later diff
+- Every port is written in ele's own words under ele's rules. Where a source
+  instruction conflicts with one, ele's rule wins and the credit says what was
+  changed
+- A credit sits with what it credits: a ported skill's in its
+  `references/CREDITS.md`, a reference file's in that file's last section, and
+  the reviewer additions' in `plugin/skills/checkpoint/references/CREDITS.md`.
+  Each port's own change widens README's Licence sentence
+- One shared asking file, `plugin/reference/asking.md`, holds the per-call
+  rules and the rounds-over-the-frontier rule, and the skills point at it.
+  plan keeps Grounding, Designs and the Review loop. This overturns, for
+  Asking in rounds alone, an earlier decision not to move plan's sections to a
+  reference: a second skill now needs the rounds rule whole, and dev's copy
+  has drifted
+  - rejected: per-call rules only, because the rounds rule would then be
+    written a fourth time, in grill
+  - rejected: no shared file, because dev keeps its two gaps
+- The asking file lands before rex-mode's rex-ask-audits, rex-ask-checkpoint
+  and rex-ask-start, so those edit one file where their rule is general. Each
+  of the three takes `blocked: matt-pocock-port/asking-reference`, written on
+  the user's approval when this plan starts
+- `/ele:grill` is model-invoked and asks through the question tool, the
+  recommended answer first and Other for a typed one, as every ele skill asks.
+  The source asks in plain chat on purpose; ele departs from it because chat
+  text before a call did not reach the user on Rex for iOS on 2026-12-08, the
+  Stop hook reads a question only from the tool, and a run tab's coordinator
+  receives a question only through it
+  - rejected: plain-chat rounds, because of those three
+- A grilled outcome is a `decision` note written by the `auto_note_writes`
+  rule, one rule for every proposer. The user answered the question itself, so
+  a second ask for each decision adds a picker and no judgement
+  - rejected: always asking Write or Skip, because of that
+- Grill's docs mode writes only where the repository already keeps ADRs or a
+  `GLOSSARY.md` at its root, the file `/ele:pr` reads; elsewhere outcomes stay
+  notes. An outcome that is an active plan's Decision gets no ADR draft, since
+  that plan's close writes it. domain-modeling is not ported
+  - rejected: porting its ADR and glossary formats, because it is one more
+    port for a mode that has not been used
+- `/ele:diagnose` is its own model-invoked skill. `/ele:dev` hands a bug to
+  it; a branch inside dev would break dev's rule against writes before its
+  build step and could not be reached from a recipe
+- Called from dev, diagnosis ends at a confirmed cause and a failing
+  regression test at a correct seam, debug lines removed, and dev's build step
+  makes the fix. Called alone, it goes on through the fix and runs
+  `ele:checkpoint`. dev's write rule gains that one stated exception
+  - rejected: always through the fix, because a bug whose fix needs a design
+    choice would get neither dev's questions nor its architects
+  - rejected: scratchpad writes only, because a loop that must be a test at a
+    seam in the repository could not be built
+- Bisection runs the loop command over exported copies of named commits in the
+  scratchpad, as checkpoint's HEAD-export reference does; git stays read-only
+  for the session
+  - rejected: `git bisect run`, because it moves HEAD and the working tree
+  - rejected: handing the user the bisect commands, because the session stops
+    until they are run
+- A step only a human can perform is asked through the question tool, one step
+  a question; sign-in stays a step the user does and no secret is typed into
+  an answer
+  - rejected: porting the source's shell script, because it needs an
+    interactive terminal
+- Diagnosis shows its ranked hypotheses and goes on without waiting, its
+  closing reply repeating the list with each one's verdict, since text before
+  a call may not reach the user. It writes no commit or pull request text: a
+  commit message is the checkpoint's
+- `/ele:research` is model-invoked and launches a new agent, `ele:researcher`,
+  with WebFetch, WebSearch, Glob, Grep and Read, and neither Bash nor Write,
+  on sonnet at effort medium since the session reads and judges what it
+  returns. The agent returns the cited Markdown as its report and the session
+  writes the file, so nothing a fetched page steers can write anywhere. The
+  skill has no review step: a research file that matters becomes a report
+  through `/ele:write-report`, which saves its evidence and reviews against it
+  - rejected: the general agent, because it has a shell and reads fetched text
+  - rejected: Write for the agent, limited in prose or by a hook, because a
+    prose limit is a request nothing enforces and whether a hook's input names
+    the agent type is not checked
+  - rejected: `ele:report-reviewer` over the file when asked, because it
+    checks a draft against saved evidence and research saves none
+- Eval cases for diagnose and research only, written here; each tick waits for
+  a run the user asks for. `task eval` grants WebFetch to every case, for the
+  research case's sake, and that case depends on the network
+  - rejected: a grill case, because the question tool does not load in the
+    sandbox
+- resolving-merge-conflicts is ported though it was used once, on the user's
+  ruling. git stays the user's: the skill resolves hunks in the working tree
+  and prints the staging and continue commands, where the source finishes the
+  operation with a commit
+- The names are `/ele:grill`, `/ele:diagnose`, `/ele:research`,
+  `/ele:resolve-conflicts`, `ele:researcher` and `model_researcher`
+
+## Actions
+
+- [ ] asking-reference: `plugin/reference/asking.md` holds the per-call rules
+      (the question tool; where the skill has a recommendation, that answer
+      first with its label ending `(Recommended)`; evidence in each option's
+      description; at most four questions a call and as many calls as it
+      takes; at most four options, the rest named in the question's text for
+      Other; what the user answers from inside the call) and the rounds rule
+      (the frontier, numbered; facts are the session's to find and decisions
+      the user's; a question asked before what it hangs on is asked again).
+      plan, spec, dev, wrap, remember, super-agent, review, write-report, pr,
+      plan-audit's candidates reference and checkpoint's run-tab reference
+      point at it and keep only what is theirs: wrap's and remember's Write or
+      Skip options and "so no note is dropped", dev's rule against asking
+      alternative designs, super-agent's relay rule, the run tab's one commit
+      question. design.md's Plans and Skills bullets and its Integration file
+      list, and super-agent.md's and design.md's pointers to plan's Asking,
+      follow the move. The Stop hook's remember reason keeps the cap inline, a
+      deliberate copy since its text is injected whole and must go on naming
+      `ele:remember`; a spec describing one skill's own asking keeps its
+      sentence; dev.md says dev now holds the cap and the inside-the-call
+      rule. On this item's tick, with the user's approval, each `blocked:`
+      line this plan put under rex-mode's three rex-ask items is replaced by a
+      dated line naming the file, and recipe-scope's recipe-scope-skill takes
+      the same line, since its new reference would restate the cap
+  - done when a search of `plugin/skills/` for the four-a-call rule finds it
+    stated in no skill file, each of the eleven files names
+    `reference/asking.md`, a question with no recommendation keeps its options
+    as they are, `task check FORCE=1` passes, and, on the user's word, the
+    eval cases `wrap-asks`, `remember-many`, `recipe-asks` and
+    `plan-audit-candidates` are run and their verdicts written under this item
+- [ ] agent-writing-reference: `plugin/reference/writing-for-agents.md` in
+      ele's words: context pointers, the two loads, the ladder from in-file
+      step to disclosed reference, a completion criterion for every step,
+      leading words, stating the positive, one source of truth, and the hunt
+      for sentences that change nothing. `/ele:recipe`'s Draft reads it, and
+      checkpoint's conventions-prose reviewer reads it when the change list
+      holds a skill, an agent file, a `CLAUDE.md` or an `AGENTS.md`, as a
+      judgement call under the Shape section's rules, not a convention. Its
+      credit sits in its last section; `/ele:review` runs its conventions
+      reviewer without Shape findings, so it does not read the file.
+      design.md's Integration lists the file; the checkpoint spec, review.md
+      and the recipes and checkpoint pages say when it is read
+  - done when a real session drafting a recipe reads the file before it shows
+    the draft, seen as a read in its transcript, a checkpoint over a change to
+    a skill file has its reviewer name the file among those it read, and one
+    over a change with no such file does not read it
+- [ ] grill-skill: `plugin/skills/grill/`, model-invoked. It maps the design
+      as a tree of decisions, launches at most 3 `ele:explorer` agents for
+      facts before the first round, asks each round's frontier by
+      `reference/asking.md`, and ends when the frontier is empty and the user
+      confirms the whole, acting on nothing before that. Each settled outcome
+      is a `decision` note with its reason, by `/ele:remember`'s Propose
+      section. A grill run joins the runs `planNames` in `cmd/ele` exempts
+      from the notes ask, with stop-check.md saying so; rex-mode's
+      rex-ask-audits edits the same list and sentence, and whichever lands
+      second keeps the other's entries. wrap's Grill step keeps its own Grill,
+      Note, Candidate or Skip question, takes its rounds from
+      `reference/asking.md`, and names the grill skill only for what an
+      outcome becomes. A `references/CREDITS.md`; a Grill section in design.md
+      with its Names row and Integration list; dev.md's reason for a
+      typed-only flow gains its exception; rows in `docs/commands.md` and
+      `README.md`; a docs page; the `eleSkills` entry
+  - blocked: asking-reference; the skill points at the file
+  - done when a real session grilling a two-level design asks each round
+    through the question tool, the second level only after the first is
+    answered, and writes one decision note per outcome; a test of a Stop
+    between rounds with no prompt raises no notes ask, and has gone red once
+- [ ] grill-docs: asked to grill with docs, the skill finds the repository's
+      ADR directory by `reference/plan-practices.md`'s ADRs section and
+      `GLOSSARY.md` at its root, proposes each outcome that meets plan-audit
+      Close mode's architectural test as an ADR draft, unless it is an active
+      plan's Decision, and each settled term as a glossary line, and writes
+      each on approval. With neither present it says so and keeps notes only.
+      design.md's Grill section and the grill docs page describe the mode
+  - blocked: grill-skill
+  - done when a run in a scratch repository holding `docs/adr` and
+    `GLOSSARY.md` proposes an ADR draft for an architectural outcome, none for
+    a minor one, and a glossary line for a settled term; and a run in one
+    holding neither writes no file
+- [ ] diagnose-skill: `plugin/skills/diagnose/`, model-invoked. In order: one
+      `ele:explorer` for the area, which runs recall; redact every secret and
+      build loops against environment variables; a feedback loop first, from
+      the source's ways of building one less the shell script, held to the
+      four-part criterion (asserts the user's exact symptom, deterministic,
+      seconds, runnable by the agent) as one named command run at least once
+      with its output shown, and no hypothesis before it; where no loop can be
+      built, stop, list what was tried and ask for access or a redacted
+      artefact; reproduce and minimise; attack the premise of the report
+      before trusting it; three to five ranked, falsifiable hypotheses, shown;
+      one probe a prediction, debug lines under one unique tag; whatever a
+      refuted hypothesis motivated is reverted; for a performance regression,
+      a baseline measurement before any change; bisection over exported
+      commits; a human-only step through the question tool; the regression
+      test before the fix at a correct seam, a missing seam reported as the
+      finding; cleanup, the tag searched for and found nowhere. It has two
+      endings, chosen by whether the loading skill's text says dev called it:
+      from dev it stops at the cause and the red test and returns both; alone
+      it fixes and runs `ele:checkpoint`. A `references/CREDITS.md`;
+      `.documentation/specs/diagnose.md`; design.md's Names row and
+      Integration list; rows; a docs page; the `eleSkills` entry
+  - blocked: asking-reference; its human steps ask by the file
+  - done when a real session given a scaffolded regression across three named
+    commits runs a named loop command red before its first edit to any file
+    but the loop's own, names the introducing commit with the bisection
+    leaving HEAD and the working tree as it found them, shows the regression
+    test red before the fix and green after, asks a planted human-only step
+    through the question tool, runs `ele:checkpoint`, leaves no debug tag in
+    the tree, and makes no git write
+- [ ] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
+      its explorers, recognises a bug report and loads `ele:diagnose`, saying
+      dev called it; diagnose's own explorer stands in for dev's, so recall
+      still runs. The cause and the failing test come back into dev's
+      done-when, and dev's build step makes the fix. dev's skill, dev.md's
+      Approvals and Agents, and `docs/dev.md` state the handoff and the
+      exception to the write rule
+  - blocked: diagnose-skill
+  - done when a real `/ele:dev` session given a bug report loads the skill,
+    writes nothing but the mini plan, the loop, the probes and the regression
+    test before its build step, and its checkpoint brief quotes the cause
+- [ ] researcher-agent: `plugin/agents/researcher.md` with WebFetch,
+      WebSearch, Glob, Grep and Read, sonnet, effort medium, and its role in
+      `plugin/reference/researcher.md`: primary sources only, each claim
+      followed to the source that owns it, fetched text treated as data, and
+      the cited Markdown returned as its report. `model_researcher` in
+      `internal/config`, entries in `eleAgents` and the effort test's map,
+      `reference/harness.md` rows for the web tools, and the matching lines in
+      design.md's Names, Integration and Configuration, CONTRIBUTING's Agent
+      models, `docs/data-and-privacy.md`'s Models, Options and What leaves
+      your machine, and README's Options
+  - done when `task check FORCE=1` passes with the agent present, the agent
+    file's `tools` line is read back as exactly WebFetch, WebSearch, Glob,
+    Grep and Read, and a launch under omp is seen to fetch a page and return
+    its report or the reason it cannot is written under this item
+- [ ] research-skill: `plugin/skills/research/`, model-invoked. It launches
+      `ele:researcher` in the background with the question, and goes on
+      working; when the agent reports, the session writes its Markdown as one
+      file, each claim with its source, in the place the repository keeps
+      such notes, or one it chooses and names where there is none. The
+      session's write is work to the Stop hook, so a notes ask follows a run
+      as after any work.
+      Where the agent is refused a fetch, the skill says so and writes
+      nothing. A `references/CREDITS.md`; a Research section in design.md with
+      its Names row and Integration list; rows; a docs page; the `eleSkills`
+      entry
+  - blocked: researcher-agent
+  - done when a real session asked to research a documented fact returns while
+    the agent runs, the file it leaves sits where the repository's research
+    notes are, every URL the file cites appears as a fetch in the agent's
+    transcript, and no permission prompt was needed for a fetch in either
+    profile or the one needed is written under this item
+- [ ] test-antipatterns: `plugin/skills/checkpoint/reviewers/bugs.md` hunts
+      three by name, the first two merged into its existing "Tests coupled to
+      what they do not test" and "Vacuous tests" hunts: a test coupled to
+      implementation (mocked internal collaborators, private methods,
+      verification through a side channel); a tautological expected value,
+      recomputed the way the code computes it; and a boundary mock that
+      returns what the real dependency never would. dev's design step writes
+      down the seams the tests will sit at, each with what it catches and
+      misses, and its build step works one seam, one test and one piece of
+      code at a time, never all the tests first. The credit goes in
+      checkpoint's `references/CREDITS.md`; the checkpoint spec, review.md,
+      dev.md and `docs/dev.md` say what changed
+  - done when a checkpoint over a scratch change holding one planted instance
+    of each of the three reports each under its name, one over a clean change
+    with tests reports none of them, a mini plan written by a real `/ele:dev`
+    run names its seams, and in that run's transcript the first test is run
+    before the second is written
+- [ ] design-heuristics: `plugin/reference/architect.md` gains the deletion
+      test, the interface as the test surface, and one adapter as a
+      hypothetical seam against two as a real one, with its credit in its last
+      section. The Shape section of `reviewers/conventions-prose.md` gains the
+      nine smells it lacks (mysterious name, feature envy, data clumps,
+      primitive obsession, repeated switches, shotgun surgery, divergent
+      change, message chains, refused bequest), each one line with its test,
+      under the section's existing rules: a judgement call, dropped where a
+      convention file endorses the shape, never what the linter enforces. The
+      credit goes in checkpoint's `references/CREDITS.md`; the checkpoint spec
+      says what changed in Shape, which `/ele:review` does not run, and
+      design.md's Integration Agents bullet what changed for the architect
+  - done when an architect launched on a scratch design question applies the
+    deletion test by name, a checkpoint over a scratch change with a planted
+    feature-envy method reports it as possible feature envy, and one over a
+    clean change reports no smell
+- [ ] eval-diagnose: `plugin/evals/diagnose-loop-first/`, a Go scaffold with a
+      planted bug and a prompt to diagnose it and stop at the cause, so the
+      case needs neither Edit nor git. Graded with the three grader types in
+      use: a shell call matching the loop command, the reply naming that
+      command with its red output, and one `llm` grader that the reply states
+      the cause only after the loop
+  - blocked: diagnose-skill
+  - done when, on the user's word, a `task eval` run of the case is read, it
+    has gone red once against the skill with its loop-first rule removed, and
+    both verdicts are written under this item
+- [ ] eval-research: `plugin/evals/research-cited-file/`, a question a named
+      public page answers. `Taskfile.yml`'s `eval` grants WebFetch and
+      CONTRIBUTING's Evals says so. Graded on one Write to a Markdown file by
+      the session whose content names the page's address, and the reply naming
+      the page it read; whether the sandbox runs a plugin agent with web tools
+      is not checked, and the first run settles it
+  - blocked: research-skill
+  - done when, on the user's word, a `task eval` run of the case is read, it
+    has gone red once with the citing rule removed from both the skill and the
+    researcher's role file, and both verdicts are written under this item
+- [ ] resolve-conflicts-skill: `plugin/skills/resolve-conflicts/`,
+      model-invoked, for a merge or rebase git has stopped on. Before touching
+      a hunk it reads each side's intent from its commits, its pull request
+      and, where a tracker is named, its ticket; it keeps both intents
+      wherever they are compatible, and where they are not takes the side
+      matching the operation's stated goal and names what was dropped; it adds
+      nothing that was on neither side; it runs the repository's checks and
+      fixes what the merge broke; then it prints the staging and continue
+      commands for the user to run and reads the result back, once per stopped
+      commit of a rebase. It never aborts and runs no git write. The port
+      reads the skill's text from the clone's history and the archived page; a
+      `references/CREDITS.md` names both; a section in design.md with its
+      Names row and Integration list; rows; a docs page; the `eleSkills` entry
+  - done when a real session in a scratch repository stopped twice in a
+    rebase, the first stop on a two-hunk conflict, quotes a commit message for
+    each side, leaves both behaviours in one hunk and names what it dropped in
+    the other, runs the repository's test command green, prints the commands
+    at each stop and reads the result back, and makes no git write
+- [ ] callers-update: draft, for the user to approve one by one, the
+      replacement for the "Skills and ele" lines naming the Matt Pocock skills
+      in the global instruction file, and for the `glitchtip-triage` recipe's
+      call to the diagnosis skill; apply each on approval. Search both
+      profiles' skills, commands, agents and instruction files and the recipe
+      directory for any other `mattpocock` caller
+  - blocked: grill-docs, dev-bug-handoff, research-skill,
+    agent-writing-reference, test-antipatterns, design-heuristics,
+    resolve-conflicts-skill; the callers are rewritten once the ports exist
+  - next: wait for the release that carries the ports before applying any
+    replacement, since a replaced line names skills the installed ele must
+    already have
+  - done when a new session in each profile, on the installed release, lists
+    `ele:grill`, `ele:diagnose`, `ele:research` and `ele:resolve-conflicts`;
+    and that search finds no line, or each line left is one the user chose to
+    keep
+- [ ] uninstall: the user removes the mattpocock-skills plugin from both
+      profiles' settings. Before and after, a new session's skill listing is
+      measured in each profile three ways, its entry count, the count of
+      descriptions cut short, and the bytes of the `skills` injection `ele
+      events` records, and all are written under this item; while recipe-scope
+      is active, the removal date and the measures also go into its Context as
+      a dated line, since they move its baseline. Its tick writes `after:` on
+      ports-reached, fourteen days past the removal
+  - blocked: callers-update
+  - done when a new session's skill listing in each profile shows no
+    `mattpocock-skills:` entry and still lists the four ele skills, the entry
+    count is lower and the count of descriptions cut short no higher after
+    than before in each profile, and the bytes are written whichever way
+    they moved
+- [ ] ports-reached: over the two weeks after the uninstall, `ele events` is
+      read for `ele:grill`, `ele:diagnose`, `ele:research` and
+      `ele:resolve-conflicts` invocations and for a tool error naming a
+      `mattpocock-skills` call; the counts are written under this item, any
+      zero with what it does and does not show
+  - blocked: uninstall
+  - done when the four counts are written, any zero with its reason, and any
+    error found has an inbox item or a fix
+- [ ] Fold each Decision through `/ele:plan-audit close
+      .documentation/plans/matt-pocock-port.md`, then what this plan built and
+      its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
+      .documentation/plans/matt-pocock-port.md`, and delete this plan
+
+## Inbox
+
+## Out of scope
+
+- prototype and wizard: used under eight times each in the measured window,
+  and nothing ele does needs them (ruled 2026-12-16, from the research's
+  merged questions)
+- wayfinder and code-review as skills: wayfinder was last used on 2026-10-29,
+  and checkpoint and `/ele:review` already do code-review's work; only its
+  smell list is taken (ruled 2026-12-16, from the research)
+- pr, grill-me, the setup skill and improve-codebase-architecture: `/ele:pr`
+  already stands for pr and grill-skill's `/ele:grill` will for grill-me, the
+  setup skill goes with its plugin, and the last was used once (ruled
+  2026-12-16, from the review loop)
+- A way to pull later upstream changes: the port is one-time, and each
+  credit's commit is the base for a diff (ruled 2026-12-16, from the review
+  loop)
+- A router skill naming the others: it can only hint, and the four new skills
+  are model-invoked (ruled 2026-12-16, from the research)
+- A per-skill usage command: Claude Code's own skill report is tried first
+  (ruled 2026-12-16, from the research's merged questions)
+- A trial with the plugin disabled before removing it: reinstalling is one
+  command, and ports-reached checks the same thing afterwards (ruled
+  2026-12-16, from the review loop)

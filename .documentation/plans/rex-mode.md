@@ -429,6 +429,8 @@ the user.
       triage ask through the question tool, recommended option first; triage's
       seven dispositions offer the recommended one and the three likeliest,
       the rest under Other
+  - blocked: matt-pocock-port/asking-reference; the asking rules move to one
+    shared file first
   - done when a plan-audit run triages an inbox item and a ticket-audit run
     asks a question, each through a picker; a stop-check test asserts a
     question asked during either run triggers no notes ask; and
@@ -437,12 +439,16 @@ the user.
     `docs/checkpoint-and-ticket-audit.md` and `docs/plans.md` say so
 - [ ] rex-ask-checkpoint: checkpoint asks for a tick or progress line through
       the question tool
+  - blocked: matt-pocock-port/asking-reference; the asking rules move to one
+    shared file first
   - done when a checkpoint that proposes a tick shows it as a picker, and
     `checkpoint-and-ticket-audit.md`'s Checkpoint section, the spec's Plans
     section and `docs/checkpoint-and-ticket-audit.md` say so
 - [ ] rex-ask-start: the start block's instructions to ask the user (which
       handoff or plan to pick up, which reminders are done) and recall's
       question about other owners name the question tool
+  - blocked: matt-pocock-port/asking-reference; the asking rules move to one
+    shared file first
   - done when a session start with a pending handoff and an active plan asks
     through a picker, a session-start test asserts the instruction text, and
     the spec's SessionStart injection and Recall sections say so
@@ -567,6 +573,12 @@ the user.
   and records that no narrow form covers; rex-narrow-skills names plan,
   review, checkpoint, pr and write-report, not recipe, and the Out of scope
   line on recipe's wide questions covers a drafted skill, not this table
+- 2026-12-16, from the matt-pocock-port plan audit: rex-catchup names its
+  rows and spec lines but not the `eleSkills` entry in `internal/transcript`,
+  whose test requires the list to equal the skill directories; and it caps
+  the digest at 5 lines "naming what waits on the user", where the user
+  ruled on 2026-12-16 ([the research](../research/synthesis.md), question
+  21) that the cap covers what happened and never what waits on them
 
 ## Out of scope
 
