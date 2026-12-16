@@ -54,6 +54,7 @@ func runsCommand(ctx context.Context, args []string, stdin io.Reader, stdout io.
 		"next":     nextRun,
 		"note":     noteRun,
 		"overturn": overturnRun,
+		"passed":   passedRun,
 		"queue":    queueRun,
 		"release":  releaseRun,
 		"report":   reportRun,

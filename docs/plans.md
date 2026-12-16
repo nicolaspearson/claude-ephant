@@ -99,6 +99,8 @@ created: 2026-10-23
 
 ### Index writes
 
+Sync 1,000 transcripts with `time ele sync` and check it reports each one.
+
 - [ ] batch-writes: Write index rows in one transaction per file
   - done when a sync of 1,000 transcripts takes under 10 seconds
 - [ ] drop-rescans: Skip files whose size has not changed
@@ -138,8 +140,13 @@ created: 2026-10-23
   one with what holds it and the closing action marked as waiting until
   every other action is done. Once a plan has a group, `ele plan check` warns
   on an action under no group heading and on a group whose heading comes again
-  after another group; the closing action sits in the last group. A spec's
-  lockstep group is another thing
+  after another group; the closing action sits in the last group. A group's
+  test steps go between its heading and its first item: how to try its work
+  locally. A [run](super-agent.md#packages) treats each group as a package,
+  stops once the run has finished one, and shows you these steps before asking
+  whether it passed; `ele plan check` warns on a group without them, unless it
+  holds no action but the closing one. A spec's lockstep group is another
+  thing
 - **`blocked:`** names the items an item waits on, in this plan,
   `<plan>/<name>` in another of the same project, or `<project>/<plan>/<name>`
   in another repository's plan, `<plan>` being that plan's file name without
@@ -241,7 +248,7 @@ written only on your approval.
 ```sh
 ele plan show               # the active plan: counts, previous item, blocked items, next item and its group
 ele plan list               # every active plan of the project
-ele plan check              # warnings: stale dates, blockers done or missing, cycles, ticked over an open blocker, old or undated inbox items, missing name or done-when, actions outside a group or a group's heading repeated, name clashes, ele data cited, ready to close, closing ticked early, lines it cannot read
+ele plan check              # warnings: stale dates, blockers done or missing, cycles, ticked over an open blocker, old or undated inbox items, missing name or done-when, actions outside a group or a group's heading repeated, groups without test steps, name clashes, ele data cited, ready to close, closing ticked early, lines it cannot read
 ```
 
 ## Auditing plans

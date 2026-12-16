@@ -406,25 +406,25 @@ func TestRunPlanShowNamesEachActivePlanOrAMissingFile(t *testing.T) {
 func TestRunPlanShowPrintsTheNextItemsGroupWithAHeldOneMarked(t *testing.T) {
 	home := recallFixture(t)
 	gateway := filepath.Join(home, "w", "corp", "gateway")
-	writeFile(t, filepath.Join(gateway, "build.md"), "---\nkind: plan\n---\n## Actions\n- [x] setup: Setup\n### One\n- [x] done: Done\n### Zero\n- [ ] later: Later\n  - done when later\n  - blocked: build\n### One\n- [x] one: One again\n### Two\n- [x] built: Built\n- [ ] build: Build\n  - done when built\n- [ ] wait: Wait\n  - done when waited\n  - blocked: build\n- [ ] free: Free\n  - done when freed\n  - blocked: done\n#### Notes\n- [ ] note: Note\n  - done when noted\n- [ ] Close\n")
+	writeFile(t, filepath.Join(gateway, "build.md"), "---\nkind: plan\n---\n## Actions\n- [x] setup: Setup\n### One\nTest.\n- [x] done: Done\n### Zero\nTest.\n- [ ] later: Later\n  - done when later\n  - blocked: build\n### One\nTest.\n- [x] one: One again\n### Two\nTest.\n- [x] built: Built\n- [ ] build: Build\n  - done when built\n- [ ] wait: Wait\n  - done when waited\n  - blocked: build\n- [ ] free: Free\n  - done when freed\n  - blocked: done\n#### Notes\n- [ ] note: Note\n  - done when noted\n- [ ] Close\n")
 	t.Chdir(gateway)
 
 	output, code := runCommand(t, "plan", "show", "build.md")
 	require.Equal(t, 0, code, output)
-	require.Equal(t, "Plan build.md: 4 open, 2 blocked, 4 done, 0 in the inbox.\n3 warnings; ele plan check build.md lists them.\nBlocked:\n- later: Later\n  blocked: build\n- wait: Wait\n  blocked: build\nFlagged:\n- free: Free\n  flag: blocker done is done; drop it from blocked:\nNext, line 16:\n- [ ] build: Build\n  - done when built\nGroup Two, its items not done:\n- build: Build\n- wait: Wait\n  blocked: build\n- free: Free\n- note: Note\n- Close\n  closing action: next once every other action is done\n", output)
+	require.Equal(t, "Plan build.md: 4 open, 2 blocked, 4 done, 0 in the inbox.\n3 warnings; ele plan check build.md lists them.\nBlocked:\n- later: Later\n  blocked: build\n- wait: Wait\n  blocked: build\nFlagged:\n- free: Free\n  flag: blocker done is done; drop it from blocked:\nNext, line 20:\n- [ ] build: Build\n  - done when built\nGroup Two, its items not done:\n- build: Build\n- wait: Wait\n  blocked: build\n- free: Free\n- note: Note\n- Close\n  closing action: next once every other action is done\n", output)
 	output, code = runCommand(t, "plan", "check", "build.md")
 	require.Equal(t, 1, code, output)
-	require.Equal(t, "Plan build.md: 3 warnings.\n- line 5: setup: sits under no ### group heading; move it under one\n- line 13: one: group One has a second heading after another group; give each group one heading\n- line 21: free: blocker done is done; drop it from blocked:\n", output)
+	require.Equal(t, "Plan build.md: 3 warnings.\n- line 5: setup: sits under no ### group heading; move it under one\n- line 16: one: group One has a second heading after another group; give each group one heading\n- line 25: free: blocker done is done; drop it from blocked:\n", output)
 
-	writeFile(t, filepath.Join(gateway, "close.md"), "---\nkind: plan\n---\n## Actions\n### Last\n- [x] built: Built\n- [ ] Close\n")
+	writeFile(t, filepath.Join(gateway, "close.md"), "---\nkind: plan\n---\n## Actions\n### Last\nTest.\n- [x] built: Built\n- [ ] Close\n")
 	output, code = runCommand(t, "plan", "show", "close.md")
 	require.Equal(t, 0, code, output)
-	require.Equal(t, "Plan close.md: 1 open, 0 blocked, 1 done, 0 in the inbox.\n1 warning; ele plan check close.md lists it.\nNext, line 7:\n- [ ] Close\nGroup Last, its items not done:\n- Close\n", output, "the closing action once next is not marked")
+	require.Equal(t, "Plan close.md: 1 open, 0 blocked, 1 done, 0 in the inbox.\n1 warning; ele plan check close.md lists it.\nNext, line 8:\n- [ ] Close\nGroup Last, its items not done:\n- Close\n", output, "the closing action once next is not marked")
 
-	writeFile(t, filepath.Join(gateway, "held.md"), "---\nkind: plan\n---\n## Actions\n### Last\n- [ ] build: Build\n  - done when built\n- [ ] Close\n  - blocked: build\n")
+	writeFile(t, filepath.Join(gateway, "held.md"), "---\nkind: plan\n---\n## Actions\n### Last\nTest.\n- [ ] build: Build\n  - done when built\n- [ ] Close\n  - blocked: build\n")
 	output, code = runCommand(t, "plan", "show", "held.md")
 	require.Equal(t, 0, code, output)
-	require.Equal(t, "Plan held.md: 1 open, 1 blocked, 0 done, 0 in the inbox.\nBlocked:\n- Close\n  blocked: build\nNext, line 6:\n- [ ] build: Build\n  - done when built\nGroup Last, its items not done:\n- build: Build\n- Close\n  blocked: build\n  closing action: next once every other action is done\n", output, "a held closing action is marked with both")
+	require.Equal(t, "Plan held.md: 1 open, 1 blocked, 0 done, 0 in the inbox.\nBlocked:\n- Close\n  blocked: build\nNext, line 7:\n- [ ] build: Build\n  - done when built\nGroup Last, its items not done:\n- build: Build\n- Close\n  blocked: build\n  closing action: next once every other action is done\n", output, "a held closing action is marked with both")
 }
 
 func TestRunPlanShowResolvesABlockerInAnotherRepositoryUnderAnotherOwner(t *testing.T) {

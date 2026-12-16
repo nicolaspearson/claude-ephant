@@ -51,6 +51,8 @@ repository that holds the spec. The coordinator:
    coordinator's next turn
 5. Acts on what was recorded: asks you a tab's question, proposes a tab's
    notes, opens the next tab, and goes back to waiting
+6. Stops at each package's end for you to test it locally, where a plan's
+   items are grouped: see [Packages](#packages)
 
 A tab is closed once its item is reported and committed, without you asking.
 The run's record is a ledger under ele's
@@ -215,6 +217,25 @@ The grant has limits worth knowing:
 - `ele run mode <run> manual` switches it off, from the coordinator or a
   terminal
 
+## Packages
+
+Where a plan's actions sit under `###` group headings, each
+[group](plans.md#the-format) is a package: work you can test together on your
+machine. The run takes a plan's items one group at a time, in file order, and
+starts no later group while an item of an earlier one is open, even a held
+one. Once every item of a group but the closing action is done, and the run
+committed one of them, no tab opens in any plan until you pass it, so the live
+tabs finish and nothing moves while you test. A group finished before the run
+started owes no pass.
+
+When the last tab has finished, the coordinator asks about the queue, then
+shows the package's test steps, the lines under its `###` heading before its
+first item, and asks whether it passed. On `Passed` it records your pass with
+`ele run passed` and the run goes on. On `Not yet` it records nothing: tell it
+what failed, and it adds the fix as an item of the group, which the run then
+takes up; until then nothing moves. An item added to a passed group, or one
+committed again after the pass, owes a new pass.
+
 ## The queue and holds
 
 Tabs commit and nobody pushes but you. `ele run queue` prints, for each
@@ -226,11 +247,11 @@ named again when a push would carry it.
 
 Commits batch in the queue: the coordinator tells you each one landed and
 asks nothing about pushing until you ask for the queue, or what is waiting,
-or, once, as the last tab ends. Then, where a repository has commits that
-may be pushed, it asks you whether it is safe, once for the commits of a
-`## Lockstep` group that sit in several repositories. Only on your yes does
-it show the push command, which carries those commits and no more, for you
-to run:
+or, once, as the last tab of a package or of the run ends. Then, where a
+repository has commits that may be pushed, it asks you whether it is safe,
+once for the commits of a `## Lockstep` group that sit in several
+repositories. Only on your yes does it show the push command, which carries
+those commits and no more, for you to run:
 
 ```text
 git -C <checkout> push <remote> <last pushable commit>:<upstream branch>

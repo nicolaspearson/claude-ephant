@@ -353,6 +353,93 @@ func TestRunNextAndSpawnGoOnPastADeliveredPlan(t *testing.T) {
 	require.Equal(t, map[string][]string{"gateway/checkout-flow": nil}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Ties, "a delivered plan is tied to nothing, so no commit makes it due")
 }
 
+func TestRunNextAndSpawnStopAtAPackagesEndUntilItIsPassed(t *testing.T) {
+	gateway, notesRepository, _ := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	planFile := func(first string, rest string) {
+		t.Helper()
+		writeFile(t, filepath.Join(gateway, "checkout-flow.md"), "---\nkind: plan\nprogramme: gateway:.documentation/specs/checkout.md\n---\n## Actions\n### First\nRun the checkout locally.\n```sh\ntask demo\n```\n- [x] add-endpoint: Add the endpoint\n- [x] add-route: Add the route\n"+first+rest+"### Close\n- [ ] Close\n")
+	}
+	next := func(want string, message string) {
+		t.Helper()
+		stdout, stderr, code := runSplit(t, "run", "next")
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, want, stdout, message)
+	}
+	second := "### Second\nOpen the order page.\n- [ ] add-total: Show the total\n- [ ] add-tax: Show the tax\n"
+	planFile("", second)
+	next("gateway/checkout-flow: add-total would take tab t1 in "+gateway+"\nnotes/order-page: show-order would take tab t1 in "+notesRepository+"\n", "a group finished before the run owes no pass")
+
+	for _, event := range []ledger.Event{
+		{Checkout: gateway, Item: "add-route", Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
+		{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
+		{Kind: ledger.EventReport, Tab: "t1", Text: "Added the route."},
+		{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the route", Tab: "t1"},
+		{Kind: ledger.EventClosed, Tab: "t1"},
+	} {
+		require.NoError(t, ledger.Append(directory, event))
+	}
+	waits := "package First of gateway/checkout-flow waits on the user's pass; ele run passed gateway/checkout-flow First records it"
+	next("gateway/checkout-flow: "+waits+"\nnotes/order-page: "+waits+"\nPackage First of gateway/checkout-flow, to test locally:\n  Run the checkout locally.\n  ```sh\n  task demo\n  ```\n", "a package the run committed in stops every plan")
+	stdout, stderr, code := runSplit(t, "run", "spawn", "notes/order-page")
+	require.Equal(t, 1, code, stdout)
+	require.Equal(t, "ele: "+waits+"\n", stderr)
+
+	_, stderr, code = runSplit(t, "run", "passed", "gateway/checkout-flow", "Second")
+	require.Equal(t, 1, code)
+	require.Equal(t, "ele: package Second of gateway/checkout-flow has items not done, and a pass is for a finished package\n", stderr)
+	stdout, stderr, code = runSplit(t, "run", "passed", "gateway/checkout-flow", "First")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Passed package First of gateway/checkout-flow: ele run next goes on past it.\n", stdout)
+	due := "notes/order-page: notes/order-page is due an alignment pass after c1; ele run align opens it\n"
+	next("gateway/checkout-flow: add-total would take tab t2 in "+gateway+"\n"+due, "a pass lets the run go on")
+	_, stderr, code = runSplit(t, "run", "passed", "gateway/checkout-flow", "First")
+	require.Equal(t, 1, code)
+	require.Equal(t, "ele: package First of gateway/checkout-flow is already passed for its items\n", stderr)
+	_, stderr, code = runSplit(t, "run", "passed", "gateway/nope", "First")
+	require.Equal(t, 1, code)
+	require.Equal(t, "ele: "+specPath+" lists no plan gateway/nope\n", stderr)
+
+	redone := runStart.Add(time.Hour)
+	for _, event := range []ledger.Event{
+		{At: redone, Checkout: gateway, Item: "add-route", Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: "t2", Window: "w2", Writes: true},
+		{At: redone, Kind: ledger.EventBind, Session: "s-t2", Tab: "t2"},
+		{At: redone, Kind: ledger.EventReport, Tab: "t2", Text: "Fixed the route."},
+		{At: redone, By: ledger.ByRun, Commit: "c2", Kind: ledger.EventCommit, Subject: "fix: the route", Tab: "t2"},
+		{At: redone, Kind: ledger.EventClosed, Tab: "t2"},
+	} {
+		require.NoError(t, ledger.Append(directory, event))
+	}
+	stdout, _, _ = runSplit(t, "run", "next")
+	require.True(t, strings.HasPrefix(stdout, "gateway/checkout-flow: "+waits+"\n"), "an item the run commits again after the pass owes a new pass: "+stdout)
+	ledger.Clock = func() time.Time { return redone.Add(time.Hour) }
+	_, stderr, code = runSplit(t, "run", "passed", "gateway/checkout-flow", "First")
+	require.Equal(t, 0, code, stderr)
+	due = "notes/order-page: notes/order-page is due an alignment pass after c2; ele run align opens it\n"
+
+	planFile("- [x] add-log: Log the route\n", second)
+	stdout, _, _ = runSplit(t, "run", "next")
+	require.True(t, strings.HasPrefix(stdout, "gateway/checkout-flow: "+waits+"\n"), "an item added to a passed package owes a new pass: "+stdout)
+
+	_, stderr, code = runSplit(t, "run", "passed", "gateway/checkout-flow", "First")
+	require.Equal(t, 0, code, stderr)
+	planFile("- [x] add-log: Log the route\n", "### Second\nOpen the order page.\n- [ ] add-total: Show the total\n  blocked: notes/order-page/show-order\n### Third\nRead the docs.\n- [ ] add-docs: Write the docs\n")
+	next("gateway/checkout-flow: package Second holds add-total, which cannot start yet, and packages run in order\n"+due, "a held item keeps the run from starting the next package")
+
+	later := redone.Add(2 * time.Hour)
+	for _, event := range []ledger.Event{
+		{At: later, Checkout: gateway, Item: "add-total", Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: "t3", Window: "w3", Writes: true},
+		{At: later, Kind: ledger.EventBind, Session: "s-t3", Tab: "t3"},
+		{At: later, Kind: ledger.EventReport, Tab: "t3", Text: "Showed the total."},
+		{At: later, By: ledger.ByRun, Commit: "c3", Kind: ledger.EventCommit, Subject: "feat: show the total", Tab: "t3"},
+		{At: later, Kind: ledger.EventClosed, Tab: "t3"},
+	} {
+		require.NoError(t, ledger.Append(directory, event))
+	}
+	stdout, _, _ = runSplit(t, "run", "next")
+	require.True(t, strings.HasPrefix(stdout, "gateway/checkout-flow: package Second holds add-total"), "a commit of another group's item leaves a pass standing: "+stdout)
+}
+
 func TestRunNextNamesTheItemSpawnWouldTake(t *testing.T) {
 	gateway, _, launcher := spawnFixture(t)
 	blocked := "notes/order-page: every open item is blocked\n"

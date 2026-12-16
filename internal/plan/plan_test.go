@@ -73,6 +73,13 @@ func TestCheckSaysWhenAPlanIsReadyToClose(t *testing.T) {
 	}
 }
 
+func TestCheckWarnsOnAGroupWithNoTestSteps(t *testing.T) {
+	now := time.Date(2026, 10, 21, 12, 0, 0, 0, time.Local)
+	parsed, err := Parse([]byte("---\nkind: plan\n---\n## Actions\n### One\n- [ ] a: A\n  done when it is\n### Two\nTest.\n- [ ] b: B\n  done when it is\n### Close\n- [ ] Close\n"))
+	require.NoError(t, err)
+	require.Equal(t, []Warning{{Line: 5, Text: "group One has no test steps under its heading; write how to test it locally"}}, parsed.Resolve(now, nil).Check(now), "a last group holding only the closing action owes none")
+}
+
 func TestCheckWarnsOnAnActionOutsideAGroupOrInARepeatedOne(t *testing.T) {
 	tests := []struct {
 		content string
@@ -81,19 +88,19 @@ func TestCheckWarnsOnAnActionOutsideAGroupOrInARepeatedOne(t *testing.T) {
 		want    []Warning
 	}{
 		{
-			content: "- [x] a: A\n### One\n- [ ] b: B\n  done when it is\n#### Detail\n- [ ] c: C\n  done when it is\n### One\n- [ ] d: D\n  done when it is\n### Two\n- [ ] e: E\n  done when it is\n### One\n- [ ] f: F\n  done when it is\n- [ ] g: G\n  done when it is\n- [ ] Close\n",
+			content: "- [x] a: A\n### One\nTest.\n- [ ] b: B\n  done when it is\n#### Detail\n- [ ] c: C\n  done when it is\n### One\nTest.\n- [ ] d: D\n  done when it is\n### Two\nTest.\n- [ ] e: E\n  done when it is\n### One\nTest.\n- [ ] f: F\n  done when it is\n- [ ] g: G\n  done when it is\n- [ ] Close\n",
 			message: "a deeper heading and a repeated heading straight after are one group",
 			name:    "with an action above the first heading",
 			want: []Warning{
 				{Line: 5, Text: "a: sits under no ### group heading; move it under one"},
-				{Line: 19, Text: "f: group One has a second heading after another group; give each group one heading"},
+				{Line: 23, Text: "f: group One has a second heading after another group; give each group one heading"},
 			},
 		},
 		{
-			content: "### One\n- [ ] a: A\n  done when it is\n### Two\n- [ ] b: B\n  done when it is\n### One\n- [ ] Close\n",
+			content: "### One\nTest.\n- [ ] a: A\n  done when it is\n### Two\nTest.\n- [ ] b: B\n  done when it is\n### One\nTest.\n- [ ] Close\n",
 			message: "the first group ends when the second starts",
 			name:    "with the first action under a heading",
-			want:    []Warning{{Line: 12, Text: "action: group One has a second heading after another group; give each group one heading"}},
+			want:    []Warning{{Line: 15, Text: "action: group One has a second heading after another group; give each group one heading"}},
 		},
 	}
 	now := time.Date(2026, 10, 21, 12, 0, 0, 0, time.Local)
@@ -444,6 +451,13 @@ func TestParseReadsEachActionsGroupFromTheHeadingAboveIt(t *testing.T) {
 		groups = append(groups, action.Group)
 	}
 	require.Equal(t, []string{"", "One", "One", "Two", ""}, groups, "a deeper heading starts no group, and a ## heading ends one")
+}
+
+func TestParseReadsEachGroupsTestStepsUpToItsFirstItem(t *testing.T) {
+	parsed, err := Parse([]byte("---\nkind: plan\n---\n## Actions\n### One\nRun the demo.\n\n  Open the page.\n```sh\ntask demo\n```\n- [ ] a: A\n  body\nNot a step\n### Two\n- [ ] b: B\n"))
+	require.NoError(t, err)
+	require.Equal(t, []Group{{Line: 5, Name: "One", Steps: []string{"Run the demo.", "  Open the page.", "```sh", "task demo", "```"}}, {Line: 15, Name: "Two"}}, parsed.Groups)
+	require.Equal(t, []string{"  body"}, parsed.Actions[0].Body)
 }
 
 func TestParseReadsEdgesOnlyFromALeadingListOfNames(t *testing.T) {

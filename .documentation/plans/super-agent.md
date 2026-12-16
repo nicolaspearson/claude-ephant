@@ -2713,15 +2713,30 @@ auto-pilot that answers what the spec already settles.
     and the closing action as not offered, and the session then
     worked both under one explorer into the checkpoint; the
     per-item tick questions were not reached live
-- [ ] packages: a super-agent run stops at a package's end for
+- [x] packages: a super-agent run stops at a package's end for
       the user to test it locally
   - done when a cmd/ele run test, seen red, has `ele run next`
-    name no item past a package whose items are all committed,
-    and `ele run spawn` refuse one, until the coordinator
-    records the user's pass, `ele run next` printing the
-    package's local test steps; and the super-agent skill asks push questions at
-    the package's end once no tab is live, as push-hold asks
-    them at the run's end
+    and `ele run spawn` take a grouped plan's items only from its
+    first group with an open item, a held one included; and once
+    every item of a group but the closing action is done and the
+    run committed one of them, name no item and refuse every
+    plan's spawn, `ele run next` printing the package's local
+    test steps, the prose under its `###` heading, until
+    `ele run passed <project>/<plan> <group>` records the
+    coordinator's pass, which holds the group's item names so an
+    item added or reopened owes a new one, a group finished
+    before the run owing none; an internal/plan test, seen red,
+    reads that prose, and `ele plan check` warns on a group
+    without it, a last group holding only the closing action
+    exempt; the super-agent skill asks Passed / Not yet at a
+    package's end and the push questions there once no tab is
+    live, as push-hold asks them at the run's end, and ends no
+    run while a pass is owed; and the super-agent spec's Run
+    ledger and What refuses a spawn, docs/super-agent.md,
+    docs/commands.md, the help of `ele run next`, `spawn` and
+    `passed`, docs/plans.md's Groups bullet, the design spec's
+    Sections bullet and the plan skill's format list and
+    template describe it
   - as of 2026-12-16: plan-groups left the package to this item,
     which adds to docs/plans.md's Groups bullet and the design
     spec's Sections bullet that a run's package is a plan group
@@ -2731,6 +2746,57 @@ auto-pilot that answers what the spec already settles.
     questions there wait for no tab live (ruled 2026-12-15).
     Open: whether one plan's package end stops every plan's
     spawns, and where a package's local test steps are written
+  - as of 2026-12-16 (premise check, at e11a0a7): holds; no run
+    code reads a group. `ele run next` and `ele run spawn` both
+    take cmd/ele `tabGate.free`, which takes internal/plan `Next`
+    on each plan's working-tree file, one line per plan for
+    `next`; `Next` ignores `Item.Group`, so a run walks from one
+    group into the next today. Done is a tick in the file,
+    committed a ledger fact (`Tab.Committed`). No ledger kind or
+    subcommand records a pass; a coordinator-ruled event follows
+    `ele run aligned ruled`, which keys on the plan file's hash.
+    internal/plan `Parse` drops prose between a `###` heading
+    and its first item. The super-agent skill's step 7 asks push
+    questions once, at a wait's exit with no tab live. The
+    done-when leaves open: the last package, nothing past it;
+    groups finished before the run started; a group with an item
+    held from outside, which `Next` skips past; a pass outliving
+    an item added to its group; and the spec, docs/super-agent.md,
+    docs/commands.md and help surfaces CLAUDE.md wants
+  - ruled 2026-12-16: a package's end stops every plan's spawns,
+    so the live tabs drain and push-hold's no-tab-live trigger
+    asks the push questions there; test steps are prose under
+    the group's heading; packages run in file order, a group
+    owing a pass once its items but the closing action are done
+    and this run committed one, the last group included; the
+    coordinator records the pass on its word after a picker,
+    keyed by the group's item names, "Not yet" recording
+    nothing. Rejected: only that plan stopping; a spec-level
+    package across plans, which overturns plan-groups; a `test:`
+    line; no written steps; every finished group owing a pass;
+    the group before Next alone; reading the picker from the
+    transcript
+  - asserted in the packages commit: cmd/ele
+    `TestRunNextAndSpawnStopAtAPackagesEndUntilItIsPassed`, seen
+    red, has `ele run next` owe no pass for a group finished
+    before the run, then, once the run committed an item of a
+    finished group, refuse every plan, `ele run spawn` included,
+    and print the group's test steps, fence and all, until
+    `ele run passed` records a pass, which refuses an unfinished
+    group, an unlisted plan and a second pass; an item the run
+    commits again after the pass, or one added to the group,
+    owes a new one; and a held item of an earlier group keeps
+    the run from a later one. internal/plan
+    `TestParseReadsEachGroupsTestStepsUpToItsFirstItem` and
+    `TestCheckWarnsOnAGroupWithNoTestSteps`, seen red, read the
+    steps and warn on a group without them, one holding no
+    action but the closing one exempt. The super-agent skill's
+    steps 5, 7 and 8, the super-agent spec's Run ledger, What
+    refuses a spawn and Coordinator bullets, docs/super-agent.md,
+    docs/commands.md, the help of `ele run next`, `passed` and
+    `ele plan check`, docs/plans.md's Groups bullet, the design
+    spec's Sections bullet and the plan skill's format list and
+    template describe it. At the unit boundary, not run live
 - [ ] two-repo-run: a real run over two repositories of a programme already
       under way, chosen with the user at pickup, first with auto-pilot off
       and then on, with `run_commits` set and an installed ele and plugin

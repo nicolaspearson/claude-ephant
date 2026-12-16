@@ -196,6 +196,7 @@ ele run spawn [--run <id>] <project>/<plan>
 ele run close [--run <id>] <tab>
 ele run align [--run <id>]
 ele run aligned [--run <id>] <project>/<plan> <holds|misaligned|ruled> [<text>...]
+ele run passed [--run <id>] <project>/<plan> <group>...
 ele run queue [--push] [--run <id>]
 ele run hold [--run <id>] <commit> [<reason>...]
 ele run release [--run <id>] <commit>
@@ -240,10 +241,10 @@ a compaction; a session started any other way coordinates the run once
 `start` has resumed it there. A run tab is shown none of this.
 
 `status`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`,
-`close`, `align`, `queue`, `hold`, `release`, `action`, `note`, `abort` and
-`done`, and `aligned` where it records `ruled`, take the run from `--run`,
-else from `ELE_RUN`, which a run's tab carries, else the one live run started
-from this checkout; with none, or several, they say so and exit 1, except
+`close`, `align`, `passed`, `queue`, `hold`, `release`, `action`, `note`,
+`abort` and `done`, and `aligned` where it records `ruled`, take the run from
+`--run`, else from `ELE_RUN`, which a run's tab carries, else the one live run
+started from this checkout; with none, or several, they say so and exit 1, except
 `status`, which prints one line for each of several. A tab recording `holds`
 or `misaligned` with `aligned` takes the tab's own run. `mode` names its run
 as its first argument.
@@ -386,6 +387,9 @@ for an answer that is not auto-pilot's or is already settled.
 `next` prints, for each plan the run's spec lists, the item a new tab would
 take, the tab's id and the checkout, or why `spawn` would open none for it:
 
+- a package waits on your pass, which stops every plan: a plan
+  [group](plans.md#the-format) whose items, but the closing action, are done,
+  one of them committed by this run, until `passed` records your pass
 - another live run has a live tab in the checkout
 - a tab of this run that writes is live there: one writing tab a checkout
 - the checkout has changed paths, and the last tab that wrote there reported
@@ -395,7 +399,21 @@ take, the tab's id and the checkout, or why `spawn` would open none for it:
   is recorded
 - every item is done, every open item is blocked, or the next item has no
   name, as a plan's closing action has none
+- an earlier group, or the actions above the first group heading, still has an
+  open item that is held: packages run in file order
 - the plan is delivered: it was closed with every named item done
+
+After the plans, a package waiting on your pass is printed with its local test
+steps, the lines between its `###` heading and its first item. A group
+finished before the run owes no pass.
+
+`passed` records your pass of a package, named by its plan and its group's
+heading, once every item but the closing action is done. The pass holds the
+group's item names, so an item added there later owes a new one, and so does
+an item the run commits again after it. It is the coordinator's, refused as
+`next` is, and for a plan the spec does not list, a group the plan does not
+have or that holds no item but the closing action, one with an item not done,
+and one already passed for its items.
 
 `spawn` opens a tab for the next free item of one plan, named as the spec
 lists it. The tab is a Rex window in the plan's checkout, running the run's
@@ -512,7 +530,7 @@ live tab, and refuses while one is live, and while an auto-pilot answer is
 neither confirmed nor overturned. Both are the coordinator's: they are
 refused in a run tab, and run from a terminal as well as from a session. An
 ended run takes no note, answer, verdict, hold, release, action, change of
-mode, `wait`, `next`, `spawn`, `close`, `align`, `queue`, `digest`,
+mode, `wait`, `next`, `spawn`, `close`, `align`, `passed`, `queue`, `digest`,
 `confirm`, `overturn`, `abort` or `done` and is not resumed; `status --run
 <id>` still prints it.
 
@@ -676,7 +694,7 @@ each.
 | `ele run tab`                                   | `/ele:plan`, `/ele:plan-audit` and `/ele:checkpoint`: whether the session is a run tab |
 | `ele run aligned`                               | `/ele:plan-audit` in a read-only run tab: its verdict on each plan |
 | `ele spec check`                                | `/ele:spec`, for both readiness levels; `/ele:super-agent`, with `--run`, before it starts or resumes a run |
-| `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
+| `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `passed`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
 | `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
 | `ele checkpoint check`                          | `/ele:checkpoint`, `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
 | `ele checkpoint close`, `density`, `freeze`, `hash`, `optout`, `record` | `/ele:checkpoint` |

@@ -27,7 +27,7 @@ var (
 		"recall":     nil,
 		"reminder":   {"close", "convert-candidates", "list", "reopen", "snooze"},
 		// overturn is left out: it writes a line into a plan's inbox.
-		"run":     {"abort", "action", "align", "aligned", "answer", "close", "confirm", "digest", "done", "hold", "mode", "next", "note", "queue", "release", "spawn", "start", "status", "tab", "wait"},
+		"run":     {"abort", "action", "align", "aligned", "answer", "close", "confirm", "digest", "done", "hold", "mode", "next", "note", "passed", "queue", "release", "spawn", "start", "status", "tab", "wait"},
 		"show":    nil,
 		"spec":    nil,
 		"stats":   nil,

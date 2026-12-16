@@ -81,6 +81,14 @@ type Edge struct {
 	Project string
 }
 
+// Group is a ### heading inside ## Actions; Steps are the lines between it and its first item, a blank one kept only
+// inside a code fence: how to test the group's work locally.
+type Group struct {
+	Line  int
+	Name  string
+	Steps []string
+}
+
 type Item struct {
 	After time.Time
 	// The malformed value as written, two quote characters when empty; non-empty holds the item.
@@ -108,6 +116,7 @@ type Plan struct {
 	Citations []Citation
 	Claims    []Dated
 	Created   string
+	Groups    []Group
 	Inbox     []Dated
 	Malformed []Warning
 	// The cross-repository spec this plan delivers, as <project>:<path>.
@@ -246,7 +255,11 @@ func Parse(content []byte) (Plan, error) {
 			continue
 		}
 		item = nil
+		open := plan.openGroup(section, group)
 		if fenceLine {
+			if open != nil {
+				open.Steps = append(open.Steps, line)
+			}
 			continue
 		}
 		if match := heading.FindStringSubmatch(line); match != nil {
@@ -258,6 +271,9 @@ func Parse(content []byte) (Plan, error) {
 				actions = actions || section == sectionActions
 			case 3:
 				group = match[2]
+				if section == sectionActions {
+					plan.Groups = append(plan.Groups, Group{Line: number, Name: group})
+				}
 			}
 			if section != sectionOutOfScope {
 				plan.claim(line, number)
@@ -280,6 +296,8 @@ func Parse(content []byte) (Plan, error) {
 				title := strings.TrimSpace(match[2])
 				plan.Actions = append(plan.Actions, Item{Done: match[1] != " ", Group: group, Line: number, Name: Name(title), Title: title})
 				item = &plan.Actions[len(plan.Actions)-1]
+			} else if open != nil && strings.TrimSpace(line) != "" {
+				open.Steps = append(open.Steps, line)
 			}
 		}
 		if (item == nil || !item.Done) && section != sectionOutOfScope {
@@ -547,6 +565,12 @@ func (p Plan) Check(now time.Time) []Warning {
 			warnings = append(warnings, Warning{Line: closing.Line, Text: "every action but the closing one is done; ready to close"})
 		}
 	}
+	for _, group := range p.Groups {
+		// A group holding no action but the closing one owes no pass: closing the plan is the user's.
+		if items, _ := p.GroupItems(group.Name); len(group.Steps) == 0 && len(items) > 0 {
+			warnings = append(warnings, Warning{Line: group.Line, Text: fmt.Sprintf("group %s has no test steps under its heading; write how to test it locally", group.Name)})
+		}
+	}
 	slices.SortStableFunc(warnings, func(a Warning, b Warning) int { return a.Line - b.Line })
 	return warnings
 }
@@ -564,6 +588,19 @@ func (p Plan) Counts() Counts {
 		}
 	}
 	return counts
+}
+
+// GroupItems names a group's actions but the closing one, a title standing for a missing name, and whether all are done.
+func (p Plan) GroupItems(group string) (items []string, done bool) {
+	done = true
+	for at, action := range p.Actions {
+		if action.Group != group || at == len(p.Actions)-1 {
+			continue
+		}
+		items = append(items, cmp.Or(action.Name, action.Title))
+		done = done && action.Done
+	}
+	return items, done
 }
 
 // Next leaves the closing action until every other action is done, held ones included.
@@ -733,6 +770,19 @@ func edges(reason string) []Edge {
 		found = append(found, Edge{Name: match[3], Plan: match[2], Project: match[1]})
 	}
 	return found
+}
+
+// openGroup is the group whose test steps a line under ## Actions would add to: the current one, while no item follows
+// its heading. Nil otherwise.
+func (p *Plan) openGroup(section string, group string) *Group {
+	last := len(p.Groups) - 1
+	if section != sectionActions || group == "" || last < 0 || p.Groups[last].Name != group {
+		return nil
+	}
+	if actions := len(p.Actions); actions > 0 && p.Actions[actions-1].Line > p.Groups[last].Line {
+		return nil
+	}
+	return &p.Groups[last]
 }
 
 // A date alone releases at local midnight; a time is UTC.

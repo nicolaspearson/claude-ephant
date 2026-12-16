@@ -28,6 +28,8 @@ programme: <project>:<path of the cross-repository spec this plan delivers, from
 
 ### <group name, optional, for items worked together; once one is used every action sits under one, the closing action in the last; delete the line if none>
 
+<how to test the group's work locally, which a super-agent run shows at the group's end; delete with the heading>
+
 - [ ] <kebab-name>: <first item: one session's work>
   - done when <what is observable once it is done>
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/<name>.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/<name>.md`, and delete this plan

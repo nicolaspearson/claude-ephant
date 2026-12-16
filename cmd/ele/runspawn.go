@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/nicolaspearson/claude-ephant/internal/harness"
+	"github.com/nicolaspearson/claude-ephant/internal/plan"
 	"github.com/nicolaspearson/claude-ephant/internal/redact"
 	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 	"github.com/nicolaspearson/claude-ephant/internal/spec"
@@ -25,6 +26,11 @@ const (
 )
 
 var runLauncher ledger.Launcher = ledger.Rex{}
+
+type owedPackage struct {
+	group plan.Group
+	ref   string
+}
 
 // tabGate is a run whose spec is ready to run, with what spawn and next read to place a tab.
 type tabGate struct {
@@ -130,6 +136,12 @@ func nextRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 		}
 		fmt.Fprintf(&out, "%s: %s would take tab %s in %s\n", listed.Ref(), opening.item, nextTab(gate.state), opening.checkout)
 	}
+	if owed, is := gate.owedPass(gate.state); is {
+		fmt.Fprintf(&out, "Package %s of %s, to test locally:\n", owed.group.Name, owed.ref)
+		for _, step := range owed.group.Steps {
+			fmt.Fprintf(&out, "  %s\n", step)
+		}
+	}
 	fmt.Fprint(stdout, redact.Redact(out.String()))
 	return 0
 }
@@ -194,6 +206,46 @@ func openGate(ctx context.Context, subcommand string, id string) (tabGate, error
 	}
 	gate.state.Ties = planTies(gate.parsed, gate.states)
 	return gate, nil
+}
+
+func passedRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("run passed", stderr)
+	id := flags.String("run", "", "the run the package is in, instead of this checkout's one live run")
+	arguments, err := parseInterspersed(flags, args)
+	if err != nil || len(arguments) < 2 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	ref, group := arguments[0], strings.Join(arguments[1:], " ")
+	if group == "" {
+		return rejectCall(flags, nil, stdout, stderr)
+	}
+	gate, err := openGate(ctx, "passed", *id)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	if !slices.ContainsFunc(gate.parsed.Plans, func(listed spec.Plan) bool { return listed.Ref() == ref }) {
+		return failRun(stderr, fmt.Errorf("%s lists no plan %s", gate.state.Spec, ref))
+	}
+	items, done := gate.states[ref].Parsed.GroupItems(group)
+	switch {
+	case len(items) == 0:
+		return failRun(stderr, fmt.Errorf("%s has no group %s holding an item but the closing action", ref, group))
+	case !done:
+		return failRun(stderr, fmt.Errorf("package %s of %s has items not done, and a pass is for a finished package", group, ref))
+	}
+	resolved, unlock, err := lockRun(gate.resolvedRun)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	defer unlock()
+	if resolved.state.Passed(ref, group, items) {
+		return failRun(stderr, fmt.Errorf("package %s of %s is already passed for its items", group, ref))
+	}
+	if err = ledger.Append(resolved.directory, ledger.Event{Group: group, Items: items, Kind: ledger.EventPassed, Plan: ref}); err != nil {
+		return failRun(stderr, err)
+	}
+	fmt.Fprint(stdout, redact.Redact(fmt.Sprintf("Passed package %s of %s: ele run next goes on past it.\n", group, ref)))
+	return 0
 }
 
 // A done item's blocked: line ties too: it built on what it waited for.
@@ -304,6 +356,10 @@ func (gate tabGate) free(ctx context.Context, state ledger.State, listed spec.Pl
 	if started.Delivered {
 		return opening, "", "delivered, closed with every named item done"
 	}
+	// One package waiting on the user's test stops every plan, so the run's tabs drain and nothing moves while they test.
+	if owed, is := gate.owedPass(state); is {
+		return opening, fmt.Sprintf("package %s of %s waits on the user's pass; ele run passed %s %s records it", owed.group.Name, owed.ref, owed.ref, owed.group.Name), ""
+	}
 	if refusal = gate.held(ctx, state, opening.checkout); refusal != "" {
 		return opening, refusal, ""
 	}
@@ -322,6 +378,15 @@ func (gate tabGate) free(ctx context.Context, state ledger.State, listed spec.Pl
 		return opening, "", "every item is done"
 	case next.Name == "":
 		return opening, "", "its next item has no name, as a closing action has none, and a tab takes a named item"
+	}
+	// Packages run in file order: Next skips a held item, so one in an earlier group would let the run start a later one.
+	first := started.Parsed.Actions[slices.IndexFunc(started.Parsed.Actions, func(action plan.Item) bool { return !action.Done })]
+	switch {
+	case next.Group == first.Group:
+	case first.Group == "":
+		return opening, "", fmt.Sprintf("%s, above the first group heading, cannot start yet, and packages run in order", cmp.Or(first.Name, first.Title))
+	default:
+		return opening, "", fmt.Sprintf("package %s holds %s, which cannot start yet, and packages run in order", first.Group, cmp.Or(first.Name, first.Title))
 	}
 	opening.item = next.Name
 	return opening, "", ""
@@ -392,6 +457,28 @@ func (gate tabGate) openTab(ctx context.Context, resolved resolvedRun, event led
 		}
 	}
 	return event, err
+}
+
+// owedPass is the first package, in the spec's plan order, that waits on the user's pass: a plan group whose items, but
+// the closing action, are done, one of them committed by this run, with no pass for those items since the run last
+// committed one of them. A group finished before the run owes none.
+func (gate tabGate) owedPass(state ledger.State) (owedPackage, bool) {
+	for _, listed := range gate.parsed.Plans {
+		started := gate.states[listed.Ref()]
+		if started.Delivered {
+			continue
+		}
+		for _, group := range started.Parsed.Groups {
+			items, done := started.Parsed.GroupItems(group.Name)
+			committed := slices.ContainsFunc(state.Tabs, func(tab ledger.Tab) bool {
+				return tab.Plan == listed.Ref() && slices.Contains(items, tab.Item) && tab.Committed()
+			})
+			if len(items) > 0 && done && committed && !state.Passed(listed.Ref(), group.Name, items) {
+				return owedPackage{group: group, ref: listed.Ref()}, true
+			}
+		}
+	}
+	return owedPackage{}, false
 }
 
 // recordTies keeps the gate's ties, where they changed, for the readers that parse no plan file.

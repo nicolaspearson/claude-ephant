@@ -57,6 +57,7 @@ const (
 	EventMode              = "mode"
 	EventNote              = "note"
 	EventOverturn          = "overturn"
+	EventPassed            = "passed"
 	EventPermission        = "permission"
 	EventPermissionRequest = "permission-request"
 	EventPrompt            = "prompt"
@@ -152,10 +153,12 @@ type Event struct {
 	Deny        []string            `json:"deny,omitempty"`
 	Findings    []string            `json:"findings,omitempty"`
 	From        string              `json:"from,omitempty"`
+	Group       string              `json:"group,omitempty"`
 	Hash        string              `json:"hash,omitempty"`
 	Header      string              `json:"header,omitempty"`
 	ID          string              `json:"id,omitempty"`
 	Item        string              `json:"item,omitempty"`
+	Items       []string            `json:"items,omitempty"`
 	Keeps       []string            `json:"keeps,omitempty"`
 	Landed      int                 `json:"landed,omitempty"`
 	Launcher    string              `json:"launcher,omitempty"`
@@ -205,6 +208,14 @@ type Option struct {
 	Label       string `json:"label"`
 }
 
+// Pass is the user's pass of a plan group's local test, for the group's items as they stood.
+type Pass struct {
+	At    time.Time
+	Group string
+	Items []string
+	Plan  string
+}
+
 type Question struct {
 	Answer      string
 	Answered    time.Time
@@ -247,6 +258,7 @@ type State struct {
 	// ModeHash is the sha256 of the spec file auto-pilot was granted against; empty under manual.
 	ModeHash  string
 	Notes     []Note
+	Passes    []Pass
 	PluginDir string
 	Questions []Question
 	Ref       string
@@ -623,6 +635,27 @@ func (s State) Overtook(ref string, count int) int {
 	return at
 }
 
+// Passed is whether the user passed the plan's group with these items, in any order, at or after ele run commit last
+// committed one of them, short commits aside: an added item changes the items, and one committed again after the pass
+// owes a new one.
+func (s State) Passed(plan string, group string, items []string) bool {
+	var since time.Time
+	for _, tab := range s.Tabs {
+		if tab.Plan != plan || !slices.Contains(items, tab.Item) {
+			continue
+		}
+		for _, commit := range tab.Commits {
+			if commit.By == ByRun && !commit.Short && commit.At.After(since) {
+				since = commit.At
+			}
+		}
+	}
+	want := slices.Sorted(slices.Values(items))
+	return slices.ContainsFunc(s.Passes, func(pass Pass) bool {
+		return pass.Plan == plan && pass.Group == group && !pass.At.Before(since) && slices.Equal(slices.Sorted(slices.Values(pass.Items)), want)
+	})
+}
+
 // Provisional are the questions whose auto-pilot answers still await the user, in the order asked.
 func (s State) Provisional() []Question {
 	var awaiting []Question
@@ -779,6 +812,11 @@ func (s *State) apply(event Event) bool {
 		s.Mode, s.ModeHash = event.Mode, event.Hash
 	case EventNote:
 		s.Notes = append(s.Notes, Note{At: event.At, From: event.From, Text: event.Text})
+	case EventPassed:
+		if event.Plan == "" || event.Group == "" {
+			return false
+		}
+		s.Passes = append(s.Passes, Pass{At: event.At, Group: event.Group, Items: event.Items, Plan: event.Plan})
 	case EventRelease:
 		if _, held := s.Holds[event.Commit]; !held {
 			return false
