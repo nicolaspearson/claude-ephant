@@ -2580,24 +2580,76 @@ auto-pilot that answers what the spec already settles.
     super-agent spec, `ele run spawn`'s help, docs/commands.md and
     docs/super-agent.md describe it. At the unit boundary, not run
     in a live tab
-- [ ] plan-groups: a plan's actions carry named groups that
+- [x] plan-groups: a plan's actions carry named groups that
       `ele plan show` and `ele plan check` read
   - done when an internal/plan test, seen red, reads each
-    action's group from the plan file, `ele plan show` prints
-    the next item's group with its open items, `ele plan check`
-    warns on an action outside every group in a plan that has
-    groups, and docs/plans.md describes the format
+    action's group as the `###` heading above it inside
+    `## Actions`, a deeper heading starting none; a cmd/ele test,
+    seen red, has `ele plan show` print the next item's group with
+    each of its items not yet done, in file order, a held one
+    marked with what holds it and the closing action marked as
+    waiting until every other action is done, and
+    `ele plan check` warn on an action under no group heading in a
+    plan that has one, and on a group whose heading comes again
+    after another group; and docs/plans.md, the design spec's
+    Sections and Next item bullets, the plan skill's format list
+    and template, and `ele plan show` and `ele plan check`'s help
+    with docs/commands.md describe it, docs/plans.md and the
+    design spec saying a spec's lockstep group is another thing
   - as of 2026-12-15: promoted from a plan candidate; the
     actions' order is the only grouping today, and no command
     reads a group from it. Open: whether the closing action is
     exempt from the outside-every-group warning
+  - as of 2026-12-16 (premise check, at 380e5de): the claim holds.
+    internal/plan `Parse` skips a `###` heading inside `## Actions`:
+    it ends the item above it and the items under it read in file
+    order, as the design spec's Sections bullet says, and the parse
+    test's `sample` fixture already holds a `### Later` heading;
+    `Item` has no group field and no command reads one. Only cmd/ele
+    `writePlanView` and internal/plan `Check` need new code: `Next`,
+    `flips`, `Previous`, the closed-plan store and `ele run next`
+    read names and order, which groups leave alone. No live plan has
+    a `###` under Actions; the retired v1-release plan grouped its
+    actions under `###` headings, its closing action in the last.
+    "Group" is already the spec's word for a lockstep group
+    (internal/spec `Group`, `ele run queue`'s `lockstep <group>:`),
+    and packages calls the run-level idea a package. The done-when
+    names docs/plans.md alone, where CLAUDE.md also wants the design
+    spec, `ele plan show` and `ele plan check` help with
+    docs/commands.md, and the plan skill's format list and template
+  - ruled 2026-12-16: `###` headings, not a `group:` body line,
+    which lets a group scatter and has no room for a package's test
+    steps, nor a `## Groups` section, which writes each item's group
+    twice; the closing action sits in the last group, so no
+    exemption is needed; the word stays "group"; show lists the
+    whole group, held items marked; a group's heading repeated
+    after another group is a check warning, not a silent join nor
+    a parse refusal, since a group is read by its name; show marks
+    the closing action in the group list rather than leaving it out
+    or unmarked; docs and the design spec leave a run's package out
+    until packages builds it, since they describe what exists
+  - asserted in the plan-groups commit: internal/plan
+    `TestParseReadsEachActionsGroupFromTheHeadingAboveIt`, seen
+    red, reads each action's group from the `###` heading above
+    it, a `####` starting none and a `##` ending one, and
+    `TestCheckWarnsOnAnActionOutsideAGroupOrInARepeatedOne`, seen
+    red, has `Check` warn on an action under no group heading and
+    on a group's heading repeated after another group; cmd/ele
+    `TestRunPlanShowPrintsTheNextItemsGroupWithAHeldOneMarked`,
+    seen red, has `ele plan show` print the next item's group,
+    its items not done in file order, a held one with its
+    `blocked:` line and the closing action marked until it is
+    next, and `ele plan check` print both warnings.
+    docs/plans.md, the design spec's Sections and Next item
+    bullets, the plan skill's format list and template,
+    `ele plan show` and `ele plan check`'s help and
+    docs/commands.md describe it. At the unit boundary
 - [ ] batch-pickup: `/ele:plan` pickup offers the next item's
       group as one batch, worked to one checkpoint
   - done when the plan skill's Pickup, outside a run tab, names
     the next item's startable group siblings on its task card,
     works the batch chosen to one checkpoint, and proposes a
     tick for each item that checkpoint completes
-  - blocked: plan-groups
   - as of 2026-12-15: promoted from a plan candidate (from
     2026-11-22)
 - [ ] packages: a super-agent run stops at a package's end for
@@ -2609,7 +2661,9 @@ auto-pilot that answers what the spec already settles.
     package's local test steps; and the super-agent skill asks push questions at
     the package's end once no tab is live, as push-hold asks
     them at the run's end
-  - blocked: plan-groups
+  - as of 2026-12-16: plan-groups left the package to this item,
+    which adds to docs/plans.md's Groups bullet and the design
+    spec's Sections bullet that a run's package is a plan group
   - as of 2026-12-15: promoted from a plan candidate; from the
     user during the console run (2026-12-12), ruled as the
     package gating the run, not named checkpoints; push

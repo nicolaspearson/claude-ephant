@@ -91,11 +91,13 @@ type Item struct {
 	DoneWhen     bool
 	Edges        []Edge
 	Flags        []string
-	Held         bool
-	Line         int
-	Name         string
-	Prose        []string
-	Title        string
+	// The text of the ### heading above the item inside ## Actions.
+	Group string
+	Held  bool
+	Line  int
+	Name  string
+	Prose []string
+	Title string
 }
 
 // Lookup gives a reason read only for BlockerUnreachable.
@@ -217,7 +219,7 @@ func Parse(content []byte) (Plan, error) {
 		plan.Programme = ""
 	}
 
-	section, fence, actions := "", "", false
+	section, group, fence, actions := "", "", "", false
 	var item *Item
 	var lists containers
 	for scanner.Scan() {
@@ -252,8 +254,10 @@ func Parse(content []byte) (Plan, error) {
 			case 1:
 				section = ""
 			case 2:
-				section = match[2]
+				section, group = match[2], ""
 				actions = actions || section == sectionActions
+			case 3:
+				group = match[2]
 			}
 			if section != sectionOutOfScope {
 				plan.claim(line, number)
@@ -274,7 +278,7 @@ func Parse(content []byte) (Plan, error) {
 		case section == sectionActions:
 			if match := checkbox.FindStringSubmatch(line); match != nil {
 				title := strings.TrimSpace(match[2])
-				plan.Actions = append(plan.Actions, Item{Done: match[1] != " ", Line: number, Name: Name(title), Title: title})
+				plan.Actions = append(plan.Actions, Item{Done: match[1] != " ", Group: group, Line: number, Name: Name(title), Title: title})
 				item = &plan.Actions[len(plan.Actions)-1]
 			}
 		}
@@ -485,10 +489,22 @@ func Name(title string) string {
 func (p Plan) Check(now time.Time) []Warning {
 	warnings := slices.Clone(p.Malformed)
 	last := len(p.Actions) - 1
+	grouped := slices.ContainsFunc(p.Actions, func(action Item) bool { return action.Group != "" })
+	ended := map[string]bool{}
 	for at, action := range p.Actions {
 		label := action.Name
 		if label == "" {
 			label = "action"
+		}
+		entered := at > 0 && action.Group != p.Actions[at-1].Group
+		switch {
+		case grouped && action.Group == "":
+			warnings = append(warnings, Warning{Line: action.Line, Text: label + ": sits under no ### group heading; move it under one"})
+		case entered && ended[action.Group]:
+			warnings = append(warnings, Warning{Line: action.Line, Text: fmt.Sprintf("%s: group %s has a second heading after another group; give each group one heading", label, action.Group)})
+		}
+		if entered {
+			ended[p.Actions[at-1].Group] = true
 		}
 		for _, flag := range action.Flags {
 			warnings = append(warnings, Warning{Line: action.Line, Text: label + ": " + flag})

@@ -73,6 +73,39 @@ func TestCheckSaysWhenAPlanIsReadyToClose(t *testing.T) {
 	}
 }
 
+func TestCheckWarnsOnAnActionOutsideAGroupOrInARepeatedOne(t *testing.T) {
+	tests := []struct {
+		content string
+		message string
+		name    string
+		want    []Warning
+	}{
+		{
+			content: "- [x] a: A\n### One\n- [ ] b: B\n  done when it is\n#### Detail\n- [ ] c: C\n  done when it is\n### One\n- [ ] d: D\n  done when it is\n### Two\n- [ ] e: E\n  done when it is\n### One\n- [ ] f: F\n  done when it is\n- [ ] g: G\n  done when it is\n- [ ] Close\n",
+			message: "a deeper heading and a repeated heading straight after are one group",
+			name:    "with an action above the first heading",
+			want: []Warning{
+				{Line: 5, Text: "a: sits under no ### group heading; move it under one"},
+				{Line: 19, Text: "f: group One has a second heading after another group; give each group one heading"},
+			},
+		},
+		{
+			content: "### One\n- [ ] a: A\n  done when it is\n### Two\n- [ ] b: B\n  done when it is\n### One\n- [ ] Close\n",
+			message: "the first group ends when the second starts",
+			name:    "with the first action under a heading",
+			want:    []Warning{{Line: 12, Text: "action: group One has a second heading after another group; give each group one heading"}},
+		},
+	}
+	now := time.Date(2026, 10, 21, 12, 0, 0, 0, time.Local)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			parsed, err := Parse([]byte("---\nkind: plan\n---\n## Actions\n" + test.content))
+			require.NoError(t, err)
+			require.Equal(t, test.want, parsed.Resolve(now, nil).Check(now), test.message)
+		})
+	}
+}
+
 func TestCheckWarnsOnAnOpenUnnamedAction(t *testing.T) {
 	tests := []struct {
 		content string
@@ -382,8 +415,8 @@ func TestParseReadsActionsInFileOrder(t *testing.T) {
 	require.Equal(t, []Item{
 		{Body: []string{"  asserted: the spec reads from its new path"}, Done: true, Line: 11, Title: "Move the spec"},
 		{Body: []string{"  - as of 2026-10-17: parser written", "  next: commands"}, Line: 13, Title: "Parser and commands"},
-		{Blocked: []string{"the parser first", "a real session to test on"}, Body: []string{"  blocked: the parser first", "  - blocked: a real session to test on"}, Held: true, Line: 19, Prose: []string{"the parser first", "a real session to test on"}, Title: "Start block section"},
-		{Body: []string{"  ```", "## Not a heading", "  ```"}, Line: 22, Title: "Skill"},
+		{Blocked: []string{"the parser first", "a real session to test on"}, Body: []string{"  blocked: the parser first", "  - blocked: a real session to test on"}, Group: "Later", Held: true, Line: 19, Prose: []string{"the parser first", "a real session to test on"}, Title: "Start block section"},
+		{Body: []string{"  ```", "## Not a heading", "  ```"}, Group: "Later", Line: 22, Title: "Skill"},
 	}, plan.Actions)
 	require.Equal(t, Counts{Blocked: 1, Done: 1, Inbox: 2, Open: 2}, plan.Counts())
 	next, ok := plan.Next()
@@ -401,6 +434,16 @@ func TestParseReadsBlockedAndAfterInAnyCaseAndAWrappedList(t *testing.T) {
 	require.Equal(t, time.Date(2099, 1, 1, 0, 0, 0, 0, time.Local), parsed.Actions[0].After)
 	require.True(t, parsed.Resolve(time.Now(), nil).Actions[0].Held)
 	require.Equal(t, time.Date(2099, 1, 2, 0, 0, 0, 0, time.Local), parsed.Actions[1].After, "a comma in the reason joins nothing")
+}
+
+func TestParseReadsEachActionsGroupFromTheHeadingAboveIt(t *testing.T) {
+	parsed, err := Parse([]byte("---\nkind: plan\n---\n## Actions\n- [ ] a: A\n### One\n- [ ] b: B\n#### Detail\n- [ ] c: C\n### Two\n- [ ] d: D\n## Inbox\n- 2026-10-17: an entry\n## Actions\n- [ ] e: E\n"))
+	require.NoError(t, err)
+	groups := []string{}
+	for _, action := range parsed.Actions {
+		groups = append(groups, action.Group)
+	}
+	require.Equal(t, []string{"", "One", "One", "Two", ""}, groups, "a deeper heading starts no group, and a ## heading ends one")
 }
 
 func TestParseReadsEdgesOnlyFromALeadingListOfNames(t *testing.T) {

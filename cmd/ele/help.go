@@ -29,10 +29,10 @@ Notes
 
 Plans
   plan start      work through a plan file, one item per session
-  plan show       a plan's counts, previous item, blocked items and next item
+  plan show       a plan's counts, previous item, blocked items, next item and its group
   plan list       active plans; --all adds done and superseded
   plan done       close a plan once its last item is done
-  plan check      a plan's warnings: blockers, dates, inbox, missing name or done-when, name clashes, ele data cited, closing action
+  plan check      a plan's warnings: blockers, dates, inbox, missing name or done-when, groups, name clashes, ele data cited, closing action
   spec check      whether a spec is ready to plan, or with --run ready to run
   spec show       a spec's requirements against the plans delivering each
 
@@ -146,10 +146,10 @@ var purposes = map[string]string{
 	"owner add-project":           "Map a project to a listed owner, ahead of any path rule, printing the projects that change owner.",
 	"owner remove-path":           "Drop a path rule, printing the projects that change owner.",
 	"owner remove-project":        "Drop a project entry, printing the projects that change owner.",
-	"plan check":                  "A plan's warnings, each with its line: a blocker done, missing, left undone by a closed plan, or in another repository's plan that cannot be reached, with the reason, a blocked: list it cannot read, a blocker cycle, a ticked item with an open blocker, a checkbox or inbox line it reads no item from, an unknown front matter key, a created or after: date it cannot read, an after: date passed, an as of line past 14 days, an inbox item past 7 days or undated, an open action with no name or no done when line, a name another plan holds, a line citing a note id, a session UUID or an ele show of an id that ele resolves (every one when the index cannot be read), readiness to close, the closing action ticked while another action is open or the inbox holds items; with no path, every active plan. Exits 1 when any plan it checks has a warning, does not parse or cannot be read; a plan it cannot read or parse is named and the next one checked; an active plan missing from the checkout is not a warning.",
+	"plan check":                  "A plan's warnings, each with its line: a blocker done, missing, left undone by a closed plan, or in another repository's plan that cannot be reached, with the reason, a blocked: list it cannot read, a blocker cycle, a ticked item with an open blocker, a checkbox or inbox line it reads no item from, an unknown front matter key, a created or after: date it cannot read, an after: date passed, an as of line past 14 days, an inbox item past 7 days or undated, an open action with no name or no done when line, an action under no ### group heading in a plan with one, a group with a second heading after another group, a name another plan holds, a line citing a note id, a session UUID or an ele show of an id that ele resolves (every one when the index cannot be read), readiness to close, the closing action ticked while another action is open or the inbox holds items; with no path, every active plan. Exits 1 when any plan it checks has a warning, does not parse or cannot be read; a plan it cannot read or parse is named and the next one checked; an active plan missing from the checkout is not a warning.",
 	"plan done":                   "Close active plans once their last item is done; given a closed plan with no readable record, store its item names from its file or last commit.",
 	"plan list":                   "Active plans for the project, newest first.",
-	"plan show":                   "A plan's counts, previous item, blocked items and next item; with no path, the project's active plan.",
+	"plan show":                   "A plan's counts, previous item, blocked items and next item, then each item of the next item's group not yet done, a held one with what holds it and the closing action marked; with no path, the project's active plan.",
 	"plan start":                  "Start working through a plan file in this checkout, refusing an item name another plan holds; names the active plans missing, unreadable or not parsing, and the closed plans with no readable record, that it could not check.",
 	"recall":                      "Search past sessions and notes.",
 	"reindex":                     "Rebuild the index from the archive and notes.",

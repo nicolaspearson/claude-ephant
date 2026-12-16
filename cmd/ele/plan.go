@@ -542,6 +542,18 @@ func storePlanItems(ctx context.Context, root string, noteDirectory string, note
 	return unticked, nil
 }
 
+func writeHolds(out *strings.Builder, action plan.Item) {
+	for _, reason := range action.Blocked {
+		fmt.Fprintf(out, "  blocked: %s\n", reason)
+	}
+	switch {
+	case action.AfterInvalid != "":
+		fmt.Fprintf(out, "  after: %s, not a date; ele plan check names the line\n", action.AfterInvalid)
+	case !action.After.IsZero():
+		fmt.Fprintf(out, "  after: %s\n", action.After.Local().Format("2006-01-02 15:04 -07:00"))
+	}
+}
+
 func writePlanView(out *strings.Builder, relative string, parsed plan.Plan, warnings int, tick plan.Tick, ticked bool, previousErr error, bodyLimit int) {
 	counts := parsed.Counts()
 	fmt.Fprintf(out, "Plan %s: %d open, %d blocked, %d done, %d in the inbox.\n", relative, counts.Open, counts.Blocked, counts.Done, counts.Inbox)
@@ -566,15 +578,7 @@ func writePlanView(out *strings.Builder, relative string, parsed plan.Plan, warn
 				continue
 			}
 			fmt.Fprintf(out, "- %s\n", action.Title)
-			for _, reason := range action.Blocked {
-				fmt.Fprintf(out, "  blocked: %s\n", reason)
-			}
-			switch {
-			case action.AfterInvalid != "":
-				fmt.Fprintf(out, "  after: %s, not a date; ele plan check names the line\n", action.AfterInvalid)
-			case !action.After.IsZero():
-				fmt.Fprintf(out, "  after: %s\n", action.After.Local().Format("2006-01-02 15:04 -07:00"))
-			}
+			writeHolds(out, action)
 			for _, flag := range action.Flags {
 				fmt.Fprintf(out, "  flag: %s\n", flag)
 			}
@@ -601,6 +605,22 @@ func writePlanView(out *strings.Builder, relative string, parsed plan.Plan, warn
 			}
 			out.WriteString(line)
 			out.WriteString("\n")
+		}
+		if next.Group != "" {
+			closing := parsed.Actions[len(parsed.Actions)-1].Line
+			fmt.Fprintf(out, "Group %s, its items not done:\n", next.Group)
+			for _, action := range parsed.Actions {
+				if action.Group != next.Group || action.Done {
+					continue
+				}
+				fmt.Fprintf(out, "- %s\n", action.Title)
+				if action.Held {
+					writeHolds(out, action)
+				}
+				if action.Line == closing && next.Line != closing {
+					out.WriteString("  closing action: next once every other action is done\n")
+				}
+			}
 		}
 	case counts.Blocked > 0:
 		out.WriteString("Next: none; every open item is blocked.\n")

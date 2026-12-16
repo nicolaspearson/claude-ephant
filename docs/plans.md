@@ -96,11 +96,16 @@ created: 2026-10-23
 
 ## Actions
 
+### Index writes
+
 - [ ] batch-writes: Write index rows in one transaction per file
   - done when a sync of 1,000 transcripts takes under 10 seconds
 - [ ] drop-rescans: Skip files whose size has not changed
   - blocked: batch-writes
   - done when …
+
+### Close
+
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/faster-sync.md`, propose each out-of-scope line as a `decision` through `/ele:remember`, run `ele plan done .documentation/plans/faster-sync.md`, and delete this plan
 
 ## Inbox
@@ -125,6 +130,15 @@ created: 2026-10-23
 - **Items** are `- [ ]` lines with an indented body. Each but the last leads
   with a short kebab-case name, written once and never changed, and carries a
   `done when` line saying what will be observable once it is done
+- **Groups**, optional, gather items worked together: a `###` heading inside
+  `## Actions` starts one, holding the items under it down to the next `###`
+  or `##` heading, a deeper heading starting none. `ele plan show` follows the
+  next item with each item of its group not yet done, in file order, a held
+  one with what holds it and the closing action marked as waiting until
+  every other action is done. Once a plan has a group, `ele plan check` warns
+  on an action under no group heading and on a group whose heading comes again
+  after another group; the closing action sits in the last group. A spec's
+  lockstep group is another thing
 - **`blocked:`** names the items an item waits on, in this plan,
   `<plan>/<name>` in another of the same project, or `<project>/<plan>/<name>`
   in another repository's plan, `<plan>` being that plan's file name without
@@ -217,9 +231,9 @@ completes the item, the checkpoint proposes the tick with its evidence line;
 otherwise a dated progress line. Both are written only on your approval.
 
 ```sh
-ele plan show               # the active plan: counts, previous item, blocked items, next item
+ele plan show               # the active plan: counts, previous item, blocked items, next item and its group
 ele plan list               # every active plan of the project
-ele plan check              # warnings: stale dates, blockers done or missing, cycles, ticked over an open blocker, old or undated inbox items, missing name or done-when, name clashes, ele data cited, ready to close, closing ticked early, lines it cannot read
+ele plan check              # warnings: stale dates, blockers done or missing, cycles, ticked over an open blocker, old or undated inbox items, missing name or done-when, actions outside a group or a group's heading repeated, name clashes, ele data cited, ready to close, closing ticked early, lines it cannot read
 ```
 
 ## Auditing plans
