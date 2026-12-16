@@ -37,12 +37,7 @@ burn less time and fewer tokens, with no drop in quality."
 - As of 2026-12-16: [the research](../research/synthesis.md) measured which of
   the skills are used and ruled on each; this plan takes grilling,
   diagnosing-bugs, research, writing-for-agents, tdd and codebase-design, with
-  code-review's smell list, and resolving-merge-conflicts. Its usage counts
-  are not re-checked here
-- As of 2026-12-16: upstream removed resolving-merge-conflicts in its 1.3.0
-  release; at 4cf254e only an archived page remains,
-  `docs/engineering/resolving-merge-conflicts.md`, and the skill's own text is
-  in the clone's history. The installed plugin's copy is not checked
+  code-review's smell list. Its usage counts are not re-checked here
 - As of 2026-12-16: the asking rules are stated under `plugin/skills/` in plan
   (Asking, Asking in rounds), dev, wrap, remember, super-agent, review,
   write-report, pr, plan-audit's candidates reference and checkpoint's run-tab
@@ -197,12 +192,8 @@ burn less time and fewer tokens, with no drop in quality."
   research case's sake, and that case depends on the network
   - rejected: a grill case, because the question tool does not load in the
     sandbox
-- resolving-merge-conflicts is ported though it was used once, on the user's
-  ruling. git stays the user's: the skill resolves hunks in the working tree
-  and prints the staging and continue commands, where the source finishes the
-  operation with a commit
 - The names are `/ele:grill`, `/ele:diagnose`, `/ele:research`,
-  `/ele:resolve-conflicts`, `ele:researcher` and `model_researcher`
+  `ele:researcher` and `model_researcher`
 
 ## Actions
 
@@ -408,24 +399,6 @@ burn less time and fewer tokens, with no drop in quality."
   - done when, on the user's word, a `task eval` run of the case is read, it
     has gone red once with the citing rule removed from both the skill and the
     researcher's role file, and both verdicts are written under this item
-- [ ] resolve-conflicts-skill: `plugin/skills/resolve-conflicts/`,
-      model-invoked, for a merge or rebase git has stopped on. Before touching
-      a hunk it reads each side's intent from its commits, its pull request
-      and, where a tracker is named, its ticket; it keeps both intents
-      wherever they are compatible, and where they are not takes the side
-      matching the operation's stated goal and names what was dropped; it adds
-      nothing that was on neither side; it runs the repository's checks and
-      fixes what the merge broke; then it prints the staging and continue
-      commands for the user to run and reads the result back, once per stopped
-      commit of a rebase. It never aborts and runs no git write. The port
-      reads the skill's text from the clone's history and the archived page; a
-      `references/CREDITS.md` names both; a section in design.md with its
-      Names row and Integration list; rows; a docs page; the `eleSkills` entry
-  - done when a real session in a scratch repository stopped twice in a
-    rebase, the first stop on a two-hunk conflict, quotes a commit message for
-    each side, leaves both behaviours in one hunk and names what it dropped in
-    the other, runs the repository's test command green, prints the commands
-    at each stop and reads the result back, and makes no git write
 - [ ] callers-update: draft, for the user to approve one by one, the
       replacement for the "Skills and ele" lines naming the Matt Pocock skills
       in the global instruction file, and for the `glitchtip-triage` recipe's
@@ -433,15 +406,14 @@ burn less time and fewer tokens, with no drop in quality."
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
   - blocked: grill-docs, dev-bug-handoff, research-skill,
-    agent-writing-reference, test-antipatterns, design-heuristics,
-    resolve-conflicts-skill; the callers are rewritten once the ports exist
+    agent-writing-reference, test-antipatterns, design-heuristics; the callers
+    are rewritten once the ports exist
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
     already have
   - done when a new session in each profile, on the installed release, lists
-    `ele:grill`, `ele:diagnose`, `ele:research` and `ele:resolve-conflicts`;
-    and that search finds no line, or each line left is one the user chose to
-    keep
+    `ele:grill`, `ele:diagnose` and `ele:research`; and that search finds no
+    line, or each line left is one the user chose to keep
 - [ ] uninstall: the user removes the mattpocock-skills plugin from both
       profiles' settings. Before and after, a new session's skill listing is
       measured in each profile three ways, its entry count, the count of
@@ -452,17 +424,16 @@ burn less time and fewer tokens, with no drop in quality."
       ports-reached, fourteen days past the removal
   - blocked: callers-update
   - done when a new session's skill listing in each profile shows no
-    `mattpocock-skills:` entry and still lists the four ele skills, the entry
+    `mattpocock-skills:` entry and still lists the three ele skills, the entry
     count is lower and the count of descriptions cut short no higher after
     than before in each profile, and the bytes are written whichever way
     they moved
 - [ ] ports-reached: over the two weeks after the uninstall, `ele events` is
-      read for `ele:grill`, `ele:diagnose`, `ele:research` and
-      `ele:resolve-conflicts` invocations and for a tool error naming a
-      `mattpocock-skills` call; the counts are written under this item, any
-      zero with what it does and does not show
+      read for `ele:grill`, `ele:diagnose` and `ele:research` invocations and
+      for a tool error naming a `mattpocock-skills` call; the counts are
+      written under this item, any zero with what it does and does not show
   - blocked: uninstall
-  - done when the four counts are written, any zero with its reason, and any
+  - done when the three counts are written, any zero with its reason, and any
     error found has an inbox item or a fix
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/matt-pocock-port.md`, then what this plan built and
@@ -486,7 +457,11 @@ burn less time and fewer tokens, with no drop in quality."
 - A way to pull later upstream changes: the port is one-time, and each
   credit's commit is the base for a diff (ruled 2026-12-16, from the review
   loop)
-- A router skill naming the others: it can only hint, and the four new skills
+- resolving-merge-conflicts: upstream removed it in its 1.3.0 release as no
+  longer needed, its own page calling it a small gain over a good model; it
+  was used once, and with git writes kept for the user a port could not finish
+  the merge (ruled 2026-12-16, from the user's ruling after the plan started)
+- A router skill naming the others: it can only hint, and the three new skills
   are model-invoked (ruled 2026-12-16, from the research)
 - A per-skill usage command: Claude Code's own skill report is tried first
   (ruled 2026-12-16, from the research's merged questions)
