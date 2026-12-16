@@ -73,8 +73,11 @@ differences:
 
 - It asks you nothing in its own window. A question it would ask is recorded
   for the coordinator and no dialog opens; the answer reaches the tab with
-  its next prompt. It is not asked whether to start, since opening the tab
-  was the start
+  its next prompt. Its window shows the hand-off as
+  `PreToolUse:AskUserQuestion hook error: ele run: sent to the coordinator as
+  q3…`: the label is Claude Code's, and the line means the question was
+  delivered, not that it failed. It is not asked whether to start, since
+  opening the tab was the start
 - It reports before it commits: what it did, each decision it took, and each
   line worth keeping as a note. The coordinator proposes those lines to you
   as [notes](notes-and-recall.md); the tab is not asked for notes itself
@@ -294,8 +297,10 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
 ## When something waits on you
 
 - **A permission prompt in a tab.** No session may answer it. The
-  coordinator tells you which tab waits, by the name of its window, and on
-  what; answer it in that tab
+  coordinator tells you which tab waits, by the name of its window, and the
+  tool call it waits on, such as `Bash: git push origin main`; answer it in
+  that tab. A prompt you answer within 6 seconds of it opening, as of
+  2026-12-11 (Claude Code 2.1.332), is not passed on
 - **A tab that is gone.** Its window was closed or its session ended. The
   coordinator tells you what the ledger shows and asks whether to open its
   item again. Tell it to leave the item and it opens nothing for that plan

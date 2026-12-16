@@ -155,11 +155,13 @@ reason, with the commit it answers for and the plan file's place and sha256,
 and its end. For each tab it holds the plan, item, checkout, peer name and
 session id, the hash and subject of each commit, each question the tab asked
 with its options and its answer, the tab's report with its decisions and keep
-lines, the message of a permission prompt it waited on, and the path of its
-transcript at each stop. It copies no line from a transcript; what a session
-said reaches it only as the notes, actions, hold reasons, verdicts,
-questions, answers, report and permission
-messages above. The file is `0600` and its directories `0700`, and ele only
+lines, the tool call each permission dialog asked about, as its command,
+path or other main input, or its whole input as JSON for a tool with none,
+redacted and cut at 300 characters, or Claude Code's message where no call
+was recorded, and the path of its transcript at each stop. It copies no line
+from a transcript; what a session said reaches it only as the notes,
+actions, hold reasons, verdicts, questions, answers, report and permission
+calls above. The file is `0600` and its directories `0700`, and ele only
 appends to it. Beside it are lock files, which hold nothing,
 `tabs/<tab>.alive`, an empty file whose time is when a hook of the tab last
 ran, and `ended`, an empty file `ele run abort` and `ele run done` leave so

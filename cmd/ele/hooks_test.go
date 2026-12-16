@@ -32,20 +32,23 @@ func TestFailClosedHooksBlockOnTimeout(t *testing.T) {
 	content, err := os.ReadFile(filepath.Join("..", "..", "plugin", "hooks", "hooks.json"))
 	require.NoError(t, err)
 
-	commands, failOpen := failClosedHooks(t, content)
+	commands, failOpen, blocking := failClosedHooks(t, content)
 	require.Equal(t, []string{
 		runHookGate + "ELE_HARNESS=claude ele run hook bash || exit 2",
 		runHookGate + "ELE_HARNESS=claude ele run hook edit || exit 2",
 		runHookGate + "ELE_HARNESS=claude ele run hook question || exit 2",
 	}, commands)
 	require.Empty(t, failOpen, "a timed-out hook with onFailure continue lets its call run")
+	require.Empty(t, blocking, "a hook that only records must not refuse its call, or its permission request, on a fault")
 
-	_, failOpen = failClosedHooks(t, []byte(`{"hooks": {"PreToolUse": [{"hooks": [
+	_, failOpen, blocking = failClosedHooks(t, []byte(`{"hooks": {"PreToolUse": [{"hooks": [
 		{"command": "ele run hook bash || exit 2"},
 		{"command": "ele run hook edit || exit 2", "onFailure": "block"},
+		{"command": "ele run hook permission-request || exit 1", "onFailure": "block"},
 		{"command": "ele subagent-model || exit 1"}
 	]}]}}`))
 	require.Equal(t, []string{"ele run hook bash || exit 2"}, failOpen)
+	require.Equal(t, []string{"ele run hook permission-request || exit 1"}, blocking)
 }
 
 func TestGuardHooksOutlastTheSlowestRun(t *testing.T) {
@@ -72,6 +75,7 @@ func TestRunHookEntriesAreGatedOnELERUN(t *testing.T) {
 	require.Empty(t, ungated, "outside a run tab, where ELE_RUN is unset, a run hook starts no ele")
 	require.Equal(t, map[string]string{
 		"Notification permission_prompt":               runHookGate + "ELE_HARNESS=claude ele run hook permission || exit 1",
+		"PermissionRequest ":                           runHookGate + "ELE_HARNESS=claude ele run hook permission-request || exit 1",
 		"PreToolUse AskUserQuestion":                   runHookGate + "ELE_HARNESS=claude ele run hook question || exit 2",
 		"PreToolUse Bash":                              runHookGate + "ELE_HARNESS=claude ele run hook bash || exit 2",
 		"PreToolUse Edit|MultiEdit|NotebookEdit|Write": runHookGate + "ELE_HARNESS=claude ele run hook edit || exit 2",
@@ -95,13 +99,15 @@ func TestRunHookEntriesAreGatedOnELERUN(t *testing.T) {
 	require.Equal(t, []string{"ELE_HARNESS=claude ele run hook stop || exit 1", `[ -n "$ELE_RUN" ] || ele run hook stop`}, ungated)
 }
 
-func failClosedHooks(t *testing.T, content []byte) ([]string, []string) {
+func failClosedHooks(t *testing.T, content []byte) (commands []string, failOpen []string, blocking []string) {
 	t.Helper()
-	var commands, failOpen []string
 	for _, groups := range hookGroups(t, content) {
 		for _, group := range groups {
 			for _, hook := range group.Hooks {
 				if !strings.HasSuffix(hook.Command, "|| exit 2") {
+					if hook.OnFailure == "block" {
+						blocking = append(blocking, hook.Command)
+					}
 					continue
 				}
 				commands = append(commands, hook.Command)
@@ -111,9 +117,10 @@ func failClosedHooks(t *testing.T, content []byte) ([]string, []string) {
 			}
 		}
 	}
+	slices.Sort(blocking)
 	slices.Sort(commands)
 	slices.Sort(failOpen)
-	return commands, failOpen
+	return commands, failOpen, blocking
 }
 
 func guardTimeouts(t *testing.T, content []byte) map[string]int {

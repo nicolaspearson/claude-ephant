@@ -45,7 +45,9 @@ order:
    and for an `align-<n>` tab `Commit align-<n>:`. It holds the tick line
    with its asserted line, or the progress line, the subject and the paths.
    Its options are `Commit (Recommended)` and `Hold`.
-3. The call comes back refused, its reason starting `ele run: recorded as`.
+3. The call comes back refused, its reason starting
+   `ele run: sent to the coordinator as`, under Claude Code's
+   `PreToolUse:AskUserQuestion hook error:` label.
    That is the question delivered, not an error: do not ask again, reword it
    or work around it. A refusal starting `ele run: a commit question opens`
    recorded nothing: ask again, opening as it says.

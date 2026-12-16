@@ -86,6 +86,7 @@ const usage = `usage:
   ele run hook edit < <pre-tool-use-hook.json>
   ele run hook end < <session-end-hook.json>
   ele run hook permission < <notification-hook.json>
+  ele run hook permission-request < <permission-request-hook.json>
   ele run hook prompt < <prompt-hook.json>
   ele run hook question < <pre-tool-use-hook.json>
   ele run hook start < <session-start-hook.json>

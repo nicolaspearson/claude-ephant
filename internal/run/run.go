@@ -34,41 +34,42 @@ const (
 )
 
 const (
-	EventAbort          = "abort"
-	EventAction         = "action"
-	EventActionDone     = "action-done"
-	EventAligned        = "aligned"
-	EventAnswer         = "answer"
-	EventBackground     = "background"
-	EventBind           = "bind"
-	EventCleared        = "cleared"
-	EventClosed         = "closed"
-	EventCommit         = "commit"
-	EventCommitRefused  = "commit-refused"
-	EventConfirm        = "confirm"
-	EventContinued      = "continued"
-	EventCoordinator    = "coordinator"
-	EventCoordinatorEnd = "coordinator-end"
-	EventDelivered      = "delivered"
-	EventDone           = "done"
-	EventGone           = "gone"
-	EventHold           = "hold"
-	EventIdle           = "idle"
-	EventMode           = "mode"
-	EventNote           = "note"
-	EventOverturn       = "overturn"
-	EventPermission     = "permission"
-	EventPrompt         = "prompt"
-	EventQuestion       = "question"
-	EventRefused        = "refused"
-	EventRelease        = "release"
-	EventReport         = "report"
-	EventSpawn          = "spawn"
-	EventStale          = "stale"
-	EventStart          = "start"
-	EventStop           = "stop"
-	EventTies           = "ties"
-	EventWaited         = "waited"
+	EventAbort             = "abort"
+	EventAction            = "action"
+	EventActionDone        = "action-done"
+	EventAligned           = "aligned"
+	EventAnswer            = "answer"
+	EventBackground        = "background"
+	EventBind              = "bind"
+	EventCleared           = "cleared"
+	EventClosed            = "closed"
+	EventCommit            = "commit"
+	EventCommitRefused     = "commit-refused"
+	EventConfirm           = "confirm"
+	EventContinued         = "continued"
+	EventCoordinator       = "coordinator"
+	EventCoordinatorEnd    = "coordinator-end"
+	EventDelivered         = "delivered"
+	EventDone              = "done"
+	EventGone              = "gone"
+	EventHold              = "hold"
+	EventIdle              = "idle"
+	EventMode              = "mode"
+	EventNote              = "note"
+	EventOverturn          = "overturn"
+	EventPermission        = "permission"
+	EventPermissionRequest = "permission-request"
+	EventPrompt            = "prompt"
+	EventQuestion          = "question"
+	EventRefused           = "refused"
+	EventRelease           = "release"
+	EventReport            = "report"
+	EventSpawn             = "spawn"
+	EventStale             = "stale"
+	EventStart             = "start"
+	EventStop              = "stop"
+	EventTies              = "ties"
+	EventWaited            = "waited"
 )
 
 const (
@@ -262,6 +263,9 @@ type State struct {
 }
 
 type Tab struct {
+	// Asks is the tool call the tab's permission dialog asks about, as its PermissionRequest hook recorded it in this
+	// turn, or the Notification's message where none was; a turn's prompt and its stop clear it.
+	Asks     string
 	Base     string
 	Block    string
 	Checkout string
@@ -797,7 +801,7 @@ func (s *State) apply(event Event) bool {
 		s.Ties = event.Ties
 	case EventWaited:
 		s.Waited = max(s.Waited, event.Through)
-	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventCommitRefused, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
+	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventCommitRefused, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPermissionRequest, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
 		return s.applyToTab(event)
 	default:
 		return false
@@ -862,14 +866,22 @@ func (s *State) applyToTab(event Event) bool {
 			return false
 		}
 		question.Delivered, tab.State = true, TabWorking
-	case EventBackground, EventContinued, EventPrompt:
+	case EventBackground, EventContinued:
 		tab.State = TabWorking
 	case EventGone:
 		tab.State = TabGone
 	case EventIdle:
 		tab.State = TabIdle
 	case EventPermission:
-		tab.State = TabPermission
+		tab.Asks, tab.State = event.Text, TabPermission
+	case EventPermissionRequest:
+		tab.Asks = event.Text
+		// A dialog opening while the tab waits on another means that one was answered.
+		if tab.State == TabPermission {
+			tab.State = TabWorking
+		}
+	case EventPrompt:
+		tab.Asks, tab.State = "", TabWorking
 	case EventQuestion:
 		if event.ID == "" || s.question(event.ID) != nil {
 			return false
@@ -883,7 +895,7 @@ func (s *State) applyToTab(event Event) bool {
 			tab.Reported = event.At
 		}
 	case EventStop:
-		tab.State, tab.Stopped, tab.Transcript = TabStopped, event.At, event.Transcript
+		tab.Asks, tab.State, tab.Stopped, tab.Transcript = "", TabStopped, event.At, event.Transcript
 	}
 	switch event.Kind {
 	case EventAligned, EventCommitRefused, EventDelivered, EventQuestion, EventReport:

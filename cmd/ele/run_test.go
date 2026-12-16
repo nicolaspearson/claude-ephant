@@ -235,6 +235,54 @@ func TestRunHookEndRecordsTheTabClearedOrGoneByItsReason(t *testing.T) {
 	}
 }
 
+func TestRunHookPermissionNamesTheCallItWaitsOn(t *testing.T) {
+	directory := seedTab(t)
+	request := func(input string) {
+		t.Helper()
+		inRunTab(t, "t1", "s1")
+		stdout, stderr, code := callHook(t, "permission-request", `{"session_id":"s1","hook_event_name":"PermissionRequest",`+input+`}`)
+		require.Equal(t, 0, code, stderr)
+		require.Empty(t, stdout+stderr, "a hook that prints nothing leaves the dialog to the user")
+	}
+	notify := func() string {
+		t.Helper()
+		inRunTab(t, "t1", "s1")
+		_, stderr, code := callHook(t, "permission", `{"session_id":"s1","notification_type":"permission_prompt","message":"Claude needs your permission"}`)
+		require.Equal(t, 0, code, stderr)
+		t.Setenv("ELE_RUN_TAB", "")
+		stdout, _, _ := shortWait(t, "--for", "20ms")
+		return stdout
+	}
+
+	request(`"tool_name":"Bash","tool_input":{"command":"git push origin main","description":"Push the branch"}`)
+	t.Setenv("ELE_RUN_TAB", "")
+	stdout, stderr, code := shortWait(t, "--for", "20ms")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Nothing new in 20ms.\n", stdout, "a dialog answered before its Notification wakes nobody")
+
+	require.Equal(t, "permission: t1 waits on a permission prompt: Bash: git push origin main\n", notify())
+	status, _, _ := runSplit(t, "run", "status")
+	require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: permission (Bash: git push origin main), peer ele-"+runTestID+"-t1\n")
+	tabView, _, _ := runSplit(t, "run", "status", "--tab", "t1")
+	require.Contains(t, tabView, "gateway/checkout-flow add-endpoint, permission (Bash: git push origin main), peer ")
+
+	request(`"tool_name":"Write","tool_input":{"content":"TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789AB","file_path":"/w/gateway/.env"}`)
+	require.Equal(t, "permission: t1 waits on a permission prompt: Write: /w/gateway/.env\n", notify(), "a write names its path, not its content")
+
+	request(`"tool_name":"Bash","tool_input":{"command":"curl -H 'Authorization: token ghp_abcdefghijklmnopqrstuvwxyz0123456789AB' https://api.github.com/` + strings.Repeat("a", 400) + `"}`)
+	notify()
+	asks := foldRun(t, directory).Tabs[0].Asks
+	require.Equal(t, "Bash: curl -H 'Authorization: token [redacted:github]' https://api.github.com/"+strings.Repeat("a", 300-len("curl -H 'Authorization: token [redacted:github]' https://api.github.com/"))+"…", asks, "a command is stored redacted and cut")
+
+	request(`"tool_name":"mcp__docker__run","tool_input":{"command":["ls","-la"]}`)
+	require.Equal(t, `permission: t1 waits on a permission prompt: mcp__docker__run: {"command":["ls","-la"]}`+"\n", notify(), "a tool's command of another type than the guards read is still recorded")
+
+	inRunTab(t, "t1", "s1")
+	_, stderr, code = callHook(t, "prompt", `{"session_id":"s1","prompt":"Go on."}`)
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "permission: t1 waits on a permission prompt: Claude needs your permission\n", notify(), "a call recorded in an earlier turn is not this dialog's")
+}
+
 func TestRunHookPermissionRecordsOnlyAPermissionPrompt(t *testing.T) {
 	directory := seedTab(t)
 	inRunTab(t, "t1", "s1")
@@ -295,7 +343,7 @@ func TestRunHookQuestionRecordsItAndRefusesTheDialog(t *testing.T) {
 	directory := seedTab(t, ledger.Event{Kind: ledger.EventSpawn, Tab: "t2"}, ledger.Event{Kind: ledger.EventBind, Session: "s2", Tab: "t2"})
 	inRunTab(t, "t1", "s1")
 	deny := func(ids string) string {
-		return `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"ele run: recorded as ` + ids + ` for the coordinator, who asks the user; no dialog opens in a run tab. End your turn; the answer arrives as your next prompt."}}` + "\n"
+		return `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"ele run: sent to the coordinator as ` + ids + `; the coordinator asks the user, and no dialog opens in a run tab. Do not ask again: end your turn, and the answer arrives as your next prompt."}}` + "\n"
 	}
 	tea := `{"question":"Tea?","header":"Drink","options":[{"label":"Tea (Recommended)"},{"label":"Coffee"}]}`
 
@@ -356,10 +404,10 @@ func TestRunHookQuestionRefusesACommitQuestionNotOpeningWithItsItem(t *testing.T
 
 	stdout, stderr, code := callHook(t, "question", `{"session_id":"s1","tool_input":{"questions":[`+commit("Commit add-endpoint: the tick and its line")+`]}}`)
 	require.Equal(t, 0, code, stderr)
-	require.Contains(t, stdout, "recorded as q1")
+	require.Contains(t, stdout, "sent to the coordinator as q1")
 	require.Len(t, foldRun(t, directory).Questions, 1)
 	stdout, _, _ = callHook(t, "question", `{"session_id":"s1","tool_input":{"questions":[{"question":"Commits so far look fine?"}]}}`)
-	require.Contains(t, stdout, "recorded as q2", "a question opening with another word than Commit and a space is no commit question")
+	require.Contains(t, stdout, "sent to the coordinator as q2", "a question opening with another word than Commit and a space is no commit question")
 }
 
 func TestRunHookQuestionsAskedAtOnceTakeTheirOwnIds(t *testing.T) {
@@ -706,7 +754,7 @@ func TestRunHooksReadOnlyAHooksJSON(t *testing.T) {
 	terminal, err := os.Open(os.DevNull)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, terminal.Close()) })
-	events := map[string]string{"bash": "PreToolUse", "edit": "PreToolUse", "end": "SessionEnd", "permission": "Notification", "prompt": "UserPromptSubmit", "question": "PreToolUse", "start": "SessionStart", "stop": "Stop"}
+	events := map[string]string{"bash": "PreToolUse", "edit": "PreToolUse", "end": "SessionEnd", "permission": "Notification", "permission-request": "PermissionRequest", "prompt": "UserPromptSubmit", "question": "PreToolUse", "start": "SessionStart", "stop": "Stop"}
 	require.Len(t, runHooks, len(events))
 	for name, event := range events {
 		var stdout, stderr bytes.Buffer
@@ -718,6 +766,12 @@ func TestRunHooksReadOnlyAHooksJSON(t *testing.T) {
 		_, failure, code := callHook(t, name, "not JSON")
 		require.Equal(t, 1, code, name)
 		require.Equal(t, "ele: run hook "+name+": the hook's input is not JSON\n", failure)
+	}
+
+	for _, name := range []string{"bash", "edit", "permission-request", "question"} {
+		_, failure, code := callHook(t, name, `{"session_id":"s1","tool_name":"Bash","tool_input":"git push"}`)
+		require.Equal(t, 1, code, "%s: a tool input of another shape fails, which a guard's entry turns into a refusal", name)
+		require.Contains(t, failure, "ele: run hook "+name+": the hook's tool_input is not", name)
 	}
 
 	_, stderr, code := callHook(t, "read", `{}`)

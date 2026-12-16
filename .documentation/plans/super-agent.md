@@ -2212,12 +2212,19 @@ auto-pilot that answers what the spec already settles.
     section, the super-agent skill's `refused:` bullet and the spec
     describe it; at the unit boundary, the skill text not yet run in a
     live tab
-- [ ] permission-detail: a tab's permission prompt is recorded with
+- [x] permission-detail: a tab's permission prompt is recorded with
       the tool and command it waits on
-  - done when a cmd/ele test, seen red, has the run's permission hook
-    record the tool's name and its command or path with the event,
-    and `Attention`'s `permission:` line and `ele run status` print
-    them
+  - done when cmd/ele tests, seen red, have a `PermissionRequest`
+    entry in plugin/hooks/hooks.json, ending `|| exit 1` with no
+    `onFailure: block`, record a tab's pending call as
+    internal/transcript `ToolLine` gives it, redacted and cut, and the
+    Notification's `permission` event carry the call the tab recorded
+    last, so `Attention`'s `permission:` line and `ele run status`
+    print it; a dialog answered before its Notification wakes
+    nothing; cmd/ele `TestRunHookEntriesAreGatedOnELERUN` pins the new
+    entry; and the super-agent spec's hook table and Permission
+    bullet, docs/commands.md and docs/data-and-privacy.md say the
+    ledger holds the pending call
   - as of 2026-12-15: from the inbox (2026-12-14, from two-repo-run):
     the prompt was recorded only as "Claude needs your permission", so
     the user opened the tab's window to see which command it wanted.
@@ -2226,11 +2233,59 @@ auto-pilot that answers what the spec already settles.
     Notification carries the tool call, whether Claude Code has a
     hook at the permission dialog that does, and whether the tab's
     transcript holds the pending call when the Notification fires
-- [ ] question-wording: the question hook's refusal reads as a
-      delivery
+  - as of 2026-12-15 (premise check, at 582f13a): the claim holds.
+    cmd/ele `permissionHook` records `oneLine` of the Notification's
+    `message` as a `permission` event, only where `notification_type`
+    is `permission_prompt`; `runHookInput` has no `tool_name`. The
+    three not-checked points were already answered by F4a above: a
+    Notification names no tool, `PermissionRequest` fires as the
+    dialog opens with `tool_name` and `tool_input`, about 6 s before
+    the Notification, and a 2026-12-12 tab's transcript held the
+    pending Bash call 6 s before its `permission` event (Claude Code
+    2.1.332); the 2.1.345 bundle's strings say the same of both
+    hooks' inputs, and that a `PermissionRequest` hook printing
+    nothing leaves the dialog as it is. Incomplete: internal/run
+    `State.applyToTab` drops the event's `Text`, so `ele run status`
+    prints the state word alone and needs a `Tab` field for it, and
+    no test covers status for a permission tab; a second hook means
+    an entry in plugin/hooks/hooks.json, a row in cmd/ele `runHooks`
+    and cmd/ele `TestRunHookEntriesAreGatedOnELERUN`, ending
+    `|| exit 1` with no `onFailure: block`, which would deny the call
+    on a ledger fault. internal/transcript `ToolLine` and `Truncate`
+    give `Bash: <command>` and the like, redacted, cut at 300 runes,
+    the cut a real 1,097-character command needs. The ledger would
+    then hold commands and paths, which docs/data-and-privacy.md
+    says it does not
+  - ruled 2026-12-16: the PermissionRequest hook records the call and
+    the Notification still makes the wake, so a prompt answered at
+    once wakes no one and nothing is read from a transcript
+  - asserted in the commit carrying permission-detail and
+    question-wording: cmd/ele
+    `TestRunHookPermissionNamesTheCallItWaitsOn`, seen red, shows
+    `ele run hook permission-request` recording a dialog's call
+    through internal/transcript `ToolLine`, a Write by its path, a
+    token redacted, a long command cut and an MCP tool's array
+    command as JSON; `ele run wait` returning nothing on the request
+    alone; the Notification's `permission:` line, `ele run status`
+    and `--tab` naming the call; and a call from an earlier turn not
+    named after a prompt. internal/run
+    `TestFoldMovesATabByItsEvents` shows a prompt and a stop
+    clearing the call, and a dialog opening while the tab waits on an
+    earlier one setting it working. cmd/ele
+    `TestRunHookEntriesAreGatedOnELERUN` pins the
+    entry and `TestFailClosedHooksBlockOnTimeout` refuses
+    `onFailure: block` on a hook that only records. At the unit
+    boundary; not run in a live tab
+- [x] question-wording: the question hook's refusal reads as a
+      delivery under Claude Code's hook error label
   - done when a cmd/ele test, seen red, has `ele run hook question`'s
-    reason open `ele run: question sent to the coordinator as q<n>`,
-    and the checkpoint skill's RUN-TAB.md step 3 quotes that opening
+    reason open `ele run: sent to the coordinator as q<n>`, several
+    ids and a re-asked question's kept id included, and say not to
+    ask again; the checkpoint skill's RUN-TAB.md step 3 quotes that
+    opening; and docs/super-agent.md tells the user that a tab's
+    question shows in its window under Claude Code's
+    `PreToolUse:AskUserQuestion hook error:` label, and is the
+    hand-off, not a failure
   - as of 2026-12-15: from the inbox (2026-12-15, from two-repo-run):
     a tab's question shows in its window as
     `PreToolUse:AskUserQuestion hook error: ele run: recorded as q<n>
@@ -2238,6 +2293,41 @@ auto-pilot that answers what the spec already settles.
     is the hand-off. Not checked: whether Claude Code can show a
     PreToolUse deny without the "hook error" label, and whether
     anything but RUN-TAB.md reads the `recorded as` opening
+  - as of 2026-12-15 (premise check, at 582f13a): the claim holds.
+    cmd/ele `questionHook` returns a PreToolUse `permissionDecision`
+    of `deny` reading `ele run: recorded as <ids> for the coordinator,
+    who asks the user; no dialog opens in a run tab. End your turn;
+    the answer arrives as your next prompt.`, the ids joined by `, `,
+    a re-asked open question keeping its id. The label is Claude
+    Code's: F3 above saw `PreToolUse:AskUserQuestion hook error:` in
+    the tool result the model gets, and the 2.1.345 bundle still
+    holds the `^PreToolUse:\S+ hook error:` pattern, so a reword
+    changes only what follows it. Not checked: whether a
+    `systemMessage` beside the deny shows the user an unlabelled
+    line, or whether `continue: false` with a `stopReason` avoids the
+    label and still fires the Stop hook. The reason reaches no ledger
+    event and no omp path (omp tabs are refused). Its readers beyond
+    RUN-TAB.md step 3 are cmd/ele
+    `TestRunHookQuestionRecordsItAndRefusesTheDialog`, which matches
+    the whole reason, and
+    `TestRunHookQuestionRefusesACommitQuestionNotOpeningWithItsItem`,
+    which checks `recorded as q1`; .one-shot/SUPER_AGENT_PLAN.md
+    quotes it as history. The reason no longer says not to ask again,
+    which only RUN-TAB.md says, though a question asked outside the
+    checkpoint reaches the tab without it; the 2026-12-11 probe's
+    reason said it and the model obeyed
+  - ruled 2026-12-16: the label stays, being Claude Code's; neither
+    `systemMessage` nor `continue: false` is tried in a path every
+    tab's question takes
+  - asserted in the commit carrying permission-detail and
+    question-wording: cmd/ele
+    `TestRunHookQuestionRecordsItAndRefusesTheDialog`, seen red,
+    pins the reason opening `ele run: sent to the coordinator as`
+    and saying not to ask again, for one id, for three ids with a
+    re-asked question keeping its id, for another tab's question
+    and for a re-asked answered one; RUN-TAB.md step 3 quotes the
+    opening, and docs/super-agent.md tells the user the labelled
+    line is the hand-off. At the unit boundary
 - [ ] tick-evidence: a tick that rests on the user's evidence or
       ruling goes up as a question, auto-pilot or not
   - done when the checkpoint skill's RUN-TAB.md has a tab whose
@@ -2263,6 +2353,20 @@ auto-pilot that answers what the spec already settles.
     too, such as a report flag that has `ele run commit` want the
     user's yes under auto-pilot, as it does for a change that ticks
     nothing
+- [ ] close-background: `ele run close` closes a reported tab that
+      reads `background` on the user's word
+  - done when a cmd/ele test, seen red, has `ele run close` close a
+    reported tab that reads `background`, its only commit since one
+    made outside `ele run commit` or none, on the user's word, as it
+    closes an idle one
+  - as of 2026-12-16: from the inbox (2026-12-15, from the
+    commit-origin checkpoint): a reported tab whose only commit since
+    is one made outside `ele run commit`, or none, with a launch of
+    its own still out, such as a dev server, reads `background` and
+    never idle (internal/run `StopOutcome`), so `ele run close`
+    refuses it even on the user's word; the way out is closing its
+    window, which records it gone, and the run never sends the user
+    to a tab's window. Read from the code, not run
 - [x] idle-repeat: a tab idle again with nothing new does not wake
       the coordinator again
   - done when a cmd/ele test, seen red, has `ele run wait` give a
@@ -2513,8 +2617,8 @@ auto-pilot that answers what the spec already settles.
       checked
     - the run is paused at the session-outcome-events staging step, on the
       user
-  - blocked: permission-detail, question-wording, tick-evidence; this
-    run raised each, and its re-run waits on them
+  - blocked: tick-evidence; this run raised it, and its re-run waits
+    on it
   - next: run both halves again on items where auto-pilot meets an
     ordinary in-item question it may answer
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
@@ -2538,12 +2642,6 @@ auto-pilot that answers what the spec already settles.
 
 ## Inbox
 
-- 2026-12-15, from the commit-origin checkpoint: a reported tab whose
-  only commit since is one made outside `ele run commit`, with a launch
-  of its own still out, such as a dev server, reads `background` and
-  never idle (internal/run `StopOutcome`), so `ele run close` refuses
-  it even on the user's word; the way out is closing its window, which
-  records it gone. The same holds for a reported tab with no commit
 - 2026-12-15, from the commit-origin checkpoint: where cmd/ele
   `commitRun` fails after its git write, reading the commit's time or
   appending its event, the sha stays recorded with no `by`, so the

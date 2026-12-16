@@ -411,7 +411,10 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 			}),
 		},
 		{events: []Event{{At: later, Kind: EventGone, Reason: "other", Tab: "t1"}, {At: later.Add(time.Minute), Kind: EventBind, Session: "s2", Tab: "t1"}}, name: "a gone tab takes no later event", tab: with(func(tab *Tab) { tab.State = TabGone })},
-		{events: []Event{{At: later, Kind: EventPermission, Tab: "t1"}}, name: "a permission prompt", tab: with(func(tab *Tab) { tab.State = TabPermission })},
+		{events: []Event{{At: later, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: git push"}}, name: "a permission dialog's call leaves a working tab working", tab: with(func(tab *Tab) { tab.Asks = "Bash: git push" })},
+		{events: []Event{{At: at, Kind: EventPermission, Tab: "t1", Text: "Bash: git push"}, {At: later, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: go test ./..."}}, name: "a permission dialog opening while the tab waits on another sets it working", tab: with(func(tab *Tab) { tab.Asks, tab.State = "Bash: go test ./...", TabWorking })},
+		{events: []Event{{At: later, Kind: EventPermission, Tab: "t1", Text: "Bash: git push"}}, name: "a permission prompt names what it asks", tab: with(func(tab *Tab) { tab.Asks, tab.State = "Bash: git push", TabPermission })},
+		{events: []Event{{At: at, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: git push"}, {At: later, Kind: EventPrompt, Tab: "t1"}}, name: "a prompt clears the call a dialog asked about", tab: with(func(tab *Tab) { tab.State = TabWorking })},
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventPrompt, Tab: "t1"}}, name: "a prompt sets it working", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at })},
 		{events: []Event{{At: later, ID: "q1", Kind: EventQuestion, Tab: "t1", Text: "Tea?"}}, name: "a question changes what it holds", tab: with(func(tab *Tab) { tab.LastChange = later })},
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventRefused, Tab: "t1"}}, name: "a refusal is kept and sets it working", tab: with(func(tab *Tab) { tab.Refused, tab.State, tab.Stopped = true, TabWorking, at })},
@@ -437,6 +440,7 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 				tab.LastChange, tab.LastEvent, tab.Report, tab.Reported = later, later, &Report{At: later, Text: "Second."}, at
 			}),
 		},
+		{events: []Event{{At: at, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: git push"}, {At: later, Kind: EventStop, Tab: "t1"}}, name: "a stop clears the call a dialog asked about", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabStopped, later })},
 		{events: []Event{{At: later, Kind: EventStop, Tab: "t1", Transcript: "/p/s1.jsonl"}}, name: "a stop names its time and transcript", tab: with(func(tab *Tab) { tab.State, tab.Stopped, tab.Transcript = TabStopped, later, "/p/s1.jsonl" })},
 		{events: []Event{{At: later, Kind: EventSpawn, Item: "other", Tab: "t1"}}, name: "a tab id spawned twice keeps the first", tab: spawned},
 		{

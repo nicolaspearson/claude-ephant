@@ -259,7 +259,10 @@ each plan due an alignment pass or misaligned, read from the run's spec once
 a commit is recorded, a spec that cannot be read named on stderr; then the
 notes. A tab is
 `spawned` until its session starts, then `working`, `permission` while it
-waits on a permission prompt, and `stopped` when its turn stops. From there
+waits on a permission prompt, shown with the call it waits on, such as
+`permission (Bash: git push origin main)`, or with Claude Code's message
+where no call was recorded, and `stopped` when its turn stops.
+From there
 `wait` reads the session's transcript: the tab is `idle` once no hook kept
 that turn going, and `working` again where one did, or where an agent or a
 command it started in the background is still running and it has not yet
@@ -284,7 +287,8 @@ names none.
 
 `wait` blocks until the run has something for its coordinator, prints it, one
 line each, and exits 0. It returns on what was recorded since the last `wait`
-returned: a question, a report, a tab waiting on a permission prompt, a tab
+returned: a question, a report, a tab waiting on a permission prompt with
+the call it waits on, a tab
 gone other than by `abort`, a commit, a refused `ele run commit` with its
 reason, and a `misaligned` verdict that still stands. A commit found in a
 tab's checkout that `ele run commit` did not make, yours, a rebase's or
@@ -657,7 +661,7 @@ each.
 | `ele stop-check`                                | Stop hook: the notes ask, the context size hint and a run coordinator's unarmed `wait`; `--replay` replays it, under [History](#history) |
 | `ele checkpoint gate`, `ele checkpoint snapshot` | Stop and UserPromptSubmit hooks: the checkpoint gate |
 | `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
-| `ele run hook start`, `prompt`, `question`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
+| `ele run hook start`, `prompt`, `question`, `permission-request`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
 | `ele run hook bash`, `edit`                     | PreToolUse hooks, in a run tab only: the guard on its Bash calls and its file edits |
 | `ele run report`                                | a run tab's session, before it stops               |
 | `ele run commit`                                | `/ele:checkpoint` in a run tab: the item's one commit |
@@ -682,6 +686,7 @@ ele run hook bash < <pre-tool-use-hook.json>
 ele run hook edit < <pre-tool-use-hook.json>
 ele run hook end < <session-end-hook.json>
 ele run hook permission < <notification-hook.json>
+ele run hook permission-request < <permission-request-hook.json>
 ele run hook prompt < <prompt-hook.json>
 ele run hook question < <pre-tool-use-hook.json>
 ele run hook start < <session-start-hook.json>
@@ -750,7 +755,15 @@ one the tab is bound to, such as a nested session.
   `Commit` and a space but not `Commit <item>:` is refused with the opening
   to use, none of its questions recorded. Where the hook fails or times out
   the call is refused too
-- `permission` records that the tab waits on a permission prompt
+- `permission-request` records the tool call a permission dialog asks about,
+  as the tool's name and its command, path or other main input, or its whole
+  input as JSON where it has none, redacted and cut at 300 characters. It
+  prints nothing, so the dialog is yours
+- `permission` records that the tab waits on a permission prompt, as of
+  2026-12-11 (Claude Code 2.1.332) 6 seconds after the dialog opens, with the
+  call `permission-request` recorded
+  in this turn, or Claude Code's message where none was. A dialog you answer
+  sooner wakes no coordinator
 - `stop` records the stop and the session's transcript path. Once for a tab,
   where the stop is not itself a continuation, the item has no report, the
   tab has no question awaiting an answer or its delivery, and no agent or

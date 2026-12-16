@@ -640,6 +640,13 @@ func tabRun(subcommand string) (resolvedRun, ledger.Tab, error) {
 	return resolved, *tab, nil
 }
 
+func tabState(tab ledger.Tab) string {
+	if tab.State == ledger.TabPermission && tab.Asks != "" {
+		return fmt.Sprintf("%s (%s)", tab.State, tab.Asks)
+	}
+	return tab.State
+}
+
 // tabWritesIn is whether a live writing tab of a live run the session coordinates works in the checkout at root; where
 // the data directory or any ledger of a run not marked ended cannot be read, false.
 func tabWritesIn(session string, root string) bool {
@@ -808,7 +815,7 @@ func writeRunSections(out *strings.Builder, state ledger.State) error {
 		fmt.Fprintln(out, "Tabs:")
 	}
 	for _, tab := range state.Tabs {
-		fmt.Fprintf(out, "- %s %s %s: %s, peer %s", tab.ID, cmp.Or(tab.Plan, strings.Join(tab.Plans, ",")), tab.Item, tab.State, tab.Peer)
+		fmt.Fprintf(out, "- %s %s %s: %s, peer %s", tab.ID, cmp.Or(tab.Plan, strings.Join(tab.Plans, ",")), tab.Item, tabState(tab), tab.Peer)
 		if tab.Report != nil {
 			fmt.Fprint(out, ", reported")
 		}
@@ -853,7 +860,7 @@ func writeRunSections(out *strings.Builder, state ledger.State) error {
 // Labels print as the ledger holds them, (Recommended) included: the coordinator relays them unchanged, and ele run
 // commit matches the picker's record against them.
 func writeRunTab(out *strings.Builder, resolved resolvedRun, tab ledger.Tab) {
-	fmt.Fprintf(out, "Tab %s of run %s: %s %s, %s, peer %s.\n", tab.ID, resolved.id, cmp.Or(tab.Plan, strings.Join(tab.Plans, ",")), tab.Item, tab.State, tab.Peer)
+	fmt.Fprintf(out, "Tab %s of run %s: %s %s, %s, peer %s.\n", tab.ID, resolved.id, cmp.Or(tab.Plan, strings.Join(tab.Plans, ",")), tab.Item, tabState(tab), tab.Peer)
 	if tab.Report != nil {
 		fmt.Fprintf(out, "Report:\n%s\n", tab.Report.Text)
 		if len(tab.Report.Decisions) > 0 {
