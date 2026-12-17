@@ -965,6 +965,7 @@ quality held."
       .documentation/plans/checkpoint-cost.md`, and delete this plan
 
 ## Inbox
+
 - 2026-12-17, from hint-decision: checkpoint, once its commit lands above
   `compact_hint_at`, proposes `/clear`, with `/ele:handoff` only where no plan
   progress line covers what comes next; the checkpoint skill, the
