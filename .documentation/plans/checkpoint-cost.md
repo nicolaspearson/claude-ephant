@@ -187,6 +187,42 @@ quality held."
 - Measure before changing any hint. The lower `compact_hint_at` and earlier
   handoffs are ruled by the user at hint-decision, with the by-skill figures
   in hand
+- `compact_hint_at` stays 150000 (ruled 2026-12-17; no change, so nothing for
+  cost-after to read apart): over 2026-12-09 to before 2026-12-17, 196 of the
+  734 sessions with a main-thread call passed 150k, where the hint applies
+  when an owner covers the directory (how many hints were shown is not
+  counted), and sessions compacted at a median of 334k and handed off at a
+  median of 333k, so the threshold is not what holds a session back. Calls
+  above 150k were 69.3% of main-thread calls and held 88.5% of its cache
+  reads
+  - rejected: 100000, because it moves only when the hint first speaks, to
+    the 315 sessions that passed 100k where an owner covers the directory,
+    not whether it is acted on
+  - rejected: 100000 with a 50k band, because it speaks from 100k and every
+    50k after, 5 times by the 334k median against 2 now, for the same reason
+- Handoffs come earlier at a checkpoint's end (ruled 2026-12-17; in effect
+  from the release carrying the Inbox item it calls for): once its commit
+  lands above `compact_hint_at`, checkpoint proposes `/clear`, with
+  `/ele:handoff` only where no plan progress line covers what comes next. The
+  item is ticked there, a natural break; the range's 129 handoffs came at a
+  median of 333k, 77 of them above 300k
+  - rejected: the mid-task hint naming `/ele:handoff` from its second band,
+    because a hint lands mid-work, not at a break
+  - rejected: no change, because handoffs came late
+- Work moves to a subagent in plan-audit and ticket-audit only (ruled
+  2026-12-17; in effect from the release carrying audit-agents): their
+  methods always run in `ele:explorer`, not only the premises method split
+  across subagents above about fifteen open tickets (ticket-audit §2) or the
+  remaining methods after a compaction (its Methods, §3 to §8), the range's
+  81 plan-audit runs having made 53 main-thread calls each. checkpoint moves
+  no more of its work into a subagent: its parent owns verification and
+  fixes, and the planned scope, regate, commits and conventions commands are
+  what cuts its cost, though its 247 runs held 3.40B of the main thread's
+  10.54B cache reads
+  - rejected: wrap gathering its state in a subagent, at 46 calls a run over
+    16 runs, because its figure is small beside the audits'
+  - rejected: mutation-batch running its batch in a subagent, because it is
+    a user skill outside this repository
 - The baseline is taken after the two measurement items and before every item
   that changes what a checkpoint or a session does, so both sides are read
   through the same window and by the same commands over fixed date ranges.
@@ -551,13 +587,30 @@ quality held."
     conventions-prose reviewer reads `plugin/reference/writing-for-agents.md`),
     were all unticked at the baseline; cost-after reads the effect of each
     that lands before it apart, from the date its commit took effect
-- [ ] hint-decision: with context-by-skill's and launch-record's reports in
+- [x] hint-decision: with context-by-skill's and launch-record's reports in
       hand, put to the user whether `compact_hint_at` drops, whether handoffs
       come earlier, and which skills should do their work in a subagent, each
       with the figure behind it; write the rulings into this plan's Decisions
       with the date each took effect, so cost-after reads its effect apart,
       and any work they call for into its Inbox
   - done when each of the three questions has a ruling written with its figure
+  - asserted in the hint-decision commit: the user ruled the three questions
+    on 2026-12-17 from figures over 2026-12-09 to before 2026-12-17; each
+    ruling sits in Decisions with its figure, the date it was ruled, the
+    release it takes effect from where it changes anything, and its rejected
+    options, the handoff work in the Inbox and the audit work as a dated line
+    under audit-agents
+  - as of 2026-12-17: the figures behind the three rulings, over 2026-12-09
+    to before 2026-12-17, every profile and project, came from `ele usage
+    --since 2026-12-09 --until 2026-12-17 --no-sync` (per-skill calls and
+    cache reads), `ele events --kind tokens` with the same range (40,871
+    main-thread calls, those with no `subagent` field, in 734 sessions;
+    context as input plus cache write plus cache read, each session's peak),
+    `ele events --kind compaction` and the range's 129 handoff notes, each
+    matched to its session's last main-thread call before it. The size hint
+    (`cmd/ele` `sizeHint`) speaks to the user only, once per 100k band from
+    `compact_hint_at`, says `/compact` mid-task and `/ele:wrap` then `/clear`
+    otherwise, and never names `/ele:handoff`
 - [ ] eval-launch-probe: one eval case in which the session launches
       `ele:checkpoint-reviewer` over a frozen diff in the sandbox and prints
       its reply, to settle whether a case can launch a reviewer as the skill
@@ -623,6 +676,13 @@ quality held."
     run raises every finding at major or above that the before run raised or
     says why not; and a fallback launch in a session without the ele agents
     carries an effort
+  - as of 2026-12-17, from hint-decision's ruling: ticket-audit's and
+    plan-audit's methods always run in `ele:explorer` subagents, not only the
+    premises method split across subagents above about fifteen open tickets
+    (§2) or the remaining methods after a compaction (Methods, §3 to §8) as
+    ticket-audit says now; the done-when's after runs then show each method
+    launched as `ele:explorer`, over a corpus under fifteen tickets with no
+    compaction, as launch-record reports launches
 - [ ] ci-manifest: `ele checkpoint ci <root>` stores the check list a session
       derives: per check a name, a command, its form forced past any cache,
       its kind (build, format, lint, test or other), what it reads (paths, or
@@ -893,7 +953,7 @@ quality held."
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
   - blocked: audit-agents, commits-command, conventions-command, eval-after,
-    hint-decision, log-faults, log-vocabulary, mutate-credit, regate-command
+    log-faults, log-vocabulary, mutate-credit, regate-command
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - done when both sets of measures sit side by side under this item, each
@@ -905,6 +965,13 @@ quality held."
       .documentation/plans/checkpoint-cost.md`, and delete this plan
 
 ## Inbox
+- 2026-12-17, from hint-decision: checkpoint, once its commit lands above
+  `compact_hint_at`, proposes `/clear`, with `/ele:handoff` only where no plan
+  progress line covers what comes next; the checkpoint skill, the
+  `.documentation/specs/checkpoint-and-ticket-audit.md` Checkpoint section's
+  Plans bullet, `docs/checkpoint-and-ticket-audit.md`, the
+  `.documentation/specs/design.md` Session handoff section and
+  `docs/handoffs-and-reminders.md` "When to hand off" say so
 
 ## Out of scope
 
