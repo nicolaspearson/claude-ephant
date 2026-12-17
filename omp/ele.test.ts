@@ -42,6 +42,7 @@ function load(
 	options: {
 		branch?: Array<{ type: string }>;
 		commands?: "absent" | "throw";
+		current?: Model | null;
 		kind?: "main" | "sub";
 		models?: Model[];
 	} = {},
@@ -71,7 +72,7 @@ function load(
 			getSessionId: () => "01a2558b-377c-72e5-86d4-d4037dbab236",
 		},
 		ui: { notify: (text: string, level: string) => notes.push([text, level]) },
-		...(options.models ? { models: { current: () => options.models![0], list: () => options.models! } } : {}),
+		...(options.models ? { models: { current: () => (options.current === undefined ? options.models![0] : (options.current ?? undefined)), list: () => options.models! } } : {}),
 	};
 	// One after another, as omp runs an event's handlers.
 	const fireAll = async (event: string, payload: object = {}) => {
@@ -161,7 +162,7 @@ describe("ele's omp extension", () => {
 	});
 
 	test("an ele agent spawns on its front matter's model and effort, or the user's model option", async () => {
-		const { fire } = load();
+		const { fire, notes } = load();
 
 		expect(await fire("before_subagent_spawn", { agent: "explorer" })).toEqual({ model: ["sonnet:medium"] });
 		expect(JSON.parse(calls()[0].split("\t")[1])).toEqual({ tool_input: { subagent_type: "ele:explorer" } });
@@ -172,6 +173,7 @@ describe("ele's omp extension", () => {
 		delete process.env.ELE_FAKE_MODEL;
 		expect(await fire("before_subagent_spawn", { agent: "review-reader" })).toBeUndefined();
 		expect(await fire("before_subagent_spawn", { agent: "scout" })).toBeUndefined();
+		expect(notes).toEqual([]);
 	});
 
 	test("an alias spawns the family's newest model on the session's provider", async () => {
@@ -189,6 +191,28 @@ describe("ele's omp extension", () => {
 
 		expect(await fire("before_subagent_spawn", { agent: "explorer" })).toEqual({ model: ["anthropic/claude-sonnet-5-5:medium"] });
 		expect(await fire("before_subagent_spawn", { agent: "architect" })).toEqual({ model: ["anthropic/claude-opus-5-5:high"] });
+	});
+
+	test("an inherit agent spawns on the session's model at its own effort", async () => {
+		const { fire } = load({
+			current: { id: "claude-opus-5-5", provider: "anthropic" },
+			models: [
+				{ id: "claude-sonnet-5-5", provider: "anthropic" },
+				{ id: "claude-opus-5-5", provider: "anthropic" },
+			],
+		});
+
+		expect(await fire("before_subagent_spawn", { agent: "session-reviewer", patterns: ["anthropic/claude-sonnet-5-5"] })).toEqual({
+			model: ["anthropic/claude-opus-5-5:high", "anthropic/claude-sonnet-5-5"],
+		});
+		expect(await fire("before_subagent_spawn", { agent: "review-reader" })).toEqual({ model: ["anthropic/claude-opus-5-5:medium"] });
+	});
+
+	test("an inherit agent with no session model leaves the spawn to omp", async () => {
+		const { fire, notes } = load({ current: null, models: [{ id: "claude-opus-5-5", provider: "anthropic" }] });
+
+		expect(await fire("before_subagent_spawn", { agent: "session-reviewer" })).toBeUndefined();
+		expect(notes).toEqual([]);
 	});
 
 	test("each prompt snapshots the working tree", async () => {

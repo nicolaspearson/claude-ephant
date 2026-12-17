@@ -15,7 +15,7 @@ type Context = {
 		getSessionId(): string;
 	};
 	ui: { notify(text: string, level: "info" | "warning" | "error"): void };
-	// Absent from hosts older than the facade: an alias then goes to omp as it is.
+	// Absent from hosts older than the facade: an alias then goes to omp as it is, and an inherit agent to omp's choice.
 	models?: { current(): Model | undefined; list(): Model[] };
 };
 
@@ -245,8 +245,12 @@ export default function ele(pi: ExtensionAPI) {
 				alias = JSON.parse(result?.stdout || "{}")?.hookSpecificOutput?.updatedInput?.model;
 			} catch {}
 			const chosen = alias || (front.model && front.model !== "inherit" ? front.model : undefined);
-			if (!chosen) return undefined;
-			const model = newestModel(chosen, ctx.models?.list() ?? [], ctx.models?.current());
+			const current = ctx.models?.current();
+			// ele sets effort only as a `:<level>` suffix on a model, which omp 19.6.1 honoured as of 2026-12-16 (checkpoint
+			// reviewer at high where a spawn with no suffix ran at medium), so an inherit agent with an effort gets the session's model to carry it.
+			const session = front.effort && current ? `${current.provider}/${current.id}` : undefined;
+			const model = chosen ? newestModel(chosen, ctx.models?.list() ?? [], current) : session;
+			if (!model) return undefined;
 			// omp's own patterns stay behind it as the retry chain, so a model the account refuses still spawns the agent.
 			return { model: [front.effort ? `${model}:${front.effort}` : model, ...(event.patterns ?? [])] };
 		}),

@@ -60,8 +60,9 @@ changes a subagent's model, not its effort, and `CLAUDE_CODE_EFFORT_LEVEL`
 overrides every level above. As of
 2026-12-08, omp 19.4.9 ignores a Claude Code plugin's agent models and
 efforts, so ele's omp extension sets each ele agent's model and effort as it
-spawns, from its option or its file, and sets neither for an agent whose file
-names `inherit` and whose option is empty.
+spawns, from its option or its file; an agent whose file names `inherit` and
+whose option is empty spawns on your session's model at its file's effort,
+where omp tells ele that model, and otherwise on omp's own choice.
 
 Every other skill runs in your session, on its model. Sonnet and Opus are
 Claude Code's `sonnet` and `opus` aliases, so a Claude Code update that moves

@@ -112,12 +112,12 @@ quality held."
   `TestEveryAgentFileNamesItsEffort`), and the lines CONTRIBUTING's Agent
   models lists. `ele subagent-model` does nothing for a general-agent launch
   (`cmd/ele`, `modelOption`)
-- As of 2026-12-16: under omp the extension sends an agent's effort only as a
-  suffix on a chosen model, and chooses none for `model: inherit` without a
-  `model_` option, so both are dropped there (`plugin/hooks/pre/ele.ts`,
-  `before_subagent_spawn`). Whether omp applies an agent file's `tools:` is
-  not checked. omp-support's Decisions count only a result from its live-check
-  runbook
+- As of 2026-12-17: under omp the extension sends an agent's effort as a
+  suffix on its model, the session's for `model: inherit` without a `model_`
+  option where omp tells it that model, else neither
+  (`plugin/hooks/pre/ele.ts`, `before_subagent_spawn`). omp 19.6.1 applied
+  `ele:session-reviewer`'s `tools:`, adding its own `wait`. omp-support's
+  Decisions count only a result from its live-check runbook
 - As of 2026-12-16: plan and dev launch the general agent where `ele:explorer`
   or `ele:architect` is not listed, ticket-audit's and plan-audit's method
   subagents name no type and so run on the session's model, and mine launches
@@ -791,12 +791,25 @@ quality held."
     and `ele checkpoint density`. The full checkpoint's bugs reviewer, on the
     same model and effort with no skill listing, ran the scratch probe, as the
     earlier dated line records. `task check FORCE=1` passes, forced
-- [ ] session-reviewer-omp: under omp the agent runs on the session's model at
+- [x] session-reviewer-omp: under omp the agent runs on the session's model at
       effort high with its tool list applied, or what omp cannot do is written
       under this item with the fallback the extension takes
-  - blocked: session-reviewer
   - done when the live omp runbook omp-support's Decisions require shows a
     checkpoint launching the agent, with the model and effort it ran at
+  - asserted in this item's commit, at omp's spawn: a live omp 19.6.1
+    checkpoint under the omp-live-check runbook, the clone's build and
+    `plugin/` with the installed plugin hidden and a throwaway data directory,
+    run in this clone over this change since the agent's git guard refuses the
+    runbook's scratch repository, froze small mode and launched one reviewer;
+    `ele events --kind agent` recorded it as `ele:session-reviewer` with
+    resolvedModel `anthropic/claude-opus-5-5:high` and resolvedEffort `high`,
+    the session's model, and its omp transcript's `session_init` offered bash,
+    glob, grep, read and `wait`, the agent file's four tools plus omp's own.
+    The session ran at thinking high too, but omp 19.6.1 records a spawn given
+    no suffix with no level, and such spawns under an earlier session at high
+    ran at medium, so the `:high` here is the extension's suffix, which `task
+    test-omp` also holds, its new cases each seen red. `task check FORCE=1` and
+    `task audit` pass
 - [ ] audit-agents: first count, over 30 days, the general-agent launches from
       plan's and dev's fallbacks, ticket-audit, plan-audit and mine, written
       under this item and in the baseline. Then ticket-audit's and
