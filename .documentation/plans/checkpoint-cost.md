@@ -815,7 +815,7 @@ quality held."
     ran at medium, so the `:high` here is the extension's suffix, which `task
     test-omp` also holds, its new cases each seen red. `task check FORCE=1` and
     `task audit` pass
-- [ ] audit-agents: first count, over 30 days, the general-agent launches from
+- [x] audit-agents: first count, over 30 days, the general-agent launches from
       plan's and dev's fallbacks, ticket-audit, plan-audit and mine, written
       under this item and in the baseline. Then ticket-audit's and
       plan-audit's method subagents launch `ele:explorer`, and every launch of
@@ -824,11 +824,11 @@ quality held."
       `reference/explorer.md` where its rules need a line for an audit, the
       checkpoint spec's Ticket-audit section and design.md's Agents bullet say
       so. A dated line in recipe-scope's Context while that plan is active
-  - done when a plan-audit and a ticket-audit over one fixed corpus, run
-    before and after, each report every method with its cites, and the after
-    run raises every finding at major or above that the before run raised or
-    says why not; and a fallback launch in a session without the ele agents
-    carries an effort
+  - done when a drafts-mode plan-audit over one fixed corpus, run before and
+    after, reports every method with its cites, and the after run raises
+    every finding at major or above that the before run raised or says why
+    not; and a fallback launch in a session without the ele agents carries an
+    effort
   - as of 2026-12-17, from hint-decision's ruling: ticket-audit's and
     plan-audit's methods always run in `ele:explorer` subagents, not only the
     premises method split across subagents above about fifteen open tickets
@@ -873,9 +873,31 @@ quality held."
     gives its findings no level, so the done-when's "at major or above" reads
     on drafts-mode runs, or on levels given by hand to a normal run's
     findings from `reference/plan-practices.md`'s Severity
-  - next: the done-when's before and after audits over one fixed corpus,
-    which cost real sessions on the user's account, and a fallback launch in
-    a session without the ele agents
+  - as of 2026-12-17, premise check at d8c210e, read in the session since the
+    explorer launch was refused: ticket-audit §2 runs §3 to §8 each in an
+    `ele:explorer`, the general agent at `effort: medium` where it is not
+    listed, and plan-audit runs ticket-audit's sections; plan's Grounding,
+    Designs and pickup step 4 and dev's explorer and architect launches each
+    name a general-agent fallback passing `effort: medium` or `high`;
+    `reference/explorer.md` has its In an audit section, and the
+    checkpoint-and-ticket-audit spec's Methods line, design.md's Agents
+    bullet and recipe-scope's Context say so. Drafts mode asks nothing, so
+    the before and after runs use it in `claude -p`; this repository's GitHub
+    tracker holds no issue, so a ticket-audit needs a map from another
+    repository
+  - asserted on the user's runs in their shell, from the session
+    transcripts: `claude -p` drafts-mode plan-audits of rex-mode over clones
+    of d8c210e, with the plugin at 4a1d133 and at d8c210e, both exit 0. The
+    after run launched six `ele:explorer`s, one per method §3 to §8; the
+    before run three, §3 split in two and §4 to §8 in one; each reported its
+    methods with cites. Of the before run's three majors, the after run
+    raised two and missed rex-narrow-skills' paths wider than 48 columns with
+    no reason, a miss the user accepted on 2026-12-17. With `plugin/agents`
+    removed, `/ele:dev` launched two `general-purpose` agents, each with
+    `effort: medium`. `ele events` held no event for the two audit sessions.
+    The ticket-audit run was waived by the user, since plan-audit runs
+    ticket-audit's sections. `ele plan check` warns only on eval-after's
+    `blocked:`; `task lint-docs` and rumdl pass
 - [ ] ci-manifest: `ele checkpoint ci <root>` stores the check list a session
       derives: per check a name, a command, its form forced past any cache,
       its kind (build, format, lint, test or other), what it reads (paths, or
@@ -1145,8 +1167,8 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: audit-agents, commits-command, conventions-command, eval-after,
-    log-faults, log-vocabulary, mutate-credit, regate-command
+  - blocked: commits-command, conventions-command, eval-after, log-faults,
+    log-vocabulary, mutate-credit, regate-command
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - done when both sets of measures sit side by side under this item, each
