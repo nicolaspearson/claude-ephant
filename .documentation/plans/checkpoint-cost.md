@@ -898,7 +898,7 @@ quality held."
     The ticket-audit run was waived by the user, since plan-audit runs
     ticket-audit's sections. `ele plan check` warns only on eval-after's
     `blocked:`; `task lint-docs` and rumdl pass
-- [ ] ci-manifest: `ele checkpoint ci <root>` stores the check list a session
+- [x] ci-manifest: `ele checkpoint ci <root>` stores the check list a session
       derives: per check a name, a command, its form forced past any cache,
       its kind (build, format, lint, test or other), what it reads (paths, or
       the whole tree), whether a coverage threshold makes it rerun whole, and
@@ -967,8 +967,32 @@ quality held."
     gate ran through an earlier build of it: a failed lint before passing
     checks ended `gate exit 1: failed lint`; after the fixes, two `--only`
     rounds ended `gate exit 0`
-  - next: once a release carries this, a second checkpoint in a repository
-    reads the manifest with no CI file read in its transcript
+  - as of 2026-12-17, premise check at 7ec5836: every claim about code holds.
+    The done-when tests are `internal/checkpoint`
+    `TestManifestMovesOnACIFileEditAndAWorkflowAddedBesideIt`,
+    `TestGateRunEndsNonZeroNamingAFailedCheckBeforeAPassingOne`,
+    `TestGateRunOnlyAppendsTheForcedFormPerPackageToTheRegateLog` and
+    `TestGateRunReadsNarrowsTheGateAndAPlanWarningLeavesItGreen`, with
+    `cmd/ele` `TestRunCheckpointCIStoresThenPrintsUntilACIFileMoves`. The
+    skill re-derives on the printed `re-derive`, not on exit 1; `checkpointCI`
+    also exits 1, an `ele:` error and no `re-derive` line, `--refresh`
+    included, on a manifest it cannot read or parse, a CI file it cannot hash
+    or a CI directory it cannot list; the skill's Errors has no row for it, so
+    the checkpoint stops and reports, though `--store` would replace a
+    manifest that only fails to read or parse. The installed ele is this
+    commit's clone build
+  - asserted in the ci-manifest commit: on the clone build of 7ec5836, which
+    holds the work, this repository's second checkpoint read the stored
+    seven-check manifest through `ele checkpoint ci` (exit 0) and its session
+    read no CI or task file; its reviewer read Taskfile.yml once, unprompted,
+    to place rumdl. Its gate-run over the plan file alone, with `--plan` and
+    `--reads`, ran lint-docs and `ele plan check` only and ended `gate exit 0`
+    with the plan's warnings captured. Re-deriving on a CI file edit and on a
+    workflow added beside it, the failing-first `gate exit 1: failed
+    lint`, `--only` and `--reads` with `--plan` are held by the tests the
+    premise-check line names, at the `cmd/ele` and `internal/checkpoint`
+    boundaries, each seen red under mutation when 7ec5836 was built. The user
+    accepted the clone build in place of a release on 2026-12-17
 - [ ] log-vocabulary: `ele checkpoint log` holds a record of this item's
       version number to these rules. A category comes only from a fixed list
       with `other`, drawn from the log's commonest categories and from the
