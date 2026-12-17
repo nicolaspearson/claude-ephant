@@ -144,10 +144,22 @@ for it where the ticket holds one: that note is itself a change.
 corpus is still the ticket's map, or the ticket alone where it has none, and the
 premises scope is that ticket and its blockers, closed ones included.
 
-Every subagent this audit launches gets the same brief: the corpus directory,
-what §0 recalled, §1's earlier rulings with their labels, the user's rulings and
+§3 to §8 never run in this session: each method runs in an `ele:explorer`
+agent of its own, all launched in one message once the scope is approved.
+Where `ele:explorer` is not listed, launch the general agent with the same
+brief, passing `effort: medium`. A method run here fills the session with the
+corpus and the code it opens, and every later step pays for them.
+
+Every subagent this audit launches gets the same brief, by absolute path where
+it is a file: `reference/explorer.md` in the plugin root, the directory
+holding `skills/`, the file to follow, and its In an audit section; this file,
+and the method it runs; the user's global instructions and the repository's
+`CLAUDE.md` or `AGENTS.md`, the convention files; the corpus directory, what
+§0 recalled, §1's earlier rulings with their labels, the user's rulings and
 answers so far, the repository list with which are ours and which clones are
-current, and the scope the user approved (proposed below). It hands back
+current, §1's frontier with the native blocking links and each `?` blocker's
+state it fetched, which the corpus does not hold and the subagent cannot
+fetch, and the scope the user approved (proposed below). It hands back
 questions instead of asking the user; put them to the user, then resume the
 same subagent with the answers rather than starting another. §9 and §10 stay
 here.
@@ -160,18 +172,18 @@ Propose the scope — the tickets, the methods, and why the others are left out 
 and wait for the user's go before running any method. §3's premises method over
 the premises scope is always in scope — it finds the most and, done shallowly,
 misses the most. Over about fifteen open tickets, split it across subagents by
-cluster, each with the brief above, and spot-check each one's costliest claims
-yourself before filing any of them.
+cluster, each with the brief above. Spot-check each premises subagent's
+costliest claims yourself before filing any of them.
 
 Done when the user has approved a scope naming each ticket, each method, and why
 each method left out is left out.
 
 ## Methods, §3 to §8
 
-Before each method, look in ele's start block for a line `This session compacted
-at <time>`; with no ele start block in context, say this check cannot be made.
-After a compaction, run the remaining methods in a fresh subagent: a summary of
-a ticket is not the ticket.
+Each runs in its subagent, as §2 says. A subagent reports its method's
+findings, each with its cite, and the calls that show the method ran, for
+§10. After a compaction, ask each subagent for its findings again rather than
+working from a summary of them: a summary of a finding is not the finding.
 
 ## 3. Method — premises against the code
 
@@ -185,7 +197,9 @@ nobody opened — as of 2026-10-15, all but one premise the audits passed that a
 build later found wrong was one not opened, re-derived too shallowly, or sitting
 in a repository not read. `/ele:ticket-claims` output is a label check on wayfinder
 tickets, not a premise opened. Where the data is in hand — a dump, a query
-result — run the ticket's query or backfill against it.
+result — run the ticket's query or backfill against it: the subagent lists it
+under Not checked with its command, and this session runs it before filing the
+claim.
 
 - **Claims of absence.** "There is no X", "nothing reads Y", "the row has no
   field for it". True the day it was typed and indistinguishable from the truth
@@ -292,8 +306,11 @@ add a note where a decision is being recorded. The correction is the lede: where
 one lands in a body, it opens the body. Before drafting a note, check the ticket
 does not already hold the same one.
 
-Before handing the drafts over, audit them as you audited the tickets — they are
-claims written in a hurry by the party least able to see their errors:
+Before handing the drafts over, audit them as you audited the tickets, §3 and
+§6 in subagents launched as §2 launches them, each draft saved to a file under
+`<audit>/drafts/`, out of the corpus, and named in the brief, and the `Blocked
+by` rule below in §6's brief — they are claims written in a hurry by the party
+least able to see their errors:
 
 - §3's premises method over every premise a draft adds or changes, and every
   decision taken while grilling the user, each opened or "not checked".

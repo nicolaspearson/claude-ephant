@@ -96,7 +96,9 @@ tools, since another plugin's names change between versions.
   constraint pulling it its own way, briefed as `/ele:plan`'s Designs briefs
   them. None otherwise, since each costs an opus run
 - Where an agent type is not listed, as in a session started before a plugin
-  update, dev launches `general-purpose` with the same brief
+  update, dev launches `general-purpose` with the same brief, passing the
+  agent file's effort, `medium` for an explorer and `high` for an architect,
+  so the stand-in does not take the session's
 
 ## Review
 

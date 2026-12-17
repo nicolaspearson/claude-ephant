@@ -567,7 +567,12 @@ quality held."
         | length, (group_by(.profile)[] | "\(.[0].profile) \(length)")'
       ```
 
-    - audit-agents' count: not taken; that item adds it here as a rate
+    - audit-agents' count, taken 2026-12-17 over 2026-11-17 to before
+      2026-12-17, as that item's body gives it, every profile in the index,
+      claude 83, hyve 43 and omp 2: 128 general-agent launches inside a
+      plan, dev, ticket-audit, plan-audit or mine run, 4.27 a day, 3 passing
+      an effort; plan 38, plan-audit 90 (0.51 a run over its 178 runs), dev,
+      ticket-audit and mine 0
   - as of 2026-12-17: the 30 days before this date straddled 2026-12-08's
     move of the reviewers to effort high, after which findings per
     checkpoint went from 7.5 to 13.4 (the jq's findings over its checkpoints,
@@ -831,6 +836,46 @@ quality held."
     ticket-audit says now; the done-when's after runs then show each method
     launched as `ele:explorer`, over a corpus under fifteen tickets with no
     compaction, as launch-record reports launches
+  - as of 2026-12-17: the count, over 2026-11-17 to before 2026-12-17, every
+    profile, with the installed ele at f2c515c: 128 general-agent launches
+    inside a run of these skills, 4.27 a day, 3 passing an effort, plan-audit
+    method passes a session sent at high unasked, since no skill named one. By
+    window: plan 38, 32 of them described as a premise check; plan-audit 90 over its 178 runs, 0.51 a run,
+    drafts-mode premises and method passes from plan's review loop among
+    them; dev, ticket-audit (1 run) and mine (no run) 0. By profile claude
+    83, hyve 43, omp 2. A launch event names no parent skill, and no
+    reference file but a reviewer's (`transcript` `agentAttributes`), so each
+    is counted by the skill run holding it, `--during`; a launch sits in one
+    window only, no launch falling in two. Launches naming a reviewer file, 7
+    checkpoint stand-ins nested in a window, are left out:
+
+    ```sh
+    for s in ele:plan ele:dev ele:ticket-audit ele:plan-audit ele:mine; do
+      for n in general-purpose task; do
+        ele events --kind agent --name $n --during $s --since 2026-11-17 \
+          --until 2026-12-17 --limit 0 --no-sync | jq -c --arg s "$s" '. + {window: $s}'
+      done
+    done | jq -s -r 'map(select(any(.attributes.reviewers[]?;
+        IN("bugs", "conventions-prose", "spec", "plan", "pr", "report")) | not))
+      | unique_by(.attributes.toolUseId) | length,
+        (group_by(.window)[] | "\(.[0].window) \(length)"),
+        (group_by(.profile)[] | "\(.[0].profile) \(length)"),
+        "with effort \(map(select(.attributes.effort)) | length)",
+        "premise checks \(map(select(.window == "ele:plan"
+          and (.attributes.description | startswith("Premise check")))) | length)"'
+    ```
+
+  - as of 2026-12-17: premise check, plan's pickup step 4 named no fallback
+    of its own and no plan or dev fallback passed an effort; the audits'
+    method subagents had no agent type; `reference/explorer.md`'s stop once
+    answered, its Report and its Bash list did not fit an audit method, hence
+    its In an audit section. A plan-audit or ticket-audit outside drafts mode
+    gives its findings no level, so the done-when's "at major or above" reads
+    on drafts-mode runs, or on levels given by hand to a normal run's
+    findings from `reference/plan-practices.md`'s Severity
+  - next: the done-when's before and after audits over one fixed corpus,
+    which cost real sessions on the user's account, and a fallback launch in
+    a session without the ele agents
 - [ ] ci-manifest: `ele checkpoint ci <root>` stores the check list a session
       derives: per check a name, a command, its form forced past any cache,
       its kind (build, format, lint, test or other), what it reads (paths, or

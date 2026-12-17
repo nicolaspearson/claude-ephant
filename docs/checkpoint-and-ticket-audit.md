@@ -124,6 +124,12 @@ It needs `gh` or `glab`, logged in, and `jq` for GitLab. Run it before picking
 up a ticket or closing a map. It drafts every tracker change and hands it to you
 to run: nothing is written to the tracker by the audit itself.
 
+Each check above runs in an explorer subagent of its own, so your session
+holds each check's findings rather than every ticket and file it opened. Where
+ele's agents are not listed, as in a session started before a plugin update,
+the audit launches `general-purpose` with the same brief at the explorer's
+effort, medium.
+
 Your rulings on its findings go in a ledger, `logs/ticket-audits.jsonl` in the
 data directory.
 A later audit of the same map raises a ruled finding again with your ruling

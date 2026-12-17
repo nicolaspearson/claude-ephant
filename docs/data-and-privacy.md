@@ -44,23 +44,22 @@ review on the model your session uses.
 | `/ele:plan`         | Architects                                               | Opus           | High           | `model_architect`           |
 | `/ele:plan`         | The draft's reviewer                                     | Opus           | High           | `model_plan_reviewer`       |
 | `/ele:plan`         | Explorers                                                | Sonnet         | Medium         | `model_explorer`            |
-| `/ele:plan-audit`   | Method runs, when the audit splits or after a compaction | your session's | your session's |                             |
+| `/ele:plan-audit`   | Explorers, one or more per method                        | Sonnet         | Medium         | `model_explorer`            |
 | `/ele:pr`           | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
 | `/ele:review`       | Bugs reviewer                                            | your session's | Medium         |                             |
 | `/ele:review`       | Conventions and spec reviewers                           | Sonnet         | Medium         | `model_review_reader`       |
-| `/ele:ticket-audit` | Method runs, when the audit splits or after a compaction | your session's | your session's |                             |
+| `/ele:ticket-audit` | Explorers, one or more per method                        | Sonnet         | Medium         | `model_explorer`            |
 | `/ele:write-report` | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
 
-Effort is fixed in each agent's file, or, for `/ele:checkpoint`'s
-`general-purpose` stand-ins where ele's agents are not listed, passed on
-launch: high where your session acts on the subagent's output as a gate, the
-design it builds, the plan it approves or the change it calls done; medium
-where your session reads the output in full and judges it itself. An option
-changes a subagent's model, not its effort, and `CLAUDE_CODE_EFFORT_LEVEL`
-overrides every level above. As of
-2026-12-08, omp 19.4.9 ignores a Claude Code plugin's agent models and
-efforts, so ele's omp extension sets each ele agent's model and effort as it
-spawns, from its option or its file; an agent whose file names `inherit` and
+Effort is fixed in each agent's file, or, for the `general-purpose` stand-ins
+a skill launches where ele's agents are not listed, passed on launch at the
+level of the agent it stands in for: high where your session acts on the
+subagent's output as a gate, the design it builds, the plan it approves or the
+change it calls done; medium where your session reads the output in full and
+judges it itself. An option changes a subagent's model, not its effort, and
+`CLAUDE_CODE_EFFORT_LEVEL` overrides every level above. As of 2026-12-08, omp
+19.4.9 ignores a Claude Code plugin's agent models and efforts, so ele's omp
+extension sets each ele agent's model and effort as it spawns, from its option or its file; an agent whose file names `inherit` and
 whose option is empty spawns on your session's model at its file's effort,
 where omp tells ele that model, and otherwise on omp's own choice.
 

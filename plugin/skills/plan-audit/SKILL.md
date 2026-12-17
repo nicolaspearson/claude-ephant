@@ -26,11 +26,11 @@ each plan still holds: <project>/<plan> is <path>, ...`, and everything after
 the paths is that brief. Judge only whether each named plan's premises and
 items still hold against the commit named, read in the checkout the brief
 gives with `git -C <checkout> show <sha>`: run Which plans and Ticket-audit's
-sections for those plans, and none of this skill's sections from Waits
-nothing ends onward. Ask nothing and edit nothing. Write nothing inside the
-checkout: the audit's scratch directory, and so `ele ticket corpus --out`,
-goes under the session scratchpad, as `reference/harness.md` in the plugin
-root names it. For each plan record one verdict, under the `<project>/<plan>`
+sections for those plans, launching the subagents with no scope to approve,
+and none of this skill's sections from Waits nothing ends onward. Ask nothing
+and edit nothing. Write nothing inside the checkout: the audit's scratch
+directory, and so `ele ticket corpus --out`, goes under the session
+scratchpad, as `reference/harness.md` in the plugin root names it. For each plan record one verdict, under the `<project>/<plan>`
 the brief gives beside its path and no other name, then stop:
 
 ```sh
@@ -92,7 +92,9 @@ Done when every plan in scope is listed with its path and its check warnings, or
   frontier with no edge. `plan/SKILL.md`'s format, in the skills directory
   holding this skill's base directory, has both lines' syntax
 - §2: the subagent brief also carries this file's absolute path, which a
-  subagent reads after `<ticket-audit>`
+  subagent reads after `<ticket-audit>`. This skill's own methods, from Waits
+  nothing ends onward, run in this session: each ends in a proposal the user
+  rules
 - §3 runs over the frontier of every plan in scope
 - §4 and §5 always run, and across plans: a producer in one plan and its
   consumer in another is what a single-plan audit misses

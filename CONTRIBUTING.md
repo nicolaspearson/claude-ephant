@@ -250,15 +250,15 @@ Name it even at `medium`: as of
 session's level, so such an agent with none runs at a level ele does not
 choose. A test in `cmd/ele` holds each agent's level and fails a file that
 names another or none. A `general-purpose` launch has no agent file, so
-where ele's agents are not listed `/ele:checkpoint` passes `effort: high` on
-launch to each stand-in for its reviewer agents.
+where ele's agents are not listed each skill passes on launch the effort of
+the agent its stand-in replaces.
 
 Changing a model or an effort is a change to cost and to what the agent
 catches. Change the `model:` or `effort:` line or the skill's reviewer table,
 every sentence in the specs and skills that names the agent with its model
 (`grep -rn '<agent>' .documentation plugin docs`), for a model the option's
-description, for an effort the level in that test or the `effort: high` a
-skill passes on launch, this section and the Agents bullet in
+description, for an effort the level in that test or the `effort:` a skill
+passes on launch, this section and the Agents bullet in
 `.documentation/specs/design.md`, and the table under
 [Models](docs/data-and-privacy.md#models), in one commit.
 

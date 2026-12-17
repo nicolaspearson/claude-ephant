@@ -70,6 +70,13 @@ repository and fits the start block to the limit in every project.
   no skill listing, where a general-agent reviewer's held about 36k
   characters. Subagent `skills` injection bytes should drop from then, so a
   baseline read across that release mixes the two
+- As of 2026-12-17: from the release carrying checkpoint-cost's audit-agents,
+  `/ele:ticket-audit`'s and `/ele:plan-audit`'s method subagents launch as
+  `ele:explorer`, a typed agent without the Skill tool, in place of the
+  untyped general agent, and run on every audit rather than only a split one
+  or one after a compaction. Subagent `skills` injection bytes per audit
+  method should drop from then, while the count of subagents per audit rises,
+  so a baseline read across that release mixes the two
 - As of 2026-12-15, not checked: whether Claude Code lists a skill whose only
   link is `<root>/.claude/skills/<name>` pointing outside the repository, from
   the root, a subdirectory or a linked worktree, and whether omp reads a

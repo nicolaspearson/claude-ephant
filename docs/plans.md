@@ -256,7 +256,10 @@ ele plan check              # warnings: stale dates, blockers done or missing, c
 `/ele:plan-audit` checks every active plan against the code and against each
 other: premises that no longer hold, items that contradict, waits nothing will
 end, inbox items to triage, and plans ready to close. Run it before picking up a
-plan after time away, or when plans feel stuck.
+plan after time away, or when plans feel stuck. The checks it shares with
+[`/ele:ticket-audit`](checkpoint-and-ticket-audit.md#ticket-audit) each run in
+an explorer subagent; the waits, inbox triage, candidates and closing checks
+stay in your session.
 
 In a read-only run tab, which [`ele run align`](commands.md#specs-and-runs)
 opens after another plan's commit, it is an alignment pass: it judges only
