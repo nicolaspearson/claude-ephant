@@ -711,7 +711,7 @@ quality held."
     general-purpose, `effort` high, and every model call in them on
     claude-opus-5-5.
     Whether the reviewer ran at that effort the trace does not show
-- [ ] session-reviewer: `plugin/agents/session-reviewer.md`, `model: inherit`,
+- [x] session-reviewer: `plugin/agents/session-reviewer.md`, `model: inherit`,
       effort high, with Bash, Glob, Grep and Read; the checkpoint skill
       launches it for the bugs reviewer and the small-mode reviewer, the
       general agent staying the fallback where ele's agents are not listed.
@@ -770,6 +770,27 @@ quality held."
     in `ele usage`'s subagent table, its launch in `ele events --kind agent
     --name ele:session-reviewer --session <id>`, and `ele events --kind
     injection --name skills --during checkpoint --session <id>` for no listing
+  - as of 2026-12-17, premise check at 0484641: every code and doc claim
+    holds; nothing after 1643fe8 touches the agent or `internal/config`, and
+    e60677b rewords the checkpoint skill's small-mode and fallback sentences
+    and scopes `docs/data-and-privacy.md`'s effort paragraph to checkpoint's
+    stand-ins, both reviewers still launching `ele:session-reviewer`. The Cost
+    bullet and the In the plugin list are the `spec:`'s,
+    `checkpoint-and-ticket-audit.md`; CONTRIBUTING's Agent models covers the
+    agent in prose only, naming neither `ele:session-reviewer` nor
+    `model_session_reviewer`. `internal/checkpoint` `measure.mode` freezes
+    small at up to `smallLines` 40 changed lines, or up to `smallDocLines` 100
+    when every path is `.md` or `.txt`, with no untracked or binary path
+  - asserted in the session-reviewer commit, with the work in 1643fe8: a real
+    small-mode checkpoint, its freeze printing small mode, ran its one
+    reviewer as `ele:session-reviewer`; `ele events --kind agent` records the
+    launch on claude-opus-5-5, the session's model, `ele usage`'s subagent
+    table, its only `ele:session-reviewer` row being the day's three launches,
+    puts every call at effort high, `ele events --kind injection --during
+    checkpoint` lists no injection in its window, and it ran Bash: git, grep
+    and `ele checkpoint density`. The full checkpoint's bugs reviewer, on the
+    same model and effort with no skill listing, ran the scratch probe, as the
+    earlier dated line records. `task check FORCE=1` passes, forced
 - [ ] session-reviewer-omp: under omp the agent runs on the session's model at
       effort high with its tool list applied, or what omp cannot do is written
       under this item with the fallback the extension takes
