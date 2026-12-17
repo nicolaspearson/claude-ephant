@@ -2987,3 +2987,11 @@ auto-pilot that answers what the spec already settles.
 - A cross-repository cycle check in `ele plan check`: only `ele spec check`,
   over a run's bounded set of plans, checks cycles (ruled 2026-12-11, from the
   plan's rounds)
+- 2026-12-17, from dev resume-profile: a run with no tab bound yet passes the
+  resume profile check, so a coordinator on the wrong profile then spawns tabs
+  on the launcher's profile that it cannot ring; a check at spawn or at the
+  first bind would close it
+- 2026-12-17, from dev resume-profile checkpoint: cmd/ele/run.go holds doc
+  comments that restate their code (lockRun, reread, resolveRun, tabRun,
+  tabWritesIn, writeRunSections), flagged by the checkpoint's density sweep and
+  left out of that change
