@@ -14,8 +14,8 @@ Three things do cross the network, each one you already use:
   for `/ele:checkpoint`'s reviewers or a digest for `/ele:mine`'s classifiers, goes to
   Anthropic on your account, as anything else in the session does
 - **Your tracker, through `gh` or `glab`.** The binary's ticket commands only
-  read tickets; the `/ele:review` skill publishes the comments you pick, once
-  you approve
+  read tickets; the `/ele:review` skill sends the comments you pick as drafts
+  only you see, once you approve, and you publish them on the forge
 - **What you share yourself.** A report from
   [Improving ele](improving-ele.md) leaves your machine only if you attach it
   to an issue

@@ -126,7 +126,7 @@ omp:
 | Skill                | What it does                                                                       | Guide                                                              |
 | -------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `/ele:checkpoint`    | Review a change in subagents before it is reported done                            | [Checkpoint](docs/checkpoint-and-ticket-audit.md#checkpoint)       |
-| `/ele:review`        | Review an MR, PR, branch or commit and publish the findings you pick; experimental | [Review](docs/review.md)                                           |
+| `/ele:review`        | Review an MR, PR, branch or commit and leave the findings you pick as drafts; experimental | [Review](docs/review.md)                                           |
 | `/ele:ticket-audit`  | Check a tracker's tickets against the code                                         | [Ticket-audit](docs/checkpoint-and-ticket-audit.md#ticket-audit)   |
 | `/ele:ticket-claims` | Find open GitHub tickets mistyped as a task                                        | [Ticket claims](docs/checkpoint-and-ticket-audit.md#ticket-claims) |
 

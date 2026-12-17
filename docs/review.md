@@ -35,7 +35,7 @@ name.
    it
 4. **Walks through** the findings: a table first, then one question each, the
    comment shown word for word. Everything it shows you is in its questions, so
-   you click through rather than type. **Add** holds it for the review,
+   you click through rather than type. **Add** holds it for the drafts sent at the end,
    **Raw Markdown** shows its file, line and kind, a permalink when the commit
    is on the remote, and the comment in a box ready to copy, or prints it as
    plain text if you pick **Print it**, after which any reply goes on. **Learn
@@ -46,14 +46,19 @@ name.
    that hold are shown in a table and asked like the others. Last, for a merge
    request, the merge state: failing jobs, discussions blocking the merge, and
    whether the head moved since the review
-5. **Publishes** once, at the end, after one last question listing in full
-   what the review holds. On GitHub it is one review, and a pending review you
-   already hold there blocks it: the summary says so up front, and while you
-   hold it the last question offers **Check again**, for after you submit or
-   delete it, instead of Publish; on GitLab, draft notes published together,
-   or one by one when you hold drafts of your own there, which stay drafts. It
-   sets no approval: do that on the forge. Ask for more afterwards
-   and anything you add then is published separately
+5. **Leaves drafts**, never publishing: after one last question listing in
+   full what you added, it sends them as GitLab draft notes or one GitHub
+   pending review, seen only by you until you submit the review on the forge.
+   A pending review you already hold on GitHub blocks a second one: the summary
+   says so up front, and while you hold it the last question offers **Check
+   again**, for after you submit or delete it. On GitLab, your own drafts stay
+   as they are and go out with these when you submit. It sets no approval: do
+   that on the forge. Ask for more afterwards and anything you add is sent as a
+   further draft on GitLab, while on GitHub, once your pending review from this
+   run is sent, you get it as Raw Markdown to paste into it, since GitHub holds
+   one pending review per person; ask for a change to a draft it sent and, on
+   GitLab, it updates that draft in place, or gives the new text as Raw Markdown
+   if you have already submitted it, while on GitHub it gives Raw Markdown
 
 On your own branch, or a commit, Add is offered only when an open MR's head is
 the exact commit reviewed; otherwise you get Raw Markdown and Skip.
@@ -64,7 +69,11 @@ Each comment opens with a [Conventional Comments](https://conventionalcomments.o
 label, `issue (blocking, <kind>):` for a blocker, `issue (non-blocking, <kind>):`
 for a defect, `question:` for a question, and `suggestion (non-blocking,
 <kind>):` or `nitpick (non-blocking, <kind>):` for a minor one, the kind being
-bug, convention, security, spec or test. Each is worded from a voice file. The
+bug, convention, security, spec or test. A comment with a concrete fix carries
+it as code placed where it goes: a `suggestion` block when it replaces the
+commented lines whole, otherwise a `diff` whose unchanged lines show where each
+change lands. The fix is proposed, not compiled. Each comment is worded from a
+voice file. The
 shipped one proposes rather than instructs, gives the input and the wrong output
 rather than "might break", and says what it could not check. Point
 `review_voice` at your own, per owner if your work and personal reviews should
@@ -77,4 +86,4 @@ from it, so follow-ups count too. Ask for more in a later message and the run
 is logged again; stats count each finding once, from the later line.
 `/ele:checkpoint-stats` reports reviews in their own section: how often you
 skipped each reviewer's findings, how many the filter dropped, and how many
-anchored comments each forge kept, moved or refused.
+anchored comments each forge kept, moved, refused or gave no position back for.

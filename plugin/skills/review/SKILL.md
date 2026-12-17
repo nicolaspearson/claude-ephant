@@ -1,6 +1,6 @@
 ---
 argument-hint: "<!123 | #123 | MR or PR URL | branch | commit> [spec:<issue, URL or path>]"
-description: Review a merge request or pull request, a local branch or a commit with checkpoint's reviewers, and walk through its major findings, then any minor ones you pick, to publish, copy or skip. Uncommitted work is checkpoint's.
+description: Review a merge request or pull request, a local branch or a commit with checkpoint's reviewers, and walk through its major findings, then any minor ones you pick, to leave on the forge as drafts, copy or skip. Uncommitted work is checkpoint's.
 disable-model-invocation: true
 name: review
 ---
@@ -9,7 +9,9 @@ name: review
 
 Report only: nothing in the clone changes, no gate runs, nothing is committed.
 Every word that reaches the forge goes out under the user's name, so each one is
-shown before it is added, and nothing is sent before the final publish.
+shown before it is added, and nothing is sent before step 12. What is sent stays
+a draft, seen only by the user, who submits it on the forge: the run publishes
+nothing.
 
 Tool and path names follow `reference/harness.md` in the plugin root.
 
@@ -30,7 +32,7 @@ pending review the user holds on GitHub.
 ## Asking
 
 From step 8 on, everything shown to the user goes **inside a question-tool
-call**, in a question's text or an option's `preview`, never as text between
+call**, in a question's text, never as text between
 calls. As of 2026-10-26, text meant to print before a further call in the same
 turn does not reliably reach the user, while a call's text does and stays in the
 scrollback once answered. Each such question's options name the next step, so
@@ -58,7 +60,7 @@ A branch or commit: find an open MR whose head SHA is the SHA reviewed, per the
 forge file. A branch name alone can match an MR that is behind, ahead or from a
 fork, whose lines would anchor wrong, so only a matching head counts. Matched,
 the run is an MR run from here on, its base and diff the MR's, Add included.
-Otherwise it is a local run: Raw Markdown and Skip only, nothing published.
+Otherwise it is a local run: Raw Markdown and Skip only, nothing sent.
 
 Done when the target, its head and base SHAs, and whether it is an MR or local
 run are known.
@@ -93,7 +95,7 @@ saved, and the change list is written out.
 
 Per the forge file, for an MR: the description, the discussions, and the head
 pipeline's status and each job's name and result. On GitHub, also a pending
-review the user holds: one is a notice, since step 12 cannot publish while it
+review the user holds: one is a notice, since step 12 cannot send while it
 is held.
 
 The spec:
@@ -221,8 +223,12 @@ Whatever the voice file says, a body opens with its label:
 | quality  | `suggestion (non-blocking, <kind>):`  |
 | nit      | `nitpick (non-blocking, <kind>):`     |
 
-- A suggested fix goes in a forge `suggestion` block only where applying it
-  resolves the finding whole
+- Every finding with a concrete fix carries it as code, placed so the reader
+  sees where it goes: a forge `suggestion` block, per the forge file, where
+  applying it replaces the anchored lines whole, else a `diff` block whose unchanged context lines show
+  where each change lands, naming the function when it spans more than the
+  anchored lines. Never `// ...` fragments, which hide where each part goes.
+  Proposed, never compiled: say so where it matters
 - A body quotes no secret value
 
 Done when every verified finding has a body that opens with its label.
@@ -244,7 +250,8 @@ left, and its counts are in that question, asked before any finding.
 The findings in severity order, one question each, its body verbatim in it, as
 many to a call as Asking allows:
 
-- **Add**, MR runs only: hold the body for the review at its line
+- **Add**, MR runs only, and not on GitHub once this run's pending review is
+  sent: hold the body for a draft at its line
 - **Raw Markdown**: show it in the one shape below
 - **Learn more**: show the full trace, input to wrong output with the code
   cited, then ask the same question again
@@ -256,9 +263,11 @@ A finding answered twice keeps its last answer.
 A Raw Markdown or Learn more answer is shown in a question of its own, naming
 its finding:
 
-- Raw Markdown: the shape below as the `preview` of both options, **Next** and
-  **Print it**. Print it ends the turn with the shape as the closing reply, for
-  a copy the preview box mangles, every Print it of that call in one reply, its
+- Raw Markdown: the shape below in the question's text, options **Next** and
+  **Print it**, never an option's `preview`, which AskUserQuestion refused as of
+  2026-12-17. Print it ends the turn with the shape as the closing reply, for a
+  clean copy,
+  every Print it of that call in one reply, its
   last line saying that any reply, "go" for one, moves on to what comes next,
   named
 - Learn more: the trace in the question's text, options **Next** and **Stop
@@ -271,7 +280,7 @@ in a returning call is acted on before anything else: Add held, Skip dropped,
 an answer to show queued. **Stop here** goes to step 11 once the queued answers
 are shown, the findings not yet answered left `unanswered`.
 
-Raw Markdown, every time, a follow-up draft included:
+Raw Markdown, every time, a follow-up's body included:
 
 `````markdown
 - **File:** `<path>`
@@ -320,25 +329,24 @@ requires.
 On an MR run, per the forge file: failing jobs at the head, discussions still
 unresolved that would block the merge, and the head read again. Moved since the
 review: say so, and per finding whether its file changed between the head
-reviewed and the new one. It opens the text of the next question: the publish
+reviewed and the new one. It opens the text of the next question: the drafts
 question, or, with nothing held, step 13's. A local run has no merge state: say
 so there instead.
 
 Done when the merge state, or on a local run its absence, opens the next
 question's text.
 
-## 12. Publish
+## 12. Drafts
 
-Only when anything was added: one question to publish, listing each held body
-whole, never cut short, with its `file:line`, options **Publish** and **Don't
-publish**. On GitHub, read the user's pending review again first, per the forge
-file: one still held, the question still lists the held bodies whole and says
-so, and that Check again is for after they submit or delete it, and its options
-are **Check again**, which reads it again and asks again, and **Don't
-publish**, since publishing could only stop. Declined, nothing is
-sent. The question runs even when the user's message already asks to publish:
-that message names the finding, but has not shown the body that goes out under
-their name.
+Only when anything was added: one question to send the drafts, listing each held
+body whole, never cut short, with its `file:line`, options **Send as drafts**
+and **Don't send**. On GitHub, read the user's pending review again first, per the
+forge file: one still held, the question still lists the held bodies whole and
+says so, and that Check again is for after they submit or delete it, and its
+options are **Check again**, which reads it again and asks again, and **Don't
+send**, since sending could only stop. Declined, nothing is sent. The question
+runs even when the user's message already asks to send: that message names the
+finding, but has not shown the body that goes out under their name.
 
 On yes, read the MR's state and head again first:
 
@@ -349,22 +357,23 @@ On yes, read the MR's state and head again first:
 - A line outside the diff, which neither forge anchors, goes unanchored, named
   `file:line` with its permalink
 
-Then publish per the forge file, every anchor computed against the head read
-now. No approval or request-changes state is set. After a failed call, per the forge
-file: GitHub's one call has sent nothing; on GitLab, drafts not yet published
-are deleted, but any already published stay live. Then read each published anchored
-finding's position back, per the forge file, for step 13's `anchor`.
+Then send per the forge file, every anchor computed against the head read now:
+GitLab draft notes, a GitHub pending review. Nothing is published and no
+approval or request-changes state is set. After a failed call, per the forge
+file: GitHub's one call has sent nothing; on GitLab, sending stops there and the
+drafts already created stay, being the user's to review. Then read each sent anchored finding's
+position back, per the forge file, for step 13's `anchor`.
 
 The outcome opens step 13's question: each finding sent, at its line or
-unanchored, and that the head moved where it did; a failed call's error quoted,
-with which findings reached the forge; or, declined or stopped on a pending
-review, that nothing was sent.
+unanchored, and that the head moved where it did; that they are drafts the user
+submits on the forge; a failed call's error quoted, with which findings reached
+the forge; or, declined or stopped on a pending review, that nothing was sent.
 
 An added finding that did not reach the forge, declined, stopped or failed, logs
 as `discarded`.
 
-Done when the forge's response shows each added finding, or the user declined,
-or the call failed, and that outcome opens step 13's question.
+Done when the forge's response shows each added finding as a draft, or the user
+declined, or the call failed, and that outcome opens step 13's question.
 
 ## 13. Log
 
@@ -377,13 +386,21 @@ as Raw Markdown; options **All listed**, or **That's all** when nothing is
 listed, and **Back**, which asks again whether anything else is wanted, numbers
 or anything else named under Other. A finding the user asks after goes through steps 6,
 7, 9 and 12 for that finding alone, with no summary, second list or merge state
-again: an Add made now gets its own publish question, sending only what it adds,
-a second review on GitHub. When the user says that is all, log once, against
-the clone's root, then close with a short reply: what was published, what was
+again: an Add made now gets its own drafts question, sending only what it adds.
+On GitHub, once this run's pending review is sent, offer no Add in step 9; Raw
+Markdown is pasted into that review: GitHub holds one pending review per user, and
+submitting the first to make room would post it before the user has reviewed
+all of it.
+On GitLab, a change asked to a draft this run sent ("reword the Taskfile one",
+"add a snippet") is redrafted, shown whole in a question, options **Update
+draft** and **Leave it**, then updated in place per the forge file, or, the user
+having submitted it already, given as Raw Markdown with the error; on GitHub it
+is given as Raw Markdown to paste over. When the user says that is all, log once, against
+the clone's root, then close with a short reply: what was left as drafts, what was
 given as Raw Markdown, and what was skipped.
 
 A finding asked after that line is written, in a later message, goes through
-the same steps, step 12's publish question and step 13's question whether
+the same steps, step 12's drafts question and step 13's question whether
 anything else is wanted included. Only once the user answers that they are
 done, log the whole run again against the same root, with the first line's
 `target` and `reviewed` unchanged, every finding at its latest outcome and
@@ -401,7 +418,7 @@ ele checkpoint log <root> <<'EOF'
  "dropped": {"excluded": 4, "minor": 6, "raised": 1},
  "findings": [{"anchor": {"answer": "kept", "kind": "line"},
    "category": "nil-dereference", "origin": "change",
-   "outcome": "published", "severity": "defect", "source": "bugs",
+   "outcome": "drafted", "severity": "defect", "source": "bugs",
    "stage": "review", "summary": "Load dereferences a nil config.",
    "verdict": "confirmed"}],
  "forge": "gitlab",
@@ -427,12 +444,14 @@ EOF
 - `verdict`: `confirmed`, verified and shown; `open`, shown as a question;
   `refuted`
 - `outcome`, on confirmed and open findings: `discarded` (added, then not
-  sent), `published`, `raw`, `skipped`, or `unanswered` (the user said that is
+  sent), `drafted` (on the forge as a draft or pending comment), `raw`,
+  `skipped`, or `unanswered` (the user said that is
   all, or the run stopped, before answering it)
-- `anchor`, on a `published` finding: `kind` `line`, `range` or `none`
+- `anchor`, on a `drafted` finding: `kind` `line`, `range` or `none`
   (unanchored), and unless `none`, `answer` from step 12's read-back: `kept`
   when the position read back is the one sent, `moved` when the forge stored
-  another path, line or side, or collapsed a range. On a `discarded` finding
+  another path, line or side, or collapsed a range, `unread` when the forge
+  gave no position back for it. On a `discarded` finding
   only where the forge refused the call over an anchor, per the forge file:
   `kind` `line` or `range`, `answer` `refused`
 - `forge`, on an `mr` run: `gitlab` or `github`

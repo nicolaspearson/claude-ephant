@@ -45,12 +45,17 @@ through the shell.
   the project's `only_allow_merge_if_all_discussions_are_resolved`, from
   `glab api "projects/:id"`, is true; name them either way
 
-## Publish
+## Drafts
 
-1. The user's drafts already on the MR:
-   `glab api "projects/:id/merge_requests/<iid>/draft_notes"`. Remember whether
-   there were any
-2. Per added finding, one draft note:
+Nothing here publishes: each finding stays a draft note, seen only by the user,
+until they submit the review on GitLab. Their own drafts on the MR are left
+alone.
+
+A `suggestion` block replaces only the note's own line, the last of a range: on
+a range it opens `suggestion:-<end - start>+0`, so applying it replaces every
+anchored line.
+
+1. Per added finding, one draft note:
    `glab api --method POST "projects/:id/merge_requests/<iid>/draft_notes" --input <file> -H 'Content-Type: application/json'`,
    the file holding `note`, the body, and `position`:
 
@@ -65,29 +70,27 @@ through the shell.
 
    - `new_line` on an added line, `old_line` on a removed one, both on an
      unchanged one
-   - A range adds `line_range`, `start` and `end` each with `type` (`new` or
+   - A range sets `new_line` or `old_line` to its last line, the one the note
+     sits on, and adds `line_range`, `start` and `end` each with `type` (`new` or
      `old`), its line, and `line_code`: the SHA-1 of `new_path`
      (`printf %s <path> | shasum`), then `_<old>_<new>`, the old and new line
      counters at that row of the diff
    - Unanchored: no `position`, the body naming `file:line` and its permalink
 
    Keep each response's `id`
-3. No other draft of the user's in step 1: publish all at once,
-   `glab api --method POST "projects/:id/merge_requests/<iid>/draft_notes/bulk_publish"`.
-   Otherwise each created draft by id,
-   `glab api --method PUT "projects/:id/merge_requests/<iid>/draft_notes/<id>/publish"`,
-   so the user's own drafts stay drafts, and say it is unconfirmed how GitLab
-   notifies the author of drafts published one by one
-4. A failure after any draft was created: delete each draft this run created and
-   did not publish,
-   `glab api --method DELETE "projects/:id/merge_requests/<iid>/draft_notes/<id>"`,
-   so none waits on the forge under the user's name. A draft refused for its
-   `position` logs its anchor `refused`; a publish refused over a position
-   without saying which logs every anchored draft in it `refused`, an
-   over-count for all but the one at fault
-5. Read each published finding's anchor back, since a call that succeeds does
-   not say where the note landed:
-   `glab api --paginate "projects/:id/merge_requests/<iid>/discussions"`, the
-   user's notes this run published matched by body. Its `position` paths and
-   lines, and `line_range` for a range, the same as sent: `kept`; otherwise
-   `moved`
+2. A failed call: send no further draft. Keep the drafts already created, which
+   wait unpublished for the user, and say which findings they hold and which
+   did not reach the forge. A draft refused for its `position` logs its anchor
+   `refused`
+3. Read each anchored draft's position back, since a call that succeeds does not say where
+   the note landed:
+   `glab api --paginate "projects/:id/merge_requests/<iid>/draft_notes"`, each
+   matched by the `id` kept. Its `position` paths and lines, and `line_range`
+   for a range, the same as sent: `kept`; not found or no `position`: `unread`;
+   otherwise `moved`. This is the position GitLab stored for the draft; where
+   the note lands once submitted is not read
+4. A follow-up change to a draft this run sent: the new body in the file as
+   `note`,
+   `glab api --method PUT "projects/:id/merge_requests/<iid>/draft_notes/<id>" --input <file> -H 'Content-Type: application/json'`,
+   then read it back as in 3, its body the one sent. A `404`: the user has
+   submitted or deleted it; quote the error and give the body as Raw Markdown

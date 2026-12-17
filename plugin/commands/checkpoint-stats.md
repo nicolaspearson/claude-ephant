@@ -69,10 +69,17 @@ Report what each section says about the skill, not the code:
   want said; name it. High dropped counts say the filter, not the user, is
   doing the work; `already raised` counts findings a discussion had made first.
   Anchors count each sent comment by forge and kind: `moved` or `refused`
-  ranges on GitLab say its `line_range` is not kept as sent, and a kind with
+  ranges on GitLab say its `line_range` is not stored as sent on the draft
+  (whether the submitted note keeps it is not read; rows from a skill that
+  published read the published note), and a kind with
   no sends yet is unsettled, not working. A call refused without naming the
   anchor at fault counts every anchor in it as refused, so read a `refused`
-  count as calls refused, not anchors. A review logged again after a later
+  count as calls refused, not anchors. `unread` counts sends whose position the
+  forge did not give back, chiefly GitHub pending comments: it says nothing
+  about whether the anchor held. `drafted` findings went to the forge as drafts
+  the user submits; `published`, from a review skill before drafts, were
+  published by the run.
+  A review logged again after a later
   finding replaces its earlier line, so each finding counts once, at its latest
   outcome. Reviews logged before anchors carry
   none.

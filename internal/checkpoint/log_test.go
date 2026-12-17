@@ -16,7 +16,7 @@ import (
 
 const (
 	valid       = `{"change":{"files":3,"lines":40},"findings":[{"category":"stale-comment","origin":"fix","severity":"quality","source":"prose","stage":"rereview","summary":"Comment names the old flag.","verdict":"fixed"}],"mode":"full","mutations":{"failed":4,"inconclusive":1,"run":5},"notes":{"approved":0,"proposed":1},"rereview":"ran","scope":"delta"}`
-	validReview = `{"change":{"files":2,"lines":30},"dropped":{"excluded":3,"minor":5,"raised":1},"findings":[{"anchor":{"answer":"kept","kind":"line"},"category":"nil-dereference","origin":"change","outcome":"published","severity":"defect","source":"bugs","stage":"review","summary":"Load dereferences a nil config.","verdict":"confirmed"}],"forge":"gitlab","mode":"full","notes":{"approved":0,"proposed":0},"reviewed":"0123456789abcdef0123456789abcdef01234567","scope":"mr","target":"!12"}`
+	validReview = `{"change":{"files":2,"lines":30},"dropped":{"excluded":3,"minor":5,"raised":1},"findings":[{"anchor":{"answer":"kept","kind":"line"},"category":"nil-dereference","origin":"change","outcome":"drafted","severity":"defect","source":"bugs","stage":"review","summary":"Load dereferences a nil config.","verdict":"confirmed"}],"forge":"gitlab","mode":"full","notes":{"approved":0,"proposed":0},"reviewed":"0123456789abcdef0123456789abcdef01234567","scope":"mr","target":"!12"}`
 )
 
 func TestAppendAddsDateHeadRepositoryAndKeepsTheRecord(t *testing.T) {
@@ -203,8 +203,13 @@ func TestProblemsAcceptsAValidRecord(t *testing.T) {
 		"review with an unanchored finding": withReview(t, func(record map[string]any) {
 			finding(record)["anchor"] = map[string]any{"kind": "none"}
 		}),
-		"review with no notes": withReview(t, func(record map[string]any) { delete(record, "notes") }),
-		"valid":                valid,
+		"review with an unread pending anchor": withReview(t, func(record map[string]any) {
+			record["forge"] = "github"
+			finding(record)["anchor"] = map[string]any{"answer": "unread", "kind": "line"}
+		}),
+		"review with no notes":                     withReview(t, func(record map[string]any) { delete(record, "notes") }),
+		"review written by a skill that publishes": withReview(t, func(record map[string]any) { finding(record)["outcome"] = "published" }),
+		"valid": valid,
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, problems, err := Problems(strings.NewReader(record))
@@ -259,27 +264,39 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"rereview missing", with(t, func(record map[string]any) { delete(record, "rereview") }), "rereview null is not one of ran, skipped"},
 		{"review in small mode", withReview(t, func(record map[string]any) { record["mode"] = "small" }), `mode "small" is not one of full`},
 		{"review missing dropped", withReview(t, func(record map[string]any) { delete(record, "dropped") }), "dropped.excluded is not a whole number"},
-		{"review missing outcome on a confirmed finding", withReview(t, func(record map[string]any) { delete(finding(record), "outcome") }), "findings[0].outcome null is not one of discarded, published, raw, skipped, unanswered"},
+		{"review missing outcome on a confirmed finding", withReview(t, func(record map[string]any) { delete(finding(record), "outcome") }), "findings[0].outcome null is not one of discarded, drafted, published, raw, skipped, unanswered"},
 		{"review missing outcome on an open finding", withReview(t, func(record map[string]any) {
 			finding(record)["verdict"] = "open"
 			delete(finding(record), "outcome")
-		}), "findings[0].outcome null is not one of discarded, published, raw, skipped, unanswered"},
+		}), "findings[0].outcome null is not one of discarded, drafted, published, raw, skipped, unanswered"},
 		{"review missing target", withReview(t, func(record map[string]any) { delete(record, "target") }), "a review has no target"},
+		{"review with a drafted finding and no anchor", withReview(t, func(record map[string]any) { delete(finding(record), "anchor") }), "findings[0].anchor is required on a drafted finding"},
 		{"review with a fix origin", withReview(t, func(record map[string]any) { finding(record)["origin"] = "fix" }), `findings[0].origin "fix" is not one of change`},
 		{"review with a fixed verdict", withReview(t, func(record map[string]any) { finding(record)["verdict"] = "fixed" }), `findings[0].verdict "fixed" is not one of confirmed, open, refuted`},
 		{"review with a kept anchor on a discarded finding", withReview(t, func(record map[string]any) { finding(record)["outcome"] = "discarded" }), `findings[0].anchor.answer "kept" is not one of refused`},
-		{"review with a published finding and no anchor", withReview(t, func(record map[string]any) { delete(finding(record), "anchor") }), "findings[0].anchor is required on a published finding"},
-		{"review with a refused anchor on a published finding", withReview(t, func(record map[string]any) {
+		{"review with a published finding and no anchor", withReview(t, func(record map[string]any) {
+			finding(record)["outcome"] = "published"
+			delete(finding(record), "anchor")
+		}), "findings[0].anchor is required on a published finding"},
+		{"review with a published finding read unread", withReview(t, func(record map[string]any) {
+			finding(record)["outcome"] = "published"
+			finding(record)["anchor"] = map[string]any{"answer": "unread", "kind": "line"}
+		}), `findings[0].anchor.answer "unread" is not one of kept, moved`},
+		{"review with a refused anchor on a drafted finding", withReview(t, func(record map[string]any) {
 			finding(record)["anchor"] = map[string]any{"answer": "refused", "kind": "line"}
-		}), `findings[0].anchor.answer "refused" is not one of kept, moved`},
+		}), `findings[0].anchor.answer "refused" is not one of kept, moved, unread`},
 		{"review with a rereview stage", withReview(t, func(record map[string]any) { finding(record)["stage"] = "rereview" }), `findings[0].stage "rereview" is not one of review`},
 		{"review with a short reviewed SHA", withReview(t, func(record map[string]any) { record["reviewed"] = "0123456" }), `reviewed "0123456" is not a full commit SHA`},
 		{"review with an anchor missing its answer", withReview(t, func(record map[string]any) {
 			finding(record)["anchor"] = map[string]any{"kind": "range"}
-		}), "findings[0].anchor.answer null is not one of kept, moved"},
+		}), "findings[0].anchor.answer null is not one of kept, moved, unread"},
 		{"review with an anchor on a raw finding", withReview(t, func(record map[string]any) { finding(record)["outcome"] = "raw" }), "findings[0].anchor belongs to a finding sent to the forge; leave it out"},
 		{"review with an anchor that is not an object", withReview(t, func(record map[string]any) { finding(record)["anchor"] = "line" }), "findings[0].anchor is not an object"},
 		{"review with an answer on an unanchored finding", withReview(t, func(record map[string]any) {
+			finding(record)["anchor"] = map[string]any{"answer": "kept", "kind": "none"}
+		}), "findings[0].anchor.answer is absent on an unanchored finding; leave it out"},
+		{"review with an answer on an unanchored published finding", withReview(t, func(record map[string]any) {
+			finding(record)["outcome"] = "published"
 			finding(record)["anchor"] = map[string]any{"answer": "kept", "kind": "none"}
 		}), "findings[0].anchor.answer is absent on an unanchored finding; leave it out"},
 		{"review with an outcome on a refuted finding", withReview(t, func(record map[string]any) { finding(record)["verdict"] = "refuted" }), "findings[0].outcome is absent on a refuted finding, which is never shown; leave it out"},
@@ -290,7 +307,7 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"review with an unknown anchor kind", withReview(t, func(record map[string]any) {
 			finding(record)["anchor"] = map[string]any{"answer": "kept", "kind": "file"}
 		}), `findings[0].anchor.kind "file" is not one of line, none, range`},
-		{"review with an unknown outcome", withReview(t, func(record map[string]any) { finding(record)["outcome"] = "posted" }), `findings[0].outcome "posted" is not one of discarded, published, raw, skipped, unanswered`},
+		{"review with an unknown outcome", withReview(t, func(record map[string]any) { finding(record)["outcome"] = "posted" }), `findings[0].outcome "posted" is not one of discarded, drafted, published, raw, skipped, unanswered`},
 		{"review with mutations", withReview(t, func(record map[string]any) {
 			record["mutations"] = map[string]any{"failed": 0, "inconclusive": 0, "run": 0}
 		}), "mutations is absent on a review, since none runs; leave it out"},

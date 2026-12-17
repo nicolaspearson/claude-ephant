@@ -99,7 +99,7 @@ a session scratchpad, is logged but left out of the report, which says how many
 it left out. Reviews of a merge
 request or branch are logged there too and reported in a section of their own,
 with how often you skipped what the reviewers found and how many anchored
-comments each forge kept, moved or refused. A review logged again after a
+comments each forge kept, moved, refused or gave no position back for. A review logged again after a
 later finding is counted once, from the later line.
 
 Checkpoints from before the log started are counted by `/ele:mine` and

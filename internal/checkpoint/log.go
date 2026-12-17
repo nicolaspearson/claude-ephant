@@ -184,14 +184,15 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 	return record, problems, nil
 }
 
-// A refused anchor fails the whole call: its finding logs discarded, never published.
+// A refused anchor fails the whole call: its finding logs discarded, never drafted.
+// Published: a review skill from before drafts, still installed beside a newer binary.
 func anchorProblems(name string, finding map[string]any) []string {
 	value, present := finding["anchor"]
 	outcome, _ := finding["outcome"].(string)
-	answers := map[string][]string{"discarded": {"refused"}, "published": {"kept", "moved"}}[outcome]
+	answers := map[string][]string{"discarded": {"refused"}, "drafted": {"kept", "moved", "unread"}, "published": {"kept", "moved"}}[outcome]
 	switch {
-	case !present && outcome == "published":
-		return []string{name + ".anchor is required on a published finding"}
+	case !present && (outcome == "drafted" || outcome == "published"):
+		return []string{name + ".anchor is required on a " + outcome + " finding"}
 	case !present:
 		return nil
 	case answers == nil:
@@ -208,7 +209,7 @@ func anchorProblems(name string, finding map[string]any) []string {
 	problems := notOneOf(name+".anchor.kind", anchor["kind"], kinds...)
 	answer, answered := anchor["answer"]
 	if anchor["kind"] == "none" {
-		if answered && outcome == "published" {
+		if answered && outcome != "discarded" {
 			problems = append(problems, name+".anchor.answer is absent on an unanchored finding; leave it out")
 		}
 		return problems
@@ -247,7 +248,7 @@ func findingProblems(index int, finding map[string]any, review bool) []string {
 		case verdict == "refuted" && present:
 			problems = append(problems, name+".outcome is absent on a refuted finding, which is never shown; leave it out")
 		case verdict == "confirmed" || verdict == "open":
-			problems = append(problems, notOneOf(name+".outcome", outcome, "discarded", "published", "raw", "skipped", "unanswered")...)
+			problems = append(problems, notOneOf(name+".outcome", outcome, "discarded", "drafted", "published", "raw", "skipped", "unanswered")...)
 		}
 		problems = append(problems, anchorProblems(name, finding)...)
 	} else {

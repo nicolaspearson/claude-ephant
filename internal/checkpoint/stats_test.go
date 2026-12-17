@@ -59,7 +59,7 @@ func TestWriteStatsCountsAReplacedReviewOnceAtItsLatestOutcomes(t *testing.T) {
 	require.Contains(t, output, "Since 2026-09-20: 0 checkpoints and 4 reviews logged.", output)
 	lines := strings.Split(output, "\n")
 	row := func(source string, raw int, skipped int, rate string) string {
-		return fmt.Sprintf("%-14s %9d %5d %8d %9d %4d %9d %7d %10d %9s", source, 1, 0, 0, 0, raw, 0, skipped, 0, rate)
+		return fmt.Sprintf("%-14s %9d %5d %8d %7d %9d %4d %9d %7d %10d %9s", source, 1, 0, 0, 0, 0, raw, 0, skipped, 0, rate)
 	}
 	for _, source := range []string{"other-head", "other-target", "other-repository"} {
 		require.Contains(t, lines, row(source, 1, 0, "0%"), "another head, target or repository stays\n"+output)
@@ -73,13 +73,14 @@ func TestWriteStatsCountsReviewAnchorsByForgeKindAndAnswer(t *testing.T) {
 		return strings.Replace(statsReviewFinding("bugs", "confirmed", outcome), `{`, `{"anchor":`+anchor+`,`, 1)
 	}
 	gitlab := []string{
-		anchored("published", `{"answer":"kept","kind":"range"}`),
-		anchored("published", `{"answer":"moved","kind":"range"}`),
+		anchored("drafted", `{"answer":"kept","kind":"range"}`),
+		anchored("drafted", `{"answer":"moved","kind":"range"}`),
 		anchored("discarded", `{"answer":"refused","kind":"range"}`),
-		anchored("published", `{"kind":"none"}`),
+		anchored("drafted", `{"kind":"none"}`),
+		anchored("published", `{"answer":"kept","kind":"range"}`),
 		statsReviewFinding("bugs", "confirmed", "raw"),
 	}
-	github := []string{anchored("published", `{"answer":"kept","kind":"line"}`)}
+	github := []string{anchored("drafted", `{"answer":"kept","kind":"line"}`), anchored("drafted", `{"answer":"unread","kind":"line"}`)}
 	forge := func(name string, findings []string) string {
 		return strings.Replace(statsReview("mr", `{"excluded":0,"minor":0,"raised":0}`, "["+strings.Join(findings, ",")+"]"), `"mode"`, `"forge":"`+name+`","mode"`, 1)
 	}
@@ -87,13 +88,13 @@ func TestWriteStatsCountsReviewAnchorsByForgeKindAndAnswer(t *testing.T) {
 
 	output := writeStats(t, logPath, 30)
 
-	row := func(cells ...any) string { return fmt.Sprintf("%-8s %-6s %5d %5d %6d %8d", cells...) }
+	row := func(cells ...any) string { return fmt.Sprintf("%-8s %-6s %5d %5d %6d %8d %6d", cells...) }
 	for _, line := range []string{
 		"Anchors sent, by forge and kind, with the forge's answer",
-		fmt.Sprintf("%-8s %-6s %5s %5s %6s %8s", "forge", "kind", "sent", "kept", "moved", "refused"),
-		row("github", "line", 1, 1, 0, 0),
-		row("gitlab", "none", 1, 0, 0, 0),
-		row("gitlab", "range", 3, 1, 1, 1),
+		fmt.Sprintf("%-8s %-6s %5s %5s %6s %8s %6s", "forge", "kind", "sent", "kept", "moved", "refused", "unread"),
+		row("github", "line", 2, 1, 0, 0, 1),
+		row("gitlab", "none", 1, 0, 0, 0, 0),
+		row("gitlab", "range", 4, 2, 1, 1, 0),
 	} {
 		require.Contains(t, strings.Split(output, "\n"), line, output)
 	}
@@ -201,6 +202,7 @@ func TestWriteStatsReportsReviewsApartWithTheSkipRateAndDroppedCounts(t *testing
 	}
 	second := []string{
 		statsReviewFinding("bugs", "confirmed", "discarded"),
+		statsReviewFinding("bugs", "confirmed", "drafted"),
 		statsReviewFinding("bugs", "confirmed", "unanswered"),
 		statsReviewFinding("conventions", "confirmed", "skipped"),
 	}
@@ -213,17 +215,17 @@ func TestWriteStatsReportsReviewsApartWithTheSkipRateAndDroppedCounts(t *testing
 	output := writeStats(t, logPath, 30)
 
 	row := func(source string, counts ...any) string {
-		return fmt.Sprintf("%-14s %9d %5d %8d %9d %4d %9d %7d %10d %9s", append([]any{source}, counts...)...)
+		return fmt.Sprintf("%-14s %9d %5d %8d %7d %9d %4d %9d %7d %10d %9s", append([]any{source}, counts...)...)
 	}
 	for _, line := range []string{
 		"Since 2026-09-20: 1 checkpoint and 2 reviews logged. The log starts 2026-10-20.",
 		"Scope: uncommitted 1, delta 0, branch 0.",
 		"Reviews: mr 1, local-branch 1. Median change 10 lines added plus removed.",
 		"Dropped before verification: 5 excluded, 6 minor, 1 already raised",
-		row("bugs", 4, 1, 0, 1, 1, 1, 1, 1, "25%"),
-		row("conventions", 1, 0, 0, 0, 0, 0, 1, 0, "100%"),
-		row("spec", 0, 0, 1, 0, 0, 0, 0, 0, "-"),
-		row("total", 5, 1, 1, 1, 1, 1, 2, 1, "40%"),
+		row("bugs", 5, 1, 0, 1, 1, 1, 1, 1, 1, "20%"),
+		row("conventions", 1, 0, 0, 0, 0, 0, 0, 1, 0, "100%"),
+		row("spec", 0, 0, 1, 0, 0, 0, 0, 0, 0, "-"),
+		row("total", 6, 1, 1, 1, 1, 1, 1, 2, 1, "33%"),
 	} {
 		require.Contains(t, strings.Split(output, "\n"), line, output)
 	}

@@ -311,8 +311,8 @@ func ReportReviews(w io.Writer, runs []Run) {
 	fmt.Fprintf(w, "Reviews: mr %d, local-branch %d. Median change %.6g lines added plus removed.\n", scopes["mr"], scopes["local-branch"], Median(sized))
 	fmt.Fprintf(w, "Dropped before verification: %s excluded, %s minor, %s already raised\n\n", whole(dropped["excluded"]), whole(dropped["minor"]), whole(dropped["raised"]))
 
-	fmt.Fprintln(w, "Review findings by source; skip rate is skipped of those answered (published, raw, discarded, skipped)")
-	fmt.Fprintf(w, "%-14s %9s %5s %8s %9s %4s %9s %7s %10s %9s\n", "source", "confirmed", "open", "refuted", "published", "raw", "discarded", "skipped", "unanswered", "skip rate")
+	fmt.Fprintln(w, "Review findings by source; skip rate is skipped of those answered (drafted, published, raw, discarded, skipped)")
+	fmt.Fprintf(w, "%-14s %9s %5s %8s %7s %9s %4s %9s %7s %10s %9s\n", "source", "confirmed", "open", "refuted", "drafted", "published", "raw", "discarded", "skipped", "unanswered", "skip rate")
 	bySource := map[string]map[string]int{}
 	total := map[string]int{}
 	for _, run := range runs {
@@ -327,8 +327,8 @@ func ReportReviews(w io.Writer, runs []Run) {
 		}
 	}
 	row := func(source string, counts map[string]int) {
-		answered := counts["published"] + counts["raw"] + counts["discarded"] + counts["skipped"]
-		fmt.Fprintf(w, "%-14s %9d %5d %8d %9d %4d %9d %7d %10d %9s\n", source, counts["confirmed"], counts["open"], counts["refuted"], counts["published"], counts["raw"], counts["discarded"], counts["skipped"], counts["unanswered"], percent(float64(counts["skipped"]), float64(answered)))
+		answered := counts["drafted"] + counts["published"] + counts["raw"] + counts["discarded"] + counts["skipped"]
+		fmt.Fprintf(w, "%-14s %9d %5d %8d %7d %9d %4d %9d %7d %10d %9s\n", source, counts["confirmed"], counts["open"], counts["refuted"], counts["drafted"], counts["published"], counts["raw"], counts["discarded"], counts["skipped"], counts["unanswered"], percent(float64(counts["skipped"]), float64(answered)))
 	}
 	for _, source := range slices.Sorted(maps.Keys(bySource)) {
 		row(source, bySource[source])
@@ -355,13 +355,13 @@ func ReportReviews(w io.Writer, runs []Run) {
 		}
 	}
 	fmt.Fprintln(w, "\nAnchors sent, by forge and kind, with the forge's answer")
-	fmt.Fprintf(w, "%-8s %-6s %5s %5s %6s %8s\n", "forge", "kind", "sent", "kept", "moved", "refused")
+	fmt.Fprintf(w, "%-8s %-6s %5s %5s %6s %8s %6s\n", "forge", "kind", "sent", "kept", "moved", "refused", "unread")
 	places := slices.SortedFunc(maps.Keys(anchors), func(left place, right place) int {
 		return cmp.Or(cmp.Compare(left.forge, right.forge), cmp.Compare(left.kind, right.kind))
 	})
 	for _, key := range places {
 		counts := anchors[key]
-		fmt.Fprintf(w, "%-8s %-6s %5d %5d %6d %8d\n", key.forge, key.kind, counts["sent"], counts["kept"], counts["moved"], counts["refused"])
+		fmt.Fprintf(w, "%-8s %-6s %5d %5d %6d %8d %6d\n", key.forge, key.kind, counts["sent"], counts["kept"], counts["moved"], counts["refused"], counts["unread"])
 	}
 	if len(places) == 0 {
 		fmt.Fprintln(w, "  nothing")

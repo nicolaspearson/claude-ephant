@@ -4,7 +4,9 @@
 MR exists, and reports its major findings first, then the minor ones the user
 picks. The user works through them
 one at a time, choosing for each whether it goes into the review, comes out as
-Markdown, or is skipped, and publishes the review at the end. It reports only: no
+Markdown, or is skipped, and at the end the run sends what was added as drafts
+on the forge, which the user reads there and submits: the run publishes nothing.
+It reports only: no
 edit to the clone, no gate, no record of reviewed bytes, no commit; its run is
 logged. Checkpoint is the
 skill that fixes and commits; the two share reviewer files and nothing else.
@@ -33,7 +35,7 @@ is refused, naming that project's clone.
 
 - A closed or merged MR is refused unless the user says to review it anyway; a
   draft is reviewed
-- The MR's state and head SHA are read again before publishing, since the MR can
+- The MR's state and head SHA are read again before sending, since the MR can
   change while the review runs
 
 ## The tree
@@ -159,13 +161,14 @@ In order, before the user sees anything:
    review mutates nothing and a count of them would read as findings dropped
 6. Verified by the parent against the tree, blockers, defects and questions
    only: the input traced through the code to the wrong output, by reading
-   alone, never by running the tree. A refuted finding is never drafted, since a
-   published one goes out under the user's name
+   alone, never by running the tree. A refuted finding gets no body, since a
+   sent one goes out under the user's name once submitted
 
 ## Walk-through
 
 Everything the walk-through shows goes inside an AskUserQuestion call, in a
-question's text or an option's `preview`, each question's options naming the
+question's text, not an option's `preview`, which AskUserQuestion refused as of
+2026-12-17, each question's options naming the
 next step; only the run's last reply, after its log, is plain text. As of
 2026-10-26, text meant to print between two calls in the same turn does not
 reliably reach the user, while a call's text does and stays in the scrollback
@@ -179,21 +182,21 @@ to.
   excluded and raised counts and the number of findings refuted. With no
   finding left, it says so in the table's place. Options: walk through the
   findings, or go on when there are none, or stop here, which goes to the merge
-  state so anything held can still be published
+  state so anything held can still be sent
 - Then each finding in severity order, one question each, the drafted body
   shown verbatim in it, up to four questions per AskUserQuestion call, the
   answers to show first, then findings asked again after Learn more, then new
   ones, what does not fit going to the next call. Every answer a call returns
   is acted on before anything else, so a Stop here beside an Add or a Raw
   Markdown answer loses neither. Stop here goes to the merge state once those
-  answers are shown, so anything held can still be published, and the findings
+  answers are shown, so anything held can still be sent, and the findings
   not yet answered log as `unanswered`:
-  - **Add**: the body is held for the review at its line
-  - **Raw Markdown**: shown in a question of its own, as the `preview` of its
-    options, **Next** and **Print it**, the latter ending the turn with it as
-    the closing reply for a copy the preview box mangles, its last line saying
-    that any reply moves on and to what. One shape every time, follow-up drafts
-    included: File, Line (start and end for a range), Kind and Link lines as a
+  - **Add**: the body is held for a draft at its line
+  - **Raw Markdown**: shown in a question of its own, in the question's text,
+    options **Next** and **Print it**, the latter ending the turn with it as
+    the closing reply for a clean copy, its last line saying
+    that any reply moves on and to what. One shape every time, a follow-up's
+    body included: File, Line (start and end for a range), Kind and Link lines as a
     list, then the body exactly as Add would hold it in a fenced `markdown`
     block longer than any backtick run inside it, so a `suggestion` block
     pastes whole. The Link, a full-SHA permalink built from the project's URL, only when the
@@ -220,23 +223,33 @@ to.
   The line between a defect worth posting and noise is the user's to find, so
   the filter hides nothing it could show
 - Then, on an MR run, the merge state, opening the text of the next question,
-  whether to publish or whether anything else is wanted: failing jobs at the
+  whether to send the drafts or whether anything else is wanted: failing jobs at the
   head, discussions blocking the merge, and whether the head moved since the
   review, with each finding whose file changed. A local run has none, said
   there instead
-- Last, when anything was added: one question to publish the review, listing
-  each body it holds whole, since it is the last look before they go out under
-  the user's name, options to publish or not. Nothing reaches the forge before
-  that answer, and it is asked even when the user's message asks to publish,
+- Last, when anything was added: one question to send the drafts, listing
+  each body it holds whole, options to send them as drafts or not. Nothing
+  reaches the forge before that answer, and it is asked even when the user's
+  message asks to send,
   since that message names a finding but has not shown its body. What was
   sent, or the failure, or that nothing was, opens the next question's text
 - Then a question whether anything else is wanted; asking for something else
   brings a question listing, numbered, what is left. A finding asked for now
-  goes through the same verify, draft, question and publish, with no table,
-  second list or merge state again; an Add made after the review was published
-  gets its own publish question, sending only what it adds, a second review on
-  GitHub. Held bodies a declined or stopped publish did not send are listed
-  too, to give as Raw Markdown
+  goes through the same verify, draft, question and sending, with no table,
+  second list or merge state again; an Add made after the drafts were sent gets
+  its own drafts question, sending only what it adds. On GitHub, once the run's
+  pending review is sent, Raw Markdown takes Add's place, to paste into it:
+  GitHub holds one pending review per user, and submitting the first to make
+  room would post it before the user had reviewed all of it.
+  Held bodies a declined or stopped sending did not send are listed too, to
+  give as Raw Markdown. On GitLab, a change the user asks to a draft this run
+  sent is redrafted, shown whole, and on their word updated in place: the user
+  reads the drafts on the forge, which is where a change to one shows up. A
+  draft the user has already submitted or deleted answers `404`: the error is
+  quoted and the change given as Raw Markdown. On
+  GitHub the
+  REST docs do not say a pending review's comment can be edited (as of
+  2026-12-17), so the change is given as Raw Markdown
 - The parent drafts each body after verifying it, from the voice file; the
   reviewers never see the voice, so the reviewer files stay shared with
   checkpoint unchanged
@@ -247,8 +260,14 @@ to.
   for quality and nit findings taken from the second list. The skill states
   the labels as its own rule, so a `review_voice` file that leaves them out
   cannot drop them
-- A suggested fix goes in a forge `suggestion` block only where applying it
-  resolves the finding whole
+- Every finding with a concrete fix carries it as code, placed so the reader
+  sees where it goes: a `suggestion` block where applying it replaces the
+  anchored lines whole, on a GitLab range with the `-<n>+0` offset that
+  reaches its first line, since a bare one replaces only the last, else a `diff` block whose unchanged context lines show
+  where each change lands. Not `// ...` fragments, which leave the author
+  asking whether the example applies in line or elsewhere. A fix that only a
+  `suggestion` block may carry leaves most findings without one, though the
+  author needs one on each
 - A body never quotes a secret value
 - On a local branch or a commit, Add is offered only when an open MR's head SHA
   is the SHA reviewed: found with `gh pr view <branch>` or the open MRs whose
@@ -258,35 +277,41 @@ to.
   its head compared as `headRefOid` or `diff_refs.head_sha`. A branch name alone
   can match an MR that is behind, ahead or from a fork, and its lines would then
   anchor wrong. Matched, the run logs as `mr`. Otherwise Raw Markdown and Skip
-  are offered and nothing is published
+  are offered and nothing is sent
 
 ## Posting
 
-Everything is sent at the final publish, once the MR's state and head have been
-read again, so every anchor is computed against the head it lands on. No
-approval or request-changes state is set.
+Everything is sent at the end, once the MR's state and head have been read
+again, so every anchor is computed against the head it lands on, and it is sent
+as drafts only the user sees: GitLab draft notes, a GitHub pending review. The
+user reads them on the forge, where the author's view is one click away, and
+submits them there; the run publishes nothing, so no comment reaches the author
+that the user has not seen where it lands. No approval or request-changes state
+is set.
 
 - GitLab: per added finding, a draft note,
   `POST /projects/:id/merge_requests/:iid/draft_notes`, with a `position` of
   `position_type: text`, `base_sha`, `start_sha` and `head_sha` from the MR's
   `diff_refs`, `old_path` and `new_path`; `new_line` on an added line,
   `old_line` on a removed one, both on an unchanged one; a range as `line_range`
-  start and end. With no other draft of the user's on the MR, the drafts are
-  published together with `POST .../draft_notes/bulk_publish`; otherwise each
-  draft this run created is published by id, `PUT .../draft_notes/:id/publish`,
-  so the user's own drafts stay drafts, and the report says how GitLab notified
-  is unconfirmed for that path
-- GitHub: one review, `POST /repos/{owner}/{repo}/pulls/{number}/reviews` with
-  `commit_id` the head SHA read at publish, `event: COMMENT`, and every added finding in
-  `comments[]` with `path`, `line` and `side` (`LEFT` on a removed line, `RIGHT`
-  otherwise), a range with `start_line` and `start_side`. The REST API cannot add
-  a comment to a pending review, so nothing is pending on the forge between
-  answers. A pending review the user already holds blocks a second one. It is
-  read at the start and shown as a notice in the summary, so the user knows
-  before walking through; read again before the publish question, which, while
-  one is held, offers Check again, for after the user submits or deletes it,
-  and Don't publish, instead of a Publish that could only stop; and read again
-  at publish, where the run says so and stops, leaving theirs untouched
+  start and end, the note's own line being the range's last. The user's own drafts on the MR are left alone, and submit
+  with these as one review. Each draft's position is read back from
+  `GET .../draft_notes`, matched by its `id`: the position GitLab stored for
+  the draft, not where the note lands once the user submits it
+- GitHub: one pending review, `POST /repos/{owner}/{repo}/pulls/{number}/reviews`
+  with `commit_id` the head SHA read at sending and `event` left out, which the
+  REST docs say keeps it `PENDING` (as of 2026-12-17), and every added finding
+  in `comments[]` with `path`, `line` and `side` (`LEFT` on a removed line,
+  `RIGHT` otherwise), a range with `start_line` and `start_side`. A pending
+  review the user already holds blocks a second one. It is read at the start
+  and shown as a notice in the summary, so the user knows before walking
+  through; read again before the drafts question, which, while one is held,
+  offers Check again, for after the user submits or deletes it, and Don't send,
+  instead of a Send as drafts that could only stop; and read again at sending,
+  where the run says so and stops, leaving theirs untouched. The docs do not
+  say whether the pull request's comment list holds a pending review's
+  comments (as of 2026-12-17), so one the read-back does not find, or finds
+  with no line, logs its anchor `unread`
 - A line outside the diff, which neither forge anchors, goes unanchored: on
   GitHub in the review's `body`, on GitLab as a draft note with no `position`.
   Named `file:line`, with its permalink
@@ -296,8 +321,8 @@ approval or request-changes state is set.
   sent unless the user picks sending anyway
 - A failed call: quote the error, and say which findings reached the forge, in
   the next question's text. On
-  GitLab, each draft this run created and did not publish is deleted, so none
-  waits on the forge under the user's name; a GitHub review is created whole or
+  GitLab, sending stops there and the drafts created before the failure stay:
+  they wait unpublished for the user, who reviews them anyway; a GitHub review is created whole or
   not at all
 
 ## Security
@@ -316,7 +341,7 @@ that holds the user's forge credentials:
   reviewer's Read and Grep reach nothing else on the machine
 - The parent alone reads from and writes to the forge, and writes only what the
   user approved word for word: every body is shown before Add, and nothing is
-  sent before the final publish
+  sent before the drafts question, and nothing sent is published
 - The parent still reads the stripped description, the discussions and the
   diff, so text written to steer it can reach it. The approvals are the control
   over what it writes; nothing else limits what it reads
@@ -380,15 +405,17 @@ stopping before reviewed nothing and logs nothing:
     `refuted`, verified and not shown. `fixed` and `deliberate` are
     checkpoint's alone
   - `outcome`, on a confirmed or open finding: `discarded` (added, then not
-    sent: declined, stopped or failed), `published`, `raw`, `skipped`, or
+    sent: declined, stopped or failed), `drafted` (on the forge as a draft or
+    pending comment), `raw`, `skipped`, or
     `unanswered` (the run ended first). The skip rate is the reviewers' precision on real
     changes, which checkpoint cannot measure, since there every confirmed
     finding is fixed
-  - `anchor`, on a `published` finding, one object so an answer never reads
+  - `anchor`, on a `drafted` finding, one object so an answer never reads
     as valid without its kind: `kind`, `line`, `range` or `none`
     (unanchored), and unless `none` the forge's `answer`: `kept` when the
-    position read back after publishing is the one sent, `moved` when the
-    forge stored another path, line or side, or collapsed a range. A call that
+    position read back after sending is the one sent, `moved` when the
+    forge stored another path, line or side, or collapsed a range, `unread`
+    when it gave no position back. A call that
     succeeds says nothing of where a comment landed, so only the read-back
     shows a range stored as one line. On a `discarded` finding only where the
     forge refused the call over an anchor, `answer` `refused`: a refused anchor
@@ -399,7 +426,11 @@ stopping before reviewed nothing and logs nothing:
   `!` or `#` in `target` is a convention, and a URL target would need parsing
 - Stats report review scopes apart from checkpoint's, since review's severity
   definitions are wider, and count sent anchors by forge, kind and answer, which
-  settles whether GitLab keeps a `line_range` from the runs that send one
+  shows whether GitLab stores a `line_range` as sent on a draft, though not
+  whether the submitted note keeps it. A
+  `published` outcome, written by a review skill from before drafts, is
+  accepted and counted in its own column, since a newer binary can run beside
+  an older installed plugin
 
 ## In the plugin
 
@@ -414,7 +445,7 @@ stopping before reviewed nothing and logs nothing:
 - Not doing: a summary comment. The findings are the review; its body holds only
   findings no line anchors
 - Not doing: a review of uncommitted work. It is checkpoint's
-- Not doing: approving or requesting changes. The published review carries no
+- Not doing: approving or requesting changes. The drafts carry no
   state, so the user sets it on the forge
 - Not doing: fetching specs from trackers other than the forge. The user passes
   a path or URL
