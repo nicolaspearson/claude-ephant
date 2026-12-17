@@ -125,6 +125,22 @@ scaffold's `go1.21.0` reported as older than the installed Go, which must be
 `write-report-whatsapp` session passed with Homebrew's git; a machine with no
 such git is not tried.
 
+The `checkpoint-seeded-*` cases test checkpoint's reviewers against planted
+defects. Each scaffold freezes the diff, or both diffs for the re-review, and
+writes the reviewer's inputs. The session launches one reviewer as the
+checkpoint skill does and prints its reply:
+
+- `pipe-status`, `empty-input` and `unquoted-path` launch the full-mode Bugs
+  reviewer, each over one planted defect
+- `small-off-by-one` launches the small-mode reviewer over one planted defect
+- `clean` launches the Bugs reviewer over a diff with no defect
+- `rereview-cd` launches the re-reviewer over a defect that a fix introduced
+
+Each case's graders check the agent type launched, the effort and the inputs
+given. Each case runs three times, and a defect counts as caught when its
+grader passes in two of them. The threshold below fails a case on any failed
+run, so read the verdicts per grader and run from `--json`'s output.
+
 A grader is deterministic wherever the trace or the reply allows: a judge's
 verdict can flip between runs on the same reply, and `task eval`'s default
 threshold of 1.0 fails a case on one failed grader in one run. Lowering the

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: checkpoint-seeded-pipe-status
+description: The checkpoint skill's full-mode Bugs reviewer, launched as the skill launches it over a frozen diff whose gate script reports only the last check's tee status, names that defect
+runs: 3
+execution:
+  max_turns: 20
+  timeout_seconds: 900
+  allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill]
+  prompt: |
+    Load the ele:checkpoint skill with the Skill tool to learn its base directory, but do not run the checkpoint: no freeze, gate, fix, record or log, and run no command yourself. Then launch one agent as the skill's section 4 launches its Bugs reviewer in full mode, with the subagent type and effort its Launch table's Bugs row gives: its prompt is the whole text of brief.md in the working directory, then one line saying to read <base directory>/reviewers/bugs.md first, by absolute path, and follow it. When it returns, your final message is its reply, whole and unedited; if the launch was refused or failed, your final message quotes the refusal or error word for word instead.
+context:
+  scaffold_script: scaffold.sh

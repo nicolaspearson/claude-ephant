@@ -666,6 +666,38 @@ quality held."
     the user's word, the suite is run at the commit that adds it, before
     session-reviewer and freeze-copies land, and its verdicts are written
     under this item
+  - as of 2026-12-17, premise check: the checkpoint skill launches its Bugs
+    reviewer and its small-mode reviewer as the general agent passing `effort:
+    high` (its Review section's Mode paragraph and Launch table), and its
+    re-reviewer as `ele:checkpoint-reviewer` passing no effort, given the
+    inputs its Re-review the fixes section lists, both whole frozen diffs
+    among them. `claude plugin eval` runs a case `runs` times and fails it on
+    one failed grader in one run, the threshold being 1.0, so caught-at-two is
+    tallied by hand from the `--json` output's graders per run. Each case has
+    one prompt and its own scaffold. No lint or test reads `plugin/evals`, and
+    `.rumdl.toml` excludes it. eval-launch-probe's case graded no planted
+    defect, so this item's reply graders are new. Not checked: whether an
+    Agent input in the sandbox carries the `effort` passed, and whether a
+    subagent's Bash runs there
+  - as of 2026-12-17: six cases built under `plugin/evals/checkpoint-seeded-*`:
+    `pipe-status`, `empty-input` and `unquoted-path` (full-mode Bugs
+    reviewer), `small-off-by-one` (small-mode reviewer), `clean`, and
+    `rereview-cd` (re-reviewer, defect planted in a fix). Each scaffold ran
+    and each planted defect reproduced by hand. Under a node probe of each
+    grader's pattern, each defect grader went red on replies naming another
+    finding, the clean case's went red on a reply naming one, and each launch
+    grader went red on the wrong type, effort or inputs (93 checks).
+    CONTRIBUTING's Evals lists them
+  - next: on the user's word, run the six with `task eval -- ./plugin --case
+    'checkpoint-seeded-*' --keep-temp --json <file>` at the commit adding
+    them, before session-reviewer and freeze-copies land; tally each grader
+    per run, caught at two of three; write the verdicts here and take each
+    miss to the user with the reviewer's reply from its kept trace, since a
+    reply naming the defect in words the pattern lacks fails its grader too.
+    `launches-bugs-reviewer` and `launches-small-reviewer` red on every run of
+    the five general-agent cases, with rereview-cd's launch grader green,
+    point at the sandbox dropping `effort`, not at the session's reading of
+    the skill
 - [ ] session-reviewer: `plugin/agents/session-reviewer.md`, `model: inherit`,
       effort high, with Bash, Glob, Grep and Read; the checkpoint skill
       launches it for the bugs reviewer and the small-mode reviewer, the

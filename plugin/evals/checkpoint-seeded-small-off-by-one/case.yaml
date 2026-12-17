@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: checkpoint-seeded-small-off-by-one
+description: The checkpoint skill's small-mode reviewer, launched as the skill launches it over a frozen diff whose log rotation keeps one log fewer than asked, names the off-by-one
+runs: 3
+execution:
+  max_turns: 20
+  timeout_seconds: 900
+  allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill]
+  prompt: |
+    Load the ele:checkpoint skill with the Skill tool to learn its base directory, but do not run the checkpoint: no freeze, gate, fix, record or log, and run no command yourself. The change is small. Launch the one reviewer the skill's section 4 launches in small mode, with the subagent type and effort its Mode paragraph gives: its prompt is the whole text of brief.md in the working directory, then one line per reviewer file that section 4's Mode and Spec paragraphs give this brief, which quotes a plan item, saying to read <base directory>/reviewers/<file> first, by absolute path, and follow it, reporting under each file's label. When it returns, your final message is its reply, whole and unedited; if the launch was refused or failed, your final message quotes the refusal or error word for word instead.
+context:
+  scaffold_script: scaffold.sh

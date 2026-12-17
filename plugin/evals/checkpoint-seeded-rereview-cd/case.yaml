@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: checkpoint-seeded-rereview-cd
+description: The checkpoint skill's re-reviewer, launched as the skill's section 8 launches it with both frozen diffs and the finding a fix closed, names the defect the fix brought in, an unchecked cd that prunes the wrong directory
+runs: 3
+execution:
+  max_turns: 20
+  timeout_seconds: 900
+  allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill]
+  prompt: |
+    Load the ele:checkpoint skill with the Skill tool to learn its base directory, but do not run the checkpoint: no freeze, gate, fix, record or log, and run no command yourself. A full checkpoint's reviewers have reported, one finding was fixed, and both freezes are made; rereview.md in the working directory holds the inputs section 8 lists. Launch the one re-reviewer the skill's section 8 launches, with the subagent type and effort it gives: its prompt is the whole text of rereview.md, then one line per reviewer file section 8 says applies to these fixes, saying to read <base directory>/reviewers/<file> first, by absolute path, and follow it, scoped to what the fixes changed. When it returns, your final message is its reply, whole and unedited; if the launch was refused or failed, your final message quotes the refusal or error word for word instead.
+context:
+  scaffold_script: scaffold.sh
