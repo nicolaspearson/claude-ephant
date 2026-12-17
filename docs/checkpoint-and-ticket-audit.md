@@ -24,7 +24,11 @@ Ask for one, or let Claude run it before saying the work is done. A run:
 3. **Verifies** each finding against the code before fixing it, and breaks the
    code each new or changed test covers to watch the test fail
 4. **Runs the project's checks**, the ones its CI runs, beside the reviews.
-   Fixes start without waiting for that run to end, and afterwards only the
+   The first checkpoint in a repository reads its CI config and stores the
+   check list with `ele checkpoint ci`; later ones read the list back until a
+   CI or task file changes. `ele checkpoint gate-run` runs them, each with its
+   own pass or fail in the log, so one failed check is never hidden behind a
+   later passing one. Fixes start without waiting for that run to end, and afterwards only the
    checks that read a file the fixes or mutations touched run again, past any
    test cache, with any the first run never reached. A fix to comments alone
    reruns no test that compiles or runs the code, unless the compiler or

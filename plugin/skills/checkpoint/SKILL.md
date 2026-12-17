@@ -103,12 +103,12 @@ or are stated empty.
 
 ## 2. Gather
 
-Work out the gate §4 starts: what CI runs. Read the CI config —
-`.gitlab-ci.yml`, `.github/workflows/`, and the task targets they call — and list
-its checks: typecheck and build, lint, tests with their coverage thresholds,
-generated-code drift. The repository's local gate is often narrower, and as of
-2026-10-15 that gap was the commonest way a defect got past a checkpoint. A check
-that cannot run here is reported as unverified, never as passing.
+Work out the gate §4 starts: what CI runs. `ele checkpoint ci <root>` prints the
+check list an earlier checkpoint stored; where it prints `re-derive`, read
+`references/CI.md` and store it. The repository's local gate is often narrower,
+and as of 2026-10-15 that gap was the commonest way a defect got past a
+checkpoint. A check that cannot run here is reported as unverified, never as
+passing.
 
 With a file under `.documentation/plans/` on the change list, read
 `references/PLAN-GATE.md`; it adds to the gate.
@@ -143,8 +143,8 @@ of them, read each from the plan file; from a done-when the user confirmed, with
 their task and chosen design, or `/ele:dev`'s mini plan less its inbox. A
 checkpoint that cannot say what was asked cannot say whether it was delivered.
 
-§2 is done when the CI check list exists and every brief field it gathers has a
-value or is stated empty.
+§2 is done when `ele checkpoint ci` prints the check list and every brief field
+it gathers has a value or is stated empty.
 
 ## 3. Brief
 
@@ -168,8 +168,8 @@ One brief, shared by every reviewer, every path absolute:
   Settled items are context: a reviewer contradicting one reports it only as a
   question carrying evidence the reason did not have.
 - **Report only**: reviewers edit nothing and run no gate, test suite or build.
-  The parent runs the gate; its log is at `<path>`, finished once it ends in
-  `gate exit`.
+  The parent runs the gate; its log is at `<path>`, each check's status on its
+  `== <check> exit` line, finished once it ends in `gate exit`.
 - **Errors**: `<absolute path of the plugin root's reference/errors.md>`, read
   when a call fails; report an error it does not clear under Questions.
 - **Attack surfaces**: what the author is least sure of. State combinations that
@@ -215,15 +215,12 @@ Without a tool to launch agents — when this skill itself runs in a subagent, f
 run every review in this file inline, one after another, each from its reviewer
 file, and say in the report that the author reviewed its own work.
 
-**Gate.** Start it in the background as the reviewers launch: the checks §2
-listed, against the tree the reviewers read. Fixes and mutations need not wait
-for `gate exit`: §6 reruns each check reading a file edited after it started.
-Capture to a file with the exit status as its last line:
-
-```sh
-S=<scratchpad>; touch "$S/gate.start"; { <gate command>; echo "gate exit $?"; } > "$S/gate.log" 2>&1
-grep -nE 'FAIL|panic|Error|timed out|gate exit' "$S/gate.log"
-```
+**Gate.** Start `ele checkpoint gate-run <root> <scratchpad>` in the background
+as the reviewers launch, against the tree they read: it writes the mark
+`gate.start`, runs §2's checks into `gate.log`, each with its own exit status,
+and ends the log in `gate exit`, non-zero naming each failed check. Fixes and
+mutations need not wait for it: §6 reruns each check reading a file edited after
+it started. Read the log with `grep -nE 'FAIL|panic|Error|timed out|exit [1-9]|gate exit'`.
 
 §4 is done when every reviewer the mode and the spec rule call for has reported
 — bugs and conventions-prose each with a Verdicts list naming every file on the

@@ -714,7 +714,7 @@ each.
 | `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `passed`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
 | `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
 | `ele checkpoint check`                          | `/ele:checkpoint`, `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
-| `ele checkpoint close`, `density`, `freeze`, `hash`, `optout`, `record` | `/ele:checkpoint` |
+| `ele checkpoint ci`, `close`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record` | `/ele:checkpoint` |
 | `ele checkpoint log`                            | `/ele:checkpoint` and `/ele:review`                |
 | `ele checkpoint stats`                          | `/ele:checkpoint-stats`                            |
 | `ele ticket corpus`, `ele ticket ledger`        | `/ele:ticket-audit` and `/ele:plan-audit`          |
@@ -739,10 +739,12 @@ ele run commit --message <subject> -- <path>...
 ele run tab
 ele checkpoint base [<root>]
 ele checkpoint check [<root>]
+ele checkpoint ci [--refresh] [--store <file>] [<root>]
 ele checkpoint close [<root>]
 ele checkpoint density [--ref <ref>] [<root>]
 ele checkpoint freeze <root> <dir> [--base <commit>] [--start] -- <path>...
 ele checkpoint gate < <stop-hook.json>
+ele checkpoint gate-run <root> <scratchpad> [--only <check[=packages]>... | --reads <path>...] [--plan <path>]...
 ele checkpoint hash [<root>]
 ele checkpoint log [<root>] < <record.json>
 ele checkpoint optout <root> <glob>...

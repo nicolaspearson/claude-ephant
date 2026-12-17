@@ -5,8 +5,9 @@ is right; read it adversarially.
 
 Run only a targeted probe the gate does not cover — a scratch reproduction, one
 test under a mutation — outside the repository's working tree. Where the brief
-names the gate's logs, read them once they end in `gate exit`: a check failing
-on a line the change touched, in its latest run, is a finding. Never wait on
+names the gate's logs, read them once they end in `gate exit`, each check's
+status on its `== <check> exit` line: a check failing on a line the change
+touched, in its latest run, is a finding. Never wait on
 them: if one has not ended when you finish, say so under Questions.
 
 Comments belong to the conventions and prose reviewer. Report a false comment

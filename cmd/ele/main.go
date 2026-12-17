@@ -25,10 +25,12 @@ const usage = `usage:
   ele backup <dir>
   ele checkpoint base [<root>]
   ele checkpoint check [<root>]
+  ele checkpoint ci [--refresh] [--store <file>] [<root>]
   ele checkpoint close [<root>]
   ele checkpoint density [--ref <ref>] [<root>]
   ele checkpoint freeze <root> <dir> [--base <commit>] [--start] -- <path>...
   ele checkpoint gate < <stop-hook.json>
+  ele checkpoint gate-run <root> <scratchpad> [--only <check[=packages]>... | --reads <path>...] [--plan <path>]...
   ele checkpoint hash [<root>]
   ele checkpoint log [<root>] < <record.json>
   ele checkpoint optout <root> <glob>...

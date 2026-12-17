@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
+	"github.com/nicolaspearson/claude-ephant/internal/redact"
 )
 
 type hookInput struct {
@@ -27,10 +30,12 @@ func checkpointCommand(ctx context.Context, args []string, stdin io.Reader, stdo
 	subcommands := map[string]func(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int{
 		"base":     checkpointBase,
 		"check":    checkpointCheck,
+		"ci":       checkpointCI,
 		"close":    checkpointClose,
 		"density":  checkpointDensity,
 		"freeze":   checkpointFreeze,
 		"gate":     checkpointGate,
+		"gate-run": checkpointGateRun,
 		"hash":     checkpointHash,
 		"log":      checkpointLog,
 		"optout":   checkpointOptout,
@@ -69,6 +74,53 @@ func checkpointCheck(ctx context.Context, args []string, _ io.Reader, stdout io.
 		fmt.Fprintf(stdout, "covered: every changed path in %s is what the last checkpoint reviewed\n", root)
 		return 0
 	})
+}
+
+func checkpointCI(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("checkpoint ci", stderr)
+	refresh := flags.Bool("refresh", false, "report the manifest as due to re-derive whatever its hashes say")
+	store := flags.String("store", "", "store the check list, and the CI and task files the session read, from this JSON `file`")
+	positional, err := parseInterspersed(flags, args)
+	if err != nil || len(positional) > 1 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	root, ok := checkpointRoot(ctx, positional, stderr)
+	if !ok {
+		return 2
+	}
+	if *store != "" {
+		input, openErr := os.Open(*store)
+		if openErr != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", openErr)
+			return 2
+		}
+		defer input.Close()
+		manifest, storeErr := checkpoint.StoreManifest(ctx, root, input, time.Now())
+		if storeErr != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", storeErr)
+			return 2
+		}
+		fmt.Fprintf(stdout, "stored: %s\n", root)
+		manifest.Describe(stdout)
+		return 0
+	}
+	manifest, moved, err := checkpoint.LoadManifest(ctx, root)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		fmt.Fprintf(stdout, "re-derive: %s has no CI manifest; read its CI config, then ele checkpoint ci --store <file>\n", root)
+		return 1
+	case err != nil:
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	case *refresh:
+		fmt.Fprintf(stdout, "re-derive: --refresh given for %s; read its CI config, then ele checkpoint ci --store <file>\n", root)
+		return 1
+	case len(moved) > 0:
+		fmt.Fprintf(stdout, "re-derive: %s moved since the manifest was stored; read its CI config, then ele checkpoint ci --store <file>\n", strings.Join(moved, ", "))
+		return 1
+	}
+	manifest.Describe(stdout)
+	return 0
 }
 
 func checkpointClose(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
@@ -202,6 +254,78 @@ func checkpointGateOff() bool {
 	}
 	value, err := loadConfig(scope.dataDirectory, io.Discard).Value("checkpoint_gate", scope.Scope)
 	return err == nil && value.Value == false
+}
+
+func checkpointGateRun(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("checkpoint gate-run", stderr)
+	var only, plans, reads repeatedFlag
+	flags.Var(&only, "only", "a rerun round of this `check`, per package where comma-separated packages follow an = and the check has a per-package form and no coverage threshold; repeatable")
+	flags.Var(&plans, "plan", "add ele plan check over this plan `path`, its warnings captured and not failing the gate; repeatable")
+	flags.Var(&reads, "reads", "run only the checks whose stored reads take this `path`, whole-tree checks left out; repeatable")
+	positional, err := parseInterspersed(flags, args)
+	if err != nil || len(positional) != 2 {
+		if err == nil {
+			fmt.Fprintln(stderr, "ele: checkpoint gate-run needs a root and a scratchpad")
+		}
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	root, ok := checkpointRoot(ctx, positional[:1], stderr)
+	if !ok {
+		return 2
+	}
+	if info, statErr := os.Stat(positional[1]); statErr != nil || !info.IsDir() {
+		fmt.Fprintf(stderr, "ele: %s is not a directory\n", positional[1])
+		return 2
+	}
+	manifest, moved, err := checkpoint.LoadManifest(ctx, root)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		fmt.Fprintf(stderr, "ele: %s has no CI manifest; store one with ele checkpoint ci --store <file>\n", root)
+		return 2
+	case err != nil:
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	case len(moved) > 0:
+		fmt.Fprintf(stderr, "ele: %s moved since the CI manifest was stored; re-derive it with ele checkpoint ci --store <file>\n", strings.Join(moved, ", "))
+		return 2
+	}
+	options := checkpoint.GateRunOptions{Root: root, Scratchpad: positional[1], Stdout: stdout}
+	for _, value := range only {
+		options.Only = append(options.Only, checkpoint.ParseOnly(value))
+	}
+	var planSetForRoot planSet
+	if len(plans) > 0 {
+		if scope, _, scopeErr := projectNotes(ctx, "", ""); scopeErr == nil {
+			planSetForRoot = loadPlanSet(root, scope.all, scope.project, scope.noteDirectory)
+		}
+	}
+	// Root-relative, as stored reads are: an absolute or ./ path would match no check and drop it unseen.
+	for _, pair := range []struct {
+		named  []string
+		target *[]string
+	}{{plans, &options.Plans}, {reads, &options.Reads}} {
+		for _, named := range pair.named {
+			relative, pathErr := planPath(root, named)
+			if pathErr != nil {
+				fmt.Fprintf(stderr, "ele: %v\n", pathErr)
+				return 2
+			}
+			*pair.target = append(*pair.target, relative)
+		}
+	}
+	options.PlanCheck = func(relative string) (string, error) {
+		report, _, checkErr := checkOnePlan(ctx, planSetForRoot, root, relative)
+		if checkErr != nil {
+			return report, errors.New(redact.Redact(checkErr.Error()))
+		}
+		return report, nil
+	}
+	code, err := checkpoint.GateRun(ctx, manifest, options)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 2
+	}
+	return code
 }
 
 func checkpointHash(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {

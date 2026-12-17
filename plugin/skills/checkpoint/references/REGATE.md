@@ -11,7 +11,7 @@ have failed or passed a check on bytes that were changing, so that check's
 earlier result is read from the rerun instead, and its red line joins §5's
 running list only once the rerun is red too.
 
-List the edited files against the mark §4's command touched, `gate.start`, or
+List the edited files against the mark §4's `gate-run` wrote, `gate.start`, or
 the last round's `regate.start`: `git status` cannot tell them, since every file
 on the change list is already dirty. Restoring a mutated file moves its mtime,
 so mutations are listed too:
@@ -29,7 +29,7 @@ Add each deletion `git status` shows since. Then the checks that read each file:
   comment to the language's parser, so neither commented-out code nor a `//` or
   `#` line inside a string counts, and none a directive. A docstring is a
   string, not a comment. It reruns the checks over its text alone: each lint or
-  formatter check over it, as §2's CI config shows, and each test naming its
+  formatter check over it, as §2's check list shows, and each test naming its
   path or directory; finding none, no test reruns, since a comment no compiler,
   interpreter or test runner reads changes nothing a test sees. A directive is a
   comment a tool reads: Go's `//go:build`, `// +build`, `//go:generate`,
@@ -47,8 +47,8 @@ Add each deletion `git status` shows since. Then the checks that read each file:
   such as a profile written with `-coverpkg=./...`, any such edit reruns the whole
   covered run and the threshold check: a per-package run leaves the profile the
   threshold reads stale.
-- **Markdown or other data**: each lint or formatter check over it, as §2's CI
-  config shows, and each test reading it, found by searching the test sources
+- **Markdown or other data**: each lint or formatter check over it, as §2's
+  check list shows, and each test reading it, found by searching the test sources
   for its path or directory. A test globbing or walking a directory reads every
   file in it. A file whose reading tests cannot be found runs the whole suite.
 - **Other source**, any other edit: the checks over its package or module, as the project's
@@ -58,13 +58,19 @@ Run the full gate instead when an edited file's readers cannot be bounded: one
 that decides what the build or the checks do, such as `go.mod` or another module
 or lock file, a task runner or build file, CI config, or a linter's or
 formatter's config; a generator's source; or testdata shared across packages. A
-scoped run that misses a reader records bytes no check saw.
+scoped run that misses a reader records bytes no check saw. An edit to a CI or
+task file the manifest hashed makes `gate-run` refuse until the list is derived
+and stored again as `references/CI.md` says.
 
-Force each rerun past its cache, `-count=1` for `go test`: a cached pass ran
-before the fix. Capture as §4 does, but touch `$S/regate.start` first and append
-(`>>`) to `$S/regate.log`, each round headed with §6 or §8, the checks run and
-the files that called for them, and ending in its own `gate exit` line. A full
-gate rerun touches `gate.start`, replaces `gate.log` and deletes `regate.log`.
+Run each round as `ele checkpoint gate-run <root> <scratchpad> --only
+<check[=packages]>...`, a check named by its manifest name, with the packages,
+comma-separated, where a per-package run covers the edit: it runs each check's
+forced form, since a cached pass ran before the fix, per package where the
+manifest has a per-package form and no coverage threshold, writes the mark
+`regate.start`, appends to `regate.log` a round headed with its checks, and ends
+it in its own `gate exit` line. Say in the report which files called for each
+check. A full gate rerun is `gate-run` without `--only`, also forced, which
+writes `gate.start`, replaces `gate.log` and deletes `regate.log`.
 
 §6's done rule reads each check's latest run: its last entry in `regate.log`,
 else `gate.log`, and every round in both logs ends in `gate exit`. A check with

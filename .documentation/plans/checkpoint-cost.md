@@ -921,7 +921,8 @@ quality held."
       check's forced form, per package where packages are given. With `--plan`
       it adds the plan-file checks `references/PLAN-GATE.md` names, which the
       binary knows by name and whose warnings it captures without their exit
-      status turning the gate red. Both commands join `eleNotWork`. The
+      status turning the gate red. `ci` joins `eleNotWork`; `gate-run`,
+      which runs the repository's own checks, stays work. The
       skill's Gather, Review, Gate and Re-review steps, the brief's Report
       only field, `reviewers/bugs.md`, `references/PLAN-GATE.md`,
       `references/REGATE.md`, the spec, `docs/checkpoint-and-ticket-audit.md`,
@@ -937,6 +938,37 @@ quality held."
     replaces the gate log, runs the docs check and the plan check alone,
     captures a plan warning and ends in `gate exit 0`; each test having gone
     red once
+  - as of 2026-12-17, premise check at 12ea249: neither command exists
+    (`cmd/ele`, `checkpointCommand`); `eleNotWork` holds checkpoint's
+    `base`, `check`, `density`, `hash`, `log`, `record` and `stats`. The only
+    per-repository store that outlives a session is `internal/checkpoint`
+    `ReviewedFile`, keyed by the hash of the worktree root, whose
+    `sweepStale` leaves a name ending other than in a run suffix alone; the
+    `checkpoint-<repo>.*` files sit in the scratchpad. `PathState` hashes
+    named paths. No Go code runs a shell string or a repository's own check command.
+    `ele plan check` exits 1 on a warning and on a plan it cannot read alike
+    (`cmd/ele`, `checkPlan`), so `--plan` runs `internal/plan` in-process.
+    `references/PLAN-GATE.md` names one plan-file check, `ele plan check`.
+    SKILL.md is 499 lines against the lint's 500
+  - as of 2026-12-17, read as: "the spec" is the plan's `spec:`,
+    `.documentation/specs/checkpoint-and-ticket-audit.md`; "runs the checks
+    in the background" is the skill starting `gate-run` in the background,
+    the checks' output going to the log, not a binary that detaches; every
+    round, not only `--only`'s, runs each check's forced form; `--only` and
+    `--reads` are refused together, since `--reads` narrows a checkpoint's
+    first gate and `--only` names a rerun round
+  - as of 2026-12-17: `ele checkpoint ci` stores and prints back the CI
+    check list, and says re-derive where none is stored, a hashed file or
+    listing moved, or `--refresh` is given; `ele checkpoint gate-run` runs it with
+    each check's own exit status into gate.log or regate.log, with `--only`
+    per package, `--reads`, and `--plan` in-process. The skill, its
+    references, the bugs reviewer, the spec, docs and help say so. Every
+    done-when test is in and went red under mutation. This repository's own
+    gate ran through an earlier build of it: a failed lint before passing
+    checks ended `gate exit 1: failed lint`; after the fixes, two `--only`
+    rounds ended `gate exit 0`
+  - next: once a release carries this, a second checkpoint in a repository
+    reads the manifest with no CI file read in its transcript
 - [ ] log-vocabulary: `ele checkpoint log` holds a record of this item's
       version number to these rules. A category comes only from a fixed list
       with `other`, drawn from the log's commonest categories and from the

@@ -42,6 +42,32 @@ func activePlans(all []notes.Note, project string) []notes.Note {
 	})
 }
 
+// A warnings report is already redacted.
+func checkOnePlan(ctx context.Context, plans planSet, root string, relative string) (report string, warned bool, err error) {
+	content, err := readPlan(root, relative)
+	if err != nil {
+		return "", false, err
+	}
+	parsed, err := plan.Parse(content)
+	if err != nil {
+		return "", false, fmt.Errorf("%s: %w", relative, err)
+	}
+	_, warnings := plans.check(ctx, relative, parsed)
+	if len(warnings) == 0 {
+		return fmt.Sprintf("Plan %s: no warnings, %s.\n", relative, plural(len(parsed.Actions), "item", "items")), false, nil
+	}
+	var text strings.Builder
+	fmt.Fprintf(&text, "Plan %s: %s.\n", relative, plural(len(warnings), "warning", "warnings"))
+	for _, warning := range warnings {
+		if warning.Line > 0 {
+			fmt.Fprintf(&text, "- line %d: %s\n", warning.Line, warning.Text)
+		} else {
+			fmt.Fprintf(&text, "- %s\n", warning.Text)
+		}
+	}
+	return redact.Redact(text.String()), true, nil
+}
+
 func checkPlan(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("plan check", stderr)
 	arguments, err := parseInterspersed(flags, args)
@@ -83,41 +109,23 @@ func checkPlan(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	}
 	code := 0
 	for _, relative := range paths {
-		content, readErr := readPlan(root, relative)
+		report, warned, checkErr := checkOnePlan(ctx, plans, root, relative)
 		switch {
-		case errors.Is(readErr, fs.ErrNotExist) && len(arguments) == 0:
+		case errors.Is(checkErr, fs.ErrNotExist) && len(arguments) == 0:
 			fmt.Fprintf(stdout, activePlanMissing+".\n", relative)
 			continue
-		case errors.Is(readErr, fs.ErrNotExist):
+		case errors.Is(checkErr, fs.ErrNotExist):
 			fmt.Fprintf(stderr, "ele: %s is not in this checkout\n", relative)
 			return 1
-		case readErr != nil:
-			fmt.Fprintf(stderr, "%s\n", redact.Redact("ele: "+readErr.Error()))
+		case checkErr != nil:
+			fmt.Fprintf(stderr, "%s\n", redact.Redact("ele: "+checkErr.Error()))
 			code = 1
 			continue
 		}
-		parsed, parseErr := plan.Parse(content)
-		if parseErr != nil {
-			fmt.Fprintf(stderr, "%s\n", redact.Redact(fmt.Sprintf("ele: %s: %v", relative, parseErr)))
+		fmt.Fprint(stdout, report)
+		if warned {
 			code = 1
-			continue
 		}
-		_, warnings := plans.check(ctx, relative, parsed)
-		if len(warnings) == 0 {
-			fmt.Fprintf(stdout, "Plan %s: no warnings, %s.\n", relative, plural(len(parsed.Actions), "item", "items"))
-			continue
-		}
-		var report strings.Builder
-		fmt.Fprintf(&report, "Plan %s: %s.\n", relative, plural(len(warnings), "warning", "warnings"))
-		for _, warning := range warnings {
-			if warning.Line > 0 {
-				fmt.Fprintf(&report, "- line %d: %s\n", warning.Line, warning.Text)
-			} else {
-				fmt.Fprintf(&report, "- %s\n", warning.Text)
-			}
-		}
-		fmt.Fprint(stdout, redact.Redact(report.String()))
-		code = 1
 	}
 	return code
 }

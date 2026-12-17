@@ -52,6 +52,34 @@ func TestRunCheckpointCheckNamesThePathCap(t *testing.T) {
 	require.Contains(t, output, "has changed paths past the fingerprint's cap: 1")
 }
 
+func TestRunCheckpointCIStoresThenPrintsUntilACIFileMoves(t *testing.T) {
+	root := hookRepository(t)
+	writeTestFile(t, root, "Taskfile.yml", "tasks: {}\n")
+	manifest := filepath.Join(t.TempDir(), "manifest.json")
+	writeTestFile(t, filepath.Dir(manifest), "manifest.json", `{"checks": [{"command": "task check", "forced": "task check FORCE=1", "kind": "test", "name": "check", "whole_tree": true}], "files": ["Taskfile.yml"]}`)
+
+	output, code := runCheckpoint(t, "ci")
+	require.Equal(t, 1, code, output)
+	require.Contains(t, output, "re-derive: "+root+" has no CI manifest")
+	output, code = runCheckpoint(t, "ci", "--store", manifest)
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "stored: "+root)
+	output, code = runCheckpoint(t, "ci")
+	require.Equal(t, 0, code, output)
+	require.Contains(t, output, "- check (test, reads the whole tree): task check\n  forced: task check FORCE=1\n")
+	output, code = runCheckpoint(t, "ci", "--refresh")
+	require.Equal(t, 1, code, output)
+	require.Contains(t, output, "re-derive: --refresh given")
+
+	writeTestFile(t, root, "Taskfile.yml", "tasks: {check: {}}\n")
+	output, code = runCheckpoint(t, "ci")
+	require.Equal(t, 1, code, output)
+	require.Contains(t, output, "re-derive: Taskfile.yml moved")
+	output, code = runCheckpoint(t, "gate-run", root, t.TempDir())
+	require.Equal(t, 2, code, output)
+	require.Contains(t, output, "Taskfile.yml moved since the CI manifest was stored")
+}
+
 func TestRunCheckpointDensityMeasuresTheWholeRepositoryFromASubdirectory(t *testing.T) {
 	root, _ := checkpointRepository(t)
 	require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte("x := 1\n"), 0o600))
@@ -354,6 +382,38 @@ func TestRunCheckpointGateReadsAnOmpTranscript(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRunCheckpointGateRunReadsAPlanFileAloneWithItsWarning(t *testing.T) {
+	root := hookRepository(t)
+	writeTestFile(t, root, ".documentation/plans/p.md", "---\nkind: plan\ncreated: 2026-12-01\n---\n\n# P\n\n## Why\n\nw\n\n## Actions\n\n- [ ] Unnamed\n  done when it is\n- [ ] Close\n")
+	manifest := filepath.Join(t.TempDir(), "manifest.json")
+	writeTestFile(t, filepath.Dir(manifest), "manifest.json", `{"checks": [
+		{"command": "echo docs ran", "forced": "echo docs ran", "kind": "lint", "name": "docs", "reads": [".documentation/"]},
+		{"command": "echo go ran", "forced": "echo go ran", "kind": "test", "name": "go", "reads": ["*.go"]},
+		{"command": "echo tree ran", "forced": "echo tree ran", "kind": "lint", "name": "tree", "whole_tree": true}]}`)
+	_, code := runCheckpoint(t, "ci", "--store", manifest)
+	require.Equal(t, 0, code)
+	scratchpad := t.TempDir()
+	writeTestFile(t, scratchpad, "gate.log", "an earlier gate\n")
+
+	output, code := runCheckpoint(t, "gate-run", root, scratchpad, "--reads", filepath.Join(root, ".documentation/plans/p.md"), "--plan", ".documentation/plans/p.md")
+
+	require.Equal(t, 0, code, output)
+	log, err := os.ReadFile(filepath.Join(scratchpad, "gate.log"))
+	require.NoError(t, err)
+	require.Regexp(t, `^== round: docs, ele plan check \.documentation/plans/p\.md\n== docs: echo docs ran\ndocs ran\n== docs exit 0\n== ele plan check \.documentation/plans/p\.md\nPlan \.documentation/plans/p\.md: \d+ warnings?\.\n- `, string(log))
+	require.NotContains(t, string(log), "go ran")
+	require.NotContains(t, string(log), "tree ran")
+	require.True(t, strings.HasSuffix(string(log), "gate exit 0\n"), string(log))
+	require.Contains(t, output, "run docs: echo docs ran\n")
+
+	output, code = runCheckpoint(t, "gate-run", root, scratchpad, "--only", "missing")
+	require.Equal(t, 2, code, output)
+	require.Contains(t, output, `no check "missing"`)
+	output, code = runCheckpoint(t, "gate-run", root, scratchpad, "--reads", "../outside.md")
+	require.Equal(t, 2, code, output)
+	require.Contains(t, output, "outside the project")
 }
 
 func TestRunCheckpointGateSeesAnEditPastThePathCap(t *testing.T) {
