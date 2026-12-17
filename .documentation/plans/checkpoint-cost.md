@@ -2,6 +2,7 @@
 kind: plan
 created: 2026-12-16
 spec: .documentation/specs/checkpoint-and-ticket-audit.md
+programme: claude-ephant:.documentation/specs/checkpoint-cost.md
 ---
 
 # Checkpoint: lower cost, exact mechanical steps, quality held
