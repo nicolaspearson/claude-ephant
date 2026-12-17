@@ -62,6 +62,14 @@ repository and fits the start block to the limit in every project.
   tokens with 21 user recipes, 13 claude.ai skills, 15 of 17 figma skills and 2
   mattpocock skills listed by name only; a second session cut a different set
   of recipes
+- As of 2026-12-17: from the release carrying checkpoint-cost's
+  session-reviewer, `/ele:checkpoint`'s bugs and small-mode reviewers launch as
+  `ele:session-reviewer`, a typed agent without the Skill tool, in place of the
+  general agent. In one of this repository's sessions an
+  `ele:checkpoint-reviewer` transcript, also typed without the Skill tool, held
+  no skill listing, where a general-agent reviewer's held about 36k
+  characters. Subagent `skills` injection bytes should drop from then, so a
+  baseline read across that release mixes the two
 - As of 2026-12-15, not checked: whether Claude Code lists a skill whose only
   link is `<root>/.claude/skills/<name>` pointing outside the repository, from
   the root, a subdirectory or a linked worktree, and whether omp reads a

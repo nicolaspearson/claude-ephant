@@ -88,7 +88,7 @@ func TestConfigModelOptionTakesAnAliasPerProfile(t *testing.T) {
 
 	output, code = runCommand(t, "config", "list")
 	require.Equal(t, 0, code, output)
-	for _, name := range []string{"model_architect", "model_checkpoint_reviewer", "model_explorer", "model_plan_reviewer", "model_report_reviewer", "model_review_reader"} {
+	for _, name := range []string{"model_architect", "model_checkpoint_reviewer", "model_explorer", "model_plan_reviewer", "model_report_reviewer", "model_review_reader", "model_session_reviewer"} {
 		require.Contains(t, output, "\n"+name+"  \"\"  (default)\n")
 	}
 

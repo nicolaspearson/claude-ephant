@@ -39,6 +39,7 @@ func TestEveryAgentFileNamesItsEffort(t *testing.T) {
 		"plan-reviewer":       "high",
 		"report-reviewer":     "medium",
 		"review-reader":       "medium",
+		"session-reviewer":    "high",
 	}
 	files, err := filepath.Glob(filepath.Join("..", "..", "plugin", "agents", "*.md"))
 	require.NoError(t, err)

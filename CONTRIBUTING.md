@@ -241,16 +241,17 @@ named in its row under [Models](docs/data-and-privacy.md#models); a test in
 
 Each agent also names its `effort:`, with no option: `high` where the session
 acts on its output as a gate (the architect's design built, the plan
-reviewer's plan approved, the checkpoint reviewer's change called done);
-`medium` where the session reads the output in full and judges it itself (an
-explorer's findings, a report reviewer's, another author's change reviewed).
+reviewer's plan approved, the checkpoint and session reviewers' change called
+done); `medium` where the session reads the output in full and judges it
+itself (an explorer's findings, a report reviewer's, another author's change
+reviewed).
 Name it even at `medium`: as of
 2026-12-08 a subagent on a model other than the session's does not take the
 session's level, so such an agent with none runs at a level ele does not
 choose. A test in `cmd/ele` holds each agent's level and fails a file that
 names another or none. A `general-purpose` launch has no agent file, so
-`/ele:checkpoint` passes `effort: high` on launch to its bugs and small-mode
-reviewers and to any stand-in for its reviewer agent.
+where ele's agents are not listed `/ele:checkpoint` passes `effort: high` on
+launch to each stand-in for its reviewer agents.
 
 Changing a model or an effort is a change to cost and to what the agent
 catches. Change the `model:` or `effort:` line or the skill's reviewer table,

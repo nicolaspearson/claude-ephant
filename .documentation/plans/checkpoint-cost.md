@@ -730,6 +730,40 @@ quality held."
     model at effort high, as launch-record reports them, with no skill-listing
     injection in the transcript, one of them running a scratch probe through
     Bash; and `task check FORCE=1` passes
+  - as of 2026-12-17 (Claude Code 2.1.345): no skill listing reaches a typed
+    agent without the Skill tool, so the item's reason stands. A recent
+    `ele:checkpoint-reviewer` re-review transcript held no `skill_listing`
+    attachment and no skill names; a `general-purpose` small-mode reviewer
+    launched in the same session held one of 35,797 characters
+  - as of 2026-12-17, premise check: every code claim holds. `cmd/ele`
+    `modelOption` maps `ele:session-reviewer` to its option unchanged, and
+    `plugin/hooks/pre/ele.ts` reads the agents directory. Beyond the item's
+    list: `cmd/ele` `config_test.go` names every `model_*` option, design.md's
+    Options bullet names them too, and `docs/data-and-privacy.md`'s effort and
+    `CLAUDE_CODE_SUBAGENT_MODEL` paragraphs name checkpoint's general-agent
+    reviewers. Ten graders in five `checkpoint-seeded-*` cases required a
+    `general-purpose` launch, the five launch graders also `effort` high, so
+    this change updates them; the re-review case's need no change.
+    `plugin/skills/checkpoint/SKILL.md` is 499 lines against the lint's 500,
+    so the edit must not grow it. Under omp,
+    `before_subagent_spawn` chooses no model for `model: inherit` and so drops
+    the effort, which session-reviewer-omp owns
+  - as of 2026-12-17: built, short of the done-when's real runs.
+    `plugin/agents/session-reviewer.md` (`model: inherit`, effort high, Bash,
+    Glob, Grep and Read), `model_session_reviewer`, `eleAgents` and the
+    agent-list tests; the checkpoint skill launches it for the Bugs and
+    small-mode reviewers, the general agent passing `effort: high` where ele's
+    agents are not listed; the ten `checkpoint-seeded-*` graders that required
+    a `general-purpose` launch now require `ele:session-reviewer`, the five
+    launch graders with no effort, each red on the old launch in a probe; the
+    docs the item names. `task check FORCE=1` and `task audit` pass at the
+    checkpoint
+  - next: once a release carrying it is installed, run one full and one small
+    checkpoint and read their reviewers' model and effort in `ele usage`'s
+    subagent table and their launches in `ele events --kind agent --name
+    ele:session-reviewer --session <id>`, and `ele events --kind injection
+    --name skills --during checkpoint --session <id>` for no listing in their
+    transcripts, one of them running a scratch probe through Bash
 - [ ] session-reviewer-omp: under omp the agent runs on the session's model at
       effort high with its tool list applied, or what omp cannot do is written
       under this item with the fallback the extension takes

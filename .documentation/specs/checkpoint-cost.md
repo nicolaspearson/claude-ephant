@@ -139,7 +139,10 @@ quality held."
   small-mode reviewer: `model: inherit`, effort high, Bash, Glob, Grep and
   Read, no Skill tool. Its option is `model_session_reviewer`, empty for the
   session's model. Where ele's agents are not listed, the general agent stays
-  the fallback for every reviewer, since the new agent is missing there too
+  the fallback for every reviewer, since the new agent is missing there too. A
+  typed agent because a `general-purpose` launch carries the skill listing: as
+  of 2026-12-17 (Claude Code 2.1.345) an `ele:checkpoint-reviewer` transcript
+  held none, where a `general-purpose` reviewer's in the same session held one
   - rejected: `ele:checkpoint-reviewer` with its model set to inherit, because
     the conventions reviewer would leave sonnet for the session's model
   - rejected: no typed agent for the bugs reviewer, the earlier ruling,
@@ -217,10 +220,3 @@ quality held."
 ## Lockstep
 
 ## Open questions
-
-- Q1: Does a typed agent without the Skill tool, such as
-  `ele:checkpoint-reviewer`, still receive the skill listing? The checkpoint
-  spec dates the fact 2026-10-16 and it has not been re-checked; a yes removes
-  D10's reason.
-  - blocks: none; session-reviewer reads a recent `ele:checkpoint-reviewer`
-    transcript for it before the agent is built and puts a finding to the user

@@ -20,7 +20,7 @@ const launchesLine = "ele-launches"
 
 // The plugin's skill directory and agent file names: omp 19.4.9 drops the plugin prefix as of 2026-12-08, so these names get theirs back.
 var (
-	eleAgents = []string{"architect", "checkpoint-reviewer", "explorer", "plan-reviewer", "report-reviewer", "review-reader"}
+	eleAgents = []string{"architect", "checkpoint-reviewer", "explorer", "plan-reviewer", "report-reviewer", "review-reader", "session-reviewer"}
 	eleSkills = []string{"checkpoint", "dev", "flag", "handoff", "mine", "plan", "plan-audit", "pr", "recall", "recipe", "remember", "review", "setup", "spec", "super-agent", "ticket-audit", "wrap", "write-report"}
 )
 
@@ -67,8 +67,7 @@ type claudeBlock struct {
 	Type      string          `json:"type"`
 }
 
-// The Claude Code line Parse and the other readers take, holding only what a translated line sets; launchesLine is
-// ele's own type.
+// The Claude Code line Parse and the other readers take, holding only what a translated line sets.
 type claudeLine struct {
 	AITitle          string            `json:"aiTitle,omitempty"`
 	Attachment       *claudeAttachment `json:"attachment,omitempty"`
@@ -98,11 +97,11 @@ type claudeOrigin struct {
 	Kind string `json:"kind"`
 }
 
-// TaskIndex is an omp task's place in its call; a Claude Code launch has none.
 type claudeLaunch struct {
-	AgentID   string `json:"agentId"`
-	Effort    string `json:"effort,omitempty"`
-	Model     string `json:"model,omitempty"`
+	AgentID string `json:"agentId"`
+	Effort  string `json:"effort,omitempty"`
+	Model   string `json:"model,omitempty"`
+	// An omp task's place in its call; a Claude Code launch has none.
 	TaskIndex *int   `json:"taskIndex,omitempty"`
 	ToolUseID string `json:"toolUseId"`
 }

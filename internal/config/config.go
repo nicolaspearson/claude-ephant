@@ -146,6 +146,14 @@ var Options = []Option{
 		Name:        "model_review_reader",
 	},
 	{
+		ByProfile:   true,
+		Choices:     modelChoices,
+		Default:     "",
+		Description: "The model ele:session-reviewer, /ele:checkpoint's Bugs and small-mode reviewer, runs on in this profile; empty for the session's.",
+		Kind:        KindChoice,
+		Name:        "model_session_reviewer",
+	},
+	{
 		Default:     true,
 		Description: "Asks for notes in the Stop hook once per stretch of work, and again an hour after the ask with work since; off, /ele:remember still works.",
 		Kind:        KindBoolean,

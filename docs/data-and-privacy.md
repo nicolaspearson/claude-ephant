@@ -36,7 +36,7 @@ review on the model your session uses.
 
 | Skill               | Subagent                                                 | Model          | Effort         | Option                      |
 | ------------------- | -------------------------------------------------------- | -------------- | -------------- | --------------------------- |
-| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's | High           |                             |
+| `/ele:checkpoint`   | Bugs reviewer, and the single reviewer in small mode     | your session's | High           | `model_session_reviewer`    |
 | `/ele:checkpoint`   | Conventions and prose, spec, and the re-review           | Sonnet         | High           | `model_checkpoint_reviewer` |
 | `/ele:dev`          | Architects, two per real design choice                   | Opus           | High           | `model_architect`           |
 | `/ele:dev`          | Explorers                                                | Sonnet         | Medium         | `model_explorer`            |
@@ -51,15 +51,16 @@ review on the model your session uses.
 | `/ele:ticket-audit` | Method runs, when the audit splits or after a compaction | your session's | your session's |                             |
 | `/ele:write-report` | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
 
-Effort is fixed in each agent's file, or for `/ele:checkpoint`'s
-`general-purpose` reviewers passed on launch: high where your session acts on
-the subagent's output as a gate, the design it builds, the plan it approves or
-the change it calls done; medium where your session reads the output in full
-and judges it itself. An option changes a subagent's model, not its effort,
-and `CLAUDE_CODE_EFFORT_LEVEL` overrides every level above. As of 2026-12-08,
-omp 19.4.9 ignores a Claude Code plugin's agent models and efforts, so ele's
-omp extension sets each ele agent's model and effort as it spawns, from its
-option or its file.
+Effort is fixed in each agent's file, or for a `general-purpose` stand-in,
+where ele's agents are not loaded, passed on launch: high where your session
+acts on the subagent's output as a gate, the design it builds, the plan it
+approves or the change it calls done; medium where your session reads the
+output in full and judges it itself. An option changes a subagent's model, not
+its effort, and `CLAUDE_CODE_EFFORT_LEVEL` overrides every level above. As of
+2026-12-08, omp 19.4.9 ignores a Claude Code plugin's agent models and
+efforts, so ele's omp extension sets each ele agent's model and effort as it
+spawns, from its option or its file, and sets neither for an agent whose file
+names `inherit` and whose option is empty.
 
 Every other skill runs in your session, on its model. Sonnet and Opus are
 Claude Code's `sonnet` and `opus` aliases, so a Claude Code update that moves
@@ -79,9 +80,9 @@ To run them on other models without changing the plugin:
 - `CLAUDE_CODE_SUBAGENT_MODEL` with `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` runs
   every subagent on one model, ignoring the model an agent names or a skill
   passes. Without `FORCE`, it reaches only the subagents that name none, the
-  rows above whose Model is `your session's`, except `/ele:review`'s bugs
-  reviewer, whose agent names `inherit`. With `FORCE` it overrides every
-  option above too
+  rows above whose Model is `your session's`, except `/ele:checkpoint`'s bugs
+  and small-mode reviewers and `/ele:review`'s bugs reviewer, whose agents
+  name `inherit`. With `FORCE` it overrides every option above too
 
 Set these variables in your shell or in the `env` block of Claude Code's
 `settings.json`. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` needs Claude Code 2.1.257
@@ -355,6 +356,7 @@ omp 19.4.9. `ele config list` names the profile it reports on: pass
 | `model_plan_reviewer` | empty | The model `ele:plan-reviewer` runs on, set per profile; empty for its agent file's, `opus` |
 | `model_report_reviewer` | empty | The model `ele:report-reviewer` runs on, set per profile; empty for its agent file's, `sonnet` |
 | `model_review_reader` | empty | The model `/ele:review`'s Conventions and Spec reviewers run on, set per profile; empty for `sonnet`. Its Bugs reviewer follows your session's model |
+| `model_session_reviewer` | empty | The model `ele:session-reviewer`, `/ele:checkpoint`'s Bugs and small-mode reviewer, runs on, set per profile; empty for your session's |
 | `notes_ask`        | `true`  | Off, the Stop hook never asks for notes; `/ele:remember` and `/ele:wrap` still propose them |
 | `recipe_dir`       | empty   | An absolute or `~/` path to a folder an approved recipe is written to once, each profile's `skills/<name>` linked to it; empty writes a copy into each profile. `set` refuses a path that is not a folder |
 | `recipes`          | `true`  | Off, `/ele:wrap` offers no recipe; a typed `/ele:recipe` still proposes one |

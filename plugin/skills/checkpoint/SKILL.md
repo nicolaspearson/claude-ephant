@@ -189,7 +189,7 @@ absolute, and Attack surfaces names at least one specific input, state or path.
 **Mode.** The freeze prints the mode each root alone implies. A second
 repository, a capped freeze or a file outside git (`references/OUTSIDE-GIT.md`)
 makes the change full, whatever each freeze printed. Small runs one fresh
-general agent reviewer, passing `effort: high`, that reads the reviewer
+`ele:session-reviewer` passing no effort, or the fallback below, that reads the reviewer
 files and reports under each of their labels; full runs one reviewer per file.
 
 **Spec.** The spec reviewer runs only when the brief quotes a plan item, a
@@ -199,17 +199,17 @@ joins the single reviewer's, which then also reports under §10's Spec reviewer
 label.
 
 **Launch.** Full mode: launch them all in one message so they run in parallel,
-each as the subagent type below, passing an effort only where its row names one.
+each as the subagent type below, passing no effort.
 Each prompt is the brief plus one line: read the reviewer file below, by
 absolute path, first and follow it; the files are under `reviewers/` here.
 
 | Reviewer              | Subagent type             | Effort      | Instructions                     |
 | --------------------- | ------------------------- | ----------- | -------------------------------- |
-| Bugs                  | the general agent         | `high`      | `reviewers/bugs.md`              |
+| Bugs                  | `ele:session-reviewer`    | the agent's | `reviewers/bugs.md`              |
 | Conventions and prose | `ele:checkpoint-reviewer` | the agent's | `reviewers/conventions-prose.md` |
 | Spec                  | `ele:checkpoint-reviewer` | the agent's | `reviewers/spec.md`              |
 
-Where `ele:checkpoint-reviewer` is not listed, use the general agent, still passing `effort: high`.
+Where ele's agents are not listed, use the general agent for each reviewer, small mode's one included, passing `effort: high`.
 
 Without a tool to launch agents — when this skill itself runs in a subagent, for instance —
 run every review in this file inline, one after another, each from its reviewer
@@ -472,7 +472,7 @@ error here: §5, §6 and Stopping early handle it.
 | Error contains | Class | One fix |
 | --- | --- | --- |
 | `<path> is a directory`, `is inside the repository at` or `is neither tracked nor a file` from `freeze` | A directory, or an untracked path missing | Replace a directory with its files from §1's status, checkpointing a submodule or clone as its own repository; drop a missing one |
-| The harness reports the agent type `…checkpoint-reviewer` unknown | Plugin agent not loaded | Launch the general agent with the same prompt and `effort: high` |
+| The harness reports the agent type `…checkpoint-reviewer` or `…session-reviewer` unknown | Plugin agent not loaded | Launch the general agent with the same prompt and `effort: high` |
 | `command not found: <tool>` in a §2 check | The check cannot run here | Report it unverified; no retry |
 | `have the change re-reviewed` from `record` | An edit after the last freeze, or a run with no saved fingerprint, unreviewed | Re-review it per §8, then freeze and record; never freeze and record alone |
 | `holds the checkpoint files of` from `freeze` | Two repositories share a basename | Freeze this one into its own subdirectory of the scratchpad, and use that directory for its §8 hash |
