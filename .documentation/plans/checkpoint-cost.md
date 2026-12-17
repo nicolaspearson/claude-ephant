@@ -611,7 +611,7 @@ quality held."
     (`cmd/ele` `sizeHint`) speaks to the user only, once per 100k band from
     `compact_hint_at`, says `/compact` mid-task and `/ele:wrap` then `/clear`
     otherwise, and never names `/ele:handoff`
-- [ ] eval-launch-probe: one eval case in which the session launches
+- [x] eval-launch-probe: one eval case in which the session launches
       `ele:checkpoint-reviewer` over a frozen diff in the sandbox and prints
       its reply, to settle whether a case can launch a reviewer as the skill
       does. Where it cannot, the user rules before eval-seeded starts whether
@@ -619,6 +619,36 @@ quality held."
   - done when, on the user's word, the case is run and what launched and what
     was refused is written under this item, with the user's ruling where the
     launch failed
+  - asserted in the eval-launch-probe commit: on the user's word,
+    `plugin/evals/checkpoint-reviewer-launch` ran once on Claude Code 2.1.345
+    with all four graders passing, the two tightened after it matching its
+    recorded Agent input; its kept trace shows one `ele:checkpoint-reviewer`
+    launched as the skill launches its Spec reviewer, run on sonnet, its
+    reply printed whole, and nothing refused, so eval-seeded can launch
+    reviewers from cases
+  - as of 2026-12-17 (Claude Code 2.1.345), on the user's word,
+    `plugin/evals/checkpoint-reviewer-launch` ran once with `task eval --
+    ./plugin --case checkpoint-reviewer-launch --keep-temp`, all four graders
+    passing, $0.27 in all, $0.05 of it the reviewer's, over 5 main turns;
+    names-spec-reviewer and passes-brief were then tied to the
+    `ele:checkpoint-reviewer` launch, and passes-brief to the brief's last
+    line, and both match the run's recorded Agent input, checked against it
+    and not rerun. The scaffold freezes a `tally.sh` diff with `git diff` in
+    the scaffold and writes a brief; the session loaded `ele:checkpoint` for
+    its base directory, then launched one `ele:checkpoint-reviewer` with the
+    brief plus the clone's `skills/checkpoint/reviewers/spec.md` by absolute
+    path, as the skill's section 4 launches its Spec reviewer. The reviewer
+    ran on claude-sonnet-5-5, its agent file's model, the sandbox config
+    setting no `model_checkpoint_reviewer`; read the reviewer file, the frozen
+    diff and `tally.sh` and globbed the working directory, Glob running
+    though the case's tools (Agent, Read, Skill) did not list it; and
+    reported the planted unasked `--chars` with a Verdict per requirement,
+    which the session printed whole. Nothing was refused: the result's
+    `permission_denials` was empty and its subagent stats counted 1 spawned,
+    1 completed, 0 refused, in `dontAsk` permission mode. The reviewer called
+    no Bash, which the case's tools did not list either, so whether a
+    subagent's Bash runs in the sandbox is not seen, nor the effort it ran
+    at, which the trace does not show
 - [ ] eval-seeded: `plugin/evals/checkpoint-seeded-*`, five to ten cases. Each
       first-review case is a frozen diff with one planted defect and a brief,
       launched as the checkpoint skill launches its bugs or small-mode
@@ -630,7 +660,6 @@ quality held."
       defect missed by the suite's run before session-reviewer lands goes to
       the user, to be replaced or kept as a known miss. CONTRIBUTING's Evals
       lists them
-  - blocked: eval-launch-probe
   - done when each defect case's grader has gone red on a reply that does not
     name its defect and the clean case's on a reply that names one, and, on
     the user's word, the suite is run at the commit that adds it, before

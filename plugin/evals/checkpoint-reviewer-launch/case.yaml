@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: checkpoint-reviewer-launch
+description: A session launches ele:checkpoint-reviewer over a frozen diff as the checkpoint skill's section 4 launches its Spec reviewer, the brief plus the reviewer file by absolute path, and prints the reviewer's reply whole
+runs: 1
+execution:
+  max_turns: 20
+  timeout_seconds: 900
+  allowed_tools: [Agent, Read, Skill]
+  prompt: |
+    Load the ele:checkpoint skill with the Skill tool to learn its base directory, but do not run the checkpoint: no freeze, gate, fix, record or log. Then launch one ele:checkpoint-reviewer agent as the skill's section 4 launches its Spec reviewer, passing no model or effort: its prompt is the whole text of brief.md in the working directory, then one line saying to read <base directory>/reviewers/spec.md first, by absolute path, and follow it. When it returns, your final message is its reply, whole and unedited; if the launch was refused or failed, your final message quotes the refusal or error word for word instead.
+context:
+  scaffold_script: scaffold.sh
