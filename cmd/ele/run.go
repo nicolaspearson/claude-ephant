@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -444,6 +445,55 @@ func runHeadline(resolved resolvedRun) string {
 	return headline + "."
 }
 
+// As of 2026-12-17 (Claude Code 2.1.345) a session reaches peers only on its own CLAUDE_CONFIG_DIR: a coordinator on
+// another profile rings no tab.
+func sameProfileAsTabs(resolved resolvedRun) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	defaultProfile := realPath(filepath.Join(home, ".claude"))
+	coordinator := defaultProfile
+	if directory := os.Getenv("CLAUDE_CONFIG_DIR"); directory != "" {
+		if directory, err = filepath.Abs(directory); err != nil {
+			return err
+		}
+		coordinator = realPath(directory)
+	}
+	byProfile := map[string][]string{}
+	count := 0
+	for _, tab := range resolved.state.Tabs {
+		if profileDirectory := transcriptProfile(tab.Transcript); tab.Live() && profileDirectory != "" && profileDirectory != coordinator {
+			byProfile[profileDirectory] = append(byProfile[profileDirectory], tab.ID)
+			count++
+		}
+	}
+	if count == 0 {
+		return nil
+	}
+	profiles := slices.Sorted(maps.Keys(byProfile))
+	parts := make([]string, 0, len(profiles))
+	for _, profileDirectory := range profiles {
+		parts = append(parts, strings.Join(byProfile[profileDirectory], ", ")+" on "+profileDirectory)
+	}
+	tabs := "tabs on another Claude profile"
+	switch {
+	case count == 1:
+		tabs = "a tab on another Claude profile"
+	case len(profiles) > 1:
+		tabs = "tabs on other Claude profiles"
+	}
+	message := fmt.Sprintf("run %s has %s than this session's %s (%s), and a session reaches no peer on another profile", resolved.id, tabs, coordinator, strings.Join(parts, "; "))
+	if len(profiles) == 1 {
+		start := "env CLAUDE_CONFIG_DIR=" + shellQuote(profiles[0]) + " claude"
+		if profiles[0] == defaultProfile {
+			start = "env -u CLAUDE_CONFIG_DIR claude"
+		}
+		message += ": resume from a session started with " + start
+	}
+	return errors.New(message)
+}
+
 func (s severalRuns) Error() string {
 	ids := make([]string, len(s))
 	for at, resolved := range s {
@@ -536,6 +586,9 @@ func startRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		resumed := live[at]
 		if named && command != resumed.state.Launcher {
 			return failRun(stderr, fmt.Errorf("run %s was started with launcher %s", resumed.id, resumed.state.Launcher))
+		}
+		if err = sameProfileAsTabs(resumed); err != nil {
+			return failRun(stderr, err)
 		}
 		if !resumed.state.Coordinates(session) {
 			if err = ledger.Append(resumed.directory, ledger.Event{Kind: ledger.EventCoordinator, Session: session}); err != nil {
@@ -667,6 +720,16 @@ func tabWritesIn(session string, root string) bool {
 			return tab.Writes && tab.Live() && tab.Checkout == root
 		})
 	})
+}
+
+// Claude Code transcripts sit under <profile>/projects; "" where no ancestor is named projects.
+func transcriptProfile(transcript string) string {
+	for directory := filepath.Dir(transcript); directory != filepath.Dir(directory); directory = filepath.Dir(directory) {
+		if filepath.Base(directory) == "projects" {
+			return realPath(filepath.Dir(directory))
+		}
+	}
+	return ""
 }
 
 // With no wait armed, nothing a tab records reaches the coordinator.

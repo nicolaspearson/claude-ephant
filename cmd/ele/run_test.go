@@ -999,6 +999,115 @@ func TestRunStartRefusesANewRunUnderAProfileUntilALauncherIsNamed(t *testing.T) 
 	require.Equal(t, "env CLAUDE_CONFIG_DIR=/p/work claude", foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Launcher)
 }
 
+func TestRunStartRefusesAResumeFromAnotherProfileThanALiveTab(t *testing.T) {
+	tests := []struct {
+		closed      bool
+		coordinator func(home string) string
+		name        string
+		stderr      func(home string) string
+		tabProfiles func(home string) []string
+	}{
+		{
+			closed:      true,
+			coordinator: func(string) string { return "" },
+			name:        "a closed tab on another profile",
+			tabProfiles: func(string) []string { return []string{"/p/hyve"} },
+		},
+		{
+			coordinator: func(home string) string { return filepath.Join(home, "hyve-link") },
+			name:        "a link to the tab's profile",
+			tabProfiles: func(home string) []string { return []string{filepath.Join(home, "hyve")} },
+		},
+		{
+			coordinator: func(string) string { return "/p/hyve" },
+			name:        "a tab not bound yet",
+			tabProfiles: func(string) []string { return []string{""} },
+		},
+		{
+			coordinator: func(home string) string { return filepath.Join(home, "hyve") },
+			name:        "a tab started under a link to this profile",
+			tabProfiles: func(home string) []string { return []string{filepath.Join(home, "hyve-link")} },
+		},
+		{
+			coordinator: func(string) string { return "" },
+			name:        "default profile, tab on another",
+			stderr: func(home string) string {
+				return "ele: run " + runTestID + " has a tab on another Claude profile than this session's " + filepath.Join(home, ".claude") + " (t1 on /p/hyve), and a session reaches no peer on another profile: resume from a session started with env CLAUDE_CONFIG_DIR='/p/hyve' claude\n"
+			},
+			tabProfiles: func(string) []string { return []string{"/p/hyve"} },
+		},
+		{
+			coordinator: func(string) string { return "/p/hyve" },
+			name:        "other profile, tab on the default",
+			stderr: func(home string) string {
+				return "ele: run " + runTestID + " has a tab on another Claude profile than this session's /p/hyve (t1 on " + filepath.Join(home, ".claude") + "), and a session reaches no peer on another profile: resume from a session started with env -u CLAUDE_CONFIG_DIR claude\n"
+			},
+			tabProfiles: func(home string) []string { return []string{filepath.Join(home, ".claude")} },
+		},
+		{
+			coordinator: func(string) string { return "/p/hyve" },
+			name:        "same profile as the tab",
+			tabProfiles: func(string) []string { return []string{"/p/hyve"} },
+		},
+		{
+			coordinator: func(string) string { return "" },
+			name:        "tabs on two other profiles",
+			stderr: func(home string) string {
+				return "ele: run " + runTestID + " has tabs on other Claude profiles than this session's " + filepath.Join(home, ".claude") + " (t2, t3 on /p/a; t1 on /p/b), and a session reaches no peer on another profile\n"
+			},
+			tabProfiles: func(string) []string { return []string{"/p/b", "/p/a", "/p/a"} },
+		},
+		{
+			coordinator: func(string) string { return "" },
+			name:        "two tabs on another profile",
+			stderr: func(home string) string {
+				return "ele: run " + runTestID + " has tabs on another Claude profile than this session's " + filepath.Join(home, ".claude") + " (t1, t2 on /p/hyve), and a session reaches no peer on another profile: resume from a session started with env CLAUDE_CONFIG_DIR='/p/hyve' claude\n"
+			},
+			tabProfiles: func(string) []string { return []string{"/p/hyve", "/p/hyve"} },
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			specFixture(t)
+			pinRunClock(t)
+			home, err := filepath.EvalSymlinks(os.Getenv("HOME"))
+			require.NoError(t, err)
+			t.Setenv("HOME", home)
+			require.NoError(t, os.MkdirAll(filepath.Join(home, "hyve"), 0o755))
+			require.NoError(t, os.Symlink(filepath.Join(home, "hyve"), filepath.Join(home, "hyve-link")))
+			t.Setenv("CLAUDE_CONFIG_DIR", "")
+			t.Setenv("CLAUDE_CODE_SESSION_ID", "session-one")
+			_, stderr, code := runSplit(t, "run", "start", "--launcher", "claude", specPath)
+			require.Equal(t, 0, code, stderr)
+			directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+			for index, profileDirectory := range test.tabProfiles(home) {
+				tab := fmt.Sprintf("t%d", index+1)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Item: "item-" + tab, Kind: ledger.EventSpawn, Path: ".documentation/plans/checkout-flow.md", Peer: "ele-" + runTestID + "-" + tab, Plan: "gateway/checkout-flow", Tab: tab, Writes: true}))
+				if profileDirectory != "" {
+					require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "s" + tab, Tab: tab, Transcript: filepath.Join(profileDirectory, "projects", "-w-corp-gateway", "s"+tab+".jsonl")}))
+				}
+			}
+			if test.closed {
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventClosed, Tab: "t1"}))
+			}
+
+			t.Setenv("CLAUDE_CODE_SESSION_ID", "session-two")
+			t.Setenv("CLAUDE_CONFIG_DIR", test.coordinator(home))
+			stdout, stderr, code := runSplit(t, "run", "start", specPath)
+
+			if test.stderr == nil {
+				require.Equal(t, 0, code, stderr)
+				require.Equal(t, "Resumed run "+runTestID+" of "+runRef+".\n", stdout)
+				return
+			}
+			require.Equal(t, 1, code)
+			require.Empty(t, stdout)
+			require.Equal(t, test.stderr(home), stderr)
+			require.Equal(t, []ledger.Coordinator{{Session: "session-one"}}, foldRun(t, directory).Coordinators, "a refused resume lists no coordinator")
+		})
+	}
+}
+
 func TestRunStartWritesARunTheFoldReadsBack(t *testing.T) {
 	gateway, _ := specFixture(t)
 	pinRunClock(t)

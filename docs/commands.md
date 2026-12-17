@@ -222,12 +222,17 @@ claude` sets a variable, and an argument holding a space or a quote needs a
 wrapper script. `--plugin-dir` names a plugin directory each tab loads. Where
 the spec already has a live run, `start` resumes it instead, listing the
 session as one of its coordinators, and refuses a `--launcher` whose words
-are not the run's. It also refuses in a run tab, with no session id, on a
-path outside the checkout, on a file that does not parse as a spec, in a
-directory no owner covers, and, for a new run, where `CLAUDE_CONFIG_DIR` is set
-and no `--launcher` is passed: every tab would start on the login shell's
-profile, so pass `--launcher "env CLAUDE_CONFIG_DIR=<dir> claude"`, or
-`--launcher claude` for the login shell's.
+are not the run's, and a session on another Claude profile than a live tab
+of the run that has started: as of 2026-12-17 (Claude Code 2.1.345), a
+session finds peers only on its own `CLAUDE_CONFIG_DIR`, so that session
+could ring no tab. The refusal names the tabs, each profile directory and,
+where the tabs share one profile, the command to resume from. It also
+refuses in a run tab, with no session id, on a path outside the checkout,
+on a file that does not parse as a spec, in a directory no owner covers,
+and, for a new run, where `CLAUDE_CONFIG_DIR` is set and no `--launcher` is
+passed: every tab would start on the login shell's profile, so pass
+`--launcher "env CLAUDE_CONFIG_DIR=<dir> claude"`, or `--launcher claude`
+for the login shell's.
 
 A run outlives its coordinator's `/clear`. A session that starts in the
 checkout a live run was started from, at startup, after `/clear` or after a

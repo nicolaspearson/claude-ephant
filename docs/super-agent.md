@@ -288,6 +288,14 @@ full, and use a wrapper script for an argument that holds a space. It
 belongs to the run: every tab of the run starts with it, and a resumed run
 keeps the one it was started with.
 
+Run the coordinator and its tabs on one Claude profile. As of 2026-12-17
+(Claude Code 2.1.345), a session finds other sessions only on its own
+`CLAUDE_CONFIG_DIR`, so a coordinator on another profile could ring no tab.
+`ele run start` refuses that resume once a tab has started and, where the
+tabs share one
+profile, names the command to start the coordinator with, such as
+`env CLAUDE_CONFIG_DIR=<dir> claude`.
+
 A tab starts on the launcher's model unless you set
 [`run_tab_model`](data-and-privacy.md#options), which ele passes to each
 tab's launcher as `--model`, alignment tabs included. In a terminal:
