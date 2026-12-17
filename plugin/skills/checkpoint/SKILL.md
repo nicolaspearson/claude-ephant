@@ -189,8 +189,8 @@ absolute, and Attack surfaces names at least one specific input, state or path.
 **Mode.** The freeze prints the mode each root alone implies. A second
 repository, a capped freeze or a file outside git (`references/OUTSIDE-GIT.md`)
 makes the change full, whatever each freeze printed. Small runs one fresh
-`ele:session-reviewer` passing no effort, or the fallback below, that reads the reviewer
-files and reports under each of their labels; full runs one reviewer per file.
+reviewer — `ele:session-reviewer`, passing no effort, or the fallback below — that reads the
+reviewer files and reports under each of their labels; full runs one reviewer per file.
 
 **Spec.** The spec reviewer runs only when the brief quotes a plan item, a
 fetched ticket, a confirmed done-when or `/ele:dev`'s mini plan: in full mode as a third reviewer,
@@ -209,7 +209,7 @@ absolute path, first and follow it; the files are under `reviewers/` here.
 | Conventions and prose | `ele:checkpoint-reviewer` | the agent's | `reviewers/conventions-prose.md` |
 | Spec                  | `ele:checkpoint-reviewer` | the agent's | `reviewers/spec.md`              |
 
-Where ele's agents are not listed, use the general agent for each reviewer, small mode's one included, passing `effort: high`.
+Where ele's agents are not listed, use the general agent for each reviewer, small mode's reviewer included, passing `effort: high`.
 
 Without a tool to launch agents — when this skill itself runs in a subagent, for instance —
 run every review in this file inline, one after another, each from its reviewer

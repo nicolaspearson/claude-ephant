@@ -758,12 +758,18 @@ quality held."
     launch graders with no effort, each red on the old launch in a probe; the
     docs the item names. `task check FORCE=1` and `task audit` pass at the
     checkpoint
-  - next: once a release carrying it is installed, run one full and one small
-    checkpoint and read their reviewers' model and effort in `ele usage`'s
-    subagent table and their launches in `ele events --kind agent --name
-    ele:session-reviewer --session <id>`, and `ele events --kind injection
-    --name skills --during checkpoint --session <id>` for no listing in their
-    transcripts, one of them running a scratch probe through Bash
+  - as of 2026-12-17 (Claude Code 2.1.345): a real full checkpoint, branch
+    scope over 1643fe8, ran its Bugs reviewer as `ele:session-reviewer`. `ele
+    usage` reports it on claude-opus-5-5, the session's model, at effort high;
+    `ele events --kind agent --during checkpoint` lists its launch, while
+    `--kind injection` in the same window lists no skill listing, only the
+    session's own `UserPromptSubmit`; it ran a scratch probe through Bash. It
+    was offered no Glob or Grep, the same as the main session, so not the agent
+    file's doing. `task check FORCE=1` and `task audit` pass
+  - next: one real small-mode checkpoint, its reviewer's model and effort read
+    in `ele usage`'s subagent table, its launch in `ele events --kind agent
+    --name ele:session-reviewer --session <id>`, and `ele events --kind
+    injection --name skills --during checkpoint --session <id>` for no listing
 - [ ] session-reviewer-omp: under omp the agent runs on the session's model at
       effort high with its tool list applied, or what omp cannot do is written
       under this item with the fallback the extension takes
