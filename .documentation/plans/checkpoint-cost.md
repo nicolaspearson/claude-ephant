@@ -650,7 +650,7 @@ quality held."
     no Bash, which the case's tools did not list either, so whether a
     subagent's Bash runs in the sandbox is not seen, nor the effort it ran
     at, which the trace does not show
-- [ ] eval-seeded: `plugin/evals/checkpoint-seeded-*`, five to ten cases. Each
+- [x] eval-seeded: `plugin/evals/checkpoint-seeded-*`, five to ten cases. Each
       first-review case is a frozen diff with one planted defect and a brief,
       launched as the checkpoint skill launches its bugs or small-mode
       reviewer at the commit under test, and graded on the reply naming the
@@ -666,6 +666,13 @@ quality held."
     the user's word, the suite is run at the commit that adds it, before
     session-reviewer and freeze-copies land, and its verdicts are written
     under this item
+  - asserted in the eval-seeded commit: on the user's word, the suite ran in
+    the user's shell at 489a798, the commit adding it, before session-reviewer
+    and freeze-copies landed; 18 runs, every grader passed in every run (54 of
+    54), each defect caught at three of three and the clean case naming none
+    at three of three, this tick's checkpoint reviewer reading all 18 replies
+    and finding each planted defect named as a finding and none in the clean
+    ones; the graders' red checks are the six-cases line below
   - as of 2026-12-17, premise check: the checkpoint skill launches its Bugs
     reviewer and its small-mode reviewer as the general agent passing `effort:
     high` (its Review section's Mode paragraph and Launch table), and its
@@ -688,16 +695,22 @@ quality held."
     finding, the clean case's went red on a reply naming one, and each launch
     grader went red on the wrong type, effort or inputs (93 checks).
     CONTRIBUTING's Evals lists them
-  - next: on the user's word, run the six with `task eval -- ./plugin --case
-    'checkpoint-seeded-*' --keep-temp --json <file>` at the commit adding
-    them, before session-reviewer and freeze-copies land; tally each grader
-    per run, caught at two of three; write the verdicts here and take each
-    miss to the user with the reviewer's reply from its kept trace, since a
-    reply naming the defect in words the pattern lacks fails its grader too.
-    `launches-bugs-reviewer` and `launches-small-reviewer` red on every run of
-    the five general-agent cases, with rereview-cd's launch grader green,
-    point at the sandbox dropping `effort`, not at the session's reading of
-    the skill
+  - as of 2026-12-17 (Claude Code 2.1.345), on the user's word, the suite
+    ran in the user's shell with `task eval -- ./plugin --case
+    'checkpoint-seeded-*' --keep-temp --json <file>` at 489a798, the commit
+    adding it, before session-reviewer and freeze-copies: 18 runs, $6.72 in
+    all ($0.31 to $0.47 a run), 910 s, no run errored. Every grader passed
+    in every run, 54 of 54, so each defect is caught at three of three and
+    the clean case names none at three of three; no miss goes to the user.
+    The run could not start from the run tab: `ele run`'s hook refuses `task
+    eval*` under the spec's run deny list, the user's word notwithstanding
+  - as of 2026-12-17: an Agent input in the sandbox carries the `effort`
+    passed. The five general-agent cases' launch graders, which require
+    `"effort": "high"` in the Agent input, passed in all 15 runs, and each of
+    those runs' kept traces records the Agent input as `subagent_type`
+    general-purpose, `effort` high, and every model call in them on
+    claude-opus-5-5.
+    Whether the reviewer ran at that effort the trace does not show
 - [ ] session-reviewer: `plugin/agents/session-reviewer.md`, `model: inherit`,
       effort high, with Bash, Glob, Grep and Read; the checkpoint skill
       launches it for the bugs reviewer and the small-mode reviewer, the
@@ -712,7 +725,6 @@ quality held."
       Options and README's Options. A dated line in recipe-scope's Context
       while that plan is active, since subagent listing injections move its
       baseline
-  - blocked: eval-seeded
   - done when a real full checkpoint's bugs reviewer and a real small
     checkpoint's reviewer each run as `ele:session-reviewer` on the session's
     model at effort high, as launch-record reports them, with no skill-listing
@@ -885,7 +897,7 @@ quality held."
       `references/DELTA.md`, `references/LOG.md`, the spec's run and record
       bullets, `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md` and
       `ele checkpoint freeze --help` say so
-  - blocked: ci-manifest, eval-seeded, gate-sessions/foreign-edits,
+  - blocked: ci-manifest, gate-sessions/foreign-edits,
     gate-sessions/record-merge; the last two rewrite `Record`, the delta and
     the sweep
   - done when a test freezes, edits one path and freezes again, and the
@@ -997,7 +1009,7 @@ quality held."
 - [ ] eval-after: on the user's word, the seeded suite is run again once the
       new reviewer agent and the fixes-only re-review are in, and its verdicts
       written beside eval-seeded's
-  - blocked: eval-seeded, freeze-copies, session-reviewer
+  - blocked: freeze-copies, session-reviewer
   - done when both sets of verdicts sit side by side under this item, each
     first-review case's record shows `ele:session-reviewer` launched and the
     re-review case's the fixes-only diff given, and a defect caught before and
