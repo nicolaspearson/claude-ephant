@@ -60,7 +60,8 @@ quality held."
   active; `internal/index` `duringCondition` works a skill's window out at
   query time, one skill a query. `ele usage` sums tokens by main thread and
   subagent only (`internal/dto`, `Usage`). `ele usage`, `ele events` and `ele
-  checkpoint stats` take a `--since` and no end date
+  checkpoint stats` take `--since` and `--until` (as of 2026-12-17, from
+  context-by-skill)
 - As of 2026-12-16: the `agent` event carries the subagent type, a
   description, the background flag and the reviewer files, not the launch's
   model or effort (`internal/transcript`, `agentAttributes`), and nothing
@@ -193,6 +194,17 @@ quality held."
   its blockers. matt-pocock-port's three reviewer items change what reviewers
   hunt in the same window, so the baseline names them and their effect is read
   apart
+- The baseline's range starts 2026-12-09, the day after f697ef2 and 53bdf2d
+  moved the reviewers to effort high, and runs to before checkpoint-baseline's
+  date, 2026-12-17 (ruled 2026-12-17): findings per checkpoint went from about
+  8 on 2026-12-08, the day v1.6.0 shipped the change, to 14 on 2026-12-09, and
+  the full checkpoint's median subagent tokens more than doubled, so a range
+  across it judges requirements 2 and 4 against neither period. Requirement
+  4's margins, set at the baseline the same day, are under checkpoint-baseline
+  - rejected: the 30 days before the item's date, because it mixes the two
+    periods
+  - rejected: waiting until 2026-12-23 for 14 days after the change, because
+    421 checkpoints already give the figures and the item would wait 6 days
 - Quality is judged three ways: confirmed findings per checkpoint by stage,
   the refuted share, and an eval with seeded defects that launches the
   reviewers as the skill does. The eval costs model calls and runs on the
@@ -392,8 +404,9 @@ quality held."
     and no call under `launch not found`. Of 253 `agent` events,
     232 carried an `agentId`; 19 of the other 21 were launches the auto-mode
     classifier refused, whose results name no subagent
-- [ ] checkpoint-baseline: the measures cost-after will repeat, taken over the
-      30 days before this item's date with `--since` and `--until`, and
+- [x] checkpoint-baseline: the measures cost-after will repeat, taken from
+      2026-12-09, the day after the reviewers moved to effort high (f697ef2,
+      53bdf2d), to this item's date with `--since` and `--until`, and
       written under this item with the commit and the commands: per
       checkpoint, by mode, the medians context-by-skill's stats print;
       confirmed findings by stage and severity; the refuted share by source;
@@ -411,13 +424,139 @@ quality held."
     each rerun once from its command gives the same figure, the user's margins
     for requirement 4 are written beside them, and the line naming
     matt-pocock-port's three reviewer items is there
+  - asserted in the checkpoint-baseline commit: the stats, jq and events
+    commands written under this item, run twice over a copy of the data
+    directory with a build of 74c25c7, printed identical output, and the
+    plan's two code blocks run verbatim printed the figures written; the
+    range starts 2026-12-09 and requirement 4's margins are as the user
+    ruled; audit-agents' count is left to that item
+  - as of 2026-12-17, premise check at 74c25c7: `ele checkpoint stats`
+    (`cmd/ele` `checkpointStats`) takes `--since`, `--until`, `--join
+    session|time` and `--no-sync`, no `--project` or profile option, and
+    reads the one log under the data directory, every repository's; it prints
+    the cost medians by mode with the share joined each way (`WriteCost`), the
+    inconclusive mutation share and median duration by mode (`Report`). The
+    refuted share is printed per stage, source and mode row with no total per
+    source; confirmed findings by severity only per source, crediting each
+    `also_raised_by` source too. No command prints confirmed findings by stage
+    and severity, the blocker and defect count at stage `review` per full
+    checkpoint that requirement 4 is judged on, or the fix-origin share: those
+    are taken by jq over the log, each finding counted once
+  - as of 2026-12-17: general-agent launches naming a reviewer file are
+    counted from `ele events --kind agent`, names `general-purpose` (Claude
+    Code) and `task` (omp, `internal/transcript` `agentName`), keeping events
+    whose `reviewers` attribute names a checkpoint reviewer file and no other
+    skill's; no command counts them. No stats or usage output names a
+    profile; `ele events` lines carry one. audit-agents is blocked on this
+    item, so its count goes into the baseline when that item takes it, as its
+    body says, not at this tick
+  - as of 2026-12-17: the installed ele (f2c515c) predates `--until` and
+    `--join time`, so the measures are taken with a build of HEAD over a
+    clonefile copy of the data directory, leaving the installed index at
+    version 17 untouched
+  - baseline, taken 2026-12-17 with a build of 74c25c7 over a copy of the
+    data directory synced that day, range 2026-12-09 to before 2026-12-17
+    (local days), every repository in the log. Each command below was run
+    twice and printed identical output. The index read profiles claude, hyve,
+    omp and omp-hyve, whose checkpoint skill runs in the range were 108, 130,
+    9 and 0 (`ele events --kind skill --name ele:checkpoint --since 2026-12-09
+    --until 2026-12-17 --limit 0 --no-sync`, counted by profile); the log
+    holds no profile, so the jq measures read every logged checkpoint in the
+    range, all 421
+    - `ele checkpoint stats --since 2026-12-09 --until 2026-12-17 --join time
+      --no-sync`: 421 checkpoints, full 272 and small 149, median change 165
+      lines; no review or temp-directory run in the range. Joined by repository
+      and time 337 (80%), not joined 84 (19%). Medians per joined checkpoint,
+      full (209 joined): 54 main-thread tool calls, 9,750,075 main-thread
+      tokens, 5,623,315 subagent tokens; small (128 joined): 19, 3,100,982
+      and 1,343,324. Mutations 3,973 run, 82 inconclusive (printed 2%, 2.06%
+      computed). Median duration 13.5m over 420, full 20.5m, small 5.0m
+    - the log measures, by jq over the log, each finding counted once under
+      its own source. The range and filters are those `ele checkpoint stats`
+      applies, which match while the range holds no `replaces` line, as this
+      one does not:
+
+      ```sh
+      L="$HOME/Library/Application Support/claude-ephant/logs/checkpoints.jsonl"
+      s=$(date -j -f '%Y-%m-%d %H:%M' '2026-12-09 00:00' +%s)
+      u=$(date -j -f '%Y-%m-%d %H:%M' '2026-12-17 00:00' +%s)
+      jq -n -r --argjson s "$s" --argjson u "$u" '
+        [inputs | select((.date | fromdate) >= $s and (.date | fromdate) < $u
+          and (.scope // "" | IN("local-branch", "mr") | not)
+          and (.repository | test("^(/private)?/(tmp|var/folders)/") | not))] as $r
+        | [$r[] | .mode as $m | .findings[]? | . + {m: $m}] as $f
+        | def ok: .verdict | IN("deliberate", "fixed");
+          def share(p): "\(map(select(p)) | length) of \(length)";
+        ($r | group_by(.mode)[] | "checkpoints \(.[0].mode) \(length)"),
+        ($f | map(select(ok)) | group_by([.m, .stage, .severity])[]
+          | "confirmed \(.[0].m) \(.[0].stage) \(.[0].severity) \(length)"),
+        "refuted all \($f | share(.verdict == "refuted"))",
+        "refuted review full \($f | map(select(.stage == "review" and .m == "full"))
+          | share(.verdict == "refuted"))",
+        ($f | group_by(.source)[] | select(length >= 20)
+          | "refuted \(.[0].source) \(share(.verdict == "refuted"))"),
+        "fix-origin \($f | share(.origin == "fix"))"' "$L"
+      ```
+
+    - confirmed findings, blocker, defect, quality and nit, per full
+      checkpoint: review 14, 360, 1,733, 1,163 (0.05, 1.32, 6.37, 4.28);
+      rereview 3, 122, 516, 516; gate 16, 8, 27, 29; mutation 0, 4, 50, 7;
+      user 0, 16, 18, 2. Per small checkpoint: review 2, 55, 277, 157 (0.01,
+      0.37, 1.86, 1.05); rereview 1, 19, 130, 102; gate 0, 1, 6, 5; user 0,
+      1, 0, 0
+    - requirement 4's figure: 374 confirmed blocker and defect findings at
+      stage `review` over 272 full checkpoints, 1.38 per full checkpoint; the
+      range's two halves, the jq with `u` at 2026-12-13 and then `s` at
+      2026-12-13, gave 1.53 and 1.14
+    - refuted share: every finding 95 of 5,647 (1.7%); stage `review` in full
+      checkpoints 58 of 3,428 (1.7%), the halves 2.1% and 1.0%. By source of
+      20 findings or more:
+      bugs 14 of 1,171 (1.2%), conventions 17 of 1,046 (1.6%), prose 12 of
+      2,324 (0.5%), spec 36 of 845 (4.3%), mutation 2 of 55, user 1 of 45,
+      ele plan check 0 of 27, rereview 0 of 28
+    - fix-origin share: 1,373 of 5,647 findings (24.3%)
+    - general-agent launches naming a checkpoint reviewer file: 502, 62.8 a
+      day and 1.19 a checkpoint; claude 195, hyve 267, omp 40. An event keeps
+      a reviewer file's base name only, and the spec skill's `spec.md` shares
+      checkpoint's, so a launch naming another skill's reviewer file, `plan`,
+      `pr` or `report`, is left out:
+
+      ```sh
+      for n in general-purpose task; do
+        ele events --kind agent --name $n --since 2026-12-09 --until 2026-12-17 --limit 0 --no-sync
+      done | jq -s -r '[.[] | select(any(.attributes.reviewers[]?;
+          IN("bugs", "conventions-prose", "spec"))
+        and all(.attributes.reviewers[]; IN("plan", "pr", "report") | not))]
+        | length, (group_by(.profile)[] | "\(.[0].profile) \(length)")'
+      ```
+
+    - audit-agents' count: not taken; that item adds it here as a rate
+  - as of 2026-12-17: the 30 days before this date straddled 2026-12-08's
+    move of the reviewers to effort high, after which findings per
+    checkpoint went from 7.5 to 13.4 (the jq's findings over its checkpoints,
+    each period) and rose in each of the 10 repositories with checkpoints in
+    both periods (the jq's `$r` grouped by repository). Over 2026-11-17 to
+    before 2026-12-08, by the commands above with those dates, the full
+    median was 33 main-thread tool calls and 2,188,218 subagent tokens, 0.98
+    confirmed blocker and defect findings per full checkpoint at first
+    review, and a 6.9% refuted share at stage `review` in full checkpoints
+  - requirement 4's margins, ruled by the user 2026-12-17: confirmed blocker
+    and defect findings at stage `review` per full checkpoint no more than
+    20% below the baseline, so at least 1.10; the refuted share at stage
+    `review` in full checkpoints no more than 1.5 points above it, so at most
+    3.2%
+  - matt-pocock-port's three reviewer items, test-antipatterns
+    (`reviewers/bugs.md`), design-heuristics (the Shape section of
+    `reviewers/conventions-prose.md`) and agent-writing-reference (the
+    conventions-prose reviewer reads `plugin/reference/writing-for-agents.md`),
+    were all unticked at the baseline; cost-after reads the effect of each
+    that lands before it apart, from the date its commit took effect
 - [ ] hint-decision: with context-by-skill's and launch-record's reports in
       hand, put to the user whether `compact_hint_at` drops, whether handoffs
       come earlier, and which skills should do their work in a subagent, each
       with the figure behind it; write the rulings into this plan's Decisions
       with the date each took effect, so cost-after reads its effect apart,
       and any work they call for into its Inbox
-  - blocked: checkpoint-baseline
   - done when each of the three questions has a ruling written with its figure
 - [ ] eval-launch-probe: one eval case in which the session launches
       `ele:checkpoint-reviewer` over a frozen diff in the sandbox and prints
@@ -438,7 +577,7 @@ quality held."
       defect missed by the suite's run before session-reviewer lands goes to
       the user, to be replaced or kept as a known miss. CONTRIBUTING's Evals
       lists them
-  - blocked: checkpoint-baseline, eval-launch-probe
+  - blocked: eval-launch-probe
   - done when each defect case's grader has gone red on a reply that does not
     name its defect and the clean case's on a reply that names one, and, on
     the user's word, the suite is run at the commit that adds it, before
@@ -458,7 +597,7 @@ quality held."
       Options and README's Options. A dated line in recipe-scope's Context
       while that plan is active, since subagent listing injections move its
       baseline
-  - blocked: checkpoint-baseline, eval-seeded
+  - blocked: eval-seeded
   - done when a real full checkpoint's bugs reviewer and a real small
     checkpoint's reviewer each run as `ele:session-reviewer` on the session's
     model at effort high, as launch-record reports them, with no skill-listing
@@ -479,7 +618,6 @@ quality held."
       `reference/explorer.md` where its rules need a line for an audit, the
       checkpoint spec's Ticket-audit section and design.md's Agents bullet say
       so. A dated line in recipe-scope's Context while that plan is active
-  - blocked: checkpoint-baseline
   - done when a plan-audit and a ticket-audit over one fixed corpus, run
     before and after, each report every method with its cites, and the after
     run raises every finding at major or above that the before run raised or
@@ -513,7 +651,6 @@ quality held."
       only field, `reviewers/bugs.md`, `references/PLAN-GATE.md`,
       `references/REGATE.md`, the spec, `docs/checkpoint-and-ticket-audit.md`,
       `docs/commands.md` and each command's `--help` say so
-  - blocked: checkpoint-baseline
   - done when a second checkpoint in a repository reads the manifest with no
     CI file read in its transcript; an edit to a CI file, and a workflow file
     added beside it, each make the next one re-derive it; a test with a
@@ -595,7 +732,6 @@ quality held."
       `references/LOG.md`, `docs/checkpoint-and-ticket-audit.md`,
       `docs/commands.md`, `ele mutate --help` and the spec, its sentence on
       which commands the skills run included, say so
-  - blocked: checkpoint-baseline
   - done when a batch of six mutations prints, in turn, inconclusive for an
     anchor that occurs twice, inconclusive for one that does not compile,
     inconclusive for one whose test exceeds the limit, red, green, and other
@@ -627,9 +763,9 @@ quality held."
       `references/DELTA.md`, `references/LOG.md`, the spec's run and record
       bullets, `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md` and
       `ele checkpoint freeze --help` say so
-  - blocked: checkpoint-baseline, ci-manifest, eval-seeded,
-    gate-sessions/foreign-edits, gate-sessions/record-merge; the last two
-    rewrite `Record`, the delta and the sweep
+  - blocked: ci-manifest, eval-seeded, gate-sessions/foreign-edits,
+    gate-sessions/record-merge; the last two rewrite `Record`, the delta and
+    the sweep
   - done when a test freezes, edits one path and freezes again, and the
     fixes-only diff holds that edit alone; a test returns a frozen path to
     HEAD and the diff shows its removal; a test starts a new run over the same
@@ -674,9 +810,9 @@ quality held."
       the paths the session keeps. The skill's Scope keeps what needs
       judgement; `eleNotWork`, the spec, `docs/commands.md` and `ele
       checkpoint scope --help` say so
-  - blocked: checkpoint-baseline, gate-sessions/foreign-edits,
-    gate-sessions/record-merge; they change how the gate reads a session's
-    paths and what the coverage check prints
+  - blocked: gate-sessions/foreign-edits, gate-sessions/record-merge; they
+    change how the gate reads a session's paths and what the coverage check
+    prints
   - done when a test over a tree with a rename, an untracked directory and a
     path staged differently prints all three lists, a tree mid-merge is
     refused, each having gone red once, and a real checkpoint's Scope makes no
@@ -733,7 +869,6 @@ quality held."
       The skill's Gather step, `eleNotWork`, the spec's bullet on the brief's
       convention files, `docs/checkpoint-and-ticket-audit.md`,
       `docs/commands.md` and `ele checkpoint conventions --help` say so
-  - blocked: checkpoint-baseline
   - done when a test with a changed file under a directory holding its own
     `CLAUDE.md`, and a global file importing another, prints all four files,
     having gone red once
@@ -757,9 +892,8 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: audit-agents, checkpoint-baseline, commits-command,
-    conventions-command, eval-after, hint-decision, log-faults,
-    log-vocabulary, mutate-credit, regate-command
+  - blocked: audit-agents, commits-command, conventions-command, eval-after,
+    hint-decision, log-faults, log-vocabulary, mutate-credit, regate-command
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - done when both sets of measures sit side by side under this item, each
