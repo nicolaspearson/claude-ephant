@@ -148,3 +148,12 @@ func TestSpokenTextJoinsEveryTextBlock(t *testing.T) {
 
 	require.Equal(t, "first\nsecond\nline", spokenText(turn))
 }
+
+func TestWithReplyEndsTheTurnWithAReplyItLacks(t *testing.T) {
+	turn := "\x1eTURN go\n\x1eTEXT\nAll done.\n\x1eTOOL Edit \"a.go\""
+
+	require.Equal(t, turn+"\n\x1eTEXT\nTwo are left.", withReply(turn, " Two are left.\n"))
+	require.Equal(t, turn, withReply(turn, "All done."))
+	require.Equal(t, turn, withReply(turn, " \n"))
+	require.Empty(t, withReply("", "All done."))
+}

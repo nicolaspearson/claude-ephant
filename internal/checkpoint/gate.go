@@ -39,9 +39,10 @@ var (
 
 type GateInput struct {
 	// IsWork says whether a Bash command may write; nil counts every one as work.
-	IsWork  func(command string) bool
-	Root    string
-	Session string
+	IsWork    func(command string) bool
+	LastReply string
+	Root      string
+	Session   string
 	// Shared is whether another writer works in Root, as a run's writing tab does beside its coordinator: what moved
 	// is then the turn's own only where its edits name it, even after Bash work or where the tail cut the turn's start.
 	Shared         bool
@@ -71,7 +72,7 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 	if len(moved) == 0 && now.Capped == 0 {
 		return ""
 	}
-	turn := lastTurn(tail)
+	turn := withReply(lastTurn(tail), input.LastReply)
 	// Past the cap a path has no hash to move: the turn's edits stand in, and a placeholder for a Bash write, which names none.
 	if now.Capped > 0 {
 		edited, bashWork := turnEdits(turn, input.Root, input.IsWork)
@@ -437,6 +438,16 @@ func spokenText(turn string) string {
 		}
 	}
 	return strings.Join(said, "\n")
+}
+
+// As of 2026-12-18 (Claude Code 2.1.345) the Stop hook can run before the final reply reaches the transcript. With no
+// turn read, a reply alone names nothing this turn wrote.
+func withReply(turn string, reply string) string {
+	reply = strings.TrimSpace(reply)
+	if reply == "" || turn == "" || strings.TrimSpace(finalText(turn)) == reply {
+		return turn
+	}
+	return strings.TrimRight(turn, "\n") + "\n\x1eTEXT\n" + reply
 }
 
 // withoutBash drops Bash lines: a command that greps transcripts for a skill call is not one.

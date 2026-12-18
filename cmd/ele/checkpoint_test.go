@@ -384,6 +384,31 @@ func TestRunCheckpointGateReadsAnOmpTranscript(t *testing.T) {
 	}
 }
 
+func TestRunCheckpointGateReadsTheReplyTheTranscriptHasNotYetWritten(t *testing.T) {
+	for name, test := range map[string]struct {
+		block      bool
+		reply      string
+		transcript []string
+	}{
+		"no reply in the input, the transcript claiming done":            {block: true, transcript: []string{"PROMPT:go", editMain, doneClaim}},
+		"reply claiming done, no transcript read":                        {reply: doneClaim},
+		"reply claiming done, the transcript ending at the edit":         {block: true, reply: doneClaim, transcript: []string{"PROMPT:go", editMain}},
+		"reply naming work left, the transcript claiming done":           {reply: "The parser step is now done; two are left.", transcript: []string{"PROMPT:go", editMain, doneClaim}},
+		"reply of whitespace, the transcript claiming done":              {block: true, reply: " \n", transcript: []string{"PROMPT:go", editMain, doneClaim}},
+		"reply reporting both passes, the transcript ending at the edit": {reply: "**Quality — ran.** **Prose — ran.** Ready to commit.", transcript: []string{"PROMPT:go", "All done.", editMain}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := hookRepository(t)
+			snapshotHook(t)
+			dirty(t, root)
+
+			output := gateHookReplying(t, transcriptFile(t, test.transcript...), test.reply)
+
+			require.Equal(t, test.block, strings.Contains(output, `"hookSpecificOutput"`), output)
+		})
+	}
+}
+
 func TestRunCheckpointGateRunReadsAPlanFileAloneWithItsWarning(t *testing.T) {
 	root := hookRepository(t)
 	writeTestFile(t, root, ".documentation/plans/p.md", "---\nkind: plan\ncreated: 2026-12-01\n---\n\n# P\n\n## Why\n\nw\n\n## Actions\n\n- [ ] Unnamed\n  done when it is\n- [ ] Close\n")
@@ -971,7 +996,21 @@ func gateHook(t *testing.T, transcriptPath string, stopHookActive bool) string {
 
 func gateHookAs(t *testing.T, session string, transcriptPath string, stopHookActive bool) string {
 	t.Helper()
-	input, err := json.Marshal(map[string]any{"session_id": session, "stop_hook_active": stopHookActive, "transcript_path": transcriptPath})
+	return gateHookWith(t, map[string]any{"session_id": session, "stop_hook_active": stopHookActive, "transcript_path": transcriptPath})
+}
+
+func gateHookReplying(t *testing.T, transcriptPath string, reply string) string {
+	t.Helper()
+	fields := map[string]any{"session_id": hookSession, "stop_hook_active": false, "transcript_path": transcriptPath}
+	if reply != "" {
+		fields["last_assistant_message"] = reply
+	}
+	return gateHookWith(t, fields)
+}
+
+func gateHookWith(t *testing.T, fields map[string]any) string {
+	t.Helper()
+	input, err := json.Marshal(fields)
 	require.NoError(t, err)
 	var stdout, stderr bytes.Buffer
 	code := checkpointCommand(context.Background(), []string{"gate"}, bytes.NewReader(input), &stdout, &stderr)

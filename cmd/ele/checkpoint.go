@@ -21,10 +21,11 @@ import (
 )
 
 type hookInput struct {
-	Reason         string          `json:"reason"`
-	SessionID      string          `json:"session_id"`
-	StopHookActive json.RawMessage `json:"stop_hook_active"`
-	TranscriptPath string          `json:"transcript_path"`
+	LastAssistantMessage string          `json:"last_assistant_message"`
+	Reason               string          `json:"reason"`
+	SessionID            string          `json:"session_id"`
+	StopHookActive       json.RawMessage `json:"stop_hook_active"`
+	TranscriptPath       string          `json:"transcript_path"`
 }
 
 func checkpointCommand(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
@@ -283,7 +284,7 @@ func checkpointGate(ctx context.Context, args []string, stdin io.Reader, stdout 
 	}
 	stopHookActive := hookActive(input.StopHookActive)
 	shared := tabWritesIn(input.SessionID, root)
-	reason := checkpoint.Gate(ctx, checkpoint.GateInput{IsWork: commandIsWork, Root: root, Shared: shared, Session: input.SessionID, StopHookActive: stopHookActive, TranscriptPath: input.TranscriptPath}, stateFile)
+	reason := checkpoint.Gate(ctx, checkpoint.GateInput{IsWork: commandIsWork, LastReply: input.LastAssistantMessage, Root: root, Session: input.SessionID, Shared: shared, StopHookActive: stopHookActive, TranscriptPath: input.TranscriptPath}, stateFile)
 	if reason == "" {
 		return 0
 	}

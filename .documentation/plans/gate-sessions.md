@@ -318,19 +318,38 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     session's`, without the `mine` alternative, with the pattern widened to
     `(another|other) session`, and without either word boundary of `(\bnot|n't)
     mine\b`; design.md's `disputed` list names them
-- [ ] stop-reply: the gate judges the done claim on the Stop hook input's
-  `last_assistant_message` where it is present, and on the transcript's final
-  text block otherwise, as under omp; cmd/ele's `hookInput` and
-  internal/checkpoint `GateInput` carry it. The checkpoint spec's done-claim
-  bullet names the source and states the race as a dated fact: under Claude
-  Code 2.1.345 a Stop hook can run before the turn's final reply reaches the
-  transcript, so the gate saw no done claim and passed
+- [x] stop-reply: where the Stop hook input carries
+  `last_assistant_message` and it is not already the turn's last text block,
+  the gate appends it to the rendered turn as its final text block, so the
+  done claim and the quality and prose pass mentions read the reply the
+  transcript may not hold yet; without it, as under omp, the transcript
+  alone; cmd/ele's `hookInput` and internal/checkpoint `GateInput` carry it.
+  The checkpoint spec's done-claim bullet names the source and states the
+  race as a dated fact: under Claude Code 2.1.345 a Stop hook can run before
+  the turn's final reply reaches the transcript, so the gate saw no done
+  claim and passed
   - done when a cmd/ele gate subtest whose transcript ends at the turn's
     last tool call, its input's `last_assistant_message` claiming done,
     blocks, seen red with the field ignored; one whose field names work
     left passes though the transcript's last text claims done, seen red with
-    the transcript preferred; one with no field judges the transcript as
+    the transcript preferred; one whose field reports a quality and a prose
+    pass while the transcript ends at the last tool call passes, seen red
+    with the field ignored; one with no field judges the transcript as
     today; and the spec bullet present
+  - asserted in the stop-reply commit: cmd/ele
+    `TestRunCheckpointGateReadsTheReplyTheTranscriptHasNotYetWritten`,
+    through `ele checkpoint gate` with hook JSON: a reply claiming done over
+    a transcript ending at the edit blocks, seen red with the field ignored
+    and with `hookInput` not passing it; a reply naming work left passes
+    over a transcript claiming done, seen red with the transcript preferred;
+    a reply reporting both passes over a transcript ending at the edit
+    passes, seen red with the field ignored; with no field the transcript's
+    done claim blocks, an empty transcript with a reply passes, and a
+    whitespace reply is ignored, each seen red under its mutation.
+    internal/checkpoint `TestWithReplyEndsTheTurnWithAReplyItLacks` seen red
+    with the de-duplication removed. The spec's done-claim bullet names the
+    source and the dated race; lint, lint-docs, unused, tidy-check, test,
+    test-omp and audit pass
 - [ ] two-session-check: once a release holding the items above is
   installed, named by `ele version`, run two live Claude Code sessions in one
   repository. The second is prompted first and runs a Bash command
@@ -356,12 +375,11 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     version` naming it; its binary has `ele checkpoint end` and the updated
     plugin's `hooks.json` runs it on `SessionEnd`. v1.7.0 was cut before the
     items above and does not hold them
-  - blocked: stop-reply; the counts' 7 days start at the install of a
-    release holding it, since the race hides done claims from the gate
   - as of 2026-12-18: the live pass and block and the `/clear` and exit
     outcomes are Context lines; the counts remain
   - next: once a release holding stop-reply is installed, add an `after:`
-    line 7 days on
+    line 7 days on; before it, the race hid done claims from the gate, and
+    v1.8.0 does not hold it
   - done when the live pass and block, the `/clear` and exit outcomes, both
     windows' counts and each residual's count are dated Context lines; a
     count above zero for an accepted residual goes to the inbox, and any
