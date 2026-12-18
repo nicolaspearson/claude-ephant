@@ -365,21 +365,25 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   re-counted the same way as the baseline, and sort each foreign-file block
   left by the residual it fell under, reading its turn in the raw
   transcript, counting lines from the prompt to the Stop for the tail
-  - as of 2026-12-18: Requirement 1 holds under Claude Code only. Under omp
-    19.6.1 internal/transcript `editedPaths` matches no path in omp's `edit`
-    input (`@@:open <file>` lines), so an omp session saves no edited list
-    until omp-support takes that inbox gap; the closing fold states it as a
-    residual. This item checks Claude Code alone, so the gap does not hold
-    it back
+  - as of 2026-12-18: under omp 19.6.1, internal/transcript `editedPaths`
+    names the files of omp's default `edit` input (`@@:open <file>` lines),
+    so an omp session saves its edited list too; up to 49c1cf4 it named none,
+    and the gate saw omp's edits only through Bash work. This item checks
+    Claude Code alone
   - as of 2026-12-18 06:11Z: v1.8.0 installed by `task upgrade`, `ele
     version` naming it; its binary has `ele checkpoint end` and the updated
     plugin's `hooks.json` runs it on `SessionEnd`. v1.7.0 was cut before the
     items above and does not hold them
   - as of 2026-12-18: the live pass and block and the `/clear` and exit
     outcomes are Context lines; the counts remain
-  - next: once a release holding stop-reply is installed, add an `after:`
-    line 7 days on; before it, the race hid done claims from the gate, and
-    v1.8.0 does not hold it
+  - as of 2026-12-18 07:14Z: a clone build at 49c1cf4, holding every item
+    above and stop-reply, installed, `ele version` naming
+    v1.8.1-0.20261218071310-49c1cf47d937, with the plugin at that commit;
+    the window counts from it, not from a release, since it runs the same
+    code. Before it the race hid done claims from the gate, and v1.8.0 does
+    not hold stop-reply
+  - after: 2026-12-25 07:14Z
+  - next: the counts once the `after:` passes
   - done when the live pass and block, the `/clear` and exit outcomes, both
     windows' counts and each residual's count are dated Context lines; a
     count above zero for an accepted residual goes to the inbox, and any
