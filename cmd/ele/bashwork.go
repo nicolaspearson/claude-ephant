@@ -42,7 +42,7 @@ var (
 	loopWords      = []string{"!", "do", "done", "elif", "else", "fi", "if", "then", "until", "while", "{", "}"}
 	plainExpansion = "!#$-?ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz"
 	plainName      = regexp.MustCompile(`^('([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)"|([A-Za-z_][A-Za-z0-9_]*))([ \t\n;&|<>]|$)`)
-	plainReads     = []string{"[", "basename", "cat", "cd", "cut", "date", "diff", "dirname", "echo", "find", "grep", "head", "jq", "ls", "nl", "printf", "pwd", "rg", "sed", "sort", "stat", "tail", "test", "uniq", "wc"}
+	plainReads     = []string{"[", "basename", "cat", "cd", "cmp", "cut", "date", "diff", "dirname", "echo", "find", "grep", "head", "jq", "ls", "nl", "printf", "pwd", "rg", "sed", "sort", "stat", "tail", "test", "uniq", "wc"}
 	pwdCommand     = regexp.MustCompile(`^pwd( -[LP])?$`)
 	// Prints, deletes from the output, quits or substitutes with / and no w or e flag; sed's w and e write and run.
 	sedPrint = regexp.MustCompile(`^(((\d+|\$|/[^/]*/)(,(\d+|\$|/[^/]*/))?)?[dpq=]|s/([^/\\]|\\.)*/([^/\\]|\\.)*/[gpiI0-9]*)$`)

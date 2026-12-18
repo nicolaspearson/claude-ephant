@@ -12,7 +12,7 @@ Tool and path names follow `reference/harness.md` in the plugin root.
 
 ## 1. Unfinished work
 
-In each repository the session touched, run `git status --porcelain`; where it lists changes, run `ele checkpoint check <root>`, as it reports a clean tree `not covered`. Changes the last checkpoint does not cover are unfinished. Then list what the conversation left open.
+In each repository the session touched, run `git status --porcelain`; where it lists changes, run `ele checkpoint check <root>`, as it reports a clean tree `not covered`. Changes no checkpoint covers are unfinished. Then list what the conversation left open.
 
 - An unfinished item of an active plan: propose a dated `as of <date>: …` line under it, saying where it stands and what remains
 - Other unfinished work: say what it is and ask whether to finish it now or wrap anyway, before proposing anything else. Finish now: stop here, dropping what was drafted, and wrap again once it is done. Wrap anyway: it becomes deferred work in step 2

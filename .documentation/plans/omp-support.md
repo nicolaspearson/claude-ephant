@@ -464,6 +464,12 @@ reachable and as dependable under omp as under Claude Code.
 
 ## Inbox
 
+- 2026-12-18, from gate-sessions/omp-stop-id's live check (omp 19.6.1,
+  interactive): omp's `edit` call carried its file in an `input` of
+  `@@:open README`, `@@:find` and `@@:after` lines, which internal/transcript
+  `editedPaths` does not match, so the gate and its edited list saw no edit
+  in that turn and weighed its write only through Bash work
+
 ## Out of scope
 
 - word clashes in skill text (ele's checkpoint and handoff against omp's

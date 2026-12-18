@@ -19,7 +19,7 @@ Per repository the change touches, first:
 ele checkpoint check <root>
 ```
 
-Covered in every repository: the last checkpoint reviewed these exact bytes, and
+Covered in every repository: a checkpoint reviewed these exact bytes, and
 staging or committing part of them since does not change that. Say so, repeat its
 commit commands if its report is in view, and stop. Run anyway only when the user
 asks for a fresh review — the record does not see a changed convention file or

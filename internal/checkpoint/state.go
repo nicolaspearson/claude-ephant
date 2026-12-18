@@ -106,16 +106,7 @@ func Covered(ctx context.Context, root string, now State, paths []string) bool {
 }
 
 func DirtyPaths(ctx context.Context, root string) ([]string, int) {
-	changed, _ := git(ctx, root, "diff", diffBase(ctx, root), "--name-only", "--no-renames", "-z")
-	untracked, _ := git(ctx, root, "ls-files", "--others", "--exclude-standard", "-z")
-	var paths []string
-	for path := range strings.SplitSeq(changed+untracked, "\x00") {
-		if path != "" {
-			paths = append(paths, path)
-		}
-	}
-	slices.Sort(paths)
-	paths = slices.Compact(paths)
+	paths := dirtyPaths(ctx, root)
 	// Before the cap: ELE_HOME inside a checkout holds enough files to crowd out the repository's own.
 	if directory, err := datadir.Path(); err == nil {
 		paths = outside(paths, root, directory)
@@ -124,6 +115,41 @@ func DirtyPaths(ctx context.Context, root string) ([]string, int) {
 		return paths[:pathCap], len(paths) - pathCap
 	}
 	return paths, 0
+}
+
+// EditedFile is the session's list of the paths its edit calls named in root, git's toplevel, kept while dirty, which
+// other sessions' gates leave unweighed.
+func EditedFile(session string, root string) (string, error) {
+	if session == "" || root == "" {
+		return "", errors.New("an edited list needs a session and a root")
+	}
+	directory, err := stateDirectory()
+	if err != nil {
+		return "", err
+	}
+	if err = os.MkdirAll(directory, 0o700); err != nil {
+		return "", err
+	}
+	return filepath.Join(directory, sha1Hex(root)+"."+sha1Hex(session)+".edited"), nil
+}
+
+// ForgetEdited deletes the session's edited lists in every repository: its uncommitted files are no live session's.
+func ForgetEdited(session string) {
+	if session == "" {
+		return
+	}
+	directory, err := stateDirectory()
+	if err != nil {
+		return
+	}
+	// ReadDir and a suffix, not a glob: a data directory's path can hold a bracket.
+	entries, _ := os.ReadDir(directory)
+	suffix := "." + sha1Hex(session) + ".edited"
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), suffix) {
+			_ = os.Remove(filepath.Join(directory, entry.Name()))
+		}
+	}
 }
 
 // MovedPaths lists paths whose content moved between the baseline and now. A path that went clean counts only while HEAD stayed put: clean under a new HEAD is a commit.
@@ -234,7 +260,10 @@ func ReadState(path string) (State, error) {
 	return parseState(string(content)), nil
 }
 
-// Record holds only what the run froze, as the last freeze saw it: dirt off the change list was never reviewed, and neither was an edit since that freeze.
+// Record holds what the run froze, as the last freeze saw it: dirt off the change list was never reviewed, and neither
+// was an edit since that freeze. It carries each entry of the previous record for a path this run did not freeze that is
+// still dirty and whose kept copy still hashes to it, so one session's record leaves another's reviewed paths covered; a
+// carry never marks unreviewed bytes covered.
 func Record(ctx context.Context, root string, session string) error {
 	file, err := ReviewedFile(ctx, root)
 	if err != nil {
@@ -280,12 +309,22 @@ func Record(ctx context.Context, root string, session string) error {
 			return err
 		}
 	}
+	carried := carryReviewed(ctx, root, file, frozenPaths, copies)
+	recorded := frozenPaths
+	for _, entry := range carried {
+		state.Paths = append(state.Paths, entry)
+		recorded = append(recorded, entry.Path)
+	}
 	stateFile, err := writeTemp(directory, base+".tmp-", state.Bytes())
 	defer func() { _ = os.Remove(stateFile) }()
 	if err != nil {
 		return err
 	}
-	pathsFile, err := writeTemp(directory, base+".paths.tmp-", frozen)
+	listed := frozen
+	if len(carried) > 0 {
+		listed = []byte(strings.Join(recorded, "\n") + "\n")
+	}
+	pathsFile, err := writeTemp(directory, base+".paths.tmp-", listed)
 	defer func() { _ = os.Remove(pathsFile) }()
 	if err != nil {
 		return err
@@ -339,8 +378,8 @@ func Reviewed(ctx context.Context, root string) bool {
 	return true
 }
 
-// ReviewedBytes is the path of the copy of path the latest checkpoint reviewed, /dev/null for a deletion; false where no
-// copy can be trusted to be what was reviewed.
+// ReviewedBytes is the path of the copy of path a checkpoint reviewed, kept by the latest record holding it, /dev/null for
+// a deletion; false where no copy can be trusted to be what was reviewed.
 func ReviewedBytes(ctx context.Context, root string, path string) (string, bool) {
 	file, err := ReviewedFile(ctx, root)
 	if err != nil {
@@ -372,7 +411,8 @@ func ReviewedBytes(ctx context.Context, root string, path string) (string, bool)
 	return copied, true
 }
 
-// ReviewedFile is the latest checkpoint per repository, not per session: identical bytes were reviewed whichever session asks.
+// ReviewedFile is the record per repository, not per session, carrying earlier records' reviewed paths while dirty:
+// identical bytes were reviewed whichever session asks.
 func ReviewedFile(ctx context.Context, directory string) (string, error) {
 	// Keyed by git's own root: a symlinked or /private path names the same repo.
 	root, err := Root(ctx, directory)
@@ -538,6 +578,34 @@ func WriteState(ctx context.Context, root string) (State, error) {
 	return state, err
 }
 
+// A carry that cannot be copied is dropped, never fatal: the record is this run's, and the path only reads uncovered.
+func carryReviewed(ctx context.Context, root string, file string, frozen []string, copies string) []StatePath {
+	previous, err := ReadState(file)
+	if err != nil {
+		return nil
+	}
+	candidates := slices.DeleteFunc(previous.Paths, func(entry StatePath) bool { return slices.Contains(frozen, entry.Path) })
+	if len(candidates) == 0 {
+		return nil
+	}
+	dirty := dirtyPaths(ctx, root)
+	var carried []StatePath
+	for _, entry := range candidates {
+		if _, found := slices.BinarySearch(dirty, entry.Path); !found {
+			continue
+		}
+		copied, ok := ReviewedBytes(ctx, root, entry.Path)
+		if !ok {
+			continue
+		}
+		if copied != devNull && copyFile(copied, filepath.Join(copies, entry.Path)) != nil {
+			continue
+		}
+		carried = append(carried, entry)
+	}
+	return carried
+}
+
 func copyFile(source string, target string) error {
 	info, err := os.Lstat(source)
 	if err != nil {
@@ -575,6 +643,20 @@ func diffBase(ctx context.Context, root string) string {
 	return strings.TrimSpace(tree)
 }
 
+// dirtyPaths is every changed or untracked path, sorted, uncapped, ele's data directory included.
+func dirtyPaths(ctx context.Context, root string) []string {
+	changed, _ := git(ctx, root, "diff", diffBase(ctx, root), "--name-only", "--no-renames", "-z")
+	untracked, _ := git(ctx, root, "ls-files", "--others", "--exclude-standard", "-z")
+	var paths []string
+	for path := range strings.SplitSeq(changed+untracked, "\x00") {
+		if path != "" {
+			paths = append(paths, path)
+		}
+	}
+	slices.Sort(paths)
+	return slices.Compact(paths)
+}
+
 func endRun(ctx context.Context, root string, session string, suffixes ...string) error {
 	run, err := RunFile(ctx, root, session)
 	if err != nil {
@@ -591,6 +673,31 @@ func endRun(ctx context.Context, root string, session string, suffixes ...string
 func fileOrLink(path string) bool {
 	info, err := os.Lstat(path)
 	return err == nil && (info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0)
+}
+
+func foreignEdited(session string, root string) map[string]bool {
+	directory, err := stateDirectory()
+	if err != nil {
+		return nil
+	}
+	entries, _ := os.ReadDir(directory)
+	prefix := sha1Hex(root) + "."
+	own := prefix + sha1Hex(session) + ".edited"
+	named := map[string]bool{}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || !strings.HasSuffix(name, ".edited") || name == own {
+			continue
+		}
+		paths, err := readLines(filepath.Join(directory, name))
+		if err != nil {
+			continue
+		}
+		for _, path := range paths {
+			named[path] = true
+		}
+	}
+	return named
 }
 
 func git(ctx context.Context, directory string, args ...string) (string, error) {
@@ -693,7 +800,8 @@ func sweep(directory string, cutoff time.Time, stale func(name string) bool) {
 	}
 }
 
-// sweepStale removes what nothing else does: the files of runs abandoned without a record or close, a crashed record's tmp names, and ended sessions' opt-outs and baselines.
+// sweepStale removes what nothing else does: the files of runs abandoned without a record or close, a crashed record's
+// tmp names, and ended sessions' opt-outs, baselines and edited lists, a killed session's included.
 func sweepStale(ctx context.Context, root string) {
 	file, err := ReviewedFile(ctx, root)
 	if err != nil {

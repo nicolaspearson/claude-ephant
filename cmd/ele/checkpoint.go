@@ -21,6 +21,7 @@ import (
 )
 
 type hookInput struct {
+	Reason         string          `json:"reason"`
 	SessionID      string          `json:"session_id"`
 	StopHookActive json.RawMessage `json:"stop_hook_active"`
 	TranscriptPath string          `json:"transcript_path"`
@@ -34,6 +35,7 @@ func checkpointCommand(ctx context.Context, args []string, stdin io.Reader, stdo
 		"close":       checkpointClose,
 		"conventions": checkpointConventions,
 		"density":     checkpointDensity,
+		"end":         checkpointEnd,
 		"freeze":      checkpointFreeze,
 		"gate":        checkpointGate,
 		"gate-run":    checkpointGateRun,
@@ -70,10 +72,10 @@ func checkpointCheck(ctx context.Context, args []string, _ io.Reader, stdout io.
 				fmt.Fprintf(stdout, "not covered: %s has changed paths past the fingerprint's cap: %d\n", root, capped)
 				return 1
 			}
-			fmt.Fprintf(stdout, "not covered: %s has changed since the last checkpoint, or none ran\n", root)
+			fmt.Fprintf(stdout, "not covered: %s has changed since a checkpoint, or none ran\n", root)
 			return 1
 		}
-		fmt.Fprintf(stdout, "covered: every changed path in %s is what the last checkpoint reviewed\n", root)
+		fmt.Fprintf(stdout, "covered: every changed path in %s is what a checkpoint reviewed\n", root)
 		return 0
 	})
 }
@@ -188,6 +190,26 @@ func checkpointDensity(ctx context.Context, args []string, stdin io.Reader, stdo
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
+	return 0
+}
+
+// checkpointEnd is the SessionEnd hook. After /clear or /resume the process carries on under another id, so the ending
+// id's files are still a live session's; the sweep takes that list.
+func checkpointEnd(_ context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("checkpoint end", stderr)
+	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	if isTerminal(stdin) {
+		fmt.Fprintln(stderr, "ele: checkpoint end reads a SessionEnd hook's JSON on stdin")
+		return 1
+	}
+	var input hookInput
+	readHookInput(stdin, &input)
+	if input.Reason == "clear" || input.Reason == "resume" {
+		return 0
+	}
+	checkpoint.ForgetEdited(input.SessionID)
 	return 0
 }
 

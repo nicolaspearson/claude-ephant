@@ -90,6 +90,7 @@ func TestCommandIsWork(t *testing.T) {
 		{command: "cat a.go | grep -n x | head -5", name: "a pipeline of reads"},
 		{command: "cd /w && git log --oneline -3", name: "cd then a git read"},
 		{command: "cd /w; ele plan show", name: "cd then an ele read"},
+		{command: "cmp -s a.txt b.txt", name: "a cmp of two files"},
 		{command: "diff <(ls a) <(ls b)", name: "a process substitution"},
 		{command: "diff <(ls a) <(rm b)", name: "a process substitution running a write", work: true},
 		{command: "ls > >(rm x)", name: "an output process substitution running a write", work: true},

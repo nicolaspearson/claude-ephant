@@ -146,12 +146,18 @@ describe("ele's omp extension", () => {
 		const [gate, stop] = calls();
 		expect(gate).toStartWith("checkpoint gate\t");
 		expect(stop).toStartWith("stop-check\t");
-		expect(JSON.parse(gate.split("\t")[1])).toEqual({
-			cwd: scratch,
-			session_id: "sid",
-			stop_hook_active: false,
-			transcript_path: "/s/file.jsonl",
-		});
+		const input = { cwd: scratch, stop_hook_active: false, transcript_path: "/s/file.jsonl" };
+		// The gate keys on the snapshot's id, which a context reset leaves while the event's changes.
+		expect(JSON.parse(gate.split("\t")[1])).toEqual({ ...input, session_id: "01a2558b-377c-72e5-86d4-d4037dbab236" });
+		expect(JSON.parse(stop.split("\t")[1])).toEqual({ ...input, session_id: "sid" });
+	});
+
+	test("a shutdown forgets the session's edited paths and syncs", async () => {
+		const { fire } = load();
+
+		await fire("session_shutdown");
+
+		expect(calls().sort()).toEqual(['checkpoint end\t{"session_id":"01a2558b-377c-72e5-86d4-d4037dbab236"}', "sync --background\t"]);
 	});
 
 	test("a quiet stop lets the turn end", async () => {

@@ -16,8 +16,8 @@ branch, `origin/HEAD`.
 
 ## A run
 
-1. **Checks the code it will describe.** Uncommitted changes the last
-   checkpoint does not cover are offered to `/ele:checkpoint` first. Decline,
+1. **Checks the code it will describe.** Uncommitted changes no
+   checkpoint covers are offered to `/ele:checkpoint` first. Decline,
    and the body calls them "changed, not yet reviewed". Committed work is taken
    as committed: the body calls a commit reviewed only where a plan tick or
    the session shows the review

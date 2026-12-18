@@ -51,6 +51,9 @@ type GateInput struct {
 
 // Gate returns the block reason for a turn that changed files and claims done without a checkpoint, or "" to let it end.
 func Gate(ctx context.Context, input GateInput, stateFile string) string {
+	tail := renderTail(input.TranscriptPath)
+	// Before every return: another session's gate reads this list whether or not this stop weighs anything.
+	saveEdited(ctx, input, tail)
 	// One interruption per turn: continuing from this hook always proceeds, so a refusal can never loop.
 	if input.StopHookActive {
 		return ""
@@ -68,7 +71,7 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 	if len(moved) == 0 && now.Capped == 0 {
 		return ""
 	}
-	turn := lastTurn(input.TranscriptPath)
+	turn := lastTurn(tail)
 	// Past the cap a path has no hash to move: the turn's edits stand in, and a placeholder for a Bash write, which names none.
 	if now.Capped > 0 {
 		edited, bashWork := turnEdits(turn, input.Root, input.IsWork)
@@ -79,7 +82,7 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 		slices.Sort(moved)
 		moved = slices.Compact(moved)
 	}
-	moved = ownPaths(moved, turn, input.Root, input.IsWork, input.Shared)
+	moved = ownPaths(moved, turn, input)
 	if len(moved) == 0 || Covered(ctx, input.Root, now, moved) || Open(ctx, input.Root, input.Session) || OptedOut(ctx, input.Root, input.Session, moved) {
 		return ""
 	}
@@ -178,67 +181,28 @@ func inputString(raw json.RawMessage) string {
 	return text
 }
 
-func lastTurn(path string) string {
-	if path == "" {
-		return ""
-	}
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return ""
-	}
-	format := transcript.Detect(content)
-	raw := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
-	// The tail counts translated lines: omp writes lines ele does not read between those it does.
-	var lines [][]byte
-	for at := len(raw) - 1; at >= 0 && len(lines) < transcriptTail; at-- {
-		if line := format.Line([]byte(raw[at])); line != nil {
-			lines = append(lines, line)
-		}
-	}
-	slices.Reverse(lines)
-	var rendered []string
-	for _, line := range lines {
-		var entry struct {
-			IsMeta  bool `json:"isMeta"`
-			Message struct {
-				Content json.RawMessage `json:"content"`
-			} `json:"message"`
-			Type string `json:"type"`
-		}
-		if json.Unmarshal(line, &entry) != nil {
-			continue
-		}
-		switch entry.Type {
-		case "user":
-			if prompt, typed := promptText(entry.Message.Content); typed && !entry.IsMeta {
-				rendered = append(rendered, "\x1eTURN "+prompt)
-			}
-		case "assistant":
-			rendered = append(rendered, renderAssistant(entry.Message.Content))
-		}
-	}
-	text := strings.Join(rendered, "\n")
+func lastTurn(tail string) string {
 	turnStart := 0
-	for at, line := range strings.Split(text, "\n") {
+	for at, line := range strings.Split(tail, "\n") {
 		if strings.HasPrefix(line, "\x1eTURN") {
 			turnStart = at
 		}
 	}
-	return strings.TrimRight(strings.Join(strings.Split(text, "\n")[turnStart:], "\n"), "\n")
+	return strings.TrimRight(strings.Join(strings.Split(tail, "\n")[turnStart:], "\n"), "\n")
 }
 
 // ownPaths is the moved paths this turn's repository edits named, since sessions share the tree; with none, every
 // moved path if a Bash command may have written, since Bash names no path, else none. In a shared tree only the
-// named ones count.
-func ownPaths(moved []string, turn string, root string, isWork func(string) bool, shared bool) []string {
+// named ones count. Where every moved path is weighed, those another session's edit calls named are left out.
+func ownPaths(moved []string, turn string, input GateInput) []string {
 	// The tail cut the turn's start, and with it edits this turn made.
-	if !strings.HasPrefix(turn, "\x1eTURN") && !shared {
-		return moved
+	if !strings.HasPrefix(turn, "\x1eTURN") && !input.Shared {
+		return withoutForeign(moved, input)
 	}
-	paths, bashWork := turnEdits(turn, root, isWork)
+	paths, bashWork := turnEdits(turn, input.Root, input.IsWork)
 	if len(paths) == 0 {
-		if bashWork && !shared {
-			return moved
+		if bashWork && !input.Shared {
+			return withoutForeign(moved, input)
 		}
 		return nil
 	}
@@ -347,6 +311,48 @@ func renderAssistant(content json.RawMessage) string {
 	return strings.Join(parts, "\n")
 }
 
+func renderTail(path string) string {
+	if path == "" {
+		return ""
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	format := transcript.Detect(content)
+	raw := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
+	// The tail counts translated lines: omp writes lines ele does not read between those it does.
+	var lines [][]byte
+	for at := len(raw) - 1; at >= 0 && len(lines) < transcriptTail; at-- {
+		if line := format.Line([]byte(raw[at])); line != nil {
+			lines = append(lines, line)
+		}
+	}
+	slices.Reverse(lines)
+	var rendered []string
+	for _, line := range lines {
+		var entry struct {
+			IsMeta  bool `json:"isMeta"`
+			Message struct {
+				Content json.RawMessage `json:"content"`
+			} `json:"message"`
+			Type string `json:"type"`
+		}
+		if json.Unmarshal(line, &entry) != nil {
+			continue
+		}
+		switch entry.Type {
+		case "user":
+			if prompt, typed := promptText(entry.Message.Content); typed && !entry.IsMeta {
+				rendered = append(rendered, "\x1eTURN "+prompt)
+			}
+		case "assistant":
+			rendered = append(rendered, renderAssistant(entry.Message.Content))
+		}
+	}
+	return strings.Join(rendered, "\n")
+}
+
 // repositoryPath is path relative to root, as git names it; a symlinked /tmp or checkout spells the same file another way.
 func repositoryPath(root string, path string) string {
 	if !filepath.IsAbs(path) {
@@ -367,6 +373,38 @@ func repositoryPath(root string, path string) string {
 		return filepath.ToSlash(relative)
 	}
 	return path
+}
+
+func saveEdited(ctx context.Context, input GateInput, tail string) {
+	file, err := EditedFile(input.Session, input.Root)
+	if err != nil {
+		return
+	}
+	edited, _ := turnEdits(tail, input.Root, nil)
+	listed, _ := readLines(file)
+	for _, path := range listed {
+		edited[path] = true
+	}
+	if len(edited) == 0 {
+		return
+	}
+	dirty := dirtyPaths(ctx, input.Root)
+	var kept []string
+	for path := range edited {
+		// A path holding a newline would split in the list: it stays unlisted, weighed as before.
+		if _, found := slices.BinarySearch(dirty, path); found && !strings.Contains(path, "\n") {
+			kept = append(kept, path)
+		}
+	}
+	if len(kept) == 0 {
+		_ = os.Remove(file)
+		return
+	}
+	slices.Sort(kept)
+	// Renamed into place: another session's gate never reads half a list.
+	if os.WriteFile(file+".tmp", []byte(strings.Join(kept, "\n")+"\n"), 0o600) == nil {
+		_ = os.Rename(file+".tmp", file)
+	}
 }
 
 func shellQuote(text string) string {
@@ -410,4 +448,13 @@ func withoutBash(turn string) string {
 		}
 	}
 	return strings.Join(kept, "\n")
+}
+
+// withoutForeign drops the paths another session's edited list names, taken as its files.
+func withoutForeign(moved []string, input GateInput) []string {
+	foreign := foreignEdited(input.Session, input.Root)
+	if len(foreign) == 0 {
+		return moved
+	}
+	return slices.DeleteFunc(moved, func(path string) bool { return foreign[path] })
 }

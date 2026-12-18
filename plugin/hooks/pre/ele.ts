@@ -23,6 +23,8 @@ type Model = { id: string; provider: string };
 
 type Result = { code: number; stderr: string; stdout: string };
 
+type StopEvent = { session_file?: string; session_id: string; stop_hook_active?: boolean };
+
 export const pluginRoot = path.resolve(import.meta.dir, "../..");
 
 // As of 2026-12-08, omp 19.4.9 drops model and effort from a Claude Code plugin's agents, so spawns get them back from
@@ -209,12 +211,12 @@ export default function ele(pi: ExtensionAPI) {
 	// One handler per command: as of 2026-12-16 (omp 19.6.1) omp gives each handler 30 s and drops a timed-out
 	// handler's whole result, so a slow stop-check must not share the gate's handler. omp runs an event's handlers in
 	// registration order and joins their context.
-	const stop = (args: string[], timeoutMs: number) =>
-		guarded(async (event: { session_file?: string; session_id: string; stop_hook_active?: boolean }, ctx) => {
+	const stop = (args: string[], timeoutMs: number, sessionId: (event: StopEvent, ctx: Context) => string) =>
+		guarded(async (event: StopEvent, ctx) => {
 			if (!event.session_file) return undefined;
 			const input = {
 				cwd: ctx.cwd,
-				session_id: event.session_id,
+				session_id: sessionId(event, ctx),
 				stop_hook_active: event.stop_hook_active ?? false,
 				transcript_path: event.session_file,
 			};
@@ -225,13 +227,19 @@ export default function ele(pi: ExtensionAPI) {
 			// Advisory, not a block: ele never forces a stop, and neither command adds context once stop_hook_active is set.
 			return context ? { additionalContext: context, continue: true } : undefined;
 		});
-	on("session_stop", stop(["checkpoint", "gate"], 10_000));
+	// The snapshot's id, and the one omp's Bash tool sets as PI_SESSION_ID, so an optout or run made there is the gate's;
+	// as of 2026-12-18 (omp 19.6.1) the event's own is a fresh UUID after /clear.
+	on("session_stop", stop(["checkpoint", "gate"], 10_000, (_event, ctx) => ctx.sessionManager.getSessionId()));
 	// Ended under omp's 30 s, so a slow stop-check's handler returns nothing rather than omp timing it out.
-	on("session_stop", stop(["stop-check"], 28_000));
+	on("session_stop", stop(["stop-check"], 28_000, (event) => event.session_id));
 	on(
 		"session_shutdown",
 		guarded(async (_event, ctx) => {
-			await sync(ctx, 1_500);
+			// Together: as of 2026-12-08 (omp 19.4.9) omp gives this handler 2 s.
+			await Promise.all([
+				run(["checkpoint", "end"], { session_id: ctx.sessionManager.getSessionId() }, ctx, 1_500),
+				sync(ctx, 1_500),
+			]);
 		}),
 	);
 	on(

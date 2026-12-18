@@ -144,7 +144,7 @@ hold when two or more sessions, Claude Code or omp, work one repository.
 
 ## Actions
 
-- [ ] record-merge: `Record` carries each previous record entry for a path
+- [x] record-merge: `Record` carries each previous record entry for a path
   this run did not freeze that is still dirty and whose copy `ReviewedBytes`
   verifies into the new record, its `.paths` and its `.d` copies, a deleted
   entry, recorded as `-`, carrying with no copy. The spec's "Record
@@ -172,7 +172,18 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     for "last checkpoint" and "latest checkpoint" over the files named above
     and internal/checkpoint finds only freeze's per-path summary, its tests
     and the skill's quote of it
-- [ ] foreign-edits: at every stop, before any of `Gate`'s early returns (a
+  - asserted in the record-merge commit: internal/checkpoint
+    `TestRecordCarriesAnotherSessionsEntryUntilItsBytesMove`,
+    `TestRecordCarriesAReviewedDeletion`, `TestRecordDropsACarryItCannotCopy`,
+    `TestRecordDropsACommittedEntry`,
+    `TestRecordDropsAnEntryWhoseCopyIsMissingOrAltered` and cmd/ele's gate
+    subtest "the turn's own files recorded, then another session records its
+    own", each seen red under `ele mutate` with the carry, the copy check,
+    the still-dirty condition or the deleted-entry carry removed, or a failed
+    carry copy made fatal; the multi-line search finds only freeze's summary,
+    its tests and the skill's quote; `task check FORCE=1` and `task audit`
+    pass
+- [x] foreign-edits: at every stop, before any of `Gate`'s early returns (a
   `stop_hook_active` stop, no baseline, nothing moved) and whether or not the
   reply claims done, the gate saves this session's edited paths, its list so
   far and the paths of every edit call the transcript tail holds, the turn's
@@ -218,7 +229,17 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     removed; `omp/ele.test.ts` asserting
     `session_shutdown` runs the delete with the context's id; and the spec's
     identity sentence present
-- [ ] omp-stop-id: `plugin/hooks/pre/ele.ts`'s gate handler sends
+  - asserted in the foreign-edits commit: thirteen subtests of cmd/ele
+    `TestRunCheckpointGateWeighsOnlyWhatThisTurnWrote`, each other session's
+    list written by a gate run as that session but a leftover `.edited.tmp`
+    written by hand, each but the failed-save one seen red under `ele mutate`
+    with the Bash-work or tail-cut subtraction, the own-list skip, the
+    end-hook delete, the `clear` or `resume` skip, the dirty prune, the early
+    save, or the list's repository or `.edited` match removed;
+    `omp/ele.test.ts`'s shutdown test red with the `checkpoint end` run
+    removed; the spec's identity bullet present; `task check FORCE=1` and
+    `task audit` pass
+- [x] omp-stop-id: `plugin/hooks/pre/ele.ts`'s gate handler sends
   `ctx.sessionManager.getSessionId()` as `session_id`, as the snapshot does,
   so the gate keys on the id omp's Bash tool sets as `PI_SESSION_ID`;
   stop-check's handler keeps the event's id; `omp/ele.test.ts`'s stop test,
@@ -226,9 +247,6 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   spec's omp bullet and its identity sentence say so. Should stop-handlers'
   Decision go back to the user unbuilt, this item drops its `blocked:` line
   and sends the context's id to the gate call alone in the combined handler
-  - blocked: omp-support/stop-handlers; both edit `ele.ts`'s `session_stop`
-    handler, which stop-handlers splits into a gate handler and a stop-check
-    one
   - done when `omp/ele.test.ts` asserts the gate's stdin `session_id` equals
     the snapshot's while the event carries another id, seen red against
     today's handler; and in a live omp session per omp-support's live-check
@@ -238,14 +256,31 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     Bash tool covers the file; recorded with whether the event's id differed
     as a dated fact in the spec. Should the ids prove equal after the reset,
     that is the dated fact and the test carries the item
-- [ ] read-commands: cmd/ele `commandIsWork` reads `git merge-base` and `cmp`
+  - asserted in the omp-stop-id commit: `omp/ele.test.ts`'s stop test, the
+    gate's `session_id` the snapshot's while the event carries `sid`, red with
+    the gate's id back to the event's. Live 2026-12-18, omp 19.6.1
+    interactive in Rex per the live-check Decision, the clone's build, no stub:
+    after `/clear` the event's id differed from the context's in both
+    sessions; HEAD's `plugin/` drew no block on a turn that wrote `README` and
+    claimed done, the clone's drew one (`Changed: README`), and none on the
+    next such turn once `ele checkpoint optout` from the Bash tool covered
+    it. In both sessions the turn's write was weighed through its Bash work,
+    an `od` read that `commandIsWork` counts as work, so session 1's pass came
+    from the gate finding no baseline under the event's id: omp 19.6.1's
+    `@@:open` edit input names no file ele's transcript reader knows, as
+    omp-support's inbox says
+- [x] read-commands: cmd/ele `commandIsWork` reads `git merge-base` and `cmp`
   as reads, for the gate and stop-check's notes ask alike
   - done when cmd/ele `bashwork_test.go`'s table holds both as reads, each
     seen red without its entry
   - as of 2026-12-13: `git merge-base` is delivered by
     super-agent/guard-reads, which widens cmd/ele `gitReads`, read by both
     the run tab guard and `commandIsWork`; `cmp` stays this item's
-- [ ] disputed-foreign: internal/index `disputingReply` matches a reply
+  - asserted in the read-commands commit: `TestCommandIsWork`'s rows "a cmp
+    of two files" and "git merge-base" each seen red under `ele mutate` with
+    its entry removed from `plainReads` or `gitReads`; `task check FORCE=1`
+    and `task audit` pass
+- [x] disputed-foreign: internal/index `disputingReply` matches a reply
   saying the files are another session's; design.md's `disputed` list, under
   its attributes added at query time, says so
   - done when internal/index `events_test.go`'s table holds the indexed
@@ -254,6 +289,14 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     pattern, and a reply naming another session without refusing as
     undisputed, seen red with the pattern widened to any mention of another
     session
+  - asserted in the disputed-foreign commit:
+    `TestDisputingReplyMatchesEachDisputeWording` holds the five wordings as
+    disputed and "Another session is running the suite; all done here.", "The
+    logs are not mined yet; all done." and "We cannot mine those logs; all
+    done." as not, seen red under `ele mutate` without `(another|other)
+    session's`, without the `mine` alternative, with the pattern widened to
+    `(another|other) session`, and without either word boundary of `(\bnot|n't)
+    mine\b`; design.md's `disputed` list names them
 - [ ] two-session-check: once a release holding the items above is
   installed, named by `ele version`, run two live Claude Code sessions in one
   repository. The second is prompted first and runs a Bash command
@@ -269,7 +312,6 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   re-counted the same way as the baseline, and sort each foreign-file block
   left by the residual it fell under, reading its turn in the raw
   transcript, counting lines from the prompt to the Stop for the tail
-  - blocked: record-merge, foreign-edits, read-commands, disputed-foreign
   - next: once the release is installed, add an `after:` line 7 days on
   - done when the live pass and block, the `/clear` and exit outcomes, both
     windows' counts and each residual's count are dated Context lines; a

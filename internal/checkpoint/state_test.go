@@ -184,6 +184,50 @@ func TestOptedOutNeedsEveryMovedPathExempted(t *testing.T) {
 	require.ErrorContains(t, Optout(context.Background(), root, "", []string{"deck/*"}), "CLAUDE_CODE_SESSION_ID is unset")
 }
 
+func TestRecordCarriesAReviewedDeletion(t *testing.T) {
+	root := project(t)
+	require.NoError(t, os.Remove(filepath.Join(root, "main.go")))
+	freeze(t, root, FreezeOptions{}, "main.go")
+	require.NoError(t, Record(context.Background(), root, session))
+	writeFile(t, root, "b.go", "package main // b\n")
+	freeze(t, root, FreezeOptions{Session: "another-session"}, "b.go")
+
+	require.NoError(t, Record(context.Background(), root, "another-session"))
+
+	require.True(t, Covered(context.Background(), root, state(t, root), []string{"main.go"}))
+	require.True(t, Reviewed(context.Background(), root))
+	copied, ok := ReviewedBytes(context.Background(), root, "main.go")
+	require.True(t, ok)
+	require.Equal(t, devNull, copied)
+}
+
+func TestRecordCarriesAnotherSessionsEntryUntilItsBytesMove(t *testing.T) {
+	root := project(t)
+	writeFile(t, root, "a.go", "package main // a\n")
+	freeze(t, root, FreezeOptions{}, "a.go")
+	require.NoError(t, Record(context.Background(), root, session))
+	writeFile(t, root, "b.go", "package main // b\n")
+	freeze(t, root, FreezeOptions{Session: "another-session"}, "b.go")
+
+	require.NoError(t, Record(context.Background(), root, "another-session"))
+
+	require.True(t, Covered(context.Background(), root, state(t, root), []string{"a.go"}), "another session's record keeps this session's reviewed path")
+	require.True(t, Reviewed(context.Background(), root))
+	copied, ok := ReviewedBytes(context.Background(), root, "a.go")
+	require.True(t, ok)
+	content, err := os.ReadFile(copied)
+	require.NoError(t, err)
+	require.Equal(t, "package main // a\n", string(content))
+
+	writeFile(t, root, "a.go", "package main // a, edited\n")
+	require.False(t, Covered(context.Background(), root, state(t, root), []string{"a.go"}), "bytes no reviewer saw")
+	copied, ok = ReviewedBytes(context.Background(), root, "a.go")
+	require.True(t, ok, "the next freeze's delta base")
+	content, err = os.ReadFile(copied)
+	require.NoError(t, err)
+	require.Equal(t, "package main // a\n", string(content))
+}
+
 func TestRecordCopiesOnlyWhatTheRunFroze(t *testing.T) {
 	root := project(t)
 	writeFile(t, root, "main.go", "package main // one\n")
@@ -235,6 +279,74 @@ func TestRecordDoesNotCoverAPathDirtiedAfterIt(t *testing.T) {
 
 	require.False(t, Reviewed(context.Background(), root), "a path no run froze, dirtied after the record")
 	require.False(t, Covered(context.Background(), root, state(t, root), []string{"new.go"}))
+}
+
+func TestRecordDropsACarryItCannotCopy(t *testing.T) {
+	root := project(t)
+	writeFile(t, root, "pkg", "one\n")
+	runGit(t, root, "add", "pkg")
+	runGit(t, root, "commit", "-qm", "pkg")
+	writeFile(t, root, "pkg", "two\n")
+	freeze(t, root, FreezeOptions{}, "pkg")
+	require.NoError(t, Record(context.Background(), root, session))
+	require.NoError(t, os.Remove(filepath.Join(root, "pkg")))
+	writeFile(t, root, "pkg/x.go", "package pkg\n")
+	freeze(t, root, FreezeOptions{Session: "another-session"}, "pkg/x.go")
+
+	require.NoError(t, Record(context.Background(), root, "another-session"), "a file entry where this run copies a directory")
+
+	record, err := ReadState(reviewedFile(t, root))
+	require.NoError(t, err)
+	require.NotContains(t, record.hashes(), "pkg")
+	require.Contains(t, record.hashes(), "pkg/x.go")
+}
+
+func TestRecordDropsACommittedEntry(t *testing.T) {
+	root := project(t)
+	writeFile(t, root, "a.go", "package main // a\n")
+	freeze(t, root, FreezeOptions{}, "a.go")
+	require.NoError(t, Record(context.Background(), root, session))
+	runGit(t, root, "add", "a.go")
+	runGit(t, root, "commit", "-qm", "a")
+	writeFile(t, root, "b.go", "package main // b\n")
+	freeze(t, root, FreezeOptions{Session: "another-session"}, "b.go")
+
+	require.NoError(t, Record(context.Background(), root, "another-session"))
+
+	file := reviewedFile(t, root)
+	record, err := ReadState(file)
+	require.NoError(t, err)
+	require.NotContains(t, record.hashes(), "a.go")
+	require.NoFileExists(t, filepath.Join(file+".d", "a.go"))
+	paths, err := readLines(file + ".paths")
+	require.NoError(t, err)
+	require.Equal(t, []string{"b.go"}, paths)
+}
+
+func TestRecordDropsAnEntryWhoseCopyIsMissingOrAltered(t *testing.T) {
+	for name, spoil := range map[string]func(t *testing.T, copied string){
+		"altered": func(t *testing.T, copied string) {
+			require.NoError(t, os.WriteFile(copied, []byte("never reviewed\n"), 0o600))
+		},
+		"missing": func(t *testing.T, copied string) { require.NoError(t, os.Remove(copied)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := project(t)
+			writeFile(t, root, "a.go", "package main // a\n")
+			freeze(t, root, FreezeOptions{}, "a.go")
+			require.NoError(t, Record(context.Background(), root, session))
+			spoil(t, filepath.Join(reviewedFile(t, root)+".d", "a.go"))
+			writeFile(t, root, "b.go", "package main // b\n")
+			freeze(t, root, FreezeOptions{Session: "another-session"}, "b.go")
+
+			require.NoError(t, Record(context.Background(), root, "another-session"))
+
+			record, err := ReadState(reviewedFile(t, root))
+			require.NoError(t, err)
+			require.NotContains(t, record.hashes(), "a.go")
+			require.False(t, Covered(context.Background(), root, state(t, root), []string{"a.go"}))
+		})
+	}
 }
 
 func TestRecordRefusesARunThatIsNotThisSessionsOpenOne(t *testing.T) {

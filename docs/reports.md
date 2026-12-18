@@ -17,7 +17,7 @@ the rest in one question.
 ## A run
 
 1. **Checks the code it will describe.** In each repository the session
-   touched, uncommitted changes the last checkpoint does not cover are offered
+   touched, uncommitted changes no checkpoint covers are offered
    to `/ele:checkpoint` first. Decline, and the report calls them "changed, not
    yet reviewed", never done
 2. **Asks** what the invocation did not say: the medium, what the reader must

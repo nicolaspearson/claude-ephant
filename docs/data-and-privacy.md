@@ -118,7 +118,7 @@ directory, unused.
 ```text
 claude-ephant/
   archive/         transcripts, copied verbatim and compressed
-  checkpoint-state/ each session's checkpoint baseline and opt-outs, swept after 7 days
+  checkpoint-state/ each session's checkpoint baseline, opt-outs and edited paths, swept after 7 days
   config.json      options
   config.json.lock held while ele config sets or unsets an option
   ele.db           the search index

@@ -33,8 +33,10 @@ const (
 	wroteNote         = `text LIKE 'Bash: %' AND instr(text, 'ele remember ') > 0 AND instr(text, 'ele remember --help') = 0`
 )
 
-// Misses a dispute worded otherwise, and matches a reply echoing the block's own "waiting on" or "investigation".
-var disputingReply = regexp.MustCompile(`(?i)(not|n't) a checkpoint|mid-task|read-only|no files? changed|not done|isn't done|waiting on|investigation`)
+// Misses a dispute worded otherwise, and matches a reply echoing the block's own "waiting on" or "investigation". Another
+// session's files are disputed by the possessive, "another session's" or "not mine"; a bare mention of another session is
+// not, though a possessive that refuses nothing, as "the other session's suite passed", still matches.
+var disputingReply = regexp.MustCompile(`(?i)(not|n't) a checkpoint|mid-task|read-only|no files? changed|not done|isn't done|waiting on|investigation|(another|other) session's|(\bnot|n't) mine\b`)
 
 // Where another block shares the Stop, a one-sentence reply naming a note answers that block's notes ask.
 var (

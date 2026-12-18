@@ -1,7 +1,7 @@
 # Delta scope
 
-The freeze decides delta scope. Where the last checkpoint froze a path on the
-change list and its record still holds those bytes, the freeze also writes
+The freeze decides delta scope. Where a checkpoint froze a path on the
+change list and the record still holds those bytes, the freeze also writes
 `checkpoint-<repo>.delta.diff`: each such path against the bytes that checkpoint
 reviewed, the rest — and both sides of a rename — against HEAD. It says how many
 paths changed since, and the mode it prints is the delta's. A branch freeze

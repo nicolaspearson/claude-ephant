@@ -702,7 +702,7 @@ each.
 | ----------------------------------------------- | -------------------------------------------------- |
 | `ele session-start`                             | SessionStart hook: the block a session opens with  |
 | `ele stop-check`                                | Stop hook: the notes ask, the context size hint and a run coordinator's unarmed `wait`; `--replay` replays it, under [History](#history) |
-| `ele checkpoint gate`, `ele checkpoint snapshot` | Stop and UserPromptSubmit hooks: the checkpoint gate |
+| `ele checkpoint gate`, `ele checkpoint snapshot`, `ele checkpoint end` | Stop, UserPromptSubmit and SessionEnd hooks: the checkpoint gate |
 | `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
 | `ele run hook start`, `prompt`, `question`, `permission-request`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
 | `ele run hook bash`, `edit`                     | PreToolUse hooks, in a run tab only: the guard on its Bash calls and its file edits |
@@ -744,6 +744,7 @@ ele checkpoint ci [--refresh] [--store <file>] [<root>]
 ele checkpoint close [<root>]
 ele checkpoint conventions <root> -- <path>...
 ele checkpoint density [--ref <ref>] [<root>]
+ele checkpoint end < <session-end-hook.json>
 ele checkpoint freeze <root> <dir> [--base <commit>] [--start] -- <path>...
 ele checkpoint gate < <stop-hook.json>
 ele checkpoint gate-run <root> <scratchpad> [--only <check[=packages]>... | --reads <path>...] [--plan <path>]...
@@ -970,7 +971,7 @@ run tab.
 
 Where a `checkpoint` command's `<root>` is optional, it defaults to the working
 directory's repository. `base` prints the merge-base a branch checkpoint diffs
-against. `check` exits 0 when every changed path is what the last checkpoint
+against. `check` exits 0 when every changed path is what a checkpoint
 recorded, and 1 when anything changed since, none ran, nothing is changed, or
 over 200 paths are changed, past the fingerprint's cap.
 `freeze` writes each path's diff against `HEAD`, or `--base`, into `<dir>` with
@@ -988,7 +989,9 @@ git's attributes mark binary still diffs as binary. A call missing its root,
 prints the fingerprint of the changed paths, a symlink hashed by its link text
 as git does, for comparing with a freeze's.
 `record` marks what the run froze as reviewed, as its last freeze saw it, and
-ends the run, refusing when a frozen path moved since that freeze;
+ends the run, refusing when a frozen path moved since that freeze; it keeps
+the previous record's other paths that are still dirty, each at the bytes that
+were reviewed.
 `close` ends it without a record, saying so when this session had no run
 there. `log` appends a checkpoint's or review's record, read on stdin.
 `optout` exempts paths matching each glob from the gate for the session,
@@ -996,10 +999,13 @@ refusing an absolute glob, one with a `.`, `..` or empty segment, one matching
 any path such as `*` or `**`, and one matching over half the repository's
 tracked and untracked paths.
 Every freeze sweeps abandoned runs' files, crashed records' tmp files, and
-sessions' opt-outs and baselines, once untouched for 7 days; a record stays.
-`density` measures the comment share of the diff since `--ref`. `gate` and
-`snapshot` read their hook's input on stdin, and run by hand on a terminal they
-say so and exit 1, rather than wait. `stats` reports what checkpoints
+sessions' opt-outs, baselines and edited-path lists, once untouched for 7 days;
+a record stays. `density` measures the comment share of the diff since
+`--ref`. `gate`, `snapshot` and `end` read their hook's input on stdin, and run
+by hand on a terminal they say so and exit 1, rather than wait. `end` deletes
+the ending session's lists of edited paths, which keep its uncommitted files
+out of other sessions' gates, except when it ended by `/clear` or `/resume`,
+whose process carries on. `stats` reports what checkpoints
 found from `--since`, by default 30 days back from `--until` or from today, to
 before `--until`, then what
 each cost: it syncs first, unless `--no-sync`, and joins each logged checkpoint

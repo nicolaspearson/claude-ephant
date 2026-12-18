@@ -94,7 +94,7 @@ func TestLastTurnStartsAtAPromptWithAnImage(t *testing.T) {
 {"type":"assistant","message":{"content":[{"type":"text","text":"fourth"}]}}
 `), 0o600))
 
-	require.Equal(t, "\x1eTURN look\n\x1eTEXT\nsecond\n\x1eTEXT\nthird\n\x1eTEXT\nfourth", lastTurn(path), "neither a tool result nor an interrupt starts a turn")
+	require.Equal(t, "\x1eTURN look\n\x1eTEXT\nsecond\n\x1eTEXT\nthird\n\x1eTEXT\nfourth", lastTurn(renderTail(path)), "neither a tool result nor an interrupt starts a turn")
 }
 
 func TestLastTurnStartsAtTheLastPrompt(t *testing.T) {
@@ -107,9 +107,9 @@ func TestLastTurnStartsAtTheLastPrompt(t *testing.T) {
 {"type":"assistant","message":{"content":[{"type":"text","text":"second"}]}}
 `), 0o600))
 
-	require.Equal(t, "\x1eTURN two\n\x1eTEXT\nsecond", lastTurn(path))
-	require.Empty(t, lastTurn(""))
-	require.Empty(t, lastTurn(filepath.Join(t.TempDir(), "missing.jsonl")))
+	require.Equal(t, "\x1eTURN two\n\x1eTEXT\nsecond", lastTurn(renderTail(path)))
+	require.Empty(t, lastTurn(renderTail("")))
+	require.Empty(t, lastTurn(renderTail(filepath.Join(t.TempDir(), "missing.jsonl"))))
 }
 
 func TestLastTurnWithItsPromptPastTheTailStartsWithoutOne(t *testing.T) {
@@ -120,7 +120,7 @@ func TestLastTurnWithItsPromptPastTheTailStartsWithoutOne(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s1.jsonl")
 	require.NoError(t, os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
 
-	turn := lastTurn(path)
+	turn := lastTurn(renderTail(path))
 	require.NotContains(t, turn, "cut off")
 	require.True(t, strings.HasPrefix(turn, "\x1eTEXT\nworking"))
 }

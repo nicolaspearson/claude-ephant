@@ -520,11 +520,172 @@ func TestRunCheckpointGateWeighsOnlyWhatThisTurnWrote(t *testing.T) {
 
 		require.Empty(t, gateHook(t, transcriptFile(t, "PROMPT:go", editMain, doneClaim), false))
 	})
+	t.Run("the turn's own files recorded, then another session records its own", func(t *testing.T) {
+		root := hookRepository(t)
+		t.Setenv("CLAUDE_CODE_SESSION_ID", hookSession)
+		snapshotHook(t)
+		dirty(t, root)
+		_, code := runCheckpoint(t, "freeze", root, t.TempDir(), "--", "main.go")
+		require.Equal(t, 0, code)
+		_, code = runCheckpoint(t, "record", root)
+		require.Equal(t, 0, code)
+		writeTestFile(t, root, "theirs.go", "package main\n")
+		t.Setenv("CLAUDE_CODE_SESSION_ID", "another-session")
+		_, code = runCheckpoint(t, "freeze", root, t.TempDir(), "--", "theirs.go")
+		require.Equal(t, 0, code)
+		_, code = runCheckpoint(t, "record", root)
+		require.Equal(t, 0, code)
+		t.Setenv("CLAUDE_CODE_SESSION_ID", hookSession)
+
+		require.Empty(t, gateHook(t, transcriptFile(t, "PROMPT:go", editMain, doneClaim), false))
+	})
+
+	// Another session's edited list is written by a gate run as that session, as its own Stop hook would.
+	const other = "another-session"
+	bashTurn := []string{"PROMPT:go", "BASH:sed -i '' 's/a/b/' main.go", doneClaim}
+	tailCut := append(append([]string{"PROMPT:go", editMain}, slices.Repeat([]string{"Reading."}, 400)...), doneClaim)
+	theirs := func(t *testing.T, root string, stopHookActive bool, entries ...string) string {
+		t.Helper()
+		if len(entries) == 0 {
+			entries = []string{"PROMPT:go", "EDIT:theirs.go", "Editing."}
+		}
+		writeTestFile(t, root, "theirs.go", "package main\n")
+		transcript := transcriptFile(t, entries...)
+		require.Empty(t, gateHookAs(t, other, transcript, stopHookActive))
+		return transcript
+	}
+	blocks := func(t *testing.T, output string, changed string) {
+		t.Helper()
+		var block stopOutput
+		require.NoError(t, json.Unmarshal([]byte(output), &block), output)
+		require.Contains(t, block.HookSpecificOutput.AdditionalContext, "Changed: "+changed+"\n")
+	}
+	t.Run("another session's listed file beside a Bash write", func(t *testing.T) {
+		root := hookRepository(t)
+		snapshotHook(t)
+		dirty(t, root)
+		theirs(t, root, false)
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go")
+	})
+	t.Run("only another session's listed file moved", func(t *testing.T) {
+		root := hookRepository(t)
+		snapshotHook(t)
+		theirs(t, root, false)
+
+		require.Empty(t, gateHook(t, transcriptFile(t, bashTurn...), false))
+	})
+	t.Run("another session's listed file, the turn's start past the tail", func(t *testing.T) {
+		root := hookRepository(t)
+		snapshotHook(t)
+		dirty(t, root)
+		theirs(t, root, false)
+
+		blocks(t, gateHook(t, transcriptFile(t, tailCut...), false), "main.go")
+	})
+	t.Run("an ended session's file is weighed again", func(t *testing.T) {
+		root := hookRepository(t)
+		snapshotHook(t)
+		dirty(t, root)
+		theirs(t, root, false)
+		sessionEndHook(t, other, "other")
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go theirs.go")
+	})
+	for _, reason := range []string{"clear", "resume"} {
+		t.Run("a session ended by "+reason+" keeps its list", func(t *testing.T) {
+			root := hookRepository(t)
+			snapshotHook(t)
+			dirty(t, root)
+			theirs(t, root, false)
+			sessionEndHook(t, other, reason)
+
+			blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go")
+		})
+	}
+	t.Run("this session's own listed path still blocks", func(t *testing.T) {
+		root := hookRepository(t)
+		dirty(t, root)
+		require.Empty(t, gateHook(t, transcriptFile(t, "PROMPT:go", editMain, "Editing."), false))
+		snapshotHook(t)
+		dirty(t, root)
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go")
+	})
+	t.Run("a list saved on a stop_hook_active stop", func(t *testing.T) {
+		root := hookRepository(t)
+		snapshotHook(t)
+		dirty(t, root)
+		theirs(t, root, true)
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go")
+	})
+	t.Run("a list saved from a tail-cut turn", func(t *testing.T) {
+		root := hookRepository(t)
+		snapshotHook(t)
+		dirty(t, root)
+		theirs(t, root, false, append(append([]string{"PROMPT:go"}, slices.Repeat([]string{"Reading."}, 400)...), "EDIT:theirs.go", "Editing.")...)
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go")
+	})
+	t.Run("a committed path leaves the list", func(t *testing.T) {
+		root := hookRepository(t)
+		transcript := theirs(t, root, false)
+		runGit(t, root, "add", "theirs.go")
+		runGit(t, root, "commit", "-qm", "theirs")
+		require.Empty(t, gateHookAs(t, other, transcript, false))
+		snapshotHook(t)
+		dirty(t, root)
+		writeTestFile(t, root, "theirs.go", "package main // moved\n")
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go theirs.go")
+	})
+	t.Run("a reverted path leaves the list", func(t *testing.T) {
+		root := hookRepository(t)
+		transcript := theirs(t, root, false)
+		require.NoError(t, os.Remove(filepath.Join(root, "theirs.go")))
+		require.Empty(t, gateHookAs(t, other, transcript, false))
+		snapshotHook(t)
+		dirty(t, root)
+		writeTestFile(t, root, "theirs.go", "package main\n")
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go theirs.go")
+	})
+	t.Run("a failed save leaves the verdict unchanged", func(t *testing.T) {
+		root := hookRepository(t)
+		snapshotHook(t)
+		dirty(t, root)
+		list, err := checkpoint.EditedFile(hookSession, root)
+		require.NoError(t, err)
+		require.NoError(t, os.Mkdir(list+".tmp", 0o700))
+
+		blocks(t, gateHook(t, transcriptFile(t, "PROMPT:go", editMain, doneClaim), false), "main.go")
+		require.NoFileExists(t, list)
+	})
+	t.Run("another repository's list and a leftover tmp list leave a path weighed", func(t *testing.T) {
+		elsewhere := hookRepository(t)
+		home := os.Getenv("ELE_HOME")
+		dirty(t, elsewhere)
+		require.Empty(t, gateHookAs(t, other, transcriptFile(t, "PROMPT:go", editMain, "Editing."), false))
+		listed, err := checkpoint.EditedFile(other, elsewhere)
+		require.NoError(t, err)
+		require.FileExists(t, listed, "the other repository's list naming main.go")
+		root := hookRepository(t)
+		t.Setenv("ELE_HOME", home)
+		list, err := checkpoint.EditedFile(other, root)
+		require.NoError(t, err)
+		writeTestFile(t, filepath.Dir(list), filepath.Base(list)+".tmp", "main.go\n")
+		snapshotHook(t)
+		dirty(t, root)
+
+		blocks(t, gateHook(t, transcriptFile(t, bashTurn...), false), "main.go")
+	})
 }
 
 func TestRunCheckpointHooksRefuseATerminalAndPassBadInput(t *testing.T) {
 	root := hookRepository(t)
 	for command, reason := range map[string]string{
+		"end":      "ele: checkpoint end reads a SessionEnd hook's JSON on stdin\n",
 		"gate":     "ele: checkpoint gate reads a Stop hook's JSON on stdin\n",
 		"snapshot": "ele: checkpoint snapshot reads a UserPromptSubmit hook's JSON on stdin\n",
 	} {
@@ -625,7 +786,7 @@ func TestRunCheckpointRecordSubcommandsRefuseBadCalls(t *testing.T) {
 	require.Equal(t, "ele: '*' is too broad; name the paths\n", output)
 	output, code = runCheckpoint(t, "check", root)
 	require.Equal(t, 1, code)
-	require.Equal(t, "not covered: "+root+" has changed since the last checkpoint, or none ran\n", output)
+	require.Equal(t, "not covered: "+root+" has changed since a checkpoint, or none ran\n", output)
 }
 
 func TestRunCheckpointConventionsPrintsTheGlobalFileItsImportAndEachInstructionFileDownToThePath(t *testing.T) {
@@ -805,7 +966,12 @@ func dirty(t *testing.T, root string) {
 
 func gateHook(t *testing.T, transcriptPath string, stopHookActive bool) string {
 	t.Helper()
-	input, err := json.Marshal(map[string]any{"session_id": hookSession, "stop_hook_active": stopHookActive, "transcript_path": transcriptPath})
+	return gateHookAs(t, hookSession, transcriptPath, stopHookActive)
+}
+
+func gateHookAs(t *testing.T, session string, transcriptPath string, stopHookActive bool) string {
+	t.Helper()
+	input, err := json.Marshal(map[string]any{"session_id": session, "stop_hook_active": stopHookActive, "transcript_path": transcriptPath})
 	require.NoError(t, err)
 	var stdout, stderr bytes.Buffer
 	code := checkpointCommand(context.Background(), []string{"gate"}, bytes.NewReader(input), &stdout, &stderr)
@@ -880,6 +1046,16 @@ func runGit(t *testing.T, root string, args ...string) {
 	t.Helper()
 	output, err := exec.Command("git", append([]string{"-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...).CombinedOutput()
 	require.NoError(t, err, string(output))
+}
+
+func sessionEndHook(t *testing.T, session string, reason string) {
+	t.Helper()
+	input, err := json.Marshal(map[string]any{"reason": reason, "session_id": session})
+	require.NoError(t, err)
+	var stdout, stderr bytes.Buffer
+	code := checkpointCommand(context.Background(), []string{"end"}, bytes.NewReader(input), &stdout, &stderr)
+	require.Equal(t, 0, code, stderr.String())
+	require.Empty(t, stdout.String()+stderr.String())
 }
 
 func setGate(t *testing.T, value string) {

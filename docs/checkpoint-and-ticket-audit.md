@@ -10,7 +10,7 @@ done or committed.
 Ask for one, or let Claude run it before saying the work is done. A run:
 
 1. **Scopes** the change: uncommitted work by default, only what changed since
-   the last checkpoint when one reviewed part of it, or the whole branch when you
+   a checkpoint reviewed part of it, or the whole branch when you
    ask
 2. **Reviews** it. A small change to tracked files in one repository, up to 40
    changed lines or 100 in Markdown or text, gets one reviewer. Any other change
@@ -84,11 +84,17 @@ the same checkout does not block a turn that edited files. A turn that edited fi
 those files alone, and passes once a checkpoint has recorded them as they
 stand. A turn that edited nothing is judged on everything that moved only when
 it ran a Bash command that may write, except in a run's coordinator while one
-of its tabs writes in the same checkout: what moved there is the tab's. The
-gate never weighs ele's own data directory, even when `ELE_HOME` puts it
-inside the checkout. Offering a commit counts as saying the work is done,
-unless the commit is offered for later, as in "once the suite passes, you can
-commit". "Now done; two are left" reports progress, not done work.
+of its tabs writes in the same checkout: what moved there is the tab's. Judged
+on everything that moved, a turn still leaves out files another open session
+edited through its edit tools: each session keeps a list of those until it
+ends. What can still block it includes another session's Bash or subagent
+writes, a file another session first edited in a turn still running, or whose
+edit fell out of its transcript's last 400 lines before that session's next
+stop, files of a session with the gate off, and an ended session's uncommitted
+files. The gate never weighs ele's own data directory, even when `ELE_HOME`
+puts it inside the checkout. Offering a commit counts as saying the work is
+done, unless the commit is offered for later, as in "once the suite passes, you
+can commit". "Now done; two are left" reports progress, not done work.
 
 When you say a change needs no checkpoint, Claude exempts its paths for the
 session with `ele checkpoint optout`. To turn the gate off entirely, in a
