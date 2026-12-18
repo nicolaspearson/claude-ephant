@@ -61,6 +61,12 @@ tick rests on evidence or a ruling only you give.
 
 The conventions reviewer reads your `CLAUDE.md`, under `$CLAUDE_CONFIG_DIR` or
 `~/.claude`, and the repository's.
+[`ele checkpoint conventions`](commands.md#used-by-the-skills-and-hooks) lists
+them: your `CLAUDE.md` and the files it imports, each `CLAUDE.md` and
+`AGENTS.md` from the repository root down to each changed file's directory with
+their imports, and the linter, formatter and `.editorconfig` files it knows by
+name. The checkpoint adds what those files point to in prose, such as a style
+guide.
 
 ### The Stop hook gate
 

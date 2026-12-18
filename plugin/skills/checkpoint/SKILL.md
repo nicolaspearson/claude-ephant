@@ -126,17 +126,11 @@ Gather what is settled, for the brief:
 - Failures already known to happen at HEAD, each proved in a HEAD export
   (`references/HEAD-EXPORT.md`), not assumed.
 
-Gather the paths of every set of conventions in force over the changed files —
-paths only, the reviewer reads them:
-
-- The user's global instructions,
-  with every file it imports or says to read for the changed code.
-- The repo root `CLAUDE.md` / `AGENTS.md`, plus any in a directory containing a
-  changed file.
-- Whatever those point at: `PATTERNS.md`, `CONTRIBUTING.md`, an architecture doc,
-  an ADR index, a style guide.
-- Linter, formatter and `.editorconfig` settings, so no reviewer duplicates what
-  the gate enforces.
+The convention paths, which the reviewers read, are what `ele checkpoint
+conventions <root> -- <changed path under root>...` prints, under omp with the
+agent folder's `AGENTS.md`, and whatever those files point at in prose or say to
+read for the changed code: `PATTERNS.md`, `CONTRIBUTING.md`, an ADR index, a
+style guide.
 
 If the work came from a ticket, fetch it; from a plan item, or a pickup's batch
 of them, read each from the plan file; from a done-when the user confirmed, with

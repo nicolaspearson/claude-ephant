@@ -28,21 +28,22 @@ type hookInput struct {
 
 func checkpointCommand(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
 	subcommands := map[string]func(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int{
-		"base":     checkpointBase,
-		"check":    checkpointCheck,
-		"ci":       checkpointCI,
-		"close":    checkpointClose,
-		"density":  checkpointDensity,
-		"freeze":   checkpointFreeze,
-		"gate":     checkpointGate,
-		"gate-run": checkpointGateRun,
-		"hash":     checkpointHash,
-		"log":      checkpointLog,
-		"optout":   checkpointOptout,
-		"record":   checkpointRecord,
-		"regate":   checkpointRegate,
-		"snapshot": checkpointSnapshot,
-		"stats":    checkpointStats,
+		"base":        checkpointBase,
+		"check":       checkpointCheck,
+		"ci":          checkpointCI,
+		"close":       checkpointClose,
+		"conventions": checkpointConventions,
+		"density":     checkpointDensity,
+		"freeze":      checkpointFreeze,
+		"gate":        checkpointGate,
+		"gate-run":    checkpointGateRun,
+		"hash":        checkpointHash,
+		"log":         checkpointLog,
+		"optout":      checkpointOptout,
+		"record":      checkpointRecord,
+		"regate":      checkpointRegate,
+		"snapshot":    checkpointSnapshot,
+		"stats":       checkpointStats,
 	}
 	if len(args) == 0 || subcommands[args[0]] == nil {
 		return misuse("checkpoint", args, stdout, stderr)
@@ -141,6 +142,33 @@ func checkpointClose(ctx context.Context, args []string, _ io.Reader, stdout io.
 			return 0
 		}
 		fmt.Fprintf(stdout, "closed: %s\n", root)
+		return 0
+	})
+}
+
+func checkpointConventions(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("checkpoint conventions", stderr)
+	if len(args) > 0 && isHelpFlag(args[0]) {
+		return rejectCall(flags, flag.ErrHelp, stdout, stderr)
+	}
+	if len(args) < 3 || args[1] != "--" {
+		fmt.Fprintln(stderr, "ele: checkpoint conventions needs a root, then -- and a path")
+		return rejectCall(flags, nil, stdout, stderr)
+	}
+	return withCheckpointRoot(ctx, "checkpoint conventions", args[:1], stdout, stderr, func(root string) int {
+		global, err := globalInstructions()
+		if err != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", err)
+			return 1
+		}
+		files, err := checkpoint.Conventions(root, global, args[2:])
+		if err != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", err)
+			return 2
+		}
+		for _, file := range files {
+			fmt.Fprintln(stdout, file)
+		}
 		return 0
 	})
 }
@@ -537,6 +565,22 @@ func currentManifest(ctx context.Context, root string, stderr io.Writer) (checkp
 		return manifest, 2
 	}
 	return manifest, 0
+}
+
+func globalInstructions() (string, error) {
+	directory := os.Getenv("CLAUDE_CONFIG_DIR")
+	if directory == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		directory = filepath.Join(home, ".claude")
+	}
+	directory, err := filepath.Abs(directory)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(directory, "CLAUDE.md"), nil
 }
 
 func readCheckpointHook(ctx context.Context, stdin io.Reader) (hookInput, string, string, bool) {

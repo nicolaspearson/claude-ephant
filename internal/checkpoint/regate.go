@@ -21,15 +21,11 @@ import (
 const plansDirectory = ".documentation/plans/"
 
 // Files that decide what the build or the checks do: an edit to one leaves no bound on its readers.
-var unboundedNames = []string{
-	".editorconfig", ".eslintrc", ".eslintrc.cjs", ".eslintrc.js", ".eslintrc.json", ".eslintrc.yml",
-	".golangci.yaml", ".golangci.yml", ".markdownlint.json", ".markdownlint.jsonc", ".markdownlint.yaml",
-	".markdownlint.yml", ".prettierrc", ".prettierrc.json", ".prettierrc.yaml", ".rumdl.toml", ".shellcheckrc",
+var unboundedNames = slices.Concat(lintNames, []string{
 	"Cargo.lock", "Cargo.toml", "GNUmakefile", "Makefile", "Taskfile.dist.yml", "Taskfile.yaml", "Taskfile.yml",
-	"biome.json", "bun.lock", "bun.lockb", "eslint.config.js", "eslint.config.mjs", "go.mod", "go.sum", "go.work",
-	"go.work.sum", "package-lock.json", "package.json", "pnpm-lock.yaml", "poetry.lock", "pyproject.toml",
-	"requirements.txt", "ruff.toml", "rumdl.toml", "staticcheck.conf", "tsconfig.json", "uv.lock", "yarn.lock",
-}
+	"bun.lock", "bun.lockb", "go.mod", "go.sum", "go.work", "go.work.sum", "package-lock.json", "package.json",
+	"pnpm-lock.yaml", "poetry.lock", "pyproject.toml", "requirements.txt", "tsconfig.json", "uv.lock", "yarn.lock",
+})
 
 var resultLine = regexp.MustCompile(`^== (.+?) exit -?\d+(;.*)?$`)
 

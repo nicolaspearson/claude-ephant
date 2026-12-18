@@ -1282,7 +1282,7 @@ quality held."
     path no split takes, a rename and a dirty path the freeze did not name
     have each gone red once, and a real checkpoint's printed commands come
     from the command
-- [ ] conventions-command: `ele checkpoint conventions <root> -- <path>...`
+- [x] conventions-command: `ele checkpoint conventions <root> -- <path>...`
       prints the user's global instructions file and the files it imports,
       each `CLAUDE.md` and `AGENTS.md` from the root down to each path's
       directory, and the linter, formatter and `.editorconfig` files it knows
@@ -1293,6 +1293,26 @@ quality held."
   - done when a test with a changed file under a directory holding its own
     `CLAUDE.md`, and a global file importing another, prints all four files,
     having gone red once
+  - as of 2026-12-18: the skill gathered these paths by hand from prose; no Go
+    code resolved the global file or parsed `@` imports. Claude Code's import
+    rules, from its memory docs page that day: `@path` outside code spans and
+    fences, relative to the importing file, `~/` taken, four hops deep. The
+    walk takes each directory between the root and the path's, which the old
+    prose ("any in a directory containing a changed file") left out. The lint
+    names are `internal/checkpoint` `lintNames`, now also part of regate's
+    `unboundedNames`. Imports are followed in every `CLAUDE.md` and
+    `AGENTS.md`, not the global file alone, since Claude Code loads them so.
+    Under omp the skill adds the agent folder's `AGENTS.md` by hand, the
+    binary resolving Claude Code's file only
+  - as of 2026-12-18: `plugin/skills/checkpoint/SKILL.md` is 496 lines at
+    9fd3b4b, 490 with this item
+  - asserted in the conventions-command commit: through `checkpointCommand`,
+    a changed `pkg/a.go` under a `pkg/CLAUDE.md`, with `CLAUDE_CONFIG_DIR`'s
+    `CLAUDE.md` importing `services.md`, prints those two, the root's
+    `CLAUDE.md` and `pkg/CLAUDE.md`; the test went red with the global file
+    dropped and with the directory walk dropped, and each of the five
+    `internal/checkpoint` `Conventions` tests went red under its own mutation;
+    the full CI gate ran green
 - [ ] eval-after: on the user's word, the seeded suite is run again once the
       new reviewer agent and the fixes-only re-review are in, and its verdicts
       written beside eval-seeded's

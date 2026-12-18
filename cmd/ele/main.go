@@ -27,6 +27,7 @@ const usage = `usage:
   ele checkpoint check [<root>]
   ele checkpoint ci [--refresh] [--store <file>] [<root>]
   ele checkpoint close [<root>]
+  ele checkpoint conventions <root> -- <path>...
   ele checkpoint density [--ref <ref>] [<root>]
   ele checkpoint freeze <root> <dir> [--base <commit>] [--start] -- <path>...
   ele checkpoint gate < <stop-hook.json>

@@ -628,6 +628,25 @@ func TestRunCheckpointRecordSubcommandsRefuseBadCalls(t *testing.T) {
 	require.Equal(t, "not covered: "+root+" has changed since the last checkpoint, or none ran\n", output)
 }
 
+func TestRunCheckpointConventionsPrintsTheGlobalFileItsImportAndEachInstructionFileDownToThePath(t *testing.T) {
+	root := hookRepository(t)
+	global := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", global)
+	writeTestFile(t, global, "CLAUDE.md", "# Global\n\n@services.md\n")
+	writeTestFile(t, global, "services.md", "# Services\n")
+	writeTestFile(t, root, "CLAUDE.md", "# Root\n")
+	writeTestFile(t, root, "pkg/CLAUDE.md", "# Package\n")
+	writeTestFile(t, root, "pkg/a.go", "package pkg\n")
+
+	output, code := runCheckpoint(t, "conventions", root, "--", "pkg/a.go")
+
+	require.Equal(t, 0, code, output)
+	require.Equal(t, strings.Join([]string{
+		filepath.Join(global, "CLAUDE.md"), filepath.Join(global, "services.md"),
+		filepath.Join(root, "CLAUDE.md"), filepath.Join(root, "pkg/CLAUDE.md"),
+	}, "\n")+"\n", output)
+}
+
 func TestRunCheckpointRegatePrintsTheRerunRoundForAPlanFileEditedSinceTheGate(t *testing.T) {
 	root := hookRepository(t)
 	writeTestFile(t, root, ".documentation/plans/p.md", "# P\n")
