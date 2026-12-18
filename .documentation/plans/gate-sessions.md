@@ -318,10 +318,13 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     until omp-support takes that inbox gap; the closing fold states it as a
     residual. This item checks Claude Code alone, so the gap does not hold
     it back
-  - as of 2026-12-18: the items above are in f8b863d, not yet pushed; the
-    installed ele is a clone build at 65a0a0f, before them, and the last
-    release is v1.6.0
-  - next: once the release is installed, add an `after:` line 7 days on
+  - as of 2026-12-18 06:11Z: v1.8.0 installed by `task upgrade`, `ele
+    version` naming it; its binary has `ele checkpoint end` and the updated
+    plugin's `hooks.json` runs it on `SessionEnd`. v1.7.0 was cut before the
+    items above and does not hold them
+  - after: 2026-12-25 06:11Z
+  - next: the live two-session part, which needs no wait, in sessions
+    started after the install; the counts once the `after:` passes
   - done when the live pass and block, the `/clear` and exit outcomes, both
     windows' counts and each residual's count are dated Context lines; a
     count above zero for an accepted residual goes to the inbox, and any
