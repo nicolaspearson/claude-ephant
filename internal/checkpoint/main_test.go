@@ -10,6 +10,9 @@ import (
 
 // The checkpoint state lives under the data directory, so a test that forgets its own ELE_HOME must not reach the real one.
 func TestMain(m *testing.M) {
+	if options := os.Getenv(mutateHelperVariable); options != "" {
+		os.Exit(runMutateHelper(options))
+	}
 	home, err := os.MkdirTemp("", "ele-checkpoint-test-")
 	if err != nil {
 		panic(err)

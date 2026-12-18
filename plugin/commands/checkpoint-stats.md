@@ -44,9 +44,9 @@ Report what each section says about the skill, not the code:
   catches are what the whole review missed.
 - **Older than the change.** Recurring categories here are what earlier work let
   through, and what the skill does not look for yet.
-- **Mutations.** A high inconclusive share means mutations are chosen badly:
-  they do not compile or their anchors miss. Weak tests show as mutation-stage
-  findings instead.
+- **Mutations.** A high inconclusive share means mutations that do not compile
+  or whose anchors miss, a suite past `--timeout`, or a failure `ele mutate`
+  cannot read. Weak tests show as mutation-stage findings instead.
 - **Duration.** From the freeze that opened the run to the log line, so it
   includes the reviewers, the fixes, the re-review, and any wait for the user's
   reply before the log line is written. A freeze starts the clock when given

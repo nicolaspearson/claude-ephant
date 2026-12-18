@@ -379,6 +379,14 @@ func ReviewedFile(ctx context.Context, directory string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	reviewed, err := reviewedDirectory()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(reviewed, sha1Hex(root)), nil
+}
+
+func reviewedDirectory() (string, error) {
 	reviewed := os.Getenv("CHECKPOINT_REVIEWED_DIR")
 	if reviewed == "" {
 		home, err := os.UserHomeDir()
@@ -390,7 +398,7 @@ func ReviewedFile(ctx context.Context, directory string) (string, error) {
 	if err := os.MkdirAll(reviewed, 0o700); err != nil {
 		return "", err
 	}
-	return filepath.Join(reviewed, sha1Hex(root)), nil
+	return reviewed, nil
 }
 
 func Root(ctx context.Context, directory string) (string, error) {
@@ -693,7 +701,7 @@ func sweepStale(ctx context.Context, root string) {
 	}
 	cutoff := time.Now().Add(-staleAfter)
 	sweep(filepath.Dir(file), cutoff, func(name string) bool {
-		return elesName.MatchString(name) && (slices.Contains([]string{".frozen", ".open", ".started", ".state"}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
+		return elesName.MatchString(name) && (slices.Contains([]string{".frozen", ".mutations", ".open", ".started", ".state"}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
 	})
 	if directory, err := stateDirectory(); err == nil {
 		sweep(directory, cutoff, func(string) bool { return true })

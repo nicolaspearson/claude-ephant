@@ -1,15 +1,18 @@
 # Log fields
 
 The values each field of `ele checkpoint log`'s record takes. `log` adds `date`,
-`head`, `repository`, `session` and `duration` itself; leave them out.
+`head`, `repository`, `session`, `duration` and `mutations` itself; leave them
+out.
 
 - `also_raised_by`: optional; the other sources that raised a finding merged into
   this one, so the severity table still credits each.
 - `change`: files on the change list, and lines added plus removed.
+- `hand_mutations`: optional; `run`, `failed` and `inconclusive` for mutations
+  made by hand where `ele mutate` could not make them, kept apart from the
+  `mutations` `log` writes from `ele mutate`'s counts. Every result counts in
+  `run`, a `red` in `failed`, an `inconclusive` in `inconclusive`; a `green` is
+  a finding, stage `mutation`.
 - `mode`: `full`, `small`.
-- `mutations`: `run`; `failed`, those that went red for the stated reason;
-  `inconclusive`, a mutation that did not compile or did not land. One that
-  landed and stayed green is a finding, stage `mutation`, not a count.
 - `origin`: `change`, `earlier` (code older than the change), `fix` (introduced
   by a fix in this run).
 - `rereview`: `ran`, `skipped` (§8 found the fingerprint unmoved).
@@ -25,3 +28,21 @@ The values each field of `ele checkpoint log`'s record takes. `log` adds `date`,
   `user`, origin `earlier`.
 - `verdict`: `deliberate` (confirmed and left on purpose), `fixed`, `open`
   (reported as a question), `refuted`.
+- `version`: `1`, the log rules this skill writes to.
+
+## Mutations
+
+From the repository's root, after the freeze opened the run, each anchor
+occurring once in its file and `--expect` the test as the runner prints it:
+
+```sh
+ele mutate --file <path> --old '<anchor>' --new '<replacement>' --expect <test> \
+  [--test <test file>]... -- go test -count=1 ./pkg/...
+ele mutate --batch "$S/mutations.jsonl" -- go test -count=1 ./pkg/...
+```
+
+A `--batch` line is `{"expect": …, "file": …, "name": …, "new": …, "old": …,
+"test": [<test file>…]}`. The command's output is in the file `output:` names.
+A killed call's journal is restored by the next call, which says so, cleared
+where the file holds its original bytes, or refused where the file was edited
+since; `ele mutate --discard` then clears it.

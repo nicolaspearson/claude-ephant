@@ -1027,7 +1027,7 @@ quality held."
     and claim counts and an old gate finding under its mapped check; a test
     for each has gone red once; and the unmapped share of the existing log's
     findings is written under this item
-- [ ] mutate-command: first, a dated line under this item on how many tool
+- [x] mutate-command: first, a dated line under this item on how many tool
       calls a mutation costs today, from one week of transcripts. Then `ele
       mutate --file <path> --old <text> --new <text> --expect <test> [--test
       <path>]... -- <test command>`, and `--batch <path>` for many. It holds a
@@ -1050,8 +1050,9 @@ quality held."
       counted, so a mutation before the checkpoint still does not count. The
       journal is per repository. One left with no lock held, by a killed run,
       makes the next `ele mutate` restore the file where it still holds the
-      mutated bytes and refuse where it does not, naming the journal and `ele
-      mutate --discard`, which clears it; `ele checkpoint freeze` refuses in
+      mutated bytes, clear the journal where it holds its original bytes, and
+      refuse where it holds neither, naming the journal and `ele mutate
+      --discard`, which clears it; `ele checkpoint freeze` refuses in
       any session while a journal is there or a call holds the lock. A batch
       longer than the Bash tool's limit runs in the background. `ele
       checkpoint log` takes the `mutations` counts of a record of this item's
@@ -1076,6 +1077,64 @@ quality held."
     field sent; tests for the restore, each refusal, the lock, the build
     failure, the other-test failure and the journal have each gone red once;
     and the tool calls per mutation after are written beside the figure before
+  - as of 2026-12-17, the figure before, over 2026-12-10 to before 2026-12-17
+    (UTC), every profile: 457 main-thread tool calls in the session index
+    matched mutation work, against 3,615 mutations logged by 212 checkpoints
+    that ran any, of 374 logged: 2.2 calls a checkpoint that mutated, 0.13 a
+    mutation, the median such checkpoint logging 11. A floor: a mutation made
+    with the Edit tool and run by a plain test command matches no pattern. By
+    a SQL count over a copy of the index, `entries` of kind `tool`, `subagent`
+    0, in the range, leaving out AskUserQuestion, TodoWrite, `wait` and `ele
+    checkpoint log` calls, whose text holds `mutat`, `run.py`, `-overlay`,
+    `.orig` or `mut.bak`; the mutations by jq over the log's `mutations.run`
+  - as of 2026-12-17, premise check at 9582073: the item's code claims hold.
+    `internal/checkpoint` `Problems` refused a checkpoint record without
+    `mutations`; `Record` ends the run and keeps `.started`, which `Append`
+    clears; `openRun` is where a freeze starts a run; `internal/atomicfile`
+    `TryLock` is a flock released when the process ends; no Go code read a
+    test runner's output or ran a command under a time limit, and
+    `checkpoint` `runCheck` sets no process group, so it was not reused. No
+    record version existed, and log-vocabulary, not blocking this item, needs
+    the same mechanism, so this item builds it as the Decisions describe.
+    Not anticipated: `ele checkpoint stats` drops a checkpoint line without
+    `mutations.run` (`checkpoint` `parseCounts`); the spec's subcommand list
+    lacked `ci` and `gate-run`
+  - as of 2026-12-17, read as, under auto-pilot: "this item's version number"
+    is `version` 1 (`checkpoint` `recordVersion`); every result counts in
+    `run`, a red in `failed`, an inconclusive in `inconclusive`, green and
+    other in `run` alone, as LOG.md counted a green before; the hand count is
+    `hand_mutations`, the same three counts; a line always carries
+    `mutations`, zeros where no run holds counts, so stats keep it; an older
+    skill's record without the field also takes the runs' counts; `close`
+    leaves counts for the next starting freeze to clear; the repository is
+    `--file`'s, one a call; a batch is JSON lines; the time limit is
+    `--timeout`, 10 minutes by default; `ele mutate` stays work to the Stop
+    gate, since it writes the repository's files
+  - as of 2026-12-17, read as, under auto-pilot: a journal over a file holding
+    its original bytes, as a kill between the journal and the mutation leaves
+    it, is cleared with a line saying so, neither restored nor refused, since
+    refusing it would hold every later call until `--discard`
+  - as of 2026-12-17, after: this item's own checkpoint made 57 mutations in
+    15 main-thread tool calls over five rounds, 8 writing or editing batch
+    files and 7 running or reading `ele mutate`, so 0.26 calls per mutation
+    against the 0.13 before and 15 calls against the 2.2 per mutating
+    checkpoint before: higher on both. The before figure is a floor,
+    counting only calls whose text named mutation work, and its median
+    checkpoint made 11 mutations; a round needs a batch file and a run
+    whatever its size, and rounds here took more, a batch file for each of
+    two test commands and reads of the output
+  - asserted in the mutate-command commit, at `cmd/ele`
+    (`TestRunMutateRefusesACallItCannotRead`) and `internal/checkpoint` (the
+    `TestMutate`, `TestDiscardJournal`, `TestClassify` and log `TestProblems`
+    and `TestAppend` tests): the six-mutation batch prints inconclusive three
+    times, red, green, other, in order, every byte restored; a red and a
+    past-limit unmutated run are refused; a second call and a freeze are
+    refused while one runs, which still prints its red; a SIGKILLed run's
+    journal is restored, refused by a freeze, and refused over an edited file
+    until `--discard`; a logged version-1 line carries both repositories'
+    counts with no `mutations` sent. Each new or changed test went red under
+    the clone's `ele mutate`, 57 mutations; `task check FORCE=1` and
+    `task audit` green through `ele checkpoint gate-run`
 - [ ] freeze-copies: a freeze that starts a run, by `--start` or after the
       two-hour lapse, replaces any earlier copies with copies of what it
       froze, kept per session and repository beside the run's markers and

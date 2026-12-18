@@ -3,6 +3,7 @@ package checkpoint
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -86,7 +87,7 @@ func TestAppendKeysTheLineSortedAndCompact(t *testing.T) {
 
 	written, err := os.ReadFile(logPath)
 	require.NoError(t, err)
-	require.Regexp(t, `^\{"a":\{"b":1e2,"y":"<&>"\},"date":"2026-10-20T00:00:00Z","head":"[0-9a-f]{40}","repository":"[^"]+","z":1.0\}\n$`, string(written))
+	require.Regexp(t, `^\{"a":\{"b":1e2,"y":"<&>"\},"date":"2026-10-20T00:00:00Z","head":"[0-9a-f]{40}","mutations":\{"failed":0,"inconclusive":0,"run":0\},"repository":"[^"]+","z":1.0\}\n$`, string(written))
 }
 
 func TestAppendLeavesAnOpenRunsClockWhenLoggingAReview(t *testing.T) {
@@ -171,11 +172,13 @@ func TestLogPathPrefersCheckpointLog(t *testing.T) {
 
 func TestProblemsAcceptsAValidRecord(t *testing.T) {
 	for name, record := range map[string]string{
-		"a finding raised by two reviewers": with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{"bugs"} }),
-		"empty findings":                    with(t, func(record map[string]any) { record["findings"] = []any{} }),
-		"no notes":                          with(t, func(record map[string]any) { delete(record, "notes") }),
-		"notes from an older skill":         with(t, func(record map[string]any) { record["notes"] = "x" }),
-		"review":                            validReview,
+		"a finding raised by two reviewers":  with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{"bugs"} }),
+		"an older skill's with no mutations": with(t, func(record map[string]any) { delete(record, "mutations") }),
+		"empty findings":                     with(t, func(record map[string]any) { record["findings"] = []any{} }),
+		"no notes":                           with(t, func(record map[string]any) { delete(record, "notes") }),
+		"notes from an older skill":          with(t, func(record map[string]any) { record["notes"] = "x" }),
+		"review":                             validReview,
+		"review of this version":             withReview(t, func(record map[string]any) { record["version"] = recordVersion }),
 		"review on a local branch": withReview(t, func(record map[string]any) {
 			record["scope"], record["target"] = "local-branch", "feature/x"
 			delete(record, "forge")
@@ -209,6 +212,11 @@ func TestProblemsAcceptsAValidRecord(t *testing.T) {
 		}),
 		"review with no notes":                     withReview(t, func(record map[string]any) { delete(record, "notes") }),
 		"review written by a skill that publishes": withReview(t, func(record map[string]any) { finding(record)["outcome"] = "published" }),
+		"this version with mutations made by hand": with(t, func(record map[string]any) {
+			delete(record, "mutations")
+			record["hand_mutations"] = map[string]any{"failed": 1, "inconclusive": 0, "run": 2}
+			record["version"] = recordVersion
+		}),
 		"valid": valid,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -241,7 +249,6 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"checkpoint with replaces", with(t, func(record map[string]any) { record["replaces"] = true }), "replaces belongs to a review scope; leave it out"},
 		{"checkpoint with reviewed", with(t, func(record map[string]any) { record["reviewed"] = "0123456789abcdef0123456789abcdef01234567" }), "reviewed belongs to a review scope; leave it out"},
 		{"checkpoint with target", with(t, func(record map[string]any) { record["target"] = "!12" }), "target belongs to a review scope; leave it out"},
-		{"checkpoint without mutations", with(t, func(record map[string]any) { delete(record, "mutations") }), "mutations.run is not a whole number"},
 		{"duration supplied", with(t, func(record map[string]any) { record["duration"] = 60 }), "duration is derived from the freeze that opened the run; leave it out"},
 		{"empty stdin", "", "no record on stdin"},
 		{"finding not an object", with(t, func(record map[string]any) { record["findings"] = []any{"x"} }), "findings[0] is not an object"},
@@ -249,6 +256,10 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"finding without summary", with(t, func(record map[string]any) { delete(finding(record), "summary") }), "findings[0] has no summary"},
 		{"findings not a list", with(t, func(record map[string]any) { record["findings"] = "x" }), "findings is not a list"},
 		{"fractional count", with(t, func(record map[string]any) { record["change"].(map[string]any)["lines"] = 1.5 }), "change.lines is not a whole number"},
+		{"hand mutations failed past run", with(t, func(record map[string]any) {
+			record["hand_mutations"] = map[string]any{"failed": 3, "inconclusive": 0, "run": 2}
+		}), "hand_mutations.failed plus hand_mutations.inconclusive exceeds hand_mutations.run"},
+		{"hand mutations not counts", with(t, func(record map[string]any) { record["hand_mutations"] = 2 }), "hand_mutations.run is not a whole number"},
 		{"local-branch review with a forge", withReview(t, func(record map[string]any) {
 			record["scope"], record["target"] = "local-branch", "feature/x"
 			finding(record)["outcome"] = "raw"
@@ -308,6 +319,9 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 			finding(record)["anchor"] = map[string]any{"answer": "kept", "kind": "file"}
 		}), `findings[0].anchor.kind "file" is not one of line, none, range`},
 		{"review with an unknown outcome", withReview(t, func(record map[string]any) { finding(record)["outcome"] = "posted" }), `findings[0].outcome "posted" is not one of discarded, drafted, published, raw, skipped, unanswered`},
+		{"review with hand mutations", withReview(t, func(record map[string]any) {
+			record["hand_mutations"] = map[string]any{"failed": 0, "inconclusive": 0, "run": 0}
+		}), "hand_mutations is absent on a review; leave it out"},
 		{"review with mutations", withReview(t, func(record map[string]any) {
 			record["mutations"] = map[string]any{"failed": 0, "inconclusive": 0, "run": 0}
 		}), "mutations is absent on a review, since none runs; leave it out"},
@@ -315,6 +329,7 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"review with rereview", withReview(t, func(record map[string]any) { record["rereview"] = "ran" }), "rereview is absent on a review, since none runs; leave it out"},
 		{"scope missing", with(t, func(record map[string]any) { delete(record, "scope") }), "scope null is not one of branch, delta, local-branch, mr, uncommitted"},
 		{"severity missing", with(t, func(record map[string]any) { delete(finding(record), "severity") }), "findings[0].severity null is not one of blocker, defect, nit, quality"},
+		{"this version sending mutations", with(t, func(record map[string]any) { record["version"] = recordVersion }), "mutations come from ele mutate's counts in this session's runs; leave it out, and send mutations made by hand as hand_mutations"},
 		{"two records", valid + " " + valid, "2 records on stdin; send one per checkpoint"},
 		{"unknown mode", with(t, func(record map[string]any) { record["mode"] = "medium" }), `mode "medium" is not one of full, small`},
 		{"unknown origin", with(t, func(record map[string]any) { finding(record)["origin"] = "unknown" }), `findings[0].origin "unknown" is not one of change, earlier, fix`},
@@ -322,6 +337,8 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"unknown severity", with(t, func(record map[string]any) { finding(record)["severity"] = "major" }), `findings[0].severity "major" is not one of blocker, defect, nit, quality`},
 		{"unknown stage", with(t, func(record map[string]any) { finding(record)["stage"] = "lint" }), `findings[0].stage "lint" is not one of gate, mutation, rereview, review, user`},
 		{"unknown verdict", with(t, func(record map[string]any) { finding(record)["verdict"] = "wontfix" }), `findings[0].verdict "wontfix" is not one of deliberate, fixed, open, refuted`},
+		{"version newer than this ele's", with(t, func(record map[string]any) { record["version"] = recordVersion + 1 }), fmt.Sprintf("version %d is newer than this ele's %d; upgrade ele", recordVersion+1, recordVersion)},
+		{"version not whole", with(t, func(record map[string]any) { record["version"] = 1.5 }), "version 1.5 is not a whole number"},
 		{"whitespace stdin", "  ", "no record on stdin"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

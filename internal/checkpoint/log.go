@@ -26,6 +26,12 @@ var (
 	seconds = regexp.MustCompile(`^[0-9]+$`)
 )
 
+const (
+	mutateVersion = 1
+	// recordVersion is the newest log rule set this binary holds a record to; each new rule raises it, and a record is held to its own number's rules, one without a version to none.
+	recordVersion = mutateVersion
+)
+
 var reviewScopes = []string{"local-branch", "mr"}
 
 func Append(ctx context.Context, root string, record map[string]any, logPath string, now time.Time) error {
@@ -49,6 +55,18 @@ func Append(ctx context.Context, root string, record map[string]any, logPath str
 	if startedSeconds, ok := startedAt(run); timed && ok {
 		line["duration"] = now.Unix() - startedSeconds
 	}
+	var countFiles []string
+	if !IsReview(record) {
+		counts, files, err := sessionMutations(session)
+		if err != nil {
+			return err
+		}
+		countFiles = files
+		// Stats drops a checkpoint line without mutations.run, so one sent without counts carries the runs', zeros included.
+		if _, sent := line["mutations"]; !sent {
+			line["mutations"] = counts.record()
+		}
+	}
 	var encoded bytes.Buffer
 	encoder := json.NewEncoder(&encoded)
 	encoder.SetEscapeHTML(false)
@@ -68,6 +86,11 @@ func Append(ctx context.Context, root string, record map[string]any, logPath str
 	}
 	if err = file.Close(); err != nil {
 		return err
+	}
+	for _, countFile := range countFiles {
+		if err = os.Remove(countFile); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	if !timed {
 		return nil
@@ -120,8 +143,23 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 	if _, supplied := record["duration"]; supplied {
 		problems = append(problems, "duration is derived from the freeze that opened the run; leave it out")
 	}
+	version := 0
+	if value, present := record["version"]; present {
+		parsed, _ := number(value)
+		switch {
+		case !wholeNumber(value):
+			problems = append(problems, fmt.Sprintf("version %s is not a whole number", toJSON(value)))
+		case int(parsed) > recordVersion:
+			return record, []string{fmt.Sprintf("version %d is newer than this ele's %d; upgrade ele", int(parsed), recordVersion)}, nil
+		default:
+			version = int(parsed)
+		}
+	}
 	review := IsReview(record)
 	if review {
+		if _, present := record["hand_mutations"]; present {
+			problems = append(problems, "hand_mutations is absent on a review; leave it out")
+		}
 		problems = append(problems, notOneOf("mode", valueAt(record, "mode"), "full")...)
 	} else {
 		problems = append(problems, notOneOf("mode", valueAt(record, "mode"), "full", "small")...)
@@ -150,18 +188,21 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 			problems = append(problems, "replaces is true or absent")
 		}
 	} else {
-		counts = append(counts, []string{"mutations", "failed"}, []string{"mutations", "inconclusive"}, []string{"mutations", "run"})
 		problems = append(problems, notOneOf("rereview", valueAt(record, "rereview"), "ran", "skipped")...)
 		for _, name := range []string{"dropped", "forge", "replaces", "reviewed", "target"} {
 			if _, present := record[name]; present {
 				problems = append(problems, name+" belongs to a review scope; leave it out")
 			}
 		}
-		failed, failedOK := number(valueAt(record, "mutations", "failed"))
-		inconclusive, inconclusiveOK := number(valueAt(record, "mutations", "inconclusive"))
-		run, runOK := number(valueAt(record, "mutations", "run"))
-		if failedOK && inconclusiveOK && runOK && failed+inconclusive > run {
-			problems = append(problems, "mutations.failed plus mutations.inconclusive exceeds mutations.run")
+		_, sent := record["mutations"]
+		switch {
+		case sent && version >= mutateVersion:
+			problems = append(problems, "mutations come from ele mutate's counts in this session's runs; leave it out, and send mutations made by hand as hand_mutations")
+		case sent:
+			problems = append(problems, mutationCountProblems(record, "mutations")...)
+		}
+		if _, present := record["hand_mutations"]; present {
+			problems = append(problems, mutationCountProblems(record, "hand_mutations")...)
 		}
 	}
 	for _, path := range counts {
@@ -276,6 +317,22 @@ func findingProblems(index int, finding map[string]any, review bool) []string {
 
 func isReviewScope(scope string) bool {
 	return slices.Contains(reviewScopes, scope)
+}
+
+func mutationCountProblems(record map[string]any, field string) []string {
+	var problems []string
+	for _, count := range []string{"failed", "inconclusive", "run"} {
+		if !wholeNumber(valueAt(record, field, count)) {
+			problems = append(problems, field+"."+count+" is not a whole number")
+		}
+	}
+	failed, failedOK := number(valueAt(record, field, "failed"))
+	inconclusive, inconclusiveOK := number(valueAt(record, field, "inconclusive"))
+	run, runOK := number(valueAt(record, field, "run"))
+	if failedOK && inconclusiveOK && runOK && failed+inconclusive > run {
+		problems = append(problems, field+".failed plus "+field+".inconclusive exceeds "+field+".run")
+	}
+	return problems
 }
 
 func notOneOf(name string, value any, allowed ...string) []string {

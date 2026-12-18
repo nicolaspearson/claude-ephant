@@ -120,7 +120,7 @@ func TestWriteStatsCountsVerdictsRereviewsOlderFindingsAndMutations(t *testing.T
 	require.Contains(t, output, "\nrereview   prose          full        1        0     0           1         0%\nreview     bugs           full        0        2     1           0        66%\n")
 	require.Contains(t, output, "\nRe-reviews: ran in 1 of 2 checkpoints (skipped when nothing changed after the first review)\n  found something confirmed: 1 of 1\n  broken by a fix: 1\n  missed by the first review: 1\n")
 	require.Contains(t, output, "\nOlder than the change (origin earlier), by category\n  y                                1\n")
-	require.Contains(t, output, "\nMutations: 3 run, 1 failed as meant, 1 did not compile or did not land (33%)\nDuration")
+	require.Contains(t, output, "\nMutations: 3 run, 1 failed as meant, 1 inconclusive (33%)\nDuration")
 	require.NotContains(t, output, "Notes:")
 }
 

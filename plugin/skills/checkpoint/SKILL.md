@@ -267,11 +267,11 @@ re-review findings were something a fix broke, mostly comments and ordering, so:
 
 Then:
 
-- **Every new or changed test goes red once, in this run.** Mutate the code it
-  covers, watch it go red for the stated reason, restore. A mutation run before
-  the checkpoint does not count. Confirm the mutation landed before reading a
-  non-failure — an anchor that did not match leaves the code untouched, and the
-  passing test then looks exactly like one that cannot fail.
+- **Every new or changed test goes red once, in this run**, through `ele mutate`,
+  its forms in `references/LOG.md`: it counts only in a run open in that
+  repository. `red` is the count; `green` is a finding, stage `mutation`;
+  `inconclusive` and `other` a mutation to sharpen and rerun. A batch past 2
+  minutes runs in the background. One it cannot make goes in `hand_mutations`.
 - **A red test is fixed in the code.** Never rewrite an expected value to what
   the code returns, weaken an assertion, widen a tolerance, or skip or delete a
   case to make it pass. What a test asserts changes only for a behaviour change
@@ -444,17 +444,17 @@ ele checkpoint log <root> <<'EOF'
    "severity": "quality", "source": "prose", "stage": "rereview",
    "summary": "Comment still names the old flag.", "verdict": "fixed"}],
  "mode": "full",
- "mutations": {"failed": 6, "inconclusive": 1, "run": 7},
  "rereview": "ran",
- "scope": "uncommitted"}
+ "scope": "uncommitted",
+ "version": 1}
 EOF
 ```
 
 Each field's values are in `references/LOG.md`.
 
-`ele checkpoint log` adds `duration`, seconds since the freeze that opened the
-run, when a freeze recorded one, and refuses a record the stats would misread,
-naming the field.
+`ele checkpoint log` adds `duration` from the freeze that opened the run, where
+one did, and `mutations`, `ele mutate`'s counts in this session's runs; it refuses a
+record the stats would misread, naming the field.
 
 §12 is done when `ele checkpoint log` prints `logged: <root>` with one finding
 per entry on the running list.

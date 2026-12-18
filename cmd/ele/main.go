@@ -54,6 +54,9 @@ const usage = `usage:
   ele mine [--digests <dir>] [--units <file>] [--no-sync] checkpoint-runs|review-cycles
   ele mine --judgments <file> --prompt <file> --digests <dir> [--no-sync] checkpoint-runs|review-cycles
   ele mine --report [--no-sync] [--share]
+  ele mutate --batch <file> [--timeout <duration>] [--log <file>] -- <test command>...
+  ele mutate --discard
+  ele mutate --file <path> --old <text> --new <text> --expect <test> [--test <path>]... [--timeout <duration>] [--log <file>] -- <test command>...
   ele owner add [--move] [--move-to <owner>] [--no-sync] <name>
   ele owner add-path [--move] [--move-to <owner>] [--no-sync] <dir> <owner>
   ele owner add-project [--move] [--move-to <owner>] [--no-sync] <name> <owner>
@@ -143,6 +146,7 @@ var commands = map[string]func(ctx context.Context, args []string, stdout io.Wri
 	"forget":   forget,
 	"handoff":  handoffCommand,
 	"mine":     mine,
+	"mutate":   mutate,
 	"owner":    ownerCommand,
 	"plan":     planCommand,
 	"recall":   recall,

@@ -22,7 +22,12 @@ Ask for one, or let Claude run it before saying the work is done. A run:
    `/ele:dev`, the brief quotes its mini plan, and each of your answers there
    gets its own verdict
 3. **Verifies** each finding against the code before fixing it, and breaks the
-   code each new or changed test covers to watch the test fail
+   code each new or changed test covers to watch the test fail. `ele mutate`
+   makes each break: it runs the tests unmutated first, restores the file
+   whatever the result, and counts only a failure of the test named as red,
+   telling a build failure, a time-out or another test's failure apart. The
+   log's `mutations` come from the run; mutations made by hand are counted
+   apart
 4. **Runs the project's checks**, the ones its CI runs, beside the reviews.
    The first checkpoint in a repository reads its CI config and stores the
    check list with `ele checkpoint ci`; later ones read the list back until a

@@ -717,6 +717,7 @@ each.
 | `ele checkpoint ci`, `close`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record` | `/ele:checkpoint` |
 | `ele checkpoint log`                            | `/ele:checkpoint` and `/ele:review`                |
 | `ele checkpoint stats`                          | `/ele:checkpoint-stats`                            |
+| `ele mutate`                                    | `/ele:checkpoint`: each new or changed test seen red |
 | `ele ticket corpus`, `ele ticket ledger`        | `/ele:ticket-audit` and `/ele:plan-audit`          |
 | `ele ticket claims`                             | `/ele:ticket-claims`                               |
 | `ele mine`                                      | `/ele:mine`; `ele mine --report` reports what it stored |
@@ -751,6 +752,9 @@ ele checkpoint optout <root> <glob>...
 ele checkpoint record [<root>]
 ele checkpoint snapshot < <prompt-hook.json>
 ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
+ele mutate --batch <file> [--timeout <duration>] [--log <file>] -- <test command>...
+ele mutate --discard
+ele mutate --file <path> --old <text> --new <text> --expect <test> [--test <path>]... [--timeout <duration>] [--log <file>] -- <test command>...
 ele ticket claims [--quiet] [<number>...]
 ele ticket corpus --compare <number> --expect <file> [--note] [--cli glab|gh]
 ele ticket corpus --map <number> [--tickets <numbers>] --out <directory> [--clean] [--cli glab|gh]
@@ -1003,7 +1007,40 @@ none, or for every line with `--join time`. By mode, it prints the medians of
 the main thread's tool calls and of the main thread's and subagents' tokens,
 with the share joined each way and the share not joined.
 `log` adds the date, `HEAD`, the repository, the session where the harness
-names one and, for a checkpoint, the duration.
+names one and, for a checkpoint, the duration and, unless an older skill's
+record sent its own, `mutations`: the counts `mutate` kept in every run of this
+session, summed and then cleared, zeros where none ran. A record carrying
+`version` is held to that version's rules, one above this ele's refused with a
+line to upgrade; from version 1, a sent `mutations` is refused, while
+`hand_mutations` keeps a count of mutations made by hand apart. A record with
+no `version` is an older skill's.
+
+`mutate` breaks the code a test covers and reads what the tests make of it.
+Each mutation, `--file`'s `--old` anchor replaced by `--new`, or each line of
+`--batch`, a JSON object with `expect`, `file`, `new`, `old` and optionally
+`name` and `test`, must name a file, an anchor and an expected test, all in one
+repository; `--test`, kept for crediting a red to a later checkpoint, is read
+by nothing yet. Holding a lock on that repository for the life of the call,
+which the system releases when the call ends, it runs the command after `--`
+once unmutated, refusing where that fails or runs past `--timeout`, 10 minutes
+by default. Then per mutation it writes the file's bytes to a journal, then the
+mutation, runs the command with its output captured to `--log`, kills the
+command's whole process group, restores the bytes and clears the journal. It
+prints `red` with the failing line naming `--expect`, read from Go's, vitest's,
+jest's, pytest's and cargo's output, each on its own name separator; `green`;
+`other` where only another test failed; or `inconclusive` for a build failure,
+a time-out, a failure it cannot read, or an anchor that does not occur exactly
+once, a mutation it never writes. An interrupt kills the command and restores
+the file. With this session's checkpoint run open in the file's repository,
+each result goes into that run's counts as it lands, every result in `run`, a
+red in `failed` and an inconclusive in `inconclusive`; the counts outlast
+`record` and are cleared by `log` or a freeze that starts a run. With none open
+it says the results are not counted. A journal left by a killed call makes the
+next call restore the file where it still holds the mutation, clear the journal
+where the file holds its original bytes, and refuse where it was edited since,
+until `--discard`, run in that repository, clears the journal; `checkpoint
+freeze` refuses while a journal is there or a call holds the lock.
+
 `ticket claims` flags open GitHub tickets labelled `wayfinder:map` that grant
 themselves execution and `wayfinder:task` tickets naming a source path, only the
 numbered ones when given; `--quiet` prints nothing when none is flagged. A
