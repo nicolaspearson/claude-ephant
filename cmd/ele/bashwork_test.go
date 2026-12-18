@@ -129,6 +129,8 @@ func TestCommandIsWork(t *testing.T) {
 		{command: "ele checkpoint stats --since 7d", name: "an ele checkpoint stats"},
 		{command: "ele config list", name: "an ele config list"},
 		{command: "ele config set notes_ask false", name: "an ele config write", work: true},
+		{command: "ele edit-check < batch.json", name: "an ele edit-check, the hook formatting files", work: true},
+		{command: "ele edit-check stats --since 7d", name: "an ele edit-check stats"},
 		{command: `ele flag bad "Ran the whole suite."`, name: "an ele flag"},
 		{command: "ele plan start --help", name: "an ele subcommand's help lookup"},
 		{command: "ele plan start p.md", name: "an ele plan write", work: true},

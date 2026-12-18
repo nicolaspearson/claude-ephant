@@ -16,6 +16,7 @@ import (
 
 const (
 	CheckpointLog = "checkpoints.jsonl"
+	EditCheckLog  = "edit-checks.jsonl"
 	TicketLedger  = "ticket-audits.jsonl"
 
 	name       = "claude-ephant"

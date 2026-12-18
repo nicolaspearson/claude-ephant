@@ -648,9 +648,10 @@ the options off their defaults, the plugin in each profile and the sync log.
 `stats` counts what the index holds and its disk use. `version` prints the
 release tag stamped at build, else the version Go stamped, or `devel`. `backup`
 copies the archive, notes, forgotten notes, each session's hook versions, the
-checkpoint log and ticket-audit ledger, mining runs, config, owner map, closed
-plans' item names, each run's ledger and the index into a new or empty
-directory; see
+checkpoint log, edit-check log and ticket-audit ledger, mining runs, config,
+owner map, closed plans' item names, each run's ledger and the index into a new
+or empty directory, leaving out the hooks' per-session state in
+`checkpoint-state/`, `stop-check/` and `edit-check/`; see
 [Data and privacy](data-and-privacy.md#backup).
 
 ```text
@@ -733,6 +734,7 @@ ele session-start [--no-sync]
 ele stop-check
 ele subagent-model
 ele edit-check < <post-tool-batch-hook.json>
+ele edit-check stats [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>]
 ele run hook bash < <pre-tool-use-hook.json>
 ele run hook edit < <pre-tool-use-hook.json>
 ele run hook end < <session-end-hook.json>
@@ -794,14 +796,54 @@ manifest's edit entries over it. With `format`, a fixing entry rewrites the
 files its suffixes take; its result is kept only where every hunk it changed
 touches or adjoins a line changed since `HEAD`, or git lists the file as
 untracked or added, and is otherwise put back, the file named where its diffs
-ran; a run that fails or is stopped puts every file back. With `lint`, each file and package entry runs with no fix,
-and the lines naming an edited file reach the model as one `additionalContext`,
-cut at 9,500 UTF-16 units. Each check stops at 5 seconds, and none runs past
-10 seconds from the first's start.
+ran; a run that fails or is stopped puts every file back. With `lint`, each file
+and package entry runs with no fix, and the lines naming an edited file reach
+the model as one `additionalContext`, cut at 9,500 UTF-16 units. Each check
+stops at 5 seconds, and none runs past 10 seconds from the first's start.
+
+A finding is hinted once to the session and once to each subagent, whose batch
+carries the session's id with its own `agent_id`: its fingerprint, a hash of the
+check, its message and the text of the line it names, never the line's number,
+is held for its agent and file in the data directory's
+`edit-check/<session>.json`, and leaves it only at a later batch of that agent
+editing the file where its check ran to its end, its output was read and the
+finding is gone. A file left unformatted is held the same way. A check that runs
+over its own 5 seconds is not run again in the session; one cut short by the
+call's 10 is run again at the next batch. `ele session-start` forgets the held
+findings at a compaction and keeps the stopped checks, and a sync removes a
+state file after 7 days.
+
+Each batch past the option appends to `logs/edit-checks.jsonl`: a line per
+repository with its session, root, project, owner, profile, edited files and how
+it ended, and a line per finding hinted, repeated or cut from the hint, file
+formatted, file left unformatted with its reason, and check left out, not
+started, cut short, over its time, unread or failed, by fingerprint and with no
+source text. A batch ends `hinted` where a line reached the model, `held` where
+all it reported was repeated or cut from the hint, `clean` where every check
+ran, was read and reported nothing, or no check took its files, `incomplete`
+where it reported nothing and some check was not read, and `no-manifest`, `stale-manifest` or `no-state` where its
+checks never ran. A batch stopped before any file is placed, `no-owner-map`,
+`unreadable-input` or `run-tab`, is logged with no root under the working
+directory's owner, or with none where no owner covers it or the owner map is
+unreadable, which `stats` never shows. A `run-tab` line comes only from a
+hand-run `ele edit-check`, since the plugin's entry skips a run tab.
+
 With no owner opted in it leaves before reading its input, and in a run tab it
-does nothing; past its flags it exits 0 on any error of its own, and the
-plugin's entry turns any other exit into 0, since as of 2026-12-16 (Claude Code
-2.1.345) a PostToolBatch hook's exit 2 ends the turn.
+logs the batch and does nothing else; past its flags it exits 0 on any error of
+its own, and the plugin's entry turns any other exit into 0, since as of
+2026-12-16 (Claude Code 2.1.345) a PostToolBatch hook's exit 2 ends the turn.
+
+`edit-check stats` reads that log for an owner, the working directory's unless
+`--owner` names one, and for `--project` alone where given, from `--since` to
+`--until`, every batch by default. Per repository it prints the batches by how
+they ended, and per check the hints, those whose file a later batch of the
+session edited, those still standing at the session's last such batch where the
+check ran and was read, and their share, the hints whose file was never edited
+again, findings held back as repeated, files formatted, files left unformatted
+by reason, and checks left out, not started, cut short, over their time, unread
+or failed. Batches stopped before any file was placed print under
+`(stopped before any repository)`, and a range with no batch prints
+`No edit-check batches logged in the range.`
 
 The `run hook` commands are a run tab's hooks. The plugin starts none of them
 unless `ELE_RUN` is set, and each exits 0 having done nothing where

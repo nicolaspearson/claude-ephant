@@ -20,6 +20,7 @@ var (
 		"checkpoint": {"base", "check", "ci", "conventions", "density", "hash", "log", "record", "regate", "stats"},
 		"config":     {"get", "list"},
 		"context":    nil,
+		"edit-check": {"stats"},
 		"events":     nil,
 		"flag":       nil,
 		"handoff":    {"close", "list", "reopen"},

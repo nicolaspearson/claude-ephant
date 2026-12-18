@@ -243,19 +243,23 @@ func TestRememberBlock(t *testing.T) {
 	}
 }
 
-func TestRemoveStaleStopStateKeepsAWeek(t *testing.T) {
+func TestRemoveStaleStateKeepsAWeekAndALockWhileItsStateStays(t *testing.T) {
 	dataDirectory := t.TempDir()
 	now := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
-	for name, age := range map[string]time.Duration{"fresh.json": 6 * 24 * time.Hour, "stale.json": 8 * 24 * time.Hour} {
-		path := filepath.Join(dataDirectory, "stop-check", name)
-		writeFile(t, path, `{"band":0}`)
+	for name, age := range map[string]time.Duration{"fresh.json": 6 * 24 * time.Hour, "fresh.json.lock": 30 * 24 * time.Hour, "stale.json": 8 * 24 * time.Hour, "stale.json.lock": 30 * 24 * time.Hour} {
+		path := filepath.Join(dataDirectory, editStateDirectory, name)
+		writeFile(t, path, `{}`)
 		require.NoError(t, os.Chtimes(path, now.Add(-age), now.Add(-age)))
 	}
 
-	require.NoError(t, removeStaleStopState(dataDirectory, now))
-	require.FileExists(t, filepath.Join(dataDirectory, "stop-check", "fresh.json"))
-	require.NoFileExists(t, filepath.Join(dataDirectory, "stop-check", "stale.json"))
-	require.NoError(t, removeStaleStopState(t.TempDir(), now), "no state directory yet")
+	require.NoError(t, removeStaleState(dataDirectory, editStateDirectory, now))
+	require.FileExists(t, filepath.Join(dataDirectory, editStateDirectory, "fresh.json"))
+	require.FileExists(t, filepath.Join(dataDirectory, editStateDirectory, "fresh.json.lock"))
+	require.NoFileExists(t, filepath.Join(dataDirectory, editStateDirectory, "stale.json"))
+	require.FileExists(t, filepath.Join(dataDirectory, editStateDirectory, "stale.json.lock"), "a hook may hold it as the pass removes its state")
+	require.NoError(t, removeStaleState(dataDirectory, editStateDirectory, now))
+	require.NoFileExists(t, filepath.Join(dataDirectory, editStateDirectory, "stale.json.lock"), "an orphan goes at the next pass")
+	require.NoError(t, removeStaleState(t.TempDir(), "stop-check", now), "no state directory yet")
 }
 
 func TestRunStopCheckAsksForNotesAgainAnHourAfterTheAsk(t *testing.T) {
@@ -1199,7 +1203,7 @@ func TestRunSyncReportsStopCheckStateItCannotRemove(t *testing.T) {
 
 	output, code := runCommand(t, "sync")
 	require.Equal(t, 0, code, output)
-	require.Contains(t, output, "\nCould not remove old stop-check state: ")
+	require.Contains(t, output, "\nCould not remove old hook state: ")
 	require.FileExists(t, filepath.Join(home, "data", "last-sync"))
 }
 

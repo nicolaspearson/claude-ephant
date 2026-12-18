@@ -288,6 +288,7 @@ func sessionStart(ctx context.Context, args []string, stdin io.Reader, stdout io
 	var block strings.Builder
 	if source == "compact" {
 		fmt.Fprintf(&block, "This session compacted at %s; what came before that is a summary, not the conversation.\n", now.UTC().Format(time.RFC3339))
+		forgetEditHints(dataDirectory, session)
 	}
 	notice := datadir.TakeNotice(dataDirectory)
 	if notice != "" {

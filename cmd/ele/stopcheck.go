@@ -274,14 +274,18 @@ func transcriptStamp(at time.Time) string {
 	return at.UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
-func removeStaleStopState(dataDirectory string, now time.Time) error {
-	directory := filepath.Join(dataDirectory, "stop-check")
+func removeStaleState(dataDirectory string, name string, now time.Time) error {
+	directory := filepath.Join(dataDirectory, name)
 	entries, err := os.ReadDir(directory)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	listed := map[string]bool{}
+	for _, entry := range entries {
+		listed[entry.Name()] = true
 	}
 	for _, entry := range entries {
 		info, infoErr := entry.Info()
@@ -290,6 +294,10 @@ func removeStaleStopState(dataDirectory string, now time.Time) error {
 		}
 		if infoErr != nil {
 			return infoErr
+		}
+		// flock never touches a lock's mtime: a lock whose state was listed stays, even where this pass removes the state, and only an orphan is aged by its own.
+		if state, isLock := strings.CutSuffix(entry.Name(), ".lock"); isLock && listed[state] {
+			continue
 		}
 		if now.Sub(info.ModTime()) > stopStateMaxAge {
 			if err = os.Remove(filepath.Join(directory, entry.Name())); err != nil && !errors.Is(err, fs.ErrNotExist) {

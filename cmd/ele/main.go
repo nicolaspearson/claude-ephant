@@ -47,6 +47,7 @@ const usage = `usage:
   ele context [--owner <name>] [--project <name>]
   ele context --size
   ele edit-check < <post-tool-batch-hook.json>
+  ele edit-check stats [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>]
   ele events [--during <skill>] [--kind <kind>] [--name <name>] [--owner <name>] [--project <name>] [--session <id>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--limit <n>] [--no-sync]
   ele flag bad [--owner <name>] [--project <name>] [--session <id> [--at <time>]] <why>
   ele flag good [--owner <name>] [--project <name>] [--session <id> [--at <time>]] <why>
@@ -342,7 +343,7 @@ func syncAll(ctx context.Context, stdout io.Writer, wait bool, rebuild bool) err
 	if err = searchIndex.SetSetting(ctx, "index-version", index.Version); err != nil {
 		return err
 	}
-	stateErr := removeStaleStopState(dataDirectory, time.Now())
+	stateErr := errors.Join(removeStaleState(dataDirectory, "stop-check", time.Now()), removeStaleState(dataDirectory, editStateDirectory, time.Now()))
 	sweepErr := errors.Join(
 		notes.SweepTemporary(filepath.Join(dataDirectory, "notes"), notes.Day, time.Now()),
 		notes.SweepTemporary(filepath.Join(dataDirectory, "forgotten"), notes.Day, time.Now()),
@@ -388,7 +389,7 @@ func syncAll(ctx context.Context, stdout io.Writer, wait bool, rebuild bool) err
 		fmt.Fprintf(stdout, "Skipped: %s\n", file)
 	}
 	if stateErr != nil {
-		fmt.Fprintf(stdout, "Could not remove old stop-check state: %v\n", stateErr)
+		fmt.Fprintf(stdout, "Could not remove old hook state: %v\n", stateErr)
 	}
 	if sweepErr != nil {
 		fmt.Fprintf(stdout, "Could not remove an old temporary note file: %v\n", sweepErr)

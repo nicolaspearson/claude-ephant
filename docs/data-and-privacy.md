@@ -121,13 +121,14 @@ claude-ephant/
   checkpoint-state/ each session's checkpoint baseline, opt-outs and edited paths, swept after 7 days
   config.json      options
   config.json.lock held while ele config sets or unsets an option
+  edit-check/      the PostToolBatch hook's state per session: findings hinted and checks stopped, removed after 7 days
   ele.db           the search index
   forgotten/       notes ele forget moved out
   forgotten.lock   held while ele moves a forgotten note or backs them up
   hook-versions/   the ele version each session's hooks ran, one file a session
   last-sync        when the last sync succeeded
-  logs/            checkpoints.jsonl and ticket-audits.jsonl, with
-                   ticket-audits.jsonl.lock held while ele records an audit
+  logs/            checkpoints.jsonl, edit-checks.jsonl and ticket-audits.jsonl,
+                   with ticket-audits.jsonl.lock held while ele records an audit
   mining/          mining judgments of checkpoint runs and review cycles
   move-notice      the data directory and log moves' outcomes, until a session shows them
   notes/           notes, one Markdown file each, by owner
@@ -181,6 +182,15 @@ old and the new file exist, ele merges neither: each session start names both
 until you merge the old one into the new one and delete it. `CHECKPOINT_LOG`
 skips the checkpoint log's move. A symlinked `logs/ticket-audits.jsonl` stays a
 link, and its target gets each record.
+
+The PostToolBatch hook, where an owner has `edit_checks` set, appends to
+`logs/edit-checks.jsonl` a line per batch and repository, naming the session,
+the repository's root, project, owner and profile, and the files the batch
+edited, and a line per finding, file formatted, file left unformatted and check
+not run to its end. A finding is logged by its check, its file and a
+fingerprint, a hash of the check, its message and the text of the line it names,
+so the log holds paths but no source text. What the hook hinted in a session is
+kept in `edit-check/<session>.json`, removed after 7 days.
 
 The Stop hook reads each session's transcript from where it last stopped, kept
 in `stop-check/`. It stops reading after about 10 seconds a stop, a third of
@@ -313,12 +323,13 @@ ele backup <dir>
 ```
 
 Copies the archive, notes, forgotten notes, each session's hook versions, the
-checkpoint log and ticket-audit ledger, mining data, config, owner map, closed
-plans' item names, each run's ledger and a consistent copy of the index into
-`<dir>`, which must be empty or not exist. To read a backup, point `ELE_HOME`
-at it: `ele run status --run <id>` then prints a run it carries. It refuses a
-directory inside the data directory or inside a git checkout. The index copy
-is `0600`, as the index is.
+checkpoint log, edit-check log and ticket-audit ledger, mining data, config,
+owner map, closed plans' item names, each run's ledger and a consistent copy of
+the index into `<dir>`, which must be empty or not exist. To read a backup,
+point `ELE_HOME` at it: `ele run status --run <id>` then prints a run it
+carries. It refuses a directory inside the data directory or inside a git
+checkout. The index copy is `0600`, as the index is. The hooks' per-session
+state, in `checkpoint-state/`, `stop-check/` and `edit-check/`, is not copied.
 
 ## Options
 

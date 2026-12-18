@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
+	"github.com/nicolaspearson/claude-ephant/internal/datadir"
+	"github.com/nicolaspearson/claude-ephant/internal/editcheck"
 )
 
 const (
@@ -29,45 +33,6 @@ type editFixture struct {
 
 type unreadInput struct {
 	read bool
-}
-
-func TestEditCheckDoesNothingInARunTab(t *testing.T) {
-	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "format,lint"}}}`)
-	t.Setenv("ELE_RUN", "run-1")
-	input := &unreadInput{}
-
-	output, code := runEditCheck(t, input)
-	require.Equal(t, 0, code)
-	require.Empty(t, output)
-	require.False(t, input.read)
-	require.NoDirExists(t, filepath.Join(fixture.data, "hook-versions"))
-}
-
-func TestEditCheckDoesNothingWithoutACurrentManifestDerivedWithTheForms(t *testing.T) {
-	for name, prepare := range map[string]func(t *testing.T, fixture editFixture){
-		"a manifest whose hash moved": func(t *testing.T, fixture editFixture) {
-			storeEditManifest(t, fixture.corp, true)
-			writeTestFile(t, fixture.corp, "Taskfile.yml", "tasks: {moved: {}}\n")
-		},
-		"a manifest with entries but no forms number": func(t *testing.T, fixture editFixture) {
-			setManifestForms(t, fixture.corp, nil)
-		},
-		"a manifest with entries of a later forms number": func(t *testing.T, fixture editFixture) {
-			setManifestForms(t, fixture.corp, 2)
-		},
-		"no manifest": func(*testing.T, editFixture) {},
-	} {
-		t.Run(name, func(t *testing.T) {
-			fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "format,lint"}}}`)
-			prepare(t, fixture)
-			writeTestFile(t, fixture.corp, "a.txt", "a  = 1\n")
-
-			output, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))))
-			require.Equal(t, 0, code)
-			require.Empty(t, output)
-			require.Equal(t, "a  = 1\n", readTestFile(t, fixture.corp, "a.txt"))
-		})
-	}
 }
 
 func TestEditCheckDropsAFileOfAnOwnerWithoutTheOptionNoOwnerOrOutsideAnyRepository(t *testing.T) {
@@ -113,6 +78,62 @@ func TestEditCheckFormatsAndHintsTheEditedFilesOfAnOptedInOwner(t *testing.T) {
 	require.FileExists(t, filepath.Join(fixture.data, "hook-versions", hookSession))
 }
 
+func TestEditCheckHintsASubagentAndItsParentEachOnce(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	storeEditManifest(t, fixture.corp, true)
+	writeTestFile(t, fixture.corp, "a.txt", "a = 1\n")
+	parent := editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))
+	subagent := strings.Replace(parent, `"session_id"`, `"agent_id": "agent-1", "session_id"`, 1)
+
+	for index, batch := range []string{subagent, subagent, parent, parent} {
+		output, _ := runEditCheck(t, strings.NewReader(batch))
+		require.Equal(t, index%2 == 0, strings.Contains(output, "- lint: a.txt:1:1: lint finding in a.txt"), index)
+	}
+}
+
+func TestEditCheckHoldsAHintBackInItsSessionAndHintsItInAnother(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	storeEditManifest(t, fixture.corp, true)
+	writeTestFile(t, fixture.corp, "a.txt", "a = 1\n")
+	batch := editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))
+
+	output, _ := runEditCheck(t, strings.NewReader(batch))
+	require.Contains(t, output, "- lint: a.txt:1:1: lint finding in a.txt")
+	output, _ = runEditCheck(t, strings.NewReader(batch))
+	require.Empty(t, output)
+	output, _ = runEditCheck(t, strings.NewReader(strings.ReplaceAll(batch, hookSession, "another-session")))
+	require.Contains(t, output, "- lint: a.txt:1:1: lint finding in a.txt")
+	var statuses []string
+	for _, line := range readEditLog(t, fixture.data) {
+		if line.Event == editcheck.EventFinding {
+			statuses = append(statuses, line.Session+" "+line.Status)
+		}
+	}
+	require.Equal(t, []string{hookSession + " hinted", hookSession + " repeated", "another-session hinted"}, statuses)
+}
+
+func TestEditCheckHoldsOnlyTheFindingsItSent(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	scripts := t.TempDir()
+	writeTestFile(t, scripts, "many.sh", `for n in $(seq 1 300); do echo "a.txt:$n:1: finding number $n of a long run of findings"; done; exit 1`+"\n")
+	manifest := `{"checks": [{"command": "task check", "forced": "task check", "kind": "test", "name": "check", "whole_tree": true}], "edit": [{"file": "sh ` + filepath.Join(scripts, "many.sh") + ` {files}", "name": "many", "suffixes": [".txt"]}], "files": ["Taskfile.yml"], "forms": 1}`
+	_, err := checkpoint.StoreManifest(context.Background(), fixture.corp, strings.NewReader(manifest), time.Now())
+	require.NoError(t, err)
+	writeTestFile(t, fixture.corp, "a.txt", "a = 1\n")
+	batch := editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))
+
+	first, _ := runEditCheck(t, strings.NewReader(batch))
+	second, _ := runEditCheck(t, strings.NewReader(batch))
+	require.Contains(t, first, "more lines left out.")
+	sentLines := regexp.MustCompile(`(?m)^- many: .*$`)
+	unescaped := func(output string) string { return strings.ReplaceAll(output, `\n`, "\n") }
+	again := sentLines.FindAllString(unescaped(second), -1)
+	require.NotEmpty(t, again, "a finding cut from the first hint was never sent, so it is not held")
+	for _, line := range again {
+		require.NotContains(t, unescaped(first), line+"\n")
+	}
+}
+
 func TestEditCheckLeavesBeforeReadingItsInputWithNoOwnerOptedIn(t *testing.T) {
 	fixture := newEditFixture(t, `{"owners": {"corp": {"checkpoint_gate": false, "edit_checks": ""}}, "edit_checks": "format"}`)
 	input := &unreadInput{}
@@ -122,6 +143,124 @@ func TestEditCheckLeavesBeforeReadingItsInputWithNoOwnerOptedIn(t *testing.T) {
 	require.Empty(t, output)
 	require.False(t, input.read)
 	require.NoDirExists(t, filepath.Join(fixture.data, "hook-versions"))
+}
+
+func TestEditCheckLeavesTheFileAndLogsWhyWithoutACurrentManifestDerivedWithTheForms(t *testing.T) {
+	for name, prepare := range map[string]func(t *testing.T, fixture editFixture){
+		"a manifest whose hash moved": func(t *testing.T, fixture editFixture) {
+			storeEditManifest(t, fixture.corp, true)
+			writeTestFile(t, fixture.corp, "Taskfile.yml", "tasks: {moved: {}}\n")
+		},
+		"a manifest with entries but no forms number": func(t *testing.T, fixture editFixture) {
+			setManifestForms(t, fixture.corp, nil)
+		},
+		"a manifest with entries of a later forms number": func(t *testing.T, fixture editFixture) {
+			setManifestForms(t, fixture.corp, 2)
+		},
+		"no manifest": func(*testing.T, editFixture) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "format,lint"}}}`)
+			prepare(t, fixture)
+			writeTestFile(t, fixture.corp, "a.txt", "a  = 1\n")
+
+			output, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))))
+			require.Equal(t, 0, code)
+			require.Empty(t, output)
+			require.Equal(t, "a  = 1\n", readTestFile(t, fixture.corp, "a.txt"))
+			lines := readEditLog(t, fixture.data)
+			require.Len(t, lines, 1)
+			want := editcheck.StaleManifest
+			if name == "no manifest" {
+				want = editcheck.NoManifest
+			}
+			require.Equal(t, want, lines[0].Ended)
+		})
+	}
+}
+
+func TestEditCheckLogsABatchItCannotPlaceWithNoOwnerWhereTheOwnerMapIsUnreadable(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	writeFile(t, filepath.Join(fixture.data, "owner-map.json"), `{"owners": `)
+
+	output, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))))
+	require.Equal(t, 0, code)
+	require.Empty(t, output)
+	lines := readEditLog(t, fixture.data)
+	require.Len(t, lines, 1)
+	require.Equal(t, editcheck.NoOwnerMap, lines[0].Ended)
+	require.Empty(t, lines[0].Owner)
+}
+
+func TestEditCheckLogsABatchOfTwoOwnersFilesAsTwoLinesAndItsStatsLeaveOutAnotherOwnersLines(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}, "personal": {"edit_checks": "lint"}}}`)
+	for _, root := range []string{fixture.corp, fixture.personal} {
+		storeEditManifest(t, root, true)
+		writeTestFile(t, root, "a.txt", "a = 1\n")
+	}
+
+	_, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"), filepath.Join(fixture.personal, "a.txt"))))
+	require.Equal(t, 0, code)
+	var batches []string
+	for _, line := range readEditLog(t, fixture.data) {
+		if line.Event == editcheck.EventBatch {
+			batches = append(batches, line.Owner+" "+line.Root+" "+line.Project+" "+strings.Join(line.Files, ","))
+		}
+	}
+	require.Equal(t, []string{"corp " + fixture.corp + " repository a.txt", "personal " + fixture.personal + " repository a.txt"}, slices.Sorted(slices.Values(batches)))
+
+	t.Chdir(fixture.corp)
+	var stdout, stderr bytes.Buffer
+	require.Equal(t, 0, editCheck(context.Background(), []string{"stats"}, strings.NewReader(""), &stdout, &stderr), stderr.String())
+	require.Contains(t, stdout.String(), fixture.corp+": batches 1 hinted")
+	require.NotContains(t, stdout.String(), fixture.personal)
+	stdout.Reset()
+	require.Equal(t, 0, editCheck(context.Background(), []string{"stats", "--owner", "personal"}, strings.NewReader(""), &stdout, &stderr), stderr.String())
+	require.Contains(t, stdout.String(), fixture.personal+": batches 1 hinted")
+	require.NotContains(t, stdout.String(), fixture.corp)
+}
+
+func TestEditCheckLogsABatchWhoseStateItCannotLockAsNoState(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	storeEditManifest(t, fixture.corp, true)
+	writeTestFile(t, fixture.corp, "a.txt", "a = 1\n")
+	writeFile(t, filepath.Join(fixture.data, editStateDirectory), "not a directory")
+
+	output, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))))
+	require.Equal(t, 0, code)
+	require.Empty(t, output)
+	lines := readEditLog(t, fixture.data)
+	require.Len(t, lines, 1)
+	require.Equal(t, editcheck.NoState, lines[0].Ended)
+	require.Equal(t, "corp", lines[0].Owner)
+	require.NotEmpty(t, lines[0].Root)
+}
+
+func TestEditCheckLogsUnreadableInputUnderTheWorkingDirectorysOwner(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	t.Chdir(fixture.corp)
+
+	output, code := runEditCheck(t, strings.NewReader(`{"session_id": `))
+	require.Equal(t, 0, code)
+	require.Empty(t, output)
+	lines := readEditLog(t, fixture.data)
+	require.Len(t, lines, 1)
+	require.Equal(t, editcheck.Line{Batch: lines[0].Batch, Date: lines[0].Date, Ended: "unreadable-input", Event: editcheck.EventBatch, Owner: "corp", Profile: lines[0].Profile}, lines[0])
+}
+
+func TestEditCheckReadsNoInputInARunTabAndLogsItsBatch(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "format,lint"}}}`)
+	t.Setenv("ELE_RUN", "run-1")
+	input := &unreadInput{}
+
+	output, code := runEditCheck(t, input)
+	require.Equal(t, 0, code)
+	require.Empty(t, output)
+	require.False(t, input.read)
+	require.NoDirExists(t, filepath.Join(fixture.data, "hook-versions"))
+	lines := readEditLog(t, fixture.data)
+	require.Len(t, lines, 1)
+	require.Equal(t, editcheck.RunTab, lines[0].Ended)
 }
 
 func TestEditCheckRunsAFormOnlyForTheChecksTheOwnerTurnedOn(t *testing.T) {
@@ -158,6 +297,31 @@ func TestEditCheckSaysNothingForABatchOfReadsOrInputItCannotRead(t *testing.T) {
 	require.Equal(t, "a  = 1\n", readTestFile(t, fixture.corp, "a.txt"))
 }
 
+func TestEditCheckStopsACheckThatRanOverItsOwnLimitForTheRestOfTheSession(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	scripts := t.TempDir()
+	runs := filepath.Join(scripts, "runs")
+	writeTestFile(t, scripts, "slow.sh", `echo run >> "`+runs+`"; sleep 5`+"\n")
+	manifest := `{"checks": [{"command": "task check", "forced": "task check", "kind": "test", "name": "check", "whole_tree": true}], "edit": [{"file": "sh ` + filepath.Join(scripts, "slow.sh") + ` {files}", "name": "slow", "suffixes": [".txt"]}], "files": ["Taskfile.yml"], "forms": 1}`
+	_, err := checkpoint.StoreManifest(context.Background(), fixture.corp, strings.NewReader(manifest), time.Now())
+	require.NoError(t, err)
+	writeTestFile(t, fixture.corp, "a.txt", "a = 1\n")
+	t.Cleanup(func(limit time.Duration) func() { return func() { editcheck.CheckLimit = limit } }(editcheck.CheckLimit))
+	editcheck.CheckLimit = 300 * time.Millisecond
+	batch := editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.txt"))
+
+	runEditCheck(t, strings.NewReader(batch))
+	runEditCheck(t, strings.NewReader(batch))
+	require.Equal(t, "run\n", readTestFile(t, scripts, "runs"))
+	var statuses []string
+	for _, line := range readEditLog(t, fixture.data) {
+		if line.Event == editcheck.EventCheck {
+			statuses = append(statuses, line.Status)
+		}
+	}
+	require.Equal(t, []string{editcheck.OverTime, editcheck.LeftOut}, statuses)
+}
+
 func TestRunCheckpointCIReDerivesAManifestWithoutTheFormsForAnOptedInOwner(t *testing.T) {
 	fixture := newEditFixture(t, `{"owners": {"personal": {"edit_checks": "lint"}}}`)
 	storeEditManifest(t, fixture.corp, false)
@@ -171,6 +335,22 @@ func TestRunCheckpointCIReDerivesAManifestWithoutTheFormsForAnOptedInOwner(t *te
 	output, code = runCheckpoint(t, "ci")
 	require.Equal(t, 1, code, output)
 	require.Contains(t, output, "re-derive: "+fixture.personal+"'s owner has edit_checks set and the manifest was not derived with the edit hook's forms")
+}
+
+func TestSessionStartAtACompactionForgetsTheEditHintsAndKeepsTheStoppedChecks(t *testing.T) {
+	fixture := newEditFixture(t, `{}`)
+	path := filepath.Join(fixture.data, editStateDirectory, hookSession+".json")
+	require.NoError(t, editcheck.UpdateState(path, func(state *editcheck.State) {
+		state.Hold("", editcheck.Result{Findings: []editcheck.Finding{{Check: "lint", File: "a.txt", Fingerprint: "f1"}}, Root: fixture.corp})
+		state.Slow = map[string][]string{fixture.corp: {"slow"}}
+	}))
+	var output bytes.Buffer
+
+	require.Equal(t, 0, sessionStart(context.Background(), []string{"--no-sync"}, strings.NewReader(`{"session_id":"`+hookSession+`","source":"compact"}`), &output, &output), output.String())
+	require.NoError(t, editcheck.UpdateState(path, func(state *editcheck.State) {
+		require.Empty(t, state.Held)
+		require.Equal(t, map[string][]string{fixture.corp: {"slow"}}, state.Slow)
+	}))
 }
 
 func editBatch(t *testing.T, directory string, calls ...string) string {
@@ -209,6 +389,19 @@ func newEditFixture(t *testing.T, config string) editFixture {
 	writeFile(t, filepath.Join(data, "owner-map.json"), `{"owners": ["corp", "personal"], "paths": {"`+filepath.Join(resolvedHome, "w", "corp")+`": "corp", "`+filepath.Join(resolvedHome, "w", "personal")+`": "personal"}}`)
 	writeFile(t, filepath.Join(data, "config.json"), config)
 	return editFixture{corp: repositories["corp"], data: data, personal: repositories["personal"]}
+}
+
+func readEditLog(t *testing.T, data string) []editcheck.Line {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(data, "logs", datadir.EditCheckLog))
+	require.NoError(t, err)
+	var lines []editcheck.Line
+	for line := range strings.SplitSeq(strings.TrimSpace(string(content)), "\n") {
+		var parsed editcheck.Line
+		require.NoError(t, json.Unmarshal([]byte(line), &parsed))
+		lines = append(lines, parsed)
+	}
+	return lines
 }
 
 func readTestFile(t *testing.T, root string, name string) string {

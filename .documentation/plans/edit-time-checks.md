@@ -192,7 +192,8 @@ The code and the tools:
   `logs/` whole; stop-check keeps one state file per session, removed after 7
   days. Session-start, the checkpoint gate and snapshot, and stop-check record
   their build under `hook-versions/` when it changes, and the stop-check spec
-  spells out the `eleNotWork` list
+  lists what `eleNotWork` holds, as of 2026-12-18 short of `checkpoint`'s `ci`,
+  `conventions` and `regate`
 - A spec fact dated 2026-10-23, measured on the start block: Claude Code shows
   the model a 2,000-character preview of hook output past 10,000 characters,
   and the start block is cut at 9,500 UTF-16 units
@@ -618,7 +619,7 @@ The code and the tools:
     Options, and `docs/commands.md`'s command and Used by the skills and hooks
     row name the hook, the option, its list kind and its owner-only rule,
     checked against `ele edit-check --help`
-- [ ] edit-hint-log: `ele edit-check` appends to a log of its own under the
+- [x] edit-hint-log: `ele edit-check` appends to a log of its own under the
       data directory's `logs/`. One line per batch and repository that got
       past the option: date, session, the repository's root, project and
       owner, profile, each edited file, and how it ended, hinted, clean, or
@@ -665,6 +666,43 @@ The code and the tools:
     `docs/data-and-privacy.md`, its Backup section and `ele backup --help`
     name the log and the state file, and `docs/commands.md` says what the
     command prints, checked against `ele edit-check stats --help`
+  - as of 2026-12-18: premise check at ad404db. `internal/editcheck`'s
+    `Result` holds only `Findings`, `Formatted`, `Root` and `Unformatted`;
+    each finding is the entry's name and the raw output line in one string,
+    with no check field, line number or reason. `Run` and `format` drop a
+    check that did not start, timed out or failed without a record, and
+    cannot tell its own 5 seconds from the call's 10: `runCommand` returns no
+    start for a passed deadline and a failed `Start` alike, and its limit is
+    the lesser of the two. Unread is not built: lint's exit status is never
+    read, so a failed run naming no file reads as clean. An entry whose
+    suffixes take no edited file is skipped unrecorded. A file is left
+    unformatted for two reasons, removed or a hunk away from the edit, both
+    in one list. `Hint` cuts lines past its budget, so it must say which it
+    sent before any is logged or held as hinted
+  - as of 2026-12-18: `cmd/ele`'s `editCheck` resolves no working-directory
+    owner and logs none of its early exits; `editRepositories` discards the
+    project `Projects.Resolve` gives, and computes no profile (`noteProfile`
+    gives one). `editCheck` refuses a positional argument, so `stats` needs
+    dispatching first. stop-check's state is `stop-check/<session>.json`,
+    written by `atomicfile.Write` with no lock, and removed after 7 days by
+    `removeStaleStopState`, called only from `syncAll` and fixed to that
+    directory. `sessionStart` clears nothing at a compaction; its `compact`
+    branch is where the clear goes. `logs/` holds `checkpoints.jsonl`,
+    appended by `internal/checkpoint`'s `Append` without a lock, and
+    `ticket-audits.jsonl`, rewritten under a lock; `datadir.LogPath` names a
+    log. `parseRange` and `parseDay` take `YYYY-MM-DD` and `Nd`. `backupParts`
+    copies `logs/` whole and leaves out `stop-check/`; `ele backup --help`
+    names what it copies and nothing it leaves out. The lint forms print
+    `path:line:col:`, not checked by a run. Not checked: whether subagents'
+    batches of one session run `ele edit-check` at once, racing the state
+    file's rename
+  - as of 2026-12-18: the stop-check spec's not-work list omits `ci`,
+    `conventions` and `regate`, which `eleNotWork` holds for `checkpoint`
+  - asserted in the edit-hint-log commit: `internal/editcheck` and `cmd/ele`
+    tests at the package and command boundary, each new or changed one seen
+    red under `ele mutate`; the docs the done-when names checked against `ele
+    edit-check stats --help` and `ele backup --help`. No live Claude Code
+    session was run for the log, the hold or the stats
 - [ ] edit-class-stats: `ele checkpoint stats --classes [--project <name>]...
       [--since <date>] [--until <date>]`, each date in the forms `ele
       checkpoint stats --since` takes, prints, for each of ordering, format
@@ -694,7 +732,6 @@ The code and the tools:
       drawn at random, are read against this rule and counted here as caught,
       not caught or cannot tell; caught under a third of the first two, the
       check goes to the user before it is built
-  - blocked: edit-hint-log
   - done when the three counts are written here; tests for a field appended
     out of order, a list already unsorted at HEAD left alone, a new file, and
     a file that does not parse giving no hint have each gone red once; a test
@@ -714,7 +751,6 @@ The code and the tools:
       random, are read against this rule and counted here as caught, not
       caught or cannot tell; caught under a third of the first two, the check
       goes to the user before it is built
-  - blocked: edit-hint-log
   - done when the three counts are written here; tests for a long added line,
     a long line in a table, a file whose width is over 100, a line of one long
     link, a file new in the batch, and a long line already there at HEAD have
