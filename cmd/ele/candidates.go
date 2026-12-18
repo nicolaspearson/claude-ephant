@@ -39,16 +39,19 @@ func candidateMark(earliest string, snoozes int) string {
 	return fmt.Sprintf("since %s, %s: ", earliest, plural(snoozes, "snooze", "snoozes"))
 }
 
-func candidateSection(due []planCandidate) string {
-	var section strings.Builder
-	section.WriteString("Plan candidates due from ele, oldest by chain age first:\n")
-	for _, candidate := range due[:min(len(due), candidatesShown)] {
-		section.WriteString(candidateEntry(candidate))
+func candidateSection(due []planCandidate, room int) string {
+	shown := due[:min(len(due), candidatesShown)]
+	entries := make([]string, len(shown))
+	for index, candidate := range shown {
+		entries[index] = candidateEntry(candidate)
 	}
-	if more := len(due) - candidatesShown; more > 0 {
-		fmt.Fprintf(&section, "+%d more due; /ele:plan-audit candidates.\n", more)
-	}
-	return section.String()
+	section, _ := fitList("Plan candidates due from ele, oldest by chain age first:\n", entries, nil, len(due)-len(shown), func(hidden int, listed bool) string {
+		if !listed {
+			return "None shown for room; /ele:plan-audit candidates.\n"
+		}
+		return fmt.Sprintf("+%d more due; /ele:plan-audit candidates.\n", hidden)
+	}, room)
+	return section
 }
 
 func dueCandidates(candidates []planCandidate, now time.Time) []planCandidate {

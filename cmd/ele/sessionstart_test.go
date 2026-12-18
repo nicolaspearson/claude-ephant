@@ -22,6 +22,102 @@ import (
 
 var notesNow = time.Date(2026, 11, 15, 12, 0, 0, 0, time.Local)
 
+func TestFitListShortensThenCountsAndNeverCutsTheCount(t *testing.T) {
+	more := func(hidden int, listed bool) string {
+		if !listed {
+			return "none\n"
+		}
+		return fmt.Sprintf("+%d\n", hidden)
+	}
+	whole := []string{"aaaaaaaaaa\n", "bbbbbbbbbb\n", "c\n"}
+	brief := []string{"a\n", "b\n", "C\n"}
+	fit := func(brief []string, extra int, room int) (string, bool) {
+		return fitList("H\n", whole, brief, extra, more, room)
+	}
+
+	text, cut := fit(brief, 0, 100)
+	require.Equal(t, "H\naaaaaaaaaa\nbbbbbbbbbb\nc\n", text)
+	require.False(t, cut)
+	text, cut = fit(brief, 0, utf16Units("H\naaaaaaaaaa\nb\n+1\n"))
+	require.Equal(t, "H\naaaaaaaaaa\nb\nC\n", text, "an entry after a shortened one is short too, though it fits whole")
+	require.True(t, cut, "a shortened entry is a cut")
+	text, cut = fit(nil, 0, utf16Units("H\naaaaaaaaaa\n+2\n"))
+	require.Equal(t, "H\naaaaaaaaaa\n+2\n", text, "with no short form the rest is counted")
+	require.True(t, cut)
+	text, cut = fit(nil, 4, 100)
+	require.Equal(t, "H\naaaaaaaaaa\nbbbbbbbbbb\nc\n+4\n", text, "entries never offered are counted")
+	require.True(t, cut)
+	text, _ = fit(brief, 0, 0)
+	require.Equal(t, "H\nnone\n", text, "the header and count are never cut")
+}
+
+func TestHandoffSectionListsALoneHandoffTooLongToShowOnce(t *testing.T) {
+	dataDirectory := t.TempDir()
+	lone := notes.Note{Body: strings.Repeat("Next: a long task. ", 40), Date: "2026-12-10", ID: "20261210-000001", Kind: notes.KindHandoff, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject}
+	_, err := notes.Write(filepath.Join(dataDirectory, "notes"), lone)
+	require.NoError(t, err)
+
+	section, listed, cut := handoffSection(dataDirectory, []notes.Note{lone}, notesNow, false, 200)
+	require.Equal(t, "1 handoff from ele, pending until picked or dropped:\n- note 20261210-000001 of 2026-12-10; ele handoff list shows it\n", section)
+	require.True(t, listed, "asked about, as a listed one is")
+	require.True(t, cut)
+	content, err := os.ReadFile(filepath.Join(dataDirectory, "notes", "corp", lone.ID+".md"))
+	require.NoError(t, err)
+	require.NotContains(t, string(content), "shown:", "not marked shown while unread")
+
+	section, listed, _ = handoffSection(dataDirectory, []notes.Note{lone}, notesNow, false, blockBudget)
+	require.True(t, strings.HasPrefix(section, "Handoff from ele, note 20261210-000001 of 2026-12-10, shown once:\n"), section)
+	require.False(t, listed)
+}
+
+func TestHandoffSectionShortensOlderHandoffsBeforeCountingThem(t *testing.T) {
+	pending := []notes.Note{
+		{Body: "Newest next task.", ID: "20261210-000003", Kind: notes.KindHandoff},
+		{Body: strings.Repeat("Middle next task. ", 9), ID: "20261210-000002", Kind: notes.KindHandoff},
+		{Body: strings.Repeat("Older next task. ", 9), ID: "20261210-000001", Kind: notes.KindHandoff},
+		{Body: strings.Repeat("Oldest next task. ", 9), ID: "20261210-000000", Kind: notes.KindHandoff},
+	}
+	header := "4 handoffs from ele, newest first, each pending until picked or dropped:\n"
+	whole := "- note 20261210-000003 of :\n  Newest next task.\n"
+	brief := "- note 20261210-000002 of ; ele handoff list shows it\n"
+	counted := "+2 more handoffs not shown; ele handoff list shows every one.\n"
+
+	section, listed, cut := handoffSection("", pending, notesNow, true, blockBudget)
+	require.Contains(t, section, "- note 20261210-000000 of :\n  "+strings.TrimSpace(strings.Repeat("Oldest next task. ", 9))+"\n", "room for all shows all whole")
+	require.True(t, listed)
+	require.False(t, cut)
+	section, _, cut = handoffSection("", pending, notesNow, true, utf16Units(header+whole+brief+counted))
+	require.Equal(t, header+whole+brief+counted, section)
+	require.True(t, cut)
+	section, _, _ = handoffSection("", pending, notesNow, true, 0)
+	require.Equal(t, header+"None shown for room; ele handoff list shows every one.\n", section, "the header and count are never cut")
+}
+
+func TestPlanSectionFitsALonePlanByCuttingItsBody(t *testing.T) {
+	home := recallFixture(t)
+	gateway := filepath.Join(home, "w", "corp", "gateway")
+	t.Chdir(gateway)
+	path := ".documentation/plans/a-plan-whose-next-item-fills-its-body-budget.md"
+	writeFile(t, filepath.Join(gateway, path), "---\nkind: plan\n---\n\n## Actions\n\n- [x] first: First\n- [ ] second: Second\n"+strings.Repeat("  - done when it holds across every case the plan names, measured\n", 60))
+	output, code := runCommand(t, "plan", "start", path)
+	require.Equal(t, 0, code, output)
+
+	var all []notes.Note
+	all, _, err := notes.ReadFor(filepath.Join(home, "data", "notes"), "corp")
+	require.NoError(t, err)
+	section, _ := planSection(context.Background(), all, "gateway", filepath.Join(home, "data", "notes"), "startup", 2000)
+	require.True(t, strings.HasPrefix(section, "Active plan from ele:\nPlan "+path+": "), "the body is cut, not the view: %s", section)
+	require.LessOrEqual(t, utf16Units(section), 2000-utf16Units("Ask the user whether to work this plan before starting anything; /ele:plan, which the user runs, picks it up.\n"))
+	instruction := utf16Units("Ask the user whether to work this plan before starting anything; /ele:plan, which the user runs, picks it up.\n")
+	full, _ := planSection(context.Background(), all, "gateway", filepath.Join(home, "data", "notes"), "startup", blockBudget)
+	room := utf16Units(full) + instruction - 5
+	section, _ = planSection(context.Background(), all, "gateway", filepath.Join(home, "data", "notes"), "startup", room)
+	require.True(t, strings.HasPrefix(section, "Active plan from ele:\nPlan "), "an overrun inside one body line still cuts the body: %s", section)
+	require.LessOrEqual(t, utf16Units(section), room-instruction)
+	section, _ = planSection(context.Background(), all, "gateway", filepath.Join(home, "data", "notes"), "startup", 150)
+	require.Equal(t, "Active plan from ele: "+path+"; ele plan show "+path+" prints it.\n", section, "a room too small for any view names the command")
+}
+
 func TestRotateSyncLogKeepsOneFullLogAside(t *testing.T) {
 	dataDirectory := t.TempDir()
 	path := filepath.Join(dataDirectory, "sync.log")
@@ -868,6 +964,20 @@ func TestSessionStartNamesOptionsOffTheirDefaults(t *testing.T) {
 	require.NotContains(t, output, "Config from ele")
 }
 
+func TestUserMessageDropsColourPastTheBlockBudget(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	line := "- note 20261210-000001 of 2026-12-10; ele handoff list shows it\n"
+	text := strings.Repeat(line, blockBudget/len(line))
+	require.LessOrEqual(t, utf16Units(text), blockBudget)
+
+	message, coloured := userMessage(line, true)
+	require.True(t, coloured)
+	require.Contains(t, message, "\033[", "a short message keeps its colour")
+	message, coloured = userMessage(text, true)
+	require.False(t, coloured, "colour would push it past the budget")
+	require.Equal(t, text, message)
+}
+
 func TestWriteNotesCountsPlanCandidates(t *testing.T) {
 	var output bytes.Buffer
 	writeNotes(&output, "corp", "gateway", []notes.Note{
@@ -1038,6 +1148,105 @@ func TestWriteNotesStaysWithinTheBudget(t *testing.T) {
 	writeNotes(&output, "corp", "gateway", all, 0, 12, blockBudget, notesNow)
 	require.LessOrEqual(t, output.Len(), contextBudget)
 	require.True(t, strings.HasSuffix(output.String(), "older notes not shown; 12 past sessions indexed for gateway; search with /ele:recall.\n"))
+}
+
+func TestWriteSessionStartFitsEverySectionToTheBlock(t *testing.T) {
+	gateway, _ := specFixture(t)
+	t.Setenv("NO_COLOR", "")
+	root, err := filepath.EvalSymlinks(gateway)
+	require.NoError(t, err)
+	noteDirectory := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(gateway))), "data", "notes")
+	long := strings.Repeat("Check the gate, then the docs, then the plan file. ", 6)
+	write := func(note notes.Note) {
+		t.Helper()
+		note.Date, note.Owner, note.Project, note.Scope = "2026-12-10", "corp", "gateway", notes.ScopeProject
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+	}
+	for i := range 7 {
+		write(notes.Note{Body: long + "\n" + long + "\n" + long, ID: fmt.Sprintf("20261210-h%05d", i), Kind: notes.KindHandoff, Time: fmt.Sprintf("2026-12-10T%02d:00:00Z", 10+i)})
+	}
+	for i := range 80 {
+		write(notes.Note{Body: long, Due: "2026-12-10", ID: fmt.Sprintf("20261210-r%05d", i), Kind: notes.KindReminder})
+	}
+	for i := range 12 {
+		write(notes.Note{Body: "Plan candidate: " + long + long, Due: "2026-12-10", ID: fmt.Sprintf("20261210-c%05d", i), Kind: notes.KindReminder})
+	}
+	for i := range 40 {
+		write(notes.Note{Body: long, ID: fmt.Sprintf("20261210-q%05d", i), Kind: notes.KindQuestion})
+	}
+	for i := range 20 {
+		path := fmt.Sprintf(".documentation/plans/a-plan-with-a-long-name-to-crowd-the-block-%02d.md", i)
+		writeFile(t, filepath.Join(gateway, path), fmt.Sprintf("---\nkind: plan\n---\n\n## Actions\n\n- [ ] parser-%02d: Parser\n  - done when it parses\n", i))
+		output, code := runCommand(t, "plan", "start", path)
+		require.Equal(t, 0, code, output)
+	}
+	for i := range 40 {
+		writeFile(t, filepath.Join(gateway, fmt.Sprintf(".documentation/specs/a-spec-with-a-long-name-%02d.md", i)), "---\nkind: spec\n---\n# Spec\n")
+	}
+	for i := range 12 {
+		id := fmt.Sprintf("checkout-20261211-%02d", i+1)
+		events := []ledger.Event{
+			{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+			{Item: "add-endpoint", Kind: ledger.EventSpawn, Peer: "ele-" + id + "-t1", Plan: "gateway/checkout-flow", Tab: "t1", Writes: true},
+		}
+		for question := range 40 {
+			events = append(events, ledger.Event{ID: fmt.Sprintf("q%d", question), Kind: ledger.EventQuestion, Tab: "t1", Text: long})
+		}
+		seedRun(t, id, events...)
+	}
+
+	var raw bytes.Buffer
+	require.Equal(t, 0, sessionStart(context.Background(), []string{"--no-sync"}, strings.NewReader(`{"session_id":"s","source":"startup"}`), &raw, &raw), raw.String())
+	block, message := hookOutput(t, raw.String())
+	require.LessOrEqual(t, len(utf16.Encode([]rune(block))), blockBudget)
+	require.Less(t, len(utf16.Encode([]rune(message))), 10000, "as of 2026-12-18 Claude Code previews each field past 10,000")
+	require.Regexp(t, `\+\d+ more plans not shown; ele plan list shows every one\.\n`, block)
+	require.Contains(t, block, "Specs from ele: 41 specs in this checkout; /ele:spec, which the user runs, picks one up.\n")
+	require.Regexp(t, `\[ele run status --run checkout-20261211-\d\d prints it whole\]\n`, block)
+	require.Regexp(t, `\+\d+ more live runs? not shown; ele run status shows every one\.\n`, block)
+	require.Regexp(t, `\+\d+ more reminders not shown; ele reminder list shows every one\.\n`, block)
+	require.Less(t, strings.Count(block, "- due 2026-12-10, reminder 20261210-c"), 3, "the candidates are fitted below their three")
+	require.Contains(t, block, "7 handoffs from ele")
+	require.Contains(t, block, "Read any handoff not shown in full with ele handoff list before you ask.\n")
+	require.Contains(t, block, "Notes from ele for corp · gateway:\n")
+}
+
+func TestWriteSessionStartFitsHandoffsToTheRoomLeft(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	noteDirectory := filepath.Join(home, "data", "notes")
+	line := strings.Repeat("Next: pick up the plan, commit its file first, then triage the inbox. ", 7)
+	var ids []string
+	for i := range 7 {
+		note := notes.Note{Body: line + "\n" + line + "\n" + line, Date: "2026-12-10", ID: fmt.Sprintf("20261210-h%05d", i), Kind: notes.KindHandoff, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject, Time: fmt.Sprintf("2026-12-10T%02d:00:00Z", 10+i)}
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+		ids = append([]string{note.ID}, ids...)
+	}
+	_, err := notes.Write(noteDirectory, notes.Note{Body: "Should the budget cover the whole block?", Date: "2026-12-10", ID: "20261210-qqqqqq", Kind: notes.KindQuestion, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject})
+	require.NoError(t, err)
+
+	var raw bytes.Buffer
+	require.Equal(t, 0, sessionStart(context.Background(), []string{"--no-sync"}, strings.NewReader(`{"session_id":"s","source":"startup"}`), &raw, &raw), raw.String())
+	block, message := hookOutput(t, raw.String())
+	require.LessOrEqual(t, len(utf16.Encode([]rune(block))), blockBudget)
+	require.Less(t, len(utf16.Encode([]rune(message))), 10000, "as of 2026-12-18 Claude Code previews each field past 10,000")
+	require.Contains(t, block, "- note "+ids[0]+" of 2026-12-10 16:00Z:\n  "+line+"\n  "+line+"\n  "+strings.TrimSpace(line)+"\n", "the newest whole")
+	require.Contains(t, block, "Should the budget cover the whole block?", "the notes keep their floor")
+	whole, brief := 0, 0
+	for _, id := range ids {
+		switch {
+		case regexp.MustCompile(`- note ` + id + ` of [^\n]*Z:\n`).MatchString(block):
+			whole++
+		case regexp.MustCompile(`- note ` + id + ` of [^\n]*; ele handoff list shows it\n`).MatchString(block):
+			brief++
+		}
+	}
+	require.Less(t, whole, len(ids), "seven whole handoffs cannot fit")
+	if counted := len(ids) - whole - brief; counted > 0 {
+		require.Contains(t, block, fmt.Sprintf("+%s not shown; ele handoff list shows every one.\n", plural(counted, "more handoff", "more handoffs")), "every handoff listed or counted")
+	}
 }
 
 func TestWriteSessionStartFitsHookOutputCap(t *testing.T) {

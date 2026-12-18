@@ -21,10 +21,15 @@ compaction, so it is not used up by a session that did not start the work
 afresh.
 
 - Unless the `lone_handoff_pending` option is on, a lone pending handoff is
-  marked shown when the session opens with it, and does not show again
+  marked shown when the session opens with it, and does not show again. One
+  too long for the start block is listed and asked about instead, and stays
+  pending
 - With several pending, the session lists them and asks which to pick up. The
   ones you pick or drop are closed with `ele handoff close <id>`; the rest show
-  again at the next start, so a second stream of work is not lost
+  again at the next start, so a second stream of work is not lost. When they
+  would not all fit the start block, as many of the newest as fit show in
+  full, then older ones as one line each, then a count; `ele handoff list`
+  shows them all
 - With the `lone_handoff_pending` option on, a lone handoff is asked about as
   several are, and shows at each start until you pick or drop it
 
@@ -124,8 +129,8 @@ a reminder with `--due` and no `--every`, naming the date 14 days from today;
 instead, so it never goes without a reason.
 
 Due candidates show at session start in a section of their own after the
-reminders, `Plan candidates due`, the oldest three in full and a count of the
-rest, whatever the `reminders` option says. `ele reminder list` marks each
+reminders, `Plan candidates due`, the oldest three in full where they fit and
+a count of the rest, whatever the `reminders` option says. `ele reminder list` marks each
 candidate with the date it was first written and how often it was snoozed,
 and says how to dispose of one.
 

@@ -108,8 +108,8 @@ block ele prints for its project and owner:
 5. Reminders that have come due: from their date's local midnight, or from
    their date and time. Plan candidates are left out, so nothing tells Claude
    to close one
-6. Plan candidates that have come due, the oldest three by when the idea was
-   first written, each with how often it was snoozed, then a count of the
+6. Plan candidates that have come due, up to the oldest three by when the
+   idea was first written, each with how often it was snoozed, then a count of the
    rest and `/ele:plan-audit candidates`. A candidate still saved as a
    question, from before candidates had dates, is due once it is more than 14
    days old. They show even with the `reminders` option off
@@ -125,6 +125,15 @@ block ele prints for its project and owner:
 You see items 1 to 7 too, when they apply, after a notice if ele has moved its
 data directory. The candidate line sits under `Notes from ele:`, and a `----`
 line separates each part from the next. Claude's copy has no separators.
+
+As of 2026-12-18 (Claude Code 2.1.345), Claude Code shows only a short
+preview of each hook output field past 10,000 characters, so ele keeps the
+block, and your copy of it, under that whatever is pending. Each section gets
+a share: a list shows as many entries in full as fit, then shortens or counts
+the rest and names the command that lists them all, such as
+`ele handoff list` or `ele reminder list`. Handoffs take what the other
+sections leave, so with many pending the oldest may show as one line or a
+count.
 
 `ele context` prints every open question, decision and fact for the project
 and its pending handoffs, with no budget, for when the block cut some. Plan

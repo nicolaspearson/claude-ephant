@@ -62,3 +62,15 @@ func TestCandidateIsDueOnItsDateOrUndatedPastFourteenDays(t *testing.T) {
 		})
 	}
 }
+
+func TestCandidateSectionCountsWhatItsRoomLeavesOut(t *testing.T) {
+	due := []planCandidate{
+		{due: "2026-12-10", earliest: "2026-12-01", note: notes.Note{Body: "Plan candidate: one.", ID: "20261201-000001", Kind: notes.KindReminder}},
+		{due: "2026-12-10", earliest: "2026-12-02", note: notes.Note{Body: "Plan candidate: two.", ID: "20261202-000002", Kind: notes.KindReminder}},
+	}
+	header := "Plan candidates due from ele, oldest by chain age first:\n"
+	first := candidateEntry(due[0])
+
+	require.Equal(t, header+"None shown for room; /ele:plan-audit candidates.\n", candidateSection(due, 0))
+	require.Equal(t, header+first+"+1 more due; /ele:plan-audit candidates.\n", candidateSection(due, utf16Units(header+first+"+1 more due; /ele:plan-audit candidates.\n")))
+}
