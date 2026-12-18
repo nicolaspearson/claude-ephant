@@ -26,18 +26,24 @@ var (
 
 var (
 	// omp's hashline edits head each file `[PATH#TAG]` and name a move's target on an `MV PATH` line; apply_patch and
-	// sloppy edits name theirs on `***` lines.
+	// the older sloppy edits name theirs on `***` lines, the latter's ending ` all` to replace every match.
 	editPaths = []*regexp.Regexp{
 		regexp.MustCompile(`^\[(.+)#[0-9A-F]{4}\]$`),
 		regexp.MustCompile(`^MV\s+(.+)$`),
 		regexp.MustCompile(`^\*\*\* (?:Add|Update|Delete) File: (.+)$`),
 		regexp.MustCompile(`^\*\*\* Move to: (.+)$`),
-		regexp.MustCompile(`^\*\*\* Edit File: (.+)$`),
+		regexp.MustCompile(`^\*\*\* Edit File: (.+?)(?i:\s+all)?$`),
 	}
 	ompToolNames = map[string]string{"ask": "AskUserQuestion", "bash": "Bash", "glob": "Glob", "grep": "Grep", "todo": "TodoWrite", "web_search": "WebSearch"}
 	// A session file's name, which a subagent's parentSession path holds for its main session.
 	sessionFileName = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z_([0-9a-f-]{36})(\.jsonl)?$`)
 	skillPath       = regexp.MustCompile(`^skill://(?:ele/)?([a-z0-9-]+)(?::.*)?$`)
+	// An `@@:open` whose name ends in a separate `all` opens no file, as omp reads it.
+	sloppyAll = regexp.MustCompile(`(?i)(?:^|\s)all$`)
+	// As of 2026-12-18 (omp 19.6.1), omp's default edit input: after any blank lines, `@@:begin` or `@@:open PATH`
+	// opens it, each file under its own `@@:open PATH` line until `@@:end`; a body line that would read as a header is
+	// escaped with a leading backslash, so every `@@:open` at a line's start is one.
+	sloppyEdit = regexp.MustCompile(`^(?:[ \t]*\r?\n)*@@:(?:begin(?:\r?\n|$)|open(?: |\r?\n|$))`)
 )
 
 // Format says whose lines a transcript holds; the zero value is Claude Code's, whose lines Line returns unchanged.
@@ -444,6 +450,9 @@ func editedPaths(path string, input string) []string {
 	if path != "" {
 		return []string{path}
 	}
+	if sloppyEdit.MatchString(input) {
+		return sloppyPaths(input)
+	}
 	var paths []string
 	for line := range strings.SplitSeq(input, "\n") {
 		line = strings.TrimRight(line, "\r")
@@ -474,6 +483,29 @@ func skillName(name string) string {
 		return "ele:" + name
 	}
 	return name
+}
+
+// sloppyPaths names each file a sloppy edit opens, as omp's own reader does.
+func sloppyPaths(input string) []string {
+	var paths []string
+	for line := range strings.SplitSeq(input, "\n") {
+		line = strings.TrimRight(line, "\r")
+		if line == "@@:end" {
+			break
+		}
+		named, ok := strings.CutPrefix(line, "@@:open ")
+		if !ok {
+			continue
+		}
+		named = strings.TrimSpace(named)
+		if sloppyAll.MatchString(named) {
+			continue
+		}
+		if named = unquote(named); named != "" && !slices.Contains(paths, named) {
+			paths = append(paths, named)
+		}
+	}
+	return paths
 }
 
 func unquote(path string) string {
