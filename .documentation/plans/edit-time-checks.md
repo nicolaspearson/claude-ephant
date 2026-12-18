@@ -830,6 +830,22 @@ The code and the tools:
 
 ## Inbox
 
+- 2026-12-18, from edit-hint-log's checkpoint re-review: edit-hook's hand-off
+  "a package run's held finding released once its file is clean" is covered
+  only by two unit tests together
+  (`TestRunLintReadsNoFindingFromARunNamingNoEditedFile` reads a file-form run
+  naming only another file as read, and `lint` reads a package run the same
+  way, which no test covers; `TestSettleHintsAFindingFixedAndBroughtBack`
+  releases on a read run). Add a `cmd/ele` test: a package entry names an
+  edited file's finding, the next batch names only an unedited file of the
+  package, and the finding is released and hinted again when it returns.
+- 2026-12-18, from edit-hint-log's wrap: a batch whose edited files no edit
+  entry takes ends `untaken`, not `clean`, so `clean` means only that its
+  checks ran, were read and found nothing (the user's ruling). As of
+  2026-12-18 `internal/editcheck` `Lines` gives such a batch `clean`; add the
+  ending and its test, and reword the endings `docs/commands.md` lists and the
+  `Clean` comment in `internal/editcheck` `log.go`.
+
 ## Out of scope
 
 - Pre-edit context injection: Claude Code already loads a directory's rules on
