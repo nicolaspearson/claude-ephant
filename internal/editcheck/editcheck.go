@@ -26,6 +26,7 @@ const (
 	CheckFormat   = "format"
 	CheckLint     = "lint"
 	CheckOrdering = "ordering"
+	CheckWrap     = "wrap"
 	// A run the call's own limit stopped, or never let start: run again at the next batch.
 	CutShort = "cut-short"
 	Failed   = "failed"
@@ -230,6 +231,16 @@ func Run(ctx context.Context, repository Repository, deadline time.Time) Result 
 			check := CheckRun{Files: Relative(repository.Root, files), Name: CheckOrdering}
 			var found []Finding
 			found, check.Status = ordering(ctx, repository.Root, files, deadline)
+			result.Findings = append(result.Findings, found...)
+			result.Checks = append(result.Checks, check)
+		}
+	}
+	if slices.Contains(repository.Checks, CheckWrap) {
+		files := slices.DeleteFunc(slices.Clone(repository.Files), func(file string) bool { return filepath.Ext(file) != ".md" })
+		if len(files) > 0 {
+			check := CheckRun{Files: Relative(repository.Root, files), Name: CheckWrap}
+			var found []Finding
+			found, check.Status = wrap(ctx, repository.Root, files, deadline)
 			result.Findings = append(result.Findings, found...)
 			result.Checks = append(result.Checks, check)
 		}

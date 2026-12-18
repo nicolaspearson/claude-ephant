@@ -709,7 +709,7 @@ each.
 | `ele session-start`                             | SessionStart hook: the block a session opens with  |
 | `ele stop-check`                                | Stop hook: the notes ask, the context size hint and a run coordinator's unarmed `wait`; `--replay` replays it, under [History](#history) |
 | `ele checkpoint gate`, `ele checkpoint snapshot`, `ele checkpoint end` | Stop, UserPromptSubmit and SessionEnd hooks: the checkpoint gate |
-| `ele edit-check`                                | PostToolBatch hook: formats and lints the batch's edited files and checks their Go declaration order, for an owner with `edit_checks` set |
+| `ele edit-check`                                | PostToolBatch hook: formats and lints the batch's edited files and checks their Go declaration order and Markdown wrap, for an owner with `edit_checks` set |
 | `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
 | `ele run hook start`, `prompt`, `question`, `permission-request`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
 | `ele run hook bash`, `edit`                     | PreToolUse hooks, in a run tab only: the guard on its Bash calls and its file edits |
@@ -812,6 +812,21 @@ rule the repository's own lint should hold where a team wants it, and runs only
 where the manifest is current, as the other checks do. It runs inside ele
 rather than as a command, so it has no 5-second limit of its own and stops,
 cut short, at the call's 10 seconds.
+
+With `wrap`, ele's own check, each edited `.md` file's width is taken from its
+prose lines at `HEAD`: the longest once the longest tenth are set aside, the
+cut, rounded up to a multiple of 10, so a cut of 80 stays 80. Front matter,
+code blocks, headings, lines opening with `|`, `>` or `<` (tables, quotes and
+HTML), HTML comments and link definitions are not prose. Where the cut is at
+least 60 and the width at most 100, a prose line added or changed since `HEAD`
+that runs past the width is hinted, unless it holds one unbreakable word, code
+span or link; so is a ragged line, added or changed or the one before such a
+line: at least 10 columns short of the cut, with the next line of its paragraph
+starting with a word, code span or link that would fit within the cut. A line
+ending in a hard break, or followed by a new list item, is not ragged. A file
+`HEAD` lacks, a file of short lines that was never wrapped, a file wider than
+100 and a long line already there at `HEAD` are left alone. Like `ordering`, it
+runs inside ele and stops, cut short, at the call's 10 seconds.
 
 A finding is hinted once to the session and once to each subagent, whose batch
 carries the session's id with its own `agent_id`: its fingerprint, a hash of the

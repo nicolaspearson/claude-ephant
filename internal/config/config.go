@@ -96,7 +96,7 @@ var Options = []Option{
 	{
 		Choices:     []string{"format", "lint", "ordering", "wrap"},
 		Default:     "",
-		Description: "The checks ele runs after each batch of edits in this owner's repositories, comma-separated: format rewrites the edited files with the repository's formatter, lint tells the model what its linters find there, ordering tells it of Go functions, methods or fields left out of the byte order they kept at HEAD, and wrap is taken but runs nothing; set per owner only.",
+		Description: "The checks ele runs after each batch of edits in this owner's repositories, comma-separated: format rewrites the edited files with the repository's formatter, lint tells the model what its linters find there, ordering tells it of Go functions, methods or fields left out of the byte order they kept at HEAD, and wrap tells it of prose lines in .md files changed since HEAD that run past the file's width or leave a line ragged; set per owner only.",
 		Kind:        KindList,
 		Name:        "edit_checks",
 		OwnerOnly:   true,

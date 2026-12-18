@@ -103,6 +103,35 @@ func TestEditCheckHintsAFunctionOutOfOrderOnlyWithOrderingTurnedOn(t *testing.T)
 	}
 }
 
+func TestEditCheckHintsALongMarkdownLineOnlyWithWrapTurnedOn(t *testing.T) {
+	for options, on := range map[string]bool{"format,ordering": false, "lint,wrap": true} {
+		t.Run(options, func(t *testing.T) {
+			fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "`+options+`"}}}`)
+			head := strings.Repeat(strings.Repeat("abcd ", 13)+"abc\n", 10)
+			writeTestFile(t, fixture.corp, "a.md", head)
+			runGit(t, fixture.corp, "add", "a.md")
+			runGit(t, fixture.corp, "commit", "-qm", "prose")
+			storeEditManifest(t, fixture.corp, true)
+			writeTestFile(t, fixture.corp, "a.md", head+"\n"+strings.Repeat("abcd ", 15)+"a\n")
+
+			output, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.md"))))
+			require.Equal(t, 0, code)
+			require.Equal(t, on, strings.Contains(output, `- wrap: a.md:12: line runs to 76 columns, past the file's 70.`), output)
+			var findings []string
+			for _, line := range readEditLog(t, fixture.data) {
+				if line.Event == editcheck.EventFinding {
+					findings = append(findings, line.Check+" "+line.File+" "+line.Status)
+				}
+			}
+			if on {
+				require.Equal(t, []string{"wrap a.md hinted"}, findings)
+				return
+			}
+			require.Empty(t, findings)
+		})
+	}
+}
+
 func TestEditCheckHintsASubagentAndItsParentEachOnce(t *testing.T) {
 	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
 	storeEditManifest(t, fixture.corp, true)

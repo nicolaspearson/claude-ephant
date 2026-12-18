@@ -791,24 +791,89 @@ The code and the tools:
     with this change laid over it, the working tree's `cmd/ele` not building on
     another session's work, but for lint's `actionlint` and `rumdl check`
     steps, which need a git checkout and passed in the working tree
-- [ ] edit-wrap: the `wrap` check, ele's own, for Markdown files. A file's
+- [x] edit-wrap: the `wrap` check, ele's own, for Markdown files. A file's
       width is the length of its longest prose line at HEAD once the longest
-      tenth are set aside; where that is at most 100 columns, a prose line the
-      batch added that runs past it is hinted, by file and line. Tables, code
-      blocks, headings, link definitions and a line holding one unbreakable
-      word are left out, as is a file new in the batch. First, 50 of the log's
-      format and wrap findings in the personal owner's repositories, drawn at
-      random, are read against this rule and counted here as caught, not
-      caught or cannot tell; caught under a third of the first two, the check
-      goes to the user before it is built
+      tenth are set aside, rounded up to the next multiple of 10; where that
+      is at most 100 columns, a prose line added or changed since HEAD that
+      runs past it is hinted, by file and line, as is one, or the one before
+      it, ragged: a paragraph line that could take the next line's first word
+      within the width, unless it ends in a hard break. Tables, code blocks,
+      headings, link definitions and, for the long-line rule, a line holding
+      one unbreakable word are left out, as is a file new since HEAD. First,
+      50 of the log's format and wrap findings in the personal owner's
+      repositories, drawn at random, are read against this rule and counted
+      here as caught, not caught or cannot tell; caught under a third of the
+      first two, the check goes to the user before it is built
   - done when the three counts are written here; tests for a long added line,
     a long line in a table, a file whose width is over 100, a line of one long
-    link, a file new in the batch, and a long line already there at HEAD have
-    each gone red once; a test through `ele edit-check` has gone red once for
-    `wrap` on giving the hint and its log line and `wrap` off giving neither;
-    replayed over the last 20 commits of this repository that touch a plan
-    file, each against its parent, the hints and any false one are counted
-    here; design.md's Integration and `docs/` give the rule
+    link, a file new since HEAD, a long line already there at HEAD, a ragged
+    line, a ragged line ending in a hard break, and a line followed by a new
+    list item have each gone red once; a test through `ele edit-check` has
+    gone red once for `wrap` on giving the hint and its log line and `wrap`
+    off giving neither; replayed over the last 20 commits of this repository
+    that touch a plan file, each against its parent, the hints and any false
+    one are counted here; design.md's Integration and `docs/` give the rule
+  - as of 2026-12-18, premise check: `wrap` runs nothing yet; the
+    `internal/config` `edit_checks` Description, `docs/data-and-privacy.md`'s
+    row and README say so, and `hooks.json`'s description, design.md's
+    Integration and `docs/commands.md`'s edit-check section describe the hook
+    without it. It plugs into `internal/editcheck` `Run` as a branch beside
+    `ordering`, a `.md` filter, its own `CheckRun` and a `wrap.go` modelled on
+    `ordering.go`. The hook sees each file only after the batch, so an added
+    line is one added or changed since HEAD, as `ordering` reads it, from
+    `diffHunks` of the HEAD version against the file (not `keep`, which widens
+    a deletion to its neighbours); likewise git tells a file new since HEAD,
+    untracked or added, not one new in this batch. No Markdown parser is a
+    dependency: `internal/plan` `Fenced` and `Heading` scan fences and
+    headings, nothing in Go reads tables, link definitions or HTML comments,
+    and plan files open with YAML front matter. No exported quantile helper
+    exists beyond `internal/checkpoint` `Median`
+  - as of 2026-12-18, widths measured over prose lines (front matter, fences,
+    tables, headings, link definitions and one-word lines left out): every
+    plan and `docs/` page keeps 80 columns at most for 99% of its lines, but
+    its longest-tenth cut lands at 76 to 79 (`super-agent.md` 76,
+    `edit-time-checks.md` 78), so the rule as written would hint a line of 79
+    or 80 that the file's own wrap allows. Specs and skills run past 100 and
+    are left out by the rule. The last 20 commits touching a plan file, 9582073
+    to 6b7726f, add no plan file
+  - as of 2026-12-18, the user ruled the width the longest-tenth cut rounded
+    up to the next multiple of 10, so a file wrapping at 80 gets 80, and the
+    reword to lines and files new since HEAD
+  - as of 2026-12-18, the sample: 233 format and wrap findings in the personal
+    owner's repositories (category `formatting`, `format`, `gofmt`,
+    `doc-format`, `plan-format`, `line-length`, `reflow`, `line-break`, or
+    naming wrap, width, a long line or a column), 50 drawn at random, each
+    judged from its summary. Caught 13, each a line past a width of at most
+    100; not caught 29; cannot tell 8: 13 of 42, under a third, so the check
+    goes to the user. Of the 29: 14 short or ragged lines left mid-paragraph
+    by a reflow, 6 plan line forms, 3 split code spans or blank lines, 2 long
+    sentences, 2 tables or columns, 1 gofmt, 1 long line in a skill or spec
+    wider than 100
+  - as of 2026-12-18, the user ruled to add the ragged-line rule, which would
+    catch 27 of 42 on the sample
+  - as of 2026-12-18, replayed over the last 20 commits touching a plan file,
+    9582073 to 6b7726f, each changed Markdown file against its parent: 40
+    hints, 33 ragged and 7 long, in 11 of the 20 commits, each read in place
+    and none false. Two changes came of the replay: a ragged line is held to
+    the cut, not the rounded width, and must sit 10 columns short of it (319
+    hints held to the width, mostly lines a word short of 80; 91 to the cut;
+    48 with the margin); and the next line's code span or link moves whole,
+    which dropped 7 hints that would have split one, a split span being
+    itself a sample finding, and 1 whose only fix leaves a span split
+  - as of 2026-12-18, the checkpoint's review found a file of short prose at
+    HEAD, a stub README or a list of short bullets, given a width of 20 and a
+    hint on every ordinary line added; the user ruled a file whose cut is
+    under 60 left alone, as never wrapped. The replay's 40 hints are unchanged
+  - asserted in the edit-wrap commit: `internal/editcheck` tests drive `Run`
+    with `wrap` over a git repository: a long line changed since HEAD hinted
+    against a width of 70; a ragged line hinted, and the line before an added
+    one; tables, code blocks, headings, quotes, setext headings, HTML
+    comments, link definitions, one-link lines, hard breaks, new list items,
+    a file new since HEAD, one of short lines, one wider than 100 and a long
+    line already at HEAD left alone; each went red under a mutation of the
+    rule it covers, as did the `cmd/ele` `ele edit-check` test giving the hint
+    and its log line with `wrap` on and neither off; the replay over the 20
+    commits to 6b7726f gave 40 hints, none false
 - [ ] edit-held-release: a `cmd/ele` test for edit-hook's hand-off "a package
       run's held finding released once its file is clean": a package entry
       names an edited file's finding, the next batch names only an unedited
@@ -832,7 +897,7 @@ The code and the tools:
       edits and of two Markdown edits in this repository, warm and after a
       change to the package, 10 runs each, and for a batch of Reads, 30 runs;
       and the bytes of each hint
-  - blocked: edit-held-release, edit-untaken-ending, edit-wrap
+  - blocked: edit-held-release, edit-untaken-ending
   - done when the medians and the slowest run of each sit under this item as
     dated lines, and the user, shown them with the two checks' replay counts,
     has said, written here, whether the trial goes ahead and with which values
