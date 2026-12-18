@@ -318,6 +318,19 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     session's`, without the `mine` alternative, with the pattern widened to
     `(another|other) session`, and without either word boundary of `(\bnot|n't)
     mine\b`; design.md's `disputed` list names them
+- [ ] stop-reply: the gate judges the done claim on the Stop hook input's
+  `last_assistant_message` where it is present, and on the transcript's final
+  text block otherwise, as under omp; cmd/ele's `hookInput` and
+  internal/checkpoint `GateInput` carry it. The checkpoint spec's done-claim
+  bullet names the source and states the race as a dated fact: under Claude
+  Code 2.1.345 a Stop hook can run before the turn's final reply reaches the
+  transcript, so the gate saw no done claim and passed
+  - done when a cmd/ele gate subtest whose transcript ends at the turn's
+    last tool call, its input's `last_assistant_message` claiming done,
+    blocks, seen red with the field ignored; one whose field names work
+    left passes though the transcript's last text claims done, seen red with
+    the transcript preferred; one with no field judges the transcript as
+    today; and the spec bullet present
 - [ ] two-session-check: once a release holding the items above is
   installed, named by `ele version`, run two live Claude Code sessions in one
   repository. The second is prompted first and runs a Bash command
@@ -343,10 +356,12 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     version` naming it; its binary has `ele checkpoint end` and the updated
     plugin's `hooks.json` runs it on `SessionEnd`. v1.7.0 was cut before the
     items above and does not hold them
-  - after: 2026-12-25 06:11Z
+  - blocked: stop-reply; the counts' 7 days start at the install of a
+    release holding it, since the race hides done claims from the gate
   - as of 2026-12-18: the live pass and block and the `/clear` and exit
     outcomes are Context lines; the counts remain
-  - next: the counts once the `after:` passes
+  - next: once a release holding stop-reply is installed, add an `after:`
+    line 7 days on
   - done when the live pass and block, the `/clear` and exit outcomes, both
     windows' counts and each residual's count are dated Context lines; a
     count above zero for an accepted residual goes to the inbox, and any
@@ -356,11 +371,6 @@ hold when two or more sessions, Claude Code or omp, work one repository.
 
 ## Inbox
 
-- 2026-12-18, from two-session-check's live run: the gate reads the turn's
-  final text from the transcript, which under Claude Code 2.1.345 can lack
-  the final reply when the Stop hook runs, so a done claim goes unseen; the
-  Stop input's `last_assistant_message` holds it. Gate-wide, and it skews the
-  7-day block counts, so it wants triage before they are taken
 - 2026-12-18, from two-session-check's live run: a foreign-file dispute
   worded "Another session or process probably made that edit" reads
   undisputed under internal/index `disputingReply`, undercounting the
