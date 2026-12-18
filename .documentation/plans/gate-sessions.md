@@ -350,7 +350,7 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     with the de-duplication removed. The spec's done-claim bullet names the
     source and the dated race; lint, lint-docs, unused, tidy-check, test,
     test-omp and audit pass
-- [ ] two-session-check: once a release holding the items above is
+- [x] two-session-check: once a release holding the items above is
   installed, named by `ele version`, run two live Claude Code sessions in one
   repository. The second is prompted first and runs a Bash command
   `commandIsWork` reads as work that waits and writes nothing in the
@@ -359,12 +359,10 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   sequence block with the first session's list removed; then `/clear` the
   first and see its list kept, have it edit and stop again, exit it, and see
   its new id's list gone, which shows the installed `SessionEnd` hook runs
-  the delete. Then, over at least 7 days from the install, count gate blocks
-  and foreign-file disputed replies with `ele events --kind hook-block`,
-  filtered by timestamp, against the 2026-11-26 to 2026-12-09 UTC window
-  re-counted the same way as the baseline, and sort each foreign-file block
-  left by the residual it fell under, reading its turn in the raw
-  transcript, counting lines from the prompt to the Stop for the tail
+  the delete. The 7-day block and dispute counts against the 2026-11-26 to
+  2026-12-09 baseline left this item for a reminder due 2026-12-25, as the
+  user ruled on 2026-12-18: they measure the effect, the live check proves
+  the mechanism, and nothing else here waits on them
   - as of 2026-12-18: under omp 19.6.1, internal/transcript `editedPaths`
     names the files of omp's default `edit` input (`@@:open <file>` lines),
     so an omp session saves its edited list too; up to 49c1cf4 it named none,
@@ -382,13 +380,14 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     the window counts from it, not from a release, since it runs the same
     code. Before it the race hid done claims from the gate, and v1.8.0 does
     not hold stop-reply
-  - after: 2026-12-25 07:14Z
-  - next: the counts once the `after:` passes
-  - done when the live pass and block, the `/clear` and exit outcomes, both
-    windows' counts and each residual's count are dated Context lines; a
-    count above zero for an accepted residual goes to the inbox, and any
-    foreign-file block from a tail-cut turn moves the tail walk's Out of
-    scope line to the inbox
+  - done when the live pass and block and the `/clear` and exit outcomes are
+    dated Context lines
+  - asserted on 2026-12-18 in live Claude Code 2.1.345 sessions driven
+    through Rex, v1.8.0 installed, recorded in
+    the Context lines of 15a040a: B passed with A's list naming its moved
+    file and blocked on it with the list removed, B's done claim in the
+    transcript at its stop; A's list stayed after `/clear`, and its new id's
+    list went on exit
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/gate-sessions.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/gate-sessions.md`, and delete this plan
 
 ## Inbox
@@ -416,8 +415,8 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   mechanism, kept as its own plan candidate (ruled 2026-12-10, from the plan's
   scoping)
 - Walking back to the turn's prompt instead of the 400-line tail: it reads
-  more transcript on every stop; it returns to the inbox only if
-  `two-session-check` finds a foreign-file block from a tail-cut turn (ruled
+  more transcript on every stop; it returns only if the post-install block
+  count finds a foreign-file block from a tail-cut turn (ruled
   2026-12-10, from the plan's scoping)
 - omp nested in a Claude Code shell, where freeze takes the Claude Code id:
   omp-support's `nesting-probe` and `harness-pick` own it (ruled 2026-12-10,
