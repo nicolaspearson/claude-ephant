@@ -281,8 +281,9 @@ overrides and what each does.
   `format`, `lint`, `ordering` and `wrap` separated by commas. After each
   batch of edits, `format` runs the repository's formatter over the files it
   changed and `lint` its linters, and the model is told what they found;
-  `ordering` and `wrap` run nothing yet. Needs a CI manifest stored by
-  `/ele:checkpoint` with the edit hook's forms
+  `ordering` tells it of Go functions, methods or fields left out of the byte
+  order they kept at `HEAD`, and `wrap` runs nothing yet. Needs a CI manifest
+  stored by `/ele:checkpoint` with the edit hook's forms
 - **`lone_handoff_pending`**, off: keeps a lone handoff pending until you pick
   or drop it, instead of showing it once
 - **`model_architect`**, **`model_checkpoint_reviewer`**,

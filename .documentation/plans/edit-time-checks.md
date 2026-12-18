@@ -723,8 +723,8 @@ The code and the tools:
     filter and the window have each gone red once; `docs/commands.md` and the
     checkpoint spec's Log bullet say what it prints, checked against `ele
     checkpoint stats --help`
-- [ ] edit-ordering: the `ordering` check, ele's own, for Go files: top-level
-      Test functions, a type's methods, a struct's fields and an interface's
+- [x] edit-ordering: the `ordering` check, ele's own, for Go files: top-level
+      functions, a type's methods, a struct's fields and an interface's
       methods, read with `go/ast`. It hints only for a list that was in byte
       order in the file's HEAD version and is not after the batch, naming the
       first element out of place; a new file's lists are checked whole. First,
@@ -741,6 +741,56 @@ The code and the tools:
     parent, the hints and any a reader would call wrong are counted here;
     design.md's Integration and `docs/` give the rule, and say it is the early
     copy of a rule the repository's own lint should hold where a team wants it
+  - as of 2026-12-18, premise check: `ordering` runs nothing yet; it is only
+    an `internal/config` `edit_checks` choice, whose Description and
+    `docs/data-and-privacy.md`'s row say it runs nothing, both to change. It
+    plugs into `internal/editcheck` `Run` as a branch beside `CheckFormat` and
+    `CheckLint`, after format, with its own `CheckRun` since it has no
+    `EditEntry`; `Hint`, `Lines` and `WriteStats` carry it by `CheckRun.Name`.
+    `cmd/ele` `checkRepositories` skips a repository with no current manifest
+    before `Run`, so `ordering` runs only where one exists, as the Decisions
+    say. HEAD is read already by `internal/editcheck` `keep` (`git show
+    HEAD:<name>`, new-file test by `git status --porcelain`); no exported git
+    helper exists. `go/ast` and `go/parser` are imported nowhere yet
+  - as of 2026-12-18, the sample: "the log" is the checkpoint log
+    (`internal/datadir` `CheckpointLog`); a finding carries `category` and
+    `summary` but no file or line, and a record carries `repository` but no
+    owner, so the personal owner's repositories are resolved through the owner
+    map and each finding is judged from its summary alone. No command lists
+    findings by class or repository; `ele checkpoint stats` takes neither.
+    Expect many "cannot tell"
+  - as of 2026-12-18, the sample: 292 ordering findings in the personal
+    owner's repositories (category `ordering`, `order`, `unsorted-*` or a
+    `field`, `test`, `declaration`, `const`, `key`, `import` or `test-table`
+    `-order`; 252 in this repository), 50 drawn at random, each judged from
+    its summary. Caught 12, not caught 35, cannot tell 3: caught is 12 of 47,
+    under a third, so the check goes to the user. Of the 35: 12 test-table
+    rows, 12 not Go (YAML, front matter, docs, prose, Python, logs), 5 plain
+    top-level functions, 4 constants or data, 2 struct-literal keys. Whether
+    each list was sorted at HEAD cannot be told from a summary, so caught is
+    an upper bound. Taking every top-level function would make it 17 of 47
+  - as of 2026-12-18, the user ruled to widen the rule from top-level Test
+    functions to every top-level function, 17 of 47 on the sample
+  - as of 2026-12-18, the replay: the last 20 commits touching a Go file, from
+    32ce8cf to 531533d, each file the commit added or changed judged against
+    its parent's version: 5 hints in 3 commits, none a reader would call wrong.
+    `Relative` after `packages` in `internal/editcheck` `editcheck.go`,
+    `anyEditChecks` after `editCheck` in `cmd/ele` `editcheck.go`, `parseDay`
+    after `parseRange` in `cmd/ele` `recall.go`, `skillName` after `windowAt`
+    in `internal/index` `windows.go`, and the helper `freeze` after `skillCall`
+    in its test; each passed its checkpoint's review
+  - asserted in the edit-ordering commit: the sample's three counts and the
+    user's ruling to widen to every top-level function are written above;
+    `internal/editcheck` tests for a field appended out of order, a list
+    unsorted at HEAD left alone, a new file checked whole and a file that does
+    not parse each went red under a mutation, as did the `cmd/ele` `ele
+    edit-check` test for `ordering` on, the hint and its log line each alone,
+    and off; the replay over the last 20 Go commits gave 5 hints, none wrong;
+    design.md's Integration and `docs/commands.md` give the rule and call it
+    the early copy of a repository lint rule. Every CI check passed on HEAD
+    with this change laid over it, the working tree's `cmd/ele` not building on
+    another session's work, but for lint's `actionlint` and `rumdl check`
+    steps, which need a git checkout and passed in the working tree
 - [ ] edit-wrap: the `wrap` check, ele's own, for Markdown files. A file's
       width is the length of its longest prose line at HEAD once the longest
       tenth are set aside; where that is at most 100 columns, a prose line the
@@ -759,12 +809,30 @@ The code and the tools:
     replayed over the last 20 commits of this repository that touch a plan
     file, each against its parent, the hints and any false one are counted
     here; design.md's Integration and `docs/` give the rule
+- [ ] edit-held-release: a `cmd/ele` test for edit-hook's hand-off "a package
+      run's held finding released once its file is clean": a package entry
+      names an edited file's finding, the next batch names only an unedited
+      file of the package, and the finding is released and hinted again when
+      it returns. As of 2026-12-18 two unit tests cover it only together
+      (`TestRunLintReadsNoFindingFromARunNamingNoEditedFile` on a file-form
+      run, `TestSettleHintsAFindingFixedAndBroughtBack` on a release), and
+      `lint` reading a package run that way has no test
+  - done when the `cmd/ele` test has gone red once with the release broken
+- [ ] edit-untaken-ending: a batch whose edited files no check takes ends
+      `untaken`, not `clean`, so `clean` means only that its checks ran, were
+      read and found nothing (the user's ruling, 2026-12-18). As of 2026-12-18
+      `internal/editcheck` `Lines` gives such a batch `clean`. With ele's own
+      checks, a file `ordering` or `wrap` takes is taken though no edit entry
+      names it
+  - done when a test for a batch no check takes has gone red once for
+    `untaken`; the endings `docs/commands.md` lists and the `Clean` comment in
+    `internal/editcheck` `log.go` name it
 - [ ] edit-batch-cost: measure what the hook costs with the option on, all
       four values: the wall time of `ele edit-check` for a batch of two Go
       edits and of two Markdown edits in this repository, warm and after a
       change to the package, 10 runs each, and for a batch of Reads, 30 runs;
       and the bytes of each hint
-  - blocked: edit-ordering, edit-wrap
+  - blocked: edit-held-release, edit-untaken-ending, edit-wrap
   - done when the medians and the slowest run of each sit under this item as
     dated lines, and the user, shown them with the two checks' replay counts,
     has said, written here, whether the trial goes ahead and with which values
@@ -829,22 +897,6 @@ The code and the tools:
       .documentation/plans/edit-time-checks.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-18, from edit-hint-log's checkpoint re-review: edit-hook's hand-off
-  "a package run's held finding released once its file is clean" is covered
-  only by two unit tests together
-  (`TestRunLintReadsNoFindingFromARunNamingNoEditedFile` reads a file-form run
-  naming only another file as read, and `lint` reads a package run the same
-  way, which no test covers; `TestSettleHintsAFindingFixedAndBroughtBack`
-  releases on a read run). Add a `cmd/ele` test: a package entry names an
-  edited file's finding, the next batch names only an unedited file of the
-  package, and the finding is released and hinted again when it returns.
-- 2026-12-18, from edit-hint-log's wrap: a batch whose edited files no edit
-  entry takes ends `untaken`, not `clean`, so `clean` means only that its
-  checks ran, were read and found nothing (the user's ruling). As of
-  2026-12-18 `internal/editcheck` `Lines` gives such a batch `clean`; add the
-  ending and its test, and reword the endings `docs/commands.md` lists and the
-  `Clean` comment in `internal/editcheck` `log.go`.
 
 ## Out of scope
 

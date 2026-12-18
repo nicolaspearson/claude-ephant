@@ -709,7 +709,7 @@ each.
 | `ele session-start`                             | SessionStart hook: the block a session opens with  |
 | `ele stop-check`                                | Stop hook: the notes ask, the context size hint and a run coordinator's unarmed `wait`; `--replay` replays it, under [History](#history) |
 | `ele checkpoint gate`, `ele checkpoint snapshot`, `ele checkpoint end` | Stop, UserPromptSubmit and SessionEnd hooks: the checkpoint gate |
-| `ele edit-check`                                | PostToolBatch hook: formats and lints the batch's edited files, for an owner with `edit_checks` set |
+| `ele edit-check`                                | PostToolBatch hook: formats and lints the batch's edited files and checks their Go declaration order, for an owner with `edit_checks` set |
 | `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
 | `ele run hook start`, `prompt`, `question`, `permission-request`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
 | `ele run hook bash`, `edit`                     | PreToolUse hooks, in a run tab only: the guard on its Bash calls and its file edits |
@@ -800,6 +800,18 @@ ran; a run that fails or is stopped puts every file back. With `lint`, each file
 and package entry runs with no fix, and the lines naming an edited file reach
 the model as one `additionalContext`, cut at 9,500 UTF-16 units. Each check
 stops at 5 seconds, and none runs past 10 seconds from the first's start.
+
+With `ordering`, ele's own check, each edited Go file's top-level functions, a
+type's methods, a struct's fields and an interface's methods are read with
+`go/ast`, and a list that was in byte order in the file's `HEAD` version and is
+not after the batch is hinted, naming the first element out of place. A list
+`HEAD` lacks counts as ordered, so a new file's lists are checked whole; a list
+already out of order at `HEAD`, a file that does not parse, a generated file
+and an embedded field or interface are left alone. It is the early copy of a
+rule the repository's own lint should hold where a team wants it, and runs only
+where the manifest is current, as the other checks do. It runs inside ele
+rather than as a command, so it has no 5-second limit of its own and stops,
+cut short, at the call's 10 seconds.
 
 A finding is hinted once to the session and once to each subagent, whose batch
 carries the session's id with its own `agent_id`: its fingerprint, a hash of the

@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	CheckFormat = "format"
-	CheckLint   = "lint"
+	CheckFormat   = "format"
+	CheckLint     = "lint"
+	CheckOrdering = "ordering"
 	// A run the call's own limit stopped, or never let start: run again at the next batch.
 	CutShort = "cut-short"
 	Failed   = "failed"
@@ -223,6 +224,16 @@ func Run(ctx context.Context, repository Repository, deadline time.Time) Result 
 			result.Checks = append(result.Checks, check)
 		}
 	}
+	if slices.Contains(repository.Checks, CheckOrdering) {
+		files := slices.DeleteFunc(slices.Clone(repository.Files), func(file string) bool { return filepath.Ext(file) != ".go" })
+		if len(files) > 0 {
+			check := CheckRun{Files: Relative(repository.Root, files), Name: CheckOrdering}
+			var found []Finding
+			found, check.Status = ordering(ctx, repository.Root, files, deadline)
+			result.Findings = append(result.Findings, found...)
+			result.Checks = append(result.Checks, check)
+		}
+	}
 	return result
 }
 
@@ -352,6 +363,18 @@ func format(ctx context.Context, root string, entry checkpoint.EditEntry, files 
 	return formatted, unformatted, Read
 }
 
+// headVersion returns the file's HEAD content, whether HEAD holds it, and whether git calls it new.
+func headVersion(ctx context.Context, root string, file string) ([]byte, bool, bool) {
+	name := filepath.ToSlash(Relative(root, []string{file})[0])
+	head, err := exec.CommandContext(ctx, "git", "-C", root, "show", "HEAD:"+name).Output()
+	if err == nil {
+		return head, true, false
+	}
+	// Only git's word makes a file new: a path cased unlike git's on a case-insensitive disk is no file in HEAD either.
+	status, statusErr := exec.CommandContext(ctx, "git", "--no-optional-locks", "--literal-pathspecs", "-C", root, "status", "--porcelain", "--untracked-files=all", "--", name).Output()
+	return nil, false, statusErr == nil && (bytes.HasPrefix(status, []byte("??")) || bytes.HasPrefix(status, []byte("A")))
+}
+
 func hunks(diff string) []hunk {
 	var found []hunk
 	for line := range strings.SplitSeq(diff, "\n") {
@@ -373,12 +396,8 @@ func hunks(diff string) []hunk {
 
 // Judged against the bytes before the formatter, so its own change never counts as the edit's. Not judged where a diff failed, or where HEAD lacks the path and git lists it as neither untracked nor added: the file goes back unnamed.
 func keep(ctx context.Context, root string, file string, before []byte, after []byte) (bool, bool) {
-	name := filepath.ToSlash(Relative(root, []string{file})[0])
-	head, err := exec.CommandContext(ctx, "git", "-C", root, "show", "HEAD:"+name).Output()
-	if err != nil {
-		// Only git's word makes a file new: a path cased unlike git's on a case-insensitive disk is no file in HEAD either.
-		status, statusErr := exec.CommandContext(ctx, "git", "--no-optional-locks", "--literal-pathspecs", "-C", root, "status", "--porcelain", "--untracked-files=all", "--", name).Output()
-		isNew := statusErr == nil && (bytes.HasPrefix(status, []byte("??")) || bytes.HasPrefix(status, []byte("A")))
+	head, inHead, isNew := headVersion(ctx, root, file)
+	if !inHead {
 		return isNew, isNew
 	}
 	edited, ok := diffHunks(ctx, head, before)

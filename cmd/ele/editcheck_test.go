@@ -78,6 +78,31 @@ func TestEditCheckFormatsAndHintsTheEditedFilesOfAnOptedInOwner(t *testing.T) {
 	require.FileExists(t, filepath.Join(fixture.data, "hook-versions", hookSession))
 }
 
+func TestEditCheckHintsAFunctionOutOfOrderOnlyWithOrderingTurnedOn(t *testing.T) {
+	for options, on := range map[string]bool{"format,lint": false, "lint,ordering": true} {
+		t.Run(options, func(t *testing.T) {
+			fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "`+options+`"}}}`)
+			storeEditManifest(t, fixture.corp, true)
+			writeTestFile(t, fixture.corp, "a.go", "package a\n\nfunc b() {}\n\nfunc a() {}\n")
+
+			output, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, "a.go"))))
+			require.Equal(t, 0, code)
+			require.Equal(t, on, strings.Contains(output, `- ordering: a.go:5: func a sits after b, out of byte order.`), output)
+			var findings []string
+			for _, line := range readEditLog(t, fixture.data) {
+				if line.Event == editcheck.EventFinding {
+					findings = append(findings, line.Check+" "+line.File+" "+line.Status)
+				}
+			}
+			if on {
+				require.Equal(t, []string{"ordering a.go hinted"}, findings)
+				return
+			}
+			require.Empty(t, findings)
+		})
+	}
+}
+
 func TestEditCheckHintsASubagentAndItsParentEachOnce(t *testing.T) {
 	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
 	storeEditManifest(t, fixture.corp, true)
