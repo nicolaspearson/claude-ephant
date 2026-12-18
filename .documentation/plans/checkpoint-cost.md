@@ -1354,6 +1354,11 @@ quality held."
   Plans bullet, `docs/checkpoint-and-ticket-audit.md`, the
   `.documentation/specs/design.md` Session handoff section and
   `docs/handoffs-and-reminders.md` "When to hand off" say so
+- 2026-12-18, from gate-sessions' checkpoint: `ele mutate` reads only go test
+  output, so a bun test mutation (`bun test ./omp`) that turned its test red
+  printed `inconclusive: a failure it cannot read (exit 1)` though its log
+  showed `(fail)` on the named test; omp extension mutations are read by hand
+  and not counted red
 
 ## Out of scope
 
