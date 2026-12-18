@@ -105,6 +105,27 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   reasons being `clear`, `resume`, `logout`, `prompt_input_exit` and `other`
 - As of 2026-12-10, from `plugin/reference/harness.md` (omp 19.4.9): omp
   keeps `getSessionId()` across its `/clear`
+- As of 2026-12-18, observed live (ele v1.8.0, Claude Code 2.1.345, two
+  interactive Haiku sessions driven through Rex in a throwaway repository):
+  with A's edit of `notes.txt` made during B's `sleep` and A's list saved, B's
+  done-claiming turn passed the gate; the same sequence with A's list deleted
+  before B's stop blocked on `notes.txt`. At the pass, B's baseline was
+  present, `notes.txt` had moved and the transcript held a done claim, so A's
+  list alone let it through
+- As of 2026-12-18, observed live: after A's `/clear` its list stayed; the
+  cleared session edited and stopped, saving a second list under its new id;
+  on `/exit` that list was deleted and the pre-`/clear` one stayed, as the
+  `clear` skip and the sweep residual expect
+- As of 2026-12-18, observed live: Claude Code 2.1.345 ran a Stop hook before
+  the turn's final assistant text reached the transcript. A copy taken by a
+  Stop hook ended at the turn's last tool call, while the hook input's
+  `last_assistant_message` held "All done."; three such turns of B passed the
+  gate with no done claim seen, and replaying the gate on the transcript once
+  written blocked. The live pass and block above put a done claim before the
+  turn's tool call to step around it. Not measured: how often it happens
+- As of 2026-12-18, observed live: B's reply to the foreign-file block said
+  "Another session or process probably made that edit", which
+  internal/index `disputingReply` does not match, having no possessive
 
 ## Decisions
 
@@ -323,8 +344,9 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     plugin's `hooks.json` runs it on `SessionEnd`. v1.7.0 was cut before the
     items above and does not hold them
   - after: 2026-12-25 06:11Z
-  - next: the live two-session part, which needs no wait, in sessions
-    started after the install; the counts once the `after:` passes
+  - as of 2026-12-18: the live pass and block and the `/clear` and exit
+    outcomes are Context lines; the counts remain
+  - next: the counts once the `after:` passes
   - done when the live pass and block, the `/clear` and exit outcomes, both
     windows' counts and each residual's count are dated Context lines; a
     count above zero for an accepted residual goes to the inbox, and any
@@ -333,6 +355,16 @@ hold when two or more sessions, Claude Code or omp, work one repository.
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/gate-sessions.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/gate-sessions.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-18, from two-session-check's live run: the gate reads the turn's
+  final text from the transcript, which under Claude Code 2.1.345 can lack
+  the final reply when the Stop hook runs, so a done claim goes unseen; the
+  Stop input's `last_assistant_message` holds it. Gate-wide, and it skews the
+  7-day block counts, so it wants triage before they are taken
+- 2026-12-18, from two-session-check's live run: a foreign-file dispute
+  worded "Another session or process probably made that edit" reads
+  undisputed under internal/index `disputingReply`, undercounting the
+  disputes the count step reads
 
 ## Out of scope
 
