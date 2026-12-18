@@ -628,6 +628,29 @@ func TestRunCheckpointRecordSubcommandsRefuseBadCalls(t *testing.T) {
 	require.Equal(t, "not covered: "+root+" has changed since the last checkpoint, or none ran\n", output)
 }
 
+func TestRunCheckpointRegatePrintsTheRerunRoundForAPlanFileEditedSinceTheGate(t *testing.T) {
+	root := hookRepository(t)
+	writeTestFile(t, root, ".documentation/plans/p.md", "# P\n")
+	manifest := filepath.Join(t.TempDir(), "manifest.json")
+	writeTestFile(t, filepath.Dir(manifest), "manifest.json", `{"checks": [
+		{"command": "true", "forced": "true", "kind": "lint", "name": "docs", "reads": [".documentation/"]},
+		{"command": "true", "forced": "true", "kind": "test", "name": "go", "reads": ["*.go"]}]}`)
+	_, code := runCheckpoint(t, "ci", "--store", manifest)
+	require.Equal(t, 0, code)
+	scratchpad := t.TempDir()
+	output, code := runCheckpoint(t, "regate", root, scratchpad)
+	require.Equal(t, 2, code, output)
+	require.Contains(t, output, "holds no gate.start")
+	output, code = runCheckpoint(t, "gate-run", root, scratchpad)
+	require.Equal(t, 0, code, output)
+	writeTestFile(t, root, ".documentation/plans/p.md", "# P\n\nEdited.\n")
+
+	output, code = runCheckpoint(t, "regate", root, scratchpad)
+
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Edited since the last round: .documentation/plans/p.md.\n- docs: .documentation/plans/p.md\nele checkpoint gate-run "+root+" "+scratchpad+" --only docs --plan "+filepath.Join(root, ".documentation/plans/p.md")+"\n", output)
+}
+
 func TestRunCheckpointSnapshotKeepsTheBaselineOfATurnStillRunning(t *testing.T) {
 	root := hookRepository(t)
 	snapshotHook(t)

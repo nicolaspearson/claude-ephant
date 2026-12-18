@@ -3,9 +3,9 @@
 § numbers below are `SKILL.md`'s.
 
 §4's `gate-run` call takes `--plan <path>` for each plan file still on disk,
-which runs `ele plan check` over it, and so does each rerun round naming a
-manifest check with `--only`; a plan edited when no manifest check reads it is
-rerun by repeating §4's call, which replaces `gate.log`. For a change
+which runs `ele plan check` over it, and the round `ele checkpoint regate`
+prints takes it for each plan file edited since the last round; a plan edited
+when no manifest check reads it is rerun by the full gate it prints. For a change
 list of plan files alone, §4's call also takes `--reads <path>` for each, so the
 gate is those runs plus the manifest's checks whose reads take them, such as a
 docs lint over `.documentation/`, a whole-tree check left out; §10 names the

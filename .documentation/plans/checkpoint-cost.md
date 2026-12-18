@@ -1207,7 +1207,7 @@ quality held."
     path staged differently prints all three lists, a tree mid-merge is
     refused, each having gone red once, and a real checkpoint's Scope makes no
     git call
-- [ ] regate-command: `ele checkpoint regate <root> <scratchpad>` prints the
+- [x] regate-command: `ele checkpoint regate <root> <scratchpad>` prints the
       `gate-run` call to make, with `--only` and each check's packages where
       the manifest has a per-package form, without it where the gate must run
       whole, which replaces both logs as a full rerun does today and repeats
@@ -1227,7 +1227,6 @@ quality held."
       `references/REGATE.md` keeps only what stays judgement; `eleNotWork`,
       the spec's regate bullet, `docs/commands.md` and `ele checkpoint regate
       --help` say so
-  - blocked: ci-manifest
   - done when a test edits one Go file and one Markdown file a test reads and
     gets exactly their two checks, the Go one by its package; a Markdown file
     only a lint reads gets that lint alone; a file a test reads through a glob
@@ -1237,6 +1236,38 @@ quality held."
     gets its readers; a plan file edited since the mark gets `--plan`; a gate
     started with `--reads` adds no check it was not to run; a second round
     lists only what was edited since the first; each having gone red once
+  - as of 2026-12-18, premise check at 112e15e: the blocker ci-manifest is
+    ticked. `internal/checkpoint` `Check` holds `Reads`, `WholeTree`,
+    `Coverage` and `PerPackage`, and `GateRun` writes `gate.start` or
+    `regate.start` as a `roundMark` of `Checks`, `Head` and `Paths` before any
+    check runs, each check's result a `== <name> exit <n>` line. Two premises
+    do not hold: `roundMark` keeps no `--reads`, so gate-run has to store
+    them for regate to repeat; and the binary has no Go package graph, no
+    comment lexer beyond `Density`'s `isComment` line prefixes, no directive
+    list and no search of test sources, so "the languages whose comments the
+    binary reads" is empty today and all four are new. `roundMark` drops
+    `State.Capped`. No Go code knows a plan file by path; the skill's rule is
+    a file under `.documentation/plans/`. This repository's stored manifest
+    keeps `test` and `lint` as whole-tree checks, so `Check.ReadsAny` takes no
+    path for either: a Go edit reaches `test` through its per-package form and
+    the package graph, not through reads
+  - asserted in the regate-command commit: each done-when clause is an
+    `internal/checkpoint` `TestRegate` test over a committed Go module fixture
+    run through `GateRun` then `PlanRegate`: a Go edit and a Markdown file a
+    test reads get exactly `integration=./c` and `unit=./a,./b`; a lint-only
+    Markdown file that lint alone; a glob `test=./c`; a comment-only edit
+    `gofmt` and `staticcheck` only; a `//go:build` edit `test=./a,./b`;
+    `go.mod` the full gate; a deleted file its reader; an edited plan
+    `--plan`; a `--reads` gate no check it was not to run; a second round
+    only the file edited since the first. A restored mutation, an example's
+    output line, a cut-short round, a deleted plan, a coverage threshold,
+    HEAD moved, a lone due plan check, a path joined from parts or relative
+    to the test's package, and a dependent inside another check's reads have
+    tests too, and `cmd/ele`
+    `TestRunCheckpointRegatePrintsTheRerunRoundForAPlanFileEditedSinceTheGate`
+    holds the printed call. Each went red under `ele mutate`. On this
+    repository, regate's own printed round reran six checks, `test` over six
+    packages and `test-omp` not called, and ended `gate exit 0`
 - [ ] commits-command: `ele checkpoint commits <root> --subject <subject>
       [--split <glob>=<subject>...]` prints the `add` and `commit` commands
       over the paths the run's last freeze named, never a dirty path off it,

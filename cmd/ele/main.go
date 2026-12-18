@@ -35,6 +35,7 @@ const usage = `usage:
   ele checkpoint log [<root>] < <record.json>
   ele checkpoint optout <root> <glob>...
   ele checkpoint record [<root>]
+  ele checkpoint regate <root> <scratchpad>
   ele checkpoint snapshot < <prompt-hook.json>
   ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
   ele config get [--owner <name> | --profile <name>] <key>

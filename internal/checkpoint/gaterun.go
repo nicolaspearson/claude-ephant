@@ -9,11 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 )
 
-const planCheckName = "ele plan check"
+const (
+	markCopies    = ".d"
+	planCheckName = "ele plan check"
+)
 
 type GateRunOptions struct {
 	Only []OnlyCheck
@@ -37,9 +39,11 @@ type plannedCheck struct {
 }
 
 type roundMark struct {
+	Capped int         `json:"capped,omitempty"`
 	Checks []string    `json:"checks"`
 	Head   string      `json:"head"`
 	Paths  []StatePath `json:"paths"`
+	Reads  []string    `json:"reads,omitempty"`
 }
 
 // GateRun runs one gate round and returns its exit: 1 where any check, or a plan that does not read or parse, failed. Without Only it is a checkpoint's gate, replacing gate.log and deleting the regate files; with Only a rerun round appended to regate.log.
@@ -54,8 +58,8 @@ func GateRun(ctx context.Context, manifest Manifest, options GateRunOptions) (in
 		logName, markName = "regate.log", "regate.start"
 		flags = os.O_CREATE | os.O_WRONLY | os.O_APPEND
 	} else {
-		for _, name := range []string{"regate.log", "regate.start"} {
-			if removeErr := os.Remove(filepath.Join(options.Scratchpad, name)); removeErr != nil && !errors.Is(removeErr, os.ErrNotExist) {
+		for _, name := range []string{"regate.log", "regate.start", "regate.start" + markCopies} {
+			if removeErr := os.RemoveAll(filepath.Join(options.Scratchpad, name)); removeErr != nil {
 				return 0, removeErr
 			}
 		}
@@ -68,7 +72,7 @@ func GateRun(ctx context.Context, manifest Manifest, options GateRunOptions) (in
 		names = append(names, planCheckName+" "+plan)
 	}
 	// Written before any check runs: its mtime is the mark a later round lists edits against.
-	if err = writeMark(ctx, options.Root, filepath.Join(options.Scratchpad, markName), names); err != nil {
+	if err = writeMark(ctx, options.Root, filepath.Join(options.Scratchpad, markName), names, options.Reads); err != nil {
 		return 0, err
 	}
 	logFile, err := os.OpenFile(filepath.Join(options.Scratchpad, logName), flags, 0o600)
@@ -142,14 +146,12 @@ func planRound(manifest Manifest, options GateRunOptions) ([]plannedCheck, error
 		return planned, nil
 	}
 	for _, only := range options.Only {
-		at := slices.IndexFunc(manifest.Checks, func(check Check) bool { return check.Name == only.Name })
-		if at < 0 {
+		check, ok := manifest.check(only.Name)
+		if !ok {
 			return nil, fmt.Errorf("the CI manifest holds no check %q", only.Name)
 		}
-		check := manifest.Checks[at]
 		command := check.Forced
-		// A coverage threshold reads the whole run's profile, so a per-package run would leave it stale.
-		if len(only.Packages) > 0 && check.PerPackage != "" && !check.Coverage {
+		if len(only.Packages) > 0 && check.splits() {
 			command = strings.ReplaceAll(check.PerPackage, packagesPlaceholder, strings.Join(only.Packages, " "))
 		}
 		planned = append(planned, plannedCheck{command: command, name: check.Name})
@@ -174,12 +176,23 @@ func runCheck(ctx context.Context, root string, command string, output io.Writer
 	return 1
 }
 
-func writeMark(ctx context.Context, root string, file string, checks []string) error {
+// writeMark copies each dirty Go file beside the mark: the next round tells a comment-only edit against the bytes this round checked.
+func writeMark(ctx context.Context, root string, file string, checks []string, reads []string) error {
 	state, err := WriteState(ctx, root)
 	if err != nil {
 		return err
 	}
-	content, err := json.MarshalIndent(roundMark{Checks: checks, Head: state.Head, Paths: state.Paths}, "", "  ")
+	if err = os.RemoveAll(file + markCopies); err != nil {
+		return err
+	}
+	for _, path := range state.Paths {
+		if path.Hash != deleted && strings.HasSuffix(path.Path, ".go") {
+			if err = copyFile(filepath.Join(root, filepath.FromSlash(path.Path)), filepath.Join(file+markCopies, filepath.FromSlash(path.Path))); err != nil {
+				return err
+			}
+		}
+	}
+	content, err := json.MarshalIndent(roundMark{Capped: state.Capped, Checks: checks, Head: state.Head, Paths: state.Paths, Reads: reads}, "", "  ")
 	if err != nil {
 		return err
 	}

@@ -714,7 +714,7 @@ each.
 | `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `passed`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
 | `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
 | `ele checkpoint check`                          | `/ele:checkpoint`, `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
-| `ele checkpoint ci`, `close`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record` | `/ele:checkpoint` |
+| `ele checkpoint ci`, `close`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record`, `regate` | `/ele:checkpoint` |
 | `ele checkpoint log`                            | `/ele:checkpoint` and `/ele:review`                |
 | `ele checkpoint stats`                          | `/ele:checkpoint-stats`                            |
 | `ele mutate`                                    | `/ele:checkpoint`: each new or changed test seen red |
@@ -750,6 +750,7 @@ ele checkpoint hash [<root>]
 ele checkpoint log [<root>] < <record.json>
 ele checkpoint optout <root> <glob>...
 ele checkpoint record [<root>]
+ele checkpoint regate <root> <scratchpad>
 ele checkpoint snapshot < <prompt-hook.json>
 ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
 ele mutate --batch <file> [--timeout <duration>] [--log <file>] -- <test command>...

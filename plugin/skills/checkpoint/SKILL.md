@@ -286,9 +286,9 @@ sets out to make, and every scripted edit's new string is found.
 
 ## 6. Gate
 
-Once §5's fixes and mutations are done and §4's gate has ended, rerun the checks
-`references/REGATE.md` names, those reading a file edited since it started or
-never reached, or the full gate where readers cannot be bounded; none: say so.
+Once §5's fixes and mutations are done and §4's gate has ended, run the round
+`ele checkpoint regate` prints, per `references/REGATE.md`: the checks reading
+a file edited since it started or never reached, or the full gate; none: say so.
 
 A red check is pre-existing only once it fails the same way at HEAD: read
 `references/HEAD-EXPORT.md` for the export and for when such a check

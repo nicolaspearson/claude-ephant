@@ -35,10 +35,12 @@ Ask for one, or let Claude run it before saying the work is done. A run:
    own pass or fail in the log, so one failed check is never hidden behind a
    later passing one. Fixes start without waiting for that run to end, and afterwards only the
    checks that read a file the fixes or mutations touched run again, past any
-   test cache, with any the first run never reached. A fix to comments alone
-   reruns no test that compiles or runs the code, unless the compiler or
-   interpreter reads the comment, as it does `//go:build` or a shebang; a
-   comment a linter reads, such as `// eslint-disable`, reruns that linter. A fix
+   test cache, with any the first run never reached: `ele checkpoint regate`
+   works out which, a Go file through its package and every package depending
+   on it. A fix to Go comments alone reruns no test that compiles or runs the
+   code, unless the compiler or
+   test runner reads the comment, as it does `//go:build` or an example's
+   `// Output:`; a comment in another language counts as code. A fix
    to a file that
    decides what the build or the checks do, such as `go.mod`, CI config or a
    task file, runs them all again. A red test is fixed in the code, never

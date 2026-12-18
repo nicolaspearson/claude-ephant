@@ -147,6 +147,19 @@ func StoreManifest(ctx context.Context, root string, input io.Reader, now time.T
 	return manifest, nil
 }
 
+// splits holds where a check runs per package: a coverage threshold reads the whole run's profile, so a per-package run would leave it stale.
+func (c Check) splits() bool {
+	return c.PerPackage != "" && !c.Coverage
+}
+
+func (m Manifest) check(name string) (Check, bool) {
+	at := slices.IndexFunc(m.Checks, func(check Check) bool { return check.Name == name })
+	if at < 0 {
+		return Check{}, false
+	}
+	return m.Checks[at], true
+}
+
 func ciHashes(ctx context.Context, root string, files []string, directories []string) ([]StatePath, []StatePath, error) {
 	state, err := PathState(ctx, root, files)
 	if err != nil {
