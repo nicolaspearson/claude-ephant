@@ -312,6 +312,15 @@ hold when two or more sessions, Claude Code or omp, work one repository.
   re-counted the same way as the baseline, and sort each foreign-file block
   left by the residual it fell under, reading its turn in the raw
   transcript, counting lines from the prompt to the Stop for the tail
+  - as of 2026-12-18: Requirement 1 holds under Claude Code only. Under omp
+    19.6.1 internal/transcript `editedPaths` matches no path in omp's `edit`
+    input (`@@:open <file>` lines), so an omp session saves no edited list
+    until omp-support takes that inbox gap; the closing fold states it as a
+    residual. This item checks Claude Code alone, so the gap does not hold
+    it back
+  - as of 2026-12-18: the items above are in f8b863d, not yet pushed; the
+    installed ele is a clone build at 65a0a0f, before them, and the last
+    release is v1.6.0
   - next: once the release is installed, add an `after:` line 7 days on
   - done when the live pass and block, the `/clear` and exit outcomes, both
     windows' counts and each residual's count are dated Context lines; a
@@ -322,14 +331,15 @@ hold when two or more sessions, Claude Code or omp, work one repository.
 
 ## Inbox
 
-- 2026-12-13, from super-agent's inbox-triage checkpoint: `ele checkpoint
-  record` takes a path's bytes whole, so where another session edited the
-  same file between freeze and record, its lines are recorded as reviewed
-  though no reviewer read them, and that session's own checkpoint then
-  reviews only what changed since
-
 ## Out of scope
 
+- Another session's lines in a file this session freezes, recorded as this
+  session's reviewed change, so that session's own checkpoint reviews only
+  what changed since: the hunk-level case ruled out below; an edit between
+  freeze and record is already refused, internal/checkpoint `Record`
+  comparing each frozen path with the freeze's fingerprint (ruled
+  2026-12-18, from the inbox, captured 2026-12-13 from super-agent's
+  inbox-triage checkpoint)
 - Hunk-level freeze, record and commit of a file two sessions both edit: a
   large redesign for a case seen once, a 2026-11-13 commit carrying another
   session's hunks (ruled 2026-12-10, from the plan's scoping)
