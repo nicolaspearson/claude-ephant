@@ -20,6 +20,7 @@ const (
 	KindChoice  = "choice"
 	KindFolder  = "folder"
 	KindInteger = "integer"
+	KindList    = "list"
 	KindPath    = "path"
 
 	SourceDefault = "default"
@@ -44,6 +45,7 @@ type Option struct {
 	Description string
 	Kind        string
 	Name        string
+	OwnerOnly   bool
 }
 
 // Config keeps unknown keys, so a file written by a newer ele survives a set from an older one.
@@ -90,6 +92,14 @@ var Options = []Option{
 		Description: "Context tokens from which the Stop hook suggests /compact or /ele:wrap, again every 100k past it; 0 turns the hint off.",
 		Kind:        KindInteger,
 		Name:        "compact_hint_at",
+	},
+	{
+		Choices:     []string{"format", "lint", "ordering", "wrap"},
+		Default:     "",
+		Description: "The checks ele runs after each batch of edits in this owner's repositories, comma-separated: format rewrites the edited files with the repository's formatter, lint tells the model what its linters find there, and ordering and wrap are taken but run nothing; set per owner only.",
+		Kind:        KindList,
+		Name:        "edit_checks",
+		OwnerOnly:   true,
 	},
 	{
 		Default:     false,
@@ -321,6 +331,27 @@ func Save(path string, config Config) error {
 	return nil
 }
 
+func (c Config) Dropped() []string {
+	var dropped []string
+	for scope, values := range c.scopes() {
+		for name, raw := range values {
+			option, known := Lookup(name)
+			if !known || option.Kind != KindList || misplaced(option, scope) {
+				continue
+			}
+			var value string
+			if json.Unmarshal(raw, &value) != nil {
+				continue
+			}
+			if _, gone := listMembers(option, value); len(gone) > 0 {
+				dropped = append(dropped, fmt.Sprintf("%s%s: %s", scope, name, strings.Join(gone, ", ")))
+			}
+		}
+	}
+	slices.Sort(dropped)
+	return dropped
+}
+
 func (c Config) Misplaced() []string {
 	var misplacedKeys []string
 	for scope, values := range c.scopes() {
@@ -335,7 +366,7 @@ func (c Config) Misplaced() []string {
 }
 
 func (c *Config) Set(name string, scope Scope, text string) error {
-	if err := CheckScope(name, scope); err != nil {
+	if err := checkWrite(name, scope); err != nil {
 		return err
 	}
 	option, _ := Lookup(name)
@@ -378,6 +409,7 @@ func (c Config) Unknown() []string {
 	return unknown
 }
 
+// Unset needs no --owner for an owner-only option: nothing reads its global value, so clearing it turns nothing off.
 func (c *Config) Unset(name string, scope Scope) (bool, error) {
 	if err := CheckScope(name, scope); err != nil {
 		return false, err
@@ -408,7 +440,7 @@ func (c Config) Value(name string, scope Scope) (Value, error) {
 		value, err := decode(option, raw)
 		return Value{Name: name, Owner: scope.Owner, Source: SourceOwner, Value: value}, err
 	}
-	if raw, stored := c.Global[name]; stored {
+	if raw, stored := c.Global[name]; stored && !option.OwnerOnly {
 		value, err := decode(option, raw)
 		return Value{Name: name, Source: SourceGlobal, Value: value}, err
 	}
@@ -434,7 +466,20 @@ func (c Config) scopes() map[string]map[string]json.RawMessage {
 	return scopes
 }
 
+func checkWrite(name string, scope Scope) error {
+	if err := CheckScope(name, scope); err != nil {
+		return err
+	}
+	if option, _ := Lookup(name); option.OwnerOnly && scope.Owner == "" {
+		return fmt.Errorf("%s is set per owner only; use --owner", name)
+	}
+	return nil
+}
+
 func misplaced(option Option, scope string) bool {
+	if option.OwnerOnly && scope == "" {
+		return true
+	}
 	if option.ByProfile {
 		return strings.HasPrefix(scope, ownersKey+".")
 	}
@@ -468,6 +513,13 @@ func decode(option Option, raw json.RawMessage) (any, error) {
 			return nil, fmt.Errorf("want a path, got %s", raw)
 		}
 		return expandPath(value)
+	case KindList:
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return nil, fmt.Errorf("want a comma-separated list of %s, got %s", strings.Join(option.Choices, ", "), raw)
+		}
+		kept, _ := listMembers(option, value)
+		return strings.Join(kept, ","), nil
 	}
 	return nil, fmt.Errorf("option %s has unknown kind %q", option.Name, option.Kind)
 }
@@ -484,6 +536,21 @@ func expandPath(path string) (string, error) {
 		return "", fmt.Errorf("want an absolute or ~/ path, got %q", path)
 	}
 	return path, nil
+}
+
+func listMembers(option Option, value string) ([]string, []string) {
+	var kept, dropped []string
+	for member := range strings.SplitSeq(value, ",") {
+		switch member = strings.TrimSpace(member); {
+		case member == "":
+		case slices.Contains(option.Choices, member):
+			kept = append(kept, member)
+		default:
+			dropped = append(dropped, member)
+		}
+	}
+	kept = slices.DeleteFunc(slices.Clone(option.Choices), func(choice string) bool { return !slices.Contains(kept, choice) })
+	return kept, dropped
 }
 
 func parse(option Option, text string) (any, error) {
@@ -519,6 +586,12 @@ func parse(option Option, text string) (any, error) {
 		}
 		// Stored as typed, so a config.json holding ~/ stays valid on a machine with another home.
 		return text, nil
+	case KindList:
+		kept, dropped := listMembers(option, text)
+		if len(dropped) > 0 {
+			return nil, fmt.Errorf("%s takes any of %s separated by commas, not %q", option.Name, strings.Join(option.Choices, ", "), text)
+		}
+		return strings.Join(kept, ","), nil
 	}
 	return nil, fmt.Errorf("option %s has unknown kind %q", option.Name, option.Kind)
 }

@@ -162,8 +162,10 @@ The code and the tools:
   tab's question hook and two guards into exit 2, the rest into exit 1.
   SessionStart, the Stop hooks and the run tab's prompt hook return
   `additionalContext`; no hook does after a tool call
-- as of 2026-12-16: no non-test code in `cmd/ele` or `internal/` runs a
-  subprocess under a deadline, and none runs a formatter or a linter
+- as of 2026-12-18, before edit-hook: of non-test code, only
+  `internal/checkpoint` `runTests`, behind `ele mutate`, runs a subprocess
+  under a deadline, killing its process group at the limit; none runs a
+  formatter or a linter. edit-hook adds `internal/editcheck` `runCommand`
 - as of 2026-12-16: `internal/config` `Options` has a global value with an
   override per owner or, for an option marked `ByProfile`, per profile, and
   `ele config set` changes the global value unless `--owner` or, for a
@@ -217,11 +219,12 @@ The code and the tools:
   `internal/skilllint` refuses a skill of 500
 - as of 2026-12-16: `plugin/hooks/pre/ele.ts`, the omp extension, registers no
   handler for a tool call or its result
-- as of 2026-12-16: checkpoint-cost's ci-manifest item stores per check, among
+- as of 2026-12-18: checkpoint-cost's ci-manifest item stores per check, among
   other fields, a name, a command, a kind (build, format, lint, test or
-  other), what it reads and a per-package form its reruns use; it stores no
-  form that rewrites and none taking single files, and prints a stored list
-  back until a hash of the CI and task files moves. Its log-vocabulary item
+  other), what it reads and a per-package form its reruns use, and prints a
+  stored list back until a hash of the CI and task files moves;
+  edit-manifest-forms added the hook's edit entries beside the checks, each
+  a fix, file or package form, under forms 1. Its log-vocabulary item
   has a gate finding's line carry its check's name. gate-sessions rejected a
   ledger written by tool hooks for starting one or two `ele` processes per
   tool call at a cost not measured
@@ -459,27 +462,27 @@ The code and the tools:
     `docs/checkpoint-and-ticket-audit.md` and the checkpoint skill's CI
     reference checked against `ele checkpoint ci --help`; the CI gate, `task
     check FORCE=1`'s checks and `task audit`, passed
-- [ ] edit-hook: `ele edit-check` runs from a `PostToolBatch` entry in
+- [x] edit-hook: `ele edit-check` runs from a `PostToolBatch` entry in
       `plugin/hooks/hooks.json`. A new option `edit_checks`, of a new list
       kind taking any of `format`, `lint`, `ordering` and `wrap` separated by
       commas, empty by default, set only per owner and refusing a value
       outside the four, says which checks run. Where no owner has it set the
       command leaves before reading its input and writes nothing, its build
       included; past that it records its build as stop-check does. Otherwise
-      it reads the input, up to 16 MiB, and takes the Edit, MultiEdit and
-      Write calls the probe's facts show changed their file, finding each
-      path's checkout root with `internal/index` `GitRoot`, the root that keys
-      the manifest and where the checks run, and its owner with
+      it reads the input, up to 16 MiB, and takes the Edit and Write calls
+      the probe's facts show changed their file, finding each path's checkout
+      by a `.git` above it and its root as git's toplevel, which keys the
+      manifest and where the checks run, and its owner with
       `Projects.Resolve`; a subagent's batch is taken as the probe's facts
       allow. A file is dropped where no `.git` lies above it, no owner covers
       it, the option is empty for its owner, the repository has no current
       manifest carrying the forms number, or the session is a run tab. Per
-      repository left, with `format` on, each check with a fixing form whose
-      suffixes take an edited file runs it over those files as the format
-      Decision says. With `lint` on, each format or lint check then runs its
-      file form over the edited files its suffixes take, or else its package
-      form over the directories holding them, with no fix flag; a check with
-      neither form, or none whose suffixes take an edited file, is left out.
+      repository left, with `format` on, each edit entry with a fixing form
+      whose suffixes take an edited file runs it over those files as the
+      format Decision says. With `lint` on, each entry with a file form then
+      runs it over the edited files its suffixes take, and each with a package
+      form over the packages holding them, with no fix flag; an entry whose
+      suffixes take no edited file is left out.
       Of a check's output the lines naming an edited file's path are kept; a
       run with no such line is clean for the edited files where it exits 0 or
       its output names some other file in that one-finding-per-line shape, and
@@ -488,7 +491,6 @@ The code and the tools:
       rewrote, each file left unformatted and each line kept, worded as facts,
       and is cut at 9,500 UTF-16 units with a line saying how many were left
       out. The entry's wrapper follows the probe's exit facts
-  - blocked: edit-manifest-forms
   - as of 2026-12-18: the forms now sit on the manifest's own list of hook
     entries, one form each, not on the gate's checks; "each check with a
     fixing form" and "each format or lint check" here read as those entries,
@@ -497,9 +499,79 @@ The code and the tools:
     checkpoint ci` exit 0 with a line that the hook will not use it and
     `--refresh` re-derives it, never `re-derive`, so no checkpoint re-derives
     it unasked and the hook does nothing in that repository until a CI or
-    task file moves; this item decides whether `ci` says `re-derive` there
-    while the option is on, and drops "not yet built" and "still to be
-    built" from `docs/checkpoint-and-ticket-audit.md` and the checkpoint spec
+    task file moves; by the user's ruling, this item has `ele checkpoint ci`
+    print `re-derive`, exit 1, for a manifest without forms 1 where the
+    repository's owner has `edit_checks` set, and drops "not yet built" and
+    "still to be built" from `docs/checkpoint-and-ticket-audit.md` and the
+    checkpoint spec
+  - as of 2026-12-18: premise check. Holds: `internal/config` has kinds
+    boolean, choice, folder, integer and path and no list kind, and `Option`
+    no owner-only field; `CheckScope` refuses only the wrong axis and runs for
+    `get` too, so an owner-only rule there would refuse `get` without
+    `--owner`; `cmd/ele` `readHookInput` decodes through a 1 MiB
+    `hookInputLimit` shared by every hook, so 16 MiB needs a reader of its
+    own; `recordHookVersion` takes the input's session id, so the build is
+    recorded only once input is read; `stopCheck` reads a run tab from
+    `ELE_RUN` alone; `internal/index` `GitRoot` returns its input where no
+    `.git` lies above, and `Projects.Resolve` gives an owner outside any
+    repository through a path rule, so the outside-a-repository drop is a
+    `.git` check of its own; the manifest is keyed by `internal/checkpoint`
+    `Root`, git's toplevel, inside `ReviewedFile`, and `LoadManifest` runs git;
+    `editForms`, the `{files}` and `{packages}` placeholders and
+    `EditEntry.form` are unexported, and `planRound` substitutes packages
+    unquoted under `sh -c`; `internal/checkpoint` `runTests` holds the
+    deadline and process-group kill to reuse; `cmd/ele` `utf16Units` counts
+    the hint's units; `plugin/hooks/hooks.json` has no `PostTool*` entry, its
+    wrappers end `|| exit 1` or `|| exit 2`, and its edit guard's matcher
+    still names MultiEdit
+  - as of 2026-12-18: to build, not stale: `config.Load` refuses the whole
+    file on a known option of the wrong kind, every option then reading as
+    its default, as design.md's Configuration says, so dropping a stored list
+    member no longer taken while keeping the rest is new `Load` behaviour and
+    a change to that rule; `cmd/ele` `offDefaults` and `ele config list`
+    compare a value with its default by `==`, which panics on a `[]string`
+    (not run), so a list value must compare or the comparison change. Not
+    checked: whether Claude Code shows the user a hook's exit 1, which the
+    wrapper choice rests on; what `datadir.Migrate`, run before every command,
+    writes on the path with no owner opted in
+  - asserted in the edit-hook commit: `internal/editcheck`, `internal/config`
+    and `cmd/ele` tests at the package and command boundary, each new or
+    changed one seen red under `ele mutate` but two: the odd call in the
+    formats-and-hints batch, which no one-anchor mutation reverts, and the
+    no-manifest case, which runs nothing by construction; `hooks.json` read
+    by `cmd/ele`'s hooks test; headless `claude -p` sessions on Claude Code
+    2.1.345 with the clone's plugin and build for the hint, the old `ele` and
+    the timeout; the cost limit from 27 replays and 3 real sessions
+  - as of 2026-12-18: the user set the limit for the path with no owner opted
+    in: over 30 timed runs, a median of at most 25 ms and none over 100 ms.
+    For scale, 30 runs of `ele config get auto_note_writes` took a median
+    under 5 ms and at most 20 ms of wall time, no hook wrapper or spawn
+    included
+  - as of 2026-12-18: 30 timed runs of that path, under the limit: 27
+    replays of an input captured from a real batch of three Reads (231,327
+    bytes, each run fed it whole), through `sh -c` with the entry's exact
+    command, took a median of 16.2 ms and at most 49.4 ms; 3 real `claude -p`
+    sessions on 2.1.345 with the hook from a settings file, timed inside the
+    hook command around `ele`, took 98, 51 and 35 ms, each span holding one
+    perl start-up of 11 to 20 ms. None of the six transcripts holds a hook
+    error; a silent PostToolBatch hook leaves no record there, so the first
+    three, whose inputs were captured at 231,327 bytes each, gave no
+    durations and were run again with the timer, the same prompt and files,
+    their inputs not captured
+  - as of 2026-12-18 (Claude Code 2.1.345, headless, the clone's plugin and
+    build, `personal` opted in on a scratch copy of this repository): one
+    Write of a file with a `%d` given a string and an extra space got one
+    PostToolBatch `hook_additional_context`, naming the file formatted and a
+    `go-vet` and a `staticcheck` line; the entry pointed at the release `ele`,
+    which exits 2 on `edit-check`, and at a command sleeping past the
+    15-second `timeout`, recorded `hook_cancelled` at 15,041 ms, each ended
+    its turn as `success`. That batch was one Write; a second session's batch
+    of two Edits to `cmd/ele/version.go` got the hint once, naming the file
+    formatted and a `go-vet` and a `staticcheck` line, its Read batch none
+  - as of 2026-12-18: left to edit-hint-log, whose state file it needs: a
+    package run's held finding released once its file is clean, and a check
+    not run again in the session. `ordering` and `wrap` are taken by the
+    option and run nothing until their items
   - as of 2026-12-16: by edit-probe-plugin's Context, neither Claude Code
     2.1.345, seen live, nor the 2.1.295 floor, read from its strings, offers a
     MultiEdit tool; by the user's ruling, this item's pickup drops the
@@ -511,7 +583,7 @@ The code and the tools:
     other options kept; the option set for the session's owner and the edited
     file under another owner; a file no owner covers; a batch of Reads; input
     past 1 MiB holding one Edit still checked, and input past 16 MiB or
-    malformed exiting 0; a Write and a MultiEdit call each taken; `format` off
+    malformed exiting 0; a Write call taken; `format` off
     rewriting nothing and `lint` off hinting nothing; a new file formatted
     whole; a failed and a refused Edit leaving their files untouched; a file
     outside any repository; a repository with no manifest, a stale one and one
@@ -574,7 +646,6 @@ The code and the tools:
       reason, checks left out, not started, cut short, over their time or
       unread, and batches by how they ended. `edit-check stats` joins
       `eleNotWork`
-  - blocked: edit-hook
   - done when tests for a finding hinted once and then held back, a finding
     whose line moved held back, a finding that changed hinted again, the same
     finding in another session hinted, a hint followed by a clean batch

@@ -51,6 +51,19 @@ func TestConfigListFlagsKeysNoOptionTakes(t *testing.T) {
 	require.Contains(t, output, "Ignored, no such option: later_option, owners.corp.other\n")
 }
 
+func TestConfigListNamesAListMemberTheOptionNoLongerTakes(t *testing.T) {
+	home := recallFixture(t)
+	writeFile(t, filepath.Join(home, "data", "config.json"), `{"edit_checks": "wrap", "owners": {"corp": {"checkpoint_gate": false, "edit_checks": "format,pointers"}}}`)
+
+	output, code := runCommand(t, "config", "list", "--owner", "corp")
+	require.Equal(t, 0, code, output)
+	require.NotContains(t, output, "every option reads as its default")
+	require.Contains(t, output, "checkpoint_gate  false  (owner corp; default true)\n")
+	require.Contains(t, output, "edit_checks  format  (owner corp; default \"\")\n")
+	require.Contains(t, output, "globally where it is set per owner only: edit_checks\n")
+	require.Contains(t, output, "Ignored, a member the option no longer takes: owners.corp.edit_checks: pointers\n")
+}
+
 func TestConfigListNamesAnEntryOnTheOtherAxis(t *testing.T) {
 	home := recallFixture(t)
 	withProfileOption(t, home)
@@ -59,7 +72,7 @@ func TestConfigListNamesAnEntryOnTheOtherAxis(t *testing.T) {
 	output, code := runCommand(t, "config", "list")
 	require.Equal(t, 0, code, output)
 	require.NotContains(t, output, "every option reads as its default")
-	require.Contains(t, output, "Ignored, set for an axis the option does not vary by: owners.corp.trial_by_profile, profiles.hyve.checkpoint_gate\n")
+	require.Contains(t, output, "Ignored, set for an axis the option does not vary by, or globally where it is set per owner only: owners.corp.trial_by_profile, profiles.hyve.checkpoint_gate\n")
 }
 
 func TestConfigModelOptionTakesAnAliasPerProfile(t *testing.T) {
@@ -300,6 +313,21 @@ func TestConfigSetRefusesABrokenFile(t *testing.T) {
 	content, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, `{"checkpoint_gate": fals`, string(content))
+}
+
+func TestConfigSetRefusesAnOwnerOnlyOptionGlobally(t *testing.T) {
+	home := recallFixture(t)
+	t.Setenv("CLAUDECODE", "")
+
+	output, code := runCommand(t, "config", "set", "edit_checks", "format")
+	require.Equal(t, 1, code, output)
+	require.Contains(t, output, "edit_checks is set per owner only; use --owner")
+	output, code = runCommand(t, "config", "set", "--owner", "corp", "edit_checks", "format,lint")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Set edit_checks to format,lint for owner corp.\n", output)
+	content, err := os.ReadFile(filepath.Join(home, "data", "config.json"))
+	require.NoError(t, err)
+	require.NotContains(t, strings.Split(string(content), "\"owners\"")[0], "edit_checks")
 }
 
 func TestConfigSetRefusesAnUnfoundProfile(t *testing.T) {

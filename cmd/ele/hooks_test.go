@@ -7,8 +7,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicolaspearson/claude-ephant/internal/editcheck"
 )
 
 const (
@@ -26,6 +29,20 @@ type hookCommand struct {
 type hookGroup struct {
 	Hooks   []hookCommand `json:"hooks"`
 	Matcher string        `json:"matcher"`
+}
+
+func TestEditCheckEntrySkipsARunTabNeverFailsAndOutlastsItsCall(t *testing.T) {
+	content, err := os.ReadFile(filepath.Join("..", "..", "plugin", "hooks", "hooks.json"))
+	require.NoError(t, err)
+
+	groups := hookGroups(t, content)["PostToolBatch"]
+	require.Len(t, groups, 1)
+	require.Len(t, groups[0].Hooks, 1)
+	hook := groups[0].Hooks[0]
+	// As of 2026-12-16 (Claude Code 2.1.345) a PostToolBatch exit 2, which an ele without the command gives, ends the turn.
+	require.Equal(t, `[ -n "$ELE_RUN" ] || ELE_HARNESS=claude ele edit-check 2>/dev/null || true`, hook.Command)
+	require.Empty(t, hook.OnFailure)
+	require.Greater(t, time.Duration(hook.Timeout)*time.Second, editcheck.CallLimit)
 }
 
 func TestFailClosedHooksBlockOnTimeout(t *testing.T) {

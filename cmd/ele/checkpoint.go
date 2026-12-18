@@ -123,6 +123,9 @@ func checkpointCI(ctx context.Context, args []string, _ io.Reader, stdout io.Wri
 	case len(moved) > 0:
 		fmt.Fprintf(stdout, "re-derive: %s moved since the manifest was stored; read its CI config, then ele checkpoint ci --store <file>\n", strings.Join(moved, ", "))
 		return 1
+	case !manifest.HookCurrent() && ownerEditChecks(root):
+		fmt.Fprintf(stdout, "re-derive: %s's owner has edit_checks set and the manifest was not derived with the edit hook's forms; read its CI config, then ele checkpoint ci --store <file>\n", root)
+		return 1
 	}
 	manifest.Describe(stdout)
 	return 0

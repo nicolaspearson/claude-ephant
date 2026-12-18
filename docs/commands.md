@@ -679,19 +679,24 @@ ele config unset [--owner <name> | --profile <name>] <key>
 
 `list` and `get` show values for the owner here and the running profile,
 `CLAUDE_CONFIG_DIR`'s or, under omp, the omp profile holding the session, or
-those `--owner` and `--profile` name: the override for
-the owner, or for the profile where the option varies by profile, else the
-global value, else the default. `list` first names the owner and profile it
-reports on, and also shows any stored key no option takes or set for the axis
-its option does not vary by. A `config.json` that does not parse, or holds a
-known option of the wrong kind, reads as defaults, said on stderr.
+those `--owner` and `--profile` name: the override for the owner, or for the
+profile where the option varies by profile, else the global value unless the
+option is set per owner only, else the default. `list` first names the owner and
+profile it reports on, and also shows any stored key no option takes or set for
+the axis its option does not vary by, set globally where it is set per owner
+only, or a list member the option no longer takes, which is dropped and the rest
+kept.
+A `config.json` that does not parse, or holds a known option of the wrong
+kind, reads as defaults, said on stderr.
 `set` and `unset` change the global value unless `--owner` names one or
 `--profile` names a profile ele has found, `omp` and `omp-<name>` included,
 and refuse inside a Claude Code or omp session, both of which set `CLAUDECODE`
 in the shells they run, Claude Code as of 2026-10-22 and omp 19.4.9 as of
 2026-12-08; `unset` lets the next level down apply. `get`, `set` and `unset`
 refuse `--owner` on an option varying by profile and `--profile` on one
-varying by owner. See [Options](data-and-privacy.md#options).
+varying by owner. `set` refuses an option set per owner only, `edit_checks`,
+without `--owner`, and a list member the option does not take; `unset` without
+`--owner` removes such an option's global value, which nothing reads. See [Options](data-and-privacy.md#options).
 
 ## Used by the skills and hooks
 
@@ -703,6 +708,7 @@ each.
 | `ele session-start`                             | SessionStart hook: the block a session opens with  |
 | `ele stop-check`                                | Stop hook: the notes ask, the context size hint and a run coordinator's unarmed `wait`; `--replay` replays it, under [History](#history) |
 | `ele checkpoint gate`, `ele checkpoint snapshot`, `ele checkpoint end` | Stop, UserPromptSubmit and SessionEnd hooks: the checkpoint gate |
+| `ele edit-check`                                | PostToolBatch hook: formats and lints the batch's edited files, for an owner with `edit_checks` set |
 | `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
 | `ele run hook start`, `prompt`, `question`, `permission-request`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
 | `ele run hook bash`, `edit`                     | PreToolUse hooks, in a run tab only: the guard on its Bash calls and its file edits |
@@ -726,6 +732,7 @@ each.
 ele session-start [--no-sync]
 ele stop-check
 ele subagent-model
+ele edit-check < <post-tool-batch-hook.json>
 ele run hook bash < <pre-tool-use-hook.json>
 ele run hook edit < <pre-tool-use-hook.json>
 ele run hook end < <session-end-hook.json>
@@ -779,6 +786,22 @@ input with that model, and nothing otherwise.
 It sets a model only on a launch naming none, but for `ele:review-reader` only
 on one naming a model, as `/ele:review`'s Conventions and Spec reviewers do;
 its Bugs reviewer follows the session's model.
+
+`edit-check` is the PostToolBatch hook. For each file an Edit or Write call of
+the batch changed, in a repository whose owner has `edit_checks` set and whose
+CI manifest is current and stored with the edit hook's forms, it runs the
+manifest's edit entries over it. With `format`, a fixing entry rewrites the
+files its suffixes take; its result is kept only where every hunk it changed
+touches or adjoins a line changed since `HEAD`, or git lists the file as
+untracked or added, and is otherwise put back, the file named where its diffs
+ran; a run that fails or is stopped puts every file back. With `lint`, each file and package entry runs with no fix,
+and the lines naming an edited file reach the model as one `additionalContext`,
+cut at 9,500 UTF-16 units. Each check stops at 5 seconds, and none runs past
+10 seconds from the first's start.
+With no owner opted in it leaves before reading its input, and in a run tab it
+does nothing; past its flags it exits 0 on any error of its own, and the
+plugin's entry turns any other exit into 0, since as of 2026-12-16 (Claude Code
+2.1.345) a PostToolBatch hook's exit 2 ends the turn.
 
 The `run hook` commands are a run tab's hooks. The plugin starts none of them
 unless `ELE_RUN` is set, and each exits 0 having done nothing where

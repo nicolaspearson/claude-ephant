@@ -153,7 +153,9 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 
 - Claude Code 2.1.295 or later, the release that added a hook's
   `"onFailure": "block"`, which keeps a run tab's guards and question hook
-  blocking when they time out
+  blocking when they time out. The edit checks, turned on by `edit_checks`,
+  run from the `PostToolBatch` hook: seen running on 2.1.345, and present in
+  2.1.295's code
 - Or omp (oh-my-pi) 19.4.9 or later, the release tested as of 2026-12-08
 - `gh` or `glab`, for `/ele:ticket-audit` and `/ele:review`;
   `/ele:ticket-claims` needs `gh`.
@@ -275,6 +277,12 @@ overrides and what each does.
   off
 - **`compact_hint_at`**, 150000: context tokens from which ele suggests
   `/compact` or `/ele:wrap`; 0 turns it off
+- **`edit_checks`**, empty: per owner only, set with `--owner`, a list of
+  `format`, `lint`, `ordering` and `wrap` separated by commas. After each
+  batch of edits, `format` runs the repository's formatter over the files it
+  changed and `lint` its linters, and the model is told what they found;
+  `ordering` and `wrap` run nothing yet. Needs a CI manifest stored by
+  `/ele:checkpoint` with the edit hook's forms
 - **`lone_handoff_pending`**, off: keeps a lone handoff pending until you pick
   or drop it, instead of showing it once
 - **`model_architect`**, **`model_checkpoint_reviewer`**,

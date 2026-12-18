@@ -142,7 +142,10 @@ func configList(scope configScope, _ []string, stdout io.Writer, stderr io.Write
 		fmt.Fprintf(stdout, "Ignored, no such option: %s\n", strings.Join(unknown, ", "))
 	}
 	if misplaced := settings.Misplaced(); len(misplaced) > 0 {
-		fmt.Fprintf(stdout, "Ignored, set for an axis the option does not vary by: %s\n", strings.Join(misplaced, ", "))
+		fmt.Fprintf(stdout, "Ignored, set for an axis the option does not vary by, or globally where it is set per owner only: %s\n", strings.Join(misplaced, ", "))
+	}
+	if dropped := settings.Dropped(); len(dropped) > 0 {
+		fmt.Fprintf(stdout, "Ignored, a member the option no longer takes: %s\n", strings.Join(dropped, "; "))
 	}
 	return nil
 }

@@ -10,6 +10,36 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestLoadDropsAListMemberTheOptionNoLongerTakesAndKeepsTheRest(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"owners": {"work": {"checkpoint_gate": false, "edit_checks": "lint,pointers,format"}}}`), 0o600))
+
+	config, err := Load(path)
+	require.NoError(t, err)
+	value, err := config.Value("edit_checks", Scope{Owner: "work"})
+	require.NoError(t, err)
+	require.Equal(t, Value{Name: "edit_checks", Owner: "work", Source: SourceOwner, Value: "format,lint"}, value)
+	value, err = config.Value("checkpoint_gate", Scope{Owner: "work"})
+	require.NoError(t, err)
+	require.Equal(t, false, value.Value)
+	require.Equal(t, []string{"owners.work.edit_checks: pointers"}, config.Dropped())
+}
+
+func TestLoadIgnoresAGlobalValueOfAnOwnerOnlyOption(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"edit_checks": "format", "owners": {"work": {"edit_checks": "lint"}}}`), 0o600))
+
+	config, err := Load(path)
+	require.NoError(t, err)
+	require.Equal(t, []string{"edit_checks"}, config.Misplaced())
+	value, err := config.Value("edit_checks", Scope{Owner: "home"})
+	require.NoError(t, err)
+	require.Equal(t, Value{Name: "edit_checks", Source: SourceDefault, Value: ""}, value)
+	value, err = config.Value("edit_checks", Scope{Owner: "work"})
+	require.NoError(t, err)
+	require.Equal(t, "lint", value.Value)
+}
+
 func TestLoadIgnoresAnEntryOnTheOtherAxis(t *testing.T) {
 	withProfileOption(t)
 	path := filepath.Join(t.TempDir(), "config.json")
@@ -215,6 +245,13 @@ func TestSetRefusesAFolderOptionNamingNoFolder(t *testing.T) {
 	require.Equal(t, directory, value.Value)
 }
 
+func TestSetRefusesAListMemberTheOptionDoesNotTake(t *testing.T) {
+	config := Defaults()
+
+	require.ErrorContains(t, config.Set("edit_checks", Scope{Owner: "work"}, "format,pointers"), `edit_checks takes any of format, lint, ordering, wrap separated by commas, not "format,pointers"`)
+	require.Empty(t, config.Owners)
+}
+
 func TestSetRefusesAModelOptionOtherThanAnAlias(t *testing.T) {
 	config := Defaults()
 	for _, text := range []string{"", "Opus", "claude-opus-5-5", "gpt"} {
@@ -251,11 +288,33 @@ func TestSetRefusesAPathNamingNoReadableFile(t *testing.T) {
 	}
 }
 
+func TestSetRefusesAnOwnerOnlyOptionWithoutAnOwnerAndUnsetClearsItsGlobalValue(t *testing.T) {
+	config := Defaults()
+	config.Global["edit_checks"] = []byte(`"lint"`)
+
+	require.ErrorContains(t, config.Set("edit_checks", Scope{}, "format"), "edit_checks is set per owner only; use --owner")
+	require.Equal(t, `"lint"`, string(config.Global["edit_checks"]))
+	removed, err := config.Unset("edit_checks", Scope{})
+	require.NoError(t, err)
+	require.True(t, removed)
+	require.NotContains(t, config.Global, "edit_checks")
+}
+
 func TestSetRefusesAnUnknownOptionOrAValueOfTheWrongKind(t *testing.T) {
 	config := Defaults()
 	require.ErrorContains(t, config.Set("checkpoint_gat", Scope{}, "false"), `no option "checkpoint_gat"; options: auto_note_writes, checkpoint_gate`)
 	require.ErrorContains(t, config.Set("checkpoint_gate", Scope{}, "off"), `checkpoint_gate takes true or false, not "off"`)
 	require.Empty(t, config.Global)
+}
+
+func TestSetStoresAListInTheOptionsOrder(t *testing.T) {
+	config := Defaults()
+
+	require.NoError(t, config.Set("edit_checks", Scope{Owner: "work"}, "wrap, lint,wrap"))
+	require.Equal(t, `"lint,wrap"`, string(config.Owners["work"]["edit_checks"]))
+	value, err := config.Value("edit_checks", Scope{Owner: "work"})
+	require.NoError(t, err)
+	require.Equal(t, "lint,wrap", value.Value)
 }
 
 func TestSetStoresAPathAsTypedAndValueExpandsIt(t *testing.T) {

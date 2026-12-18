@@ -49,8 +49,10 @@ form `echo "unverified: <why>"`, so every later full gate's log names it. Its
 
 Beside `checks`, list under `edit` the commands ele's edit hook may run on
 edited files, and give `"forms": 1`, which says the list was derived with them;
-a list without it is not used by the hook. Find them in the task or script that
-formats, `task format` or its like, and in the linters the lint check runs.
+a list without it is not used by the hook, and `ele checkpoint ci` asks for it
+to be derived again where the owner has `edit_checks` set. Find them in the task
+or script that formats, `task format` or its like, and in the linters the lint
+check runs.
 Each entry has a `name`, unique among checks and entries alike and with no
 space, comma or `=`, the `suffixes` it takes, such as `[".go"]`, and one form:
 

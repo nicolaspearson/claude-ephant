@@ -46,6 +46,7 @@ const usage = `usage:
   ele config unset [--owner <name> | --profile <name>] <key>
   ele context [--owner <name>] [--project <name>]
   ele context --size
+  ele edit-check < <post-tool-batch-hook.json>
   ele events [--during <skill>] [--kind <kind>] [--name <name>] [--owner <name>] [--project <name>] [--session <id>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--limit <n>] [--no-sync]
   ele flag bad [--owner <name>] [--project <name>] [--session <id> [--at <time>]] <why>
   ele flag good [--owner <name>] [--project <name>] [--session <id> [--at <time>]] <why>
@@ -142,8 +143,11 @@ var commands = map[string]func(ctx context.Context, args []string, stdout io.Wri
 	"checkpoint": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 		return checkpointCommand(ctx, args, os.Stdin, stdout, stderr)
 	},
-	"config":   configCommand,
-	"context":  projectContext,
+	"config":  configCommand,
+	"context": projectContext,
+	"edit-check": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+		return editCheck(ctx, args, os.Stdin, stdout, stderr)
+	},
 	"events":   events,
 	"flag":     flagCommand,
 	"forget":   forget,

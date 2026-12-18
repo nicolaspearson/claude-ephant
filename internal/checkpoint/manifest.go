@@ -77,6 +77,23 @@ func (c Check) ReadsAny(paths []string) bool {
 	return false
 }
 
+// Command fills the form with the paths, each quoted for sh.
+func (e EditEntry) Command(paths []string) string {
+	quoted := make([]string, 0, len(paths))
+	for _, named := range paths {
+		quoted = append(quoted, "'"+strings.ReplaceAll(named, "'", `'\''`)+"'")
+	}
+	joined := strings.Join(quoted, " ")
+	if e.Package != "" {
+		return strings.ReplaceAll(e.Package, packagesPlaceholder, joined)
+	}
+	return strings.ReplaceAll(cmp.Or(e.Fix, e.File), filesPlaceholder, joined)
+}
+
+func (e EditEntry) Takes(path string) bool {
+	return slices.ContainsFunc(e.Suffixes, func(suffix string) bool { return strings.HasSuffix(path, suffix) })
+}
+
 func (m Manifest) Describe(w io.Writer) {
 	var text bytes.Buffer
 	fmt.Fprintf(&text, "CI manifest stored %s: %d checks.\n", m.Stored.Format(time.RFC3339), len(m.Checks))
@@ -107,6 +124,10 @@ func (m Manifest) Describe(w io.Writer) {
 	}
 	fmt.Fprintf(&text, "Hashed: %s.\n", strings.Join(slices.Concat(m.Files, m.Directories), ", "))
 	_, _ = w.Write(text.Bytes())
+}
+
+func (m Manifest) HookCurrent() bool {
+	return m.Forms == editForms
 }
 
 // LoadManifest returns the stored manifest and each CI file or directory whose hash moved since; a missing manifest is fs.ErrNotExist.
