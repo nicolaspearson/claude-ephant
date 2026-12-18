@@ -318,17 +318,21 @@ The code and the tools:
     vanish on one noisy fortnight
   - rejected: judging by the checkpoint log alone, because it cannot tell an
     ignored hint from a check that never fired
-- The option is off by default and nothing here turns it on in the user's data
-  before the trial; a test, a headless run or a timing that needs it on uses a
-  data directory of its own. Where no owner has it set, `ele edit-check`
-  leaves before reading its input, and that path's cost is measured under a
-  limit the user sets before the `hooks.json` entry lands: the process started
-  after every batch is the cost gate-sessions would not pay unmeasured
+- The option is off by default. The user turned all four values on for the
+  personal owner on 2026-12-18, the date the trial counts from; a test, a
+  headless run or a timing that needs it on uses a data directory of its
+  own. Where no owner has it set, `ele edit-check` leaves before reading its
+  input, and that path's cost is measured under a limit the user sets before
+  the `hooks.json` entry lands: the process started after every batch is the
+  cost gate-sessions would not pay unmeasured
 - The trial starts after checkpoint-cost's cost-after has read its 14 days, so
   neither plan's change moves the other's numbers. The baseline is the 14 days
   before the option is turned on; both windows are read by one command, over
   the repositories the hint log shows the hook ran in during the trial. The
   2026-12-16 reading above is the earlier, rougher one
+  - as of 2026-12-18: the option went on for the personal owner that day,
+    before cost-after has read its 14 days, so this ordering no longer holds
+    and cost-after's window may hold hinted sessions
 - The hook never holds a session up: each check has 5 seconds and the checks
   of one call 10, under a hook `timeout` of 15; a check that runs over its own
   5 is stopped with its children, logged, left out and not run again in that
@@ -923,7 +927,7 @@ The code and the tools:
     reads; each went red with the `untaken` arm removed from `Lines`, and the
     `.md` case with `wrap` not taking `.md` and with it hinting every changed
     line
-- [ ] edit-batch-cost: measure what the hook costs with the option on, all
+- [x] edit-batch-cost: measure what the hook costs with the option on, all
       four values: the wall time of `ele edit-check` for a batch of two Go
       edits and of two Markdown edits in this repository, warm and after a
       change to the package, 10 runs each, and for a batch of Reads, 30 runs;
@@ -931,26 +935,66 @@ The code and the tools:
   - done when the medians and the slowest run of each sit under this item as
     dated lines, and the user, shown them with the two checks' replay counts,
     has said, written here, whether the trial goes ahead and with which values
-- [ ] edit-trial-start: turn the option on, not before the release carrying
-      edit-class-stats is 14 days old, so the baseline's gate lines carry
-      their kind. The user sets, written here, the share not acted on past
-      which a value is put to them for turning off and the fall that counts as
-      lower. Then the user sets `edit_checks` for the personal owner to the
-      values edit-batch-cost's ruling kept, `ele config set` being refused
-      inside a session; that covers every repository of that owner with a
-      current manifest, and `ele checkpoint ci --refresh` is run in each that
-      is to count, named here
-  - blocked: checkpoint-cost/cost-after, edit-batch-cost, edit-class-stats
-  - next: once each named repository has shown a batch, write `after:` 14 days
-    on under edit-trial-result
+  - as of 2026-12-18, premise check: `edit_checks` takes exactly `format`,
+    `lint`, `ordering` and `wrap` (`internal/config` `Options`), and the
+    personal owner already has all four set, against the Decision as it
+    then read, that nothing turned it on before the trial. `cmd/ele`
+    `editCheck` reads `internal/editcheck` `Input` from stdin, keeps held
+    findings and slow checks per `session_id` (`State`), and returns before
+    any repository work for a batch with no edit. Data goes under `ELE_HOME`,
+    but the manifest comes from `CHECKPOINT_REVIEWED_DIR`, and the `gofmt`
+    and `rumdl fmt` entries rewrite the edited files, so the timing runs in a
+    copy of the checkout. A Go batch runs `gofmt`, `go vet`, `shadow` and
+    `staticcheck` once each, then `ordering`; a Markdown batch `rumdl fmt`,
+    `rumdl check`, then `wrap`. A command stops at `CheckLimit`, 5 s, and
+    the batch at `CallLimit`, 10 s; a check over its time is left out for
+    the rest of its session, so each run takes a fresh session. The log has
+    no duration, so the time is taken outside the process
+  - as of 2026-12-18, measured at 2121f6f with all four values, in an APFS
+    copy of this checkout with a data directory of its own, a fresh session
+    each run, wall time from outside the process. Cold: new bytes in both
+    files before each run; warm: the bytes of the run before. Median, then
+    slowest, of 10 runs, 30 for Reads:
+    - two Go edits in `internal/editcheck`, no finding: cold 910 ms, 1442
+      ms; warm 594 ms, 614 ms
+    - the same with a new unused function in each, out of byte order: cold
+      1071 ms, 1178 ms; warm 662 ms, 952 ms; each hint 530 bytes, two
+      `ordering` and two `staticcheck` lines
+    - two Markdown edits, `docs/commands.md` and `README.md`, no finding:
+      cold 167 ms, 185 ms; warm 150 ms, 158 ms
+    - the same with a line past the width in each: cold 171 ms, 244 ms; warm
+      158 ms, 164 ms; each hint 268 bytes, two `wrap` lines
+    - a batch of three Reads: 11.2 ms, 15.9 ms, nothing printed
+    - no check was left out, over its time or unread in the hinting runs,
+      whose log was kept; the slowest run of all is under `CallLimit`'s 10 s
+      by over 8 s
+  - as of 2026-12-18, since the user turned the option on that morning, the
+    real edit-check log for this repository holds 17 batches: 13 `clean`, 4
+    `hinted`, every hint from `wrap`, 3 of its 4 hints on a file edited again
+  - ruled by the user, 2026-12-18, shown the figures above and the replay
+    counts: the trial goes ahead with all four values, `format`, `lint`,
+    `ordering` and `wrap`
+  - asserted in the edit-batch-cost commit: the timings above, taken by a
+    scratch harness running a build of 2121f6f over a copy of this checkout
+    with its own data directory, each figure checked against the harness's
+    output, and the user's ruling for all four values written under the item
+- [ ] edit-trial-start: the option has been on for the personal owner since
+      2026-12-18, the date the trial counts from, so the baseline is the 14
+      days before it and its gate lines carry no kind, counted unplaced. The
+      user sets, written here, the share not acted on past which a value is
+      put to them for turning off and the fall that counts as lower;
+      edit-batch-cost's ruling kept the four values on now, which cover every
+      repository of that owner with a current manifest, and `ele checkpoint
+      ci --refresh` is run in each that is to count, named here
+  - blocked: edit-class-stats
+  - next: write `after: 2027-01-01` under edit-trial-result, 14 days from the
+    trial's start
   - done when the two figures the user set, the repositories, the date the
     option was turned on and the trial's start sit under this item; `ele
     config get edit_checks` prints the values for the personal owner; each
     named repository's printed manifest shows its forms; `ele edit-check
     stats` shows a batch from a real session in each, on or after the date the
-    option was turned on, and the day the last of them does is written here as
-    the trial's start; and the release carrying edit-class-stats is at least
-    14 days older than the date the option was turned on
+    option was turned on
 - [ ] edit-trial-result: read the trial. `ele checkpoint stats --classes` over
       the 14 days from the trial's start and over the 14 days before the date
       the option was turned on, each limited by `--project` to the
@@ -971,6 +1015,11 @@ The code and the tools:
       entry with the lines of its description, design.md's Integration,
       `docs/commands.md` and `README.md` that describe a running hook, and the
       rest of the removal is the candidate
+  - as of 2026-12-18: the trial counts from that day, before any release
+    carries edit-class-stats, so the baseline holds no gate finding with a
+    kind. Ruled by the user that day: in this trial the gate is read as
+    unplaced totals in both windows, and review and re-review per class;
+    requirement 4's per-class reading at the gate is not met by this trial
   - blocked: edit-trial-start
   - done when both windows sit side by side under this item, requirement 4 has
     a verdict per class, each ruling is written here and each follow-on is a
@@ -992,6 +1041,12 @@ The code and the tools:
       .documentation/plans/edit-time-checks.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-18, from edit-batch-cost: the option went on for the personal owner
+  on 2026-12-18 and stays on until edit-trial-result rules, so
+  checkpoint-cost's cost-after window, not yet open, may hold sessions the
+  hook hinted; rule whether cost-after leaves those sessions out or names the
+  hook as a reason outside its plan, and write the ruling in both plans
 
 ## Out of scope
 

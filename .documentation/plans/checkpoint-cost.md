@@ -1359,6 +1359,11 @@ quality held."
   printed `inconclusive: a failure it cannot read (exit 1)` though its log
   showed `(fail)` on the named test; omp extension mutations are read by hand
   and not counted red
+- 2026-12-18, from edit-time-checks' edit-batch-cost: `edit_checks` went on
+  for the personal owner on 2026-12-18 and stays on until edit-time-checks'
+  edit-trial-result rules, so cost-after's window, not yet open, may hold
+  sessions the hook hinted; the ruling is asked once, in edit-time-checks'
+  Inbox, and written in both plans
 
 ## Out of scope
 
