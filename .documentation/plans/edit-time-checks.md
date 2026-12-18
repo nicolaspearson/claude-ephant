@@ -874,15 +874,38 @@ The code and the tools:
     rule it covers, as did the `cmd/ele` `ele edit-check` test giving the hint
     and its log line with `wrap` on and neither off; the replay over the 20
     commits to 6b7726f gave 40 hints, none false
-- [ ] edit-held-release: a `cmd/ele` test for edit-hook's hand-off "a package
+- [x] edit-held-release: a `cmd/ele` test for edit-hook's hand-off "a package
       run's held finding released once its file is clean": a package entry
       names an edited file's finding, the next batch names only an unedited
       file of the package, and the finding is released and hinted again when
       it returns. As of 2026-12-18 two unit tests cover it only together
       (`TestRunLintReadsNoFindingFromARunNamingNoEditedFile` on a file-form
       run, `TestSettleHintsAFindingFixedAndBroughtBack` on a release), and
-      `lint` reading a package run that way has no test
+      `lint` reading a package run that way is tested for its findings
+      (`TestRunLintKeepsTheLinesNamingAnEditedFile`) but not for the `Read`
+      status the release rests on
   - done when the `cmd/ele` test has gone red once with the release broken
+  - as of 2026-12-18, premise check: both named tests exist and assert what
+    the item says. The release needs the edited file in the run:
+    `internal/editcheck` `Run` gives a lint `CheckRun` only the batch's
+    edited files, and `State.Settle` releases a held finding only for a file
+    in a `Read` run, so the finding's file is edited again and the package
+    run names only an unedited file (exit 1, read by `findingShape`) or
+    nothing; a batch editing only another file of the package leaves it held,
+    and it returns `repeated`. The finding's line text must not change, as
+    the fingerprint hashes it. `TestRunLintKeepsTheLinesNamingAnEditedFile`
+    already runs a package entry naming only an unedited file and asserts no
+    finding, but not the run's `Read` status, which the release rests on.
+    `cmd/ele` tests had no package entry before this item;
+    `storeEditManifest`'s linter is file-form, so the test stores its own
+    manifest with a script, as `TestEditCheckHoldsOnlyTheFindingsItSent` does
+  - asserted in the edit-held-release commit: `cmd/ele`
+    `TestEditCheckReleasesAPackageRunsHeldFindingOnceItsFileIsClean` runs
+    `ele edit-check` over three batches editing `p/a.txt` with a package
+    entry: its finding hinted, released when the next run names only unedited
+    `p/c.txt`, and hinted again on its return; it went red with the release
+    in `State.Settle` skipped, with that run read as `Unread`, and with lines
+    naming an unedited file kept
 - [ ] edit-untaken-ending: a batch whose edited files no check takes ends
       `untaken`, not `clean`, so `clean` means only that its checks ran, were
       read and found nothing (the user's ruling, 2026-12-18). As of 2026-12-18
@@ -897,7 +920,7 @@ The code and the tools:
       edits and of two Markdown edits in this repository, warm and after a
       change to the package, 10 runs each, and for a batch of Reads, 30 runs;
       and the bytes of each hint
-  - blocked: edit-held-release, edit-untaken-ending
+  - blocked: edit-untaken-ending
   - done when the medians and the slowest run of each sit under this item as
     dated lines, and the user, shown them with the two checks' replay counts,
     has said, written here, whether the trial goes ahead and with which values

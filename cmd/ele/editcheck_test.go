@@ -317,6 +317,35 @@ func TestEditCheckReadsNoInputInARunTabAndLogsItsBatch(t *testing.T) {
 	require.Equal(t, editcheck.RunTab, lines[0].Ended)
 }
 
+func TestEditCheckReleasesAPackageRunsHeldFindingOnceItsFileIsClean(t *testing.T) {
+	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}}}`)
+	scripts := t.TempDir()
+	output := filepath.Join(scripts, "output.txt")
+	writeTestFile(t, scripts, "vet.sh", `cat "`+output+`"; exit 1`+"\n")
+	manifest := `{"checks": [{"command": "task check", "forced": "task check", "kind": "test", "name": "check", "whole_tree": true}], "edit": [{"name": "vet", "package": "sh ` + filepath.Join(scripts, "vet.sh") + ` {packages}", "suffixes": [".txt"]}], "files": ["Taskfile.yml"], "forms": 1}`
+	_, err := checkpoint.StoreManifest(context.Background(), fixture.corp, strings.NewReader(manifest), time.Now())
+	require.NoError(t, err)
+	writeTestFile(t, fixture.corp, "p/a.txt", "a = 1\n")
+	batch := editBatch(t, fixture.corp, filepath.Join(fixture.corp, "p", "a.txt"))
+	finding := "- vet: p/a.txt:1:1: a is unused"
+
+	var hints []bool
+	for _, named := range []string{"p/a.txt:1:1: a is unused", "p/c.txt:1:1: c is unused", "p/a.txt:1:1: a is unused"} {
+		writeTestFile(t, scripts, "output.txt", named+"\n")
+		hint, code := runEditCheck(t, strings.NewReader(batch))
+		require.Equal(t, 0, code)
+		hints = append(hints, strings.Contains(hint, finding))
+	}
+	require.Equal(t, []bool{true, false, true}, hints, "the run naming only an unedited file of the package releases the held finding, so it is hinted when it returns")
+	var statuses []string
+	for _, line := range readEditLog(t, fixture.data) {
+		if line.Event == editcheck.EventFinding {
+			statuses = append(statuses, line.File+" "+line.Status)
+		}
+	}
+	require.Equal(t, []string{"p/a.txt hinted", "p/a.txt hinted"}, statuses)
+}
+
 func TestEditCheckRunsAFormOnlyForTheChecksTheOwnerTurnedOn(t *testing.T) {
 	for options, want := range map[string][2]string{
 		"format": {"a = 1\n", "- a.txt was formatted"},
