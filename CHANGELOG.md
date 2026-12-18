@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.7.0...v1.8.0) (2026-12-18)
+
+
+### Features
+
+* **checkpoint:** hold the gate and the record across live sessions ([8476315](https://github.com/nicolaspearson/claude-ephant/commit/8476315f37a7d077d94a5216adb159ff7109b8d6))
+
 ## [1.7.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.6.0...v1.7.0) (2026-12-18)
 
 
