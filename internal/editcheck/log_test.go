@@ -63,6 +63,7 @@ func TestLinesSayHowABatchEndedWhenNothingWasSent(t *testing.T) {
 		Clean:      {Fresh: Result{Checks: read, Root: "/r"}},
 		Held:       {Fresh: Result{Checks: read, Root: "/r"}, Repeated: Result{Findings: []Finding{finding}, Root: "/r"}},
 		Incomplete: {Fresh: Result{Checks: append(slices.Clone(read), CheckRun{Name: "lint", Status: Unread}), Root: "/r"}},
+		Untaken:    {Fresh: Result{Root: "/r"}},
 	} {
 		require.Equal(t, ended, Lines(Line{}, settled, Result{Root: "/r"})[0].Ended)
 	}

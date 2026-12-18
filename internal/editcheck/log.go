@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	// Every check read and nothing reported, or no check took the batch's files.
+	// Every check read and nothing reported; a batch no check took ends Untaken.
 	Clean            = "clean"
 	EventBatch       = "batch"
 	EventCheck       = "check"
@@ -38,7 +38,8 @@ const (
 	StaleManifest   = "stale-manifest"
 	UnreadableInput = "unreadable-input"
 	// Past the hint's budget: neither sent nor held.
-	Unsent = "unsent"
+	Unsent  = "unsent"
+	Untaken = "untaken"
 )
 
 // Line holds no source text: a finding is its fingerprint, never its message.
@@ -128,6 +129,8 @@ func Lines(base Line, settled Settled, sent Result) []Line {
 		batch.Ended = Hinted
 	case reported > 0:
 		batch.Ended = Held
+	case len(fresh.Checks) == 0:
+		batch.Ended = Untaken
 	case len(batch.Read) < len(fresh.Checks):
 		batch.Ended = Incomplete
 	default:

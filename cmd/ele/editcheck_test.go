@@ -246,6 +246,33 @@ func TestEditCheckLogsABatchItCannotPlaceWithNoOwnerWhereTheOwnerMapIsUnreadable
 	require.Empty(t, lines[0].Owner)
 }
 
+func TestEditCheckLogsABatchNoCheckTakesAsUntaken(t *testing.T) {
+	prose := strings.Repeat(strings.Repeat("abcd ", 13)+"abc\n", 10)
+	for file, want := range map[string]struct{ ended, why string }{
+		"a.json": {editcheck.Untaken, "no edit entry takes a .json file and wrap reads only .md"},
+		"a.md":   {editcheck.Clean, "wrap reads a .md file HEAD holds, though no edit entry names it"},
+	} {
+		t.Run(file, func(t *testing.T) {
+			fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint,wrap"}}}`)
+			writeTestFile(t, fixture.corp, file, prose)
+			runGit(t, fixture.corp, "add", file)
+			runGit(t, fixture.corp, "commit", "-qm", "prose")
+			storeEditManifest(t, fixture.corp, true)
+			writeTestFile(t, fixture.corp, file, prose+"\n"+strings.Repeat("abcd ", 13)+"abc\n")
+
+			_, code := runEditCheck(t, strings.NewReader(editBatch(t, fixture.corp, filepath.Join(fixture.corp, file))))
+			require.Equal(t, 0, code)
+			var endings []string
+			for _, line := range readEditLog(t, fixture.data) {
+				if line.Event == editcheck.EventBatch {
+					endings = append(endings, line.Ended)
+				}
+			}
+			require.Equal(t, []string{want.ended}, endings, want.why)
+		})
+	}
+}
+
 func TestEditCheckLogsABatchOfTwoOwnersFilesAsTwoLinesAndItsStatsLeaveOutAnotherOwnersLines(t *testing.T) {
 	fixture := newEditFixture(t, `{"owners": {"corp": {"edit_checks": "lint"}, "personal": {"edit_checks": "lint"}}}`)
 	for _, root := range []string{fixture.corp, fixture.personal} {

@@ -906,7 +906,7 @@ The code and the tools:
     `p/c.txt`, and hinted again on its return; it went red with the release
     in `State.Settle` skipped, with that run read as `Unread`, and with lines
     naming an unedited file kept
-- [ ] edit-untaken-ending: a batch whose edited files no check takes ends
+- [x] edit-untaken-ending: a batch whose edited files no check takes ends
       `untaken`, not `clean`, so `clean` means only that its checks ran, were
       read and found nothing (the user's ruling, 2026-12-18). As of 2026-12-18
       `internal/editcheck` `Lines` gives such a batch `clean`. With ele's own
@@ -915,12 +915,19 @@ The code and the tools:
   - done when a test for a batch no check takes has gone red once for
     `untaken`; the endings `docs/commands.md` lists and the `Clean` comment in
     `internal/editcheck` `log.go` name it
+  - asserted in the edit-untaken-ending commit: `internal/editcheck`
+    `TestLinesSayHowABatchEndedWhenNothingWasSent` gives a result with no
+    check `untaken`, and `cmd/ele`
+    `TestEditCheckLogsABatchNoCheckTakesAsUntaken` logs `untaken` for an
+    edited `.json` no check takes and `clean` for an edited `.md` that `wrap`
+    reads; each went red with the `untaken` arm removed from `Lines`, and the
+    `.md` case with `wrap` not taking `.md` and with it hinting every changed
+    line
 - [ ] edit-batch-cost: measure what the hook costs with the option on, all
       four values: the wall time of `ele edit-check` for a batch of two Go
       edits and of two Markdown edits in this repository, warm and after a
       change to the package, 10 runs each, and for a batch of Reads, 30 runs;
       and the bytes of each hint
-  - blocked: edit-untaken-ending
   - done when the medians and the slowest run of each sit under this item as
     dated lines, and the user, shown them with the two checks' replay counts,
     has said, written here, whether the trial goes ahead and with which values

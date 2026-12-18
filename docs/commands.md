@@ -847,13 +847,14 @@ formatted, file left unformatted with its reason, and check left out, not
 started, cut short, over its time, unread or failed, by fingerprint and with no
 source text. A batch ends `hinted` where a line reached the model, `held` where
 all it reported was repeated or cut from the hint, `clean` where every check
-ran, was read and reported nothing, or no check took its files, `incomplete`
-where it reported nothing and some check was not read, and `no-manifest`, `stale-manifest` or `no-state` where its
-checks never ran. A batch stopped before any file is placed, `no-owner-map`,
-`unreadable-input` or `run-tab`, is logged with no root under the working
-directory's owner, or with none where no owner covers it or the owner map is
-unreadable, which `stats` never shows. A `run-tab` line comes only from a
-hand-run `ele edit-check`, since the plugin's entry skips a run tab.
+ran, was read and reported nothing, `untaken` where no check took its files,
+`incomplete` where it reported nothing and some check was not read, and
+`no-manifest`, `stale-manifest` or `no-state` where its checks never ran. A
+batch stopped before any file is placed, `no-owner-map`, `unreadable-input` or
+`run-tab`, is logged with no root under the working directory's owner, or with
+none where no owner covers it or the owner map is unreadable, which `stats`
+never shows. A `run-tab` line comes only from a hand-run `ele edit-check`,
+since the plugin's entry skips a run tab.
 
 With no owner opted in it leaves before reading its input, and in a run tab it
 logs the batch and does nothing else; past its flags it exits 0 on any error of
