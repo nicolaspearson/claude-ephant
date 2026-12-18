@@ -44,3 +44,27 @@ A check CI runs that cannot run here stays on the list, named
 `unverified-<name>`, kind `other`, `"whole_tree": true`, its command and forced
 form `echo "unverified: <why>"`, so every later full gate's log names it. Its
 `exit 0` is no pass: §10 reports it as unverified.
+
+## The edit hook's entries
+
+Beside `checks`, list under `edit` the commands ele's edit hook may run on
+edited files, and give `"forms": 1`, which says the list was derived with them;
+a list without it is not used by the hook. Find them in the task or script that
+formats, `task format` or its like, and in the linters the lint check runs.
+Each entry has a `name`, unique among checks and entries alike and with no
+space, comma or `=`, the `suffixes` it takes, such as `[".go"]`, and one form:
+
+- `fix`: rewrites the files given and no others, `{files}` where they go, such
+  as `gofmt -s -w {files}`; with `ran`, the exit statuses that mean it ran,
+  `[0]` for most, so a formatter that could not parse its file has the bytes
+  put back
+- `file`: checks the files given, `{files}` where they go, such as
+  `rumdl check {files}`
+- `package`: checks the packages given, `{packages}` where they go, such as
+  `go vet {packages}`
+
+A form that checks prints one finding per line naming its file, the line's
+number after the path where the tool gives one: store `staticcheck -f text`, not
+`-f stylish`, which names a file once above its findings. Store a fix or file
+form only where the tool honours its own excludes for a file named to it. Where
+a tool has no such form, leave it out.

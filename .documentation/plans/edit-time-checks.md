@@ -213,7 +213,7 @@ The code and the tools:
   supported; Claude Code's changelog first names `PostToolBatch` under
   2.1.328, where it says the event receives most calls refused before they
   ran, not marked as refused
-- as of 2026-12-16: `plugin/skills/checkpoint/SKILL.md` is 499 lines and
+- as of 2026-12-18: `plugin/skills/checkpoint/SKILL.md` is 490 lines and
   `internal/skilllint` refuses a skill of 500
 - as of 2026-12-16: `plugin/hooks/pre/ele.ts`, the omp extension, registers no
   handler for a tool call or its result
@@ -261,17 +261,25 @@ The code and the tools:
     tool configured by path judges a copy elsewhere by other rules, and a
     check that only lists has no exit status to read
 - The checks are read from checkpoint-cost's manifest and from nowhere else.
-  The manifest gains, per check, three forms for the hook, each optional and
-  each with the file suffixes it takes: a fixing form that rewrites the files
-  it is given, a file form that checks them, and a package form that checks
-  the packages it is given. A form that checks must print one finding per line
-  naming its file. The per-package form the gate's reruns use is left as it
-  is. The session that derives the list finds the three forms in the
-  repository's task files, as it finds the rest. A check lacking the form the
-  hook needs is left out, and a manifest stored before the forms existed is
-  stale for the hook. The binary reads no CI or task file; a repository whose
-  manifest is missing or stale gets nothing from the hook, ele's own checks
-  included
+  The manifest gains a list of the hook's entries beside the gate's checks,
+  each a name, the file suffixes it takes and one of three forms: a fixing
+  form that rewrites the files it is given, a file form that checks them, or
+  a package form that checks the packages it is given. A form that checks
+  must print one finding per line naming its file. The gate's checks, and the
+  per-package form their reruns use, are left as they are. The session that
+  derives the list finds the forms in the repository's task files, as it
+  finds the rest. A tool with no such form gets no entry, and a manifest
+  stored before the forms existed is stale for the hook. The binary reads no
+  CI or task file; a repository whose manifest is missing or stale gets
+  nothing from the hook, ele's own checks included
+  - rejected: the forms on each gate check, because a repository's CI runs
+    its linters under one whole-tree check and its formatter under none, as
+    this one's `task lint` and `task format` do, so one check would carry
+    several forms of a kind and the fixing forms no check
+  - rejected: splitting a whole-tree check into one check per tool, with a
+    format check, because the gate would then run commands CI does not run
+    as CI runs them, renaming gate-run and regate's checks, and would run the
+    formatter
 - What bounds the commands the hook runs: only `ele checkpoint ci` writes a
   manifest; each command is one the checkpoint's gate or formatter step
   already runs in that repository; a manifest whose hashes have moved is not
@@ -373,17 +381,19 @@ The code and the tools:
   - as of 2026-12-16: only Claude Code 2.1.345 is installed here, and npm's
     cache holds none newer than 2.0.73, so no version from the 2.1.295 floor
     to 2.1.327 can be run without fetching one
-- [ ] edit-manifest-forms: `ele checkpoint ci` stores three more forms per
-      check, each optional and each with the file suffixes it takes: a fixing
-      form that rewrites the files given to it and no others, a file form that
-      checks the files given to it, and a package form for the hook that
-      checks the packages given to it, the fixing and file forms each
+- [x] edit-manifest-forms: `ele checkpoint ci` stores a list of the hook's
+      entries beside the gate's checks, each a name, the file suffixes it
+      takes and one of three forms: a fixing form that rewrites the files
+      given to it and no others, a file form that checks the files given to
+      it, or a package form that checks the packages given to it, the fixing
+      and file forms each
       honouring the tool's own excludes for a file named to it. A file form
       and a package form print one finding per line naming its file, with the
       line's number after the path where the tool gives one. A fixing form is
-      stored with the exit statuses that mean it ran, since a formatter may
-      exit otherwise with what it could not fix left over. The per-package
-      form ci-manifest stores for reruns is not touched. The stored list
+      stored with the exit statuses that mean it ran, since a formatter that
+      could not parse its file, as `gofmt`'s exit 2, must have the bytes put
+      back. The gate's checks and the per-package form ci-manifest stores for
+      reruns are not touched. The stored list
       carries a number saying it was derived with the forms asked for, and the
       printed list shows the forms and, for a list without the number, that
       the hook will not use it. A reference file of the checkpoint skill tells
@@ -391,17 +401,64 @@ The code and the tools:
       store a form whose output has that shape, `staticcheck -f text` for one,
       and to leave one out where the tool has none;
       `plugin/skills/checkpoint/SKILL.md` gains no net line
-  - blocked: checkpoint-cost/ci-manifest
   - done when tests for a manifest with and without each form, one without the
     number printed as unused by the hook, and a stored fixing form printed
     back have each gone red once; a manifest derived for this repository holds
-    `gofmt -s -w` and `rumdl fmt` as fixing forms, `rumdl fmt`'s exit status
-    with an unfixable finding left recorded here, `rumdl check` with a file
-    form, and package forms for `go vet`, `shadow` and `staticcheck` whose
-    output over a fixture names the file on each finding's line; the
-    checkpoint spec's account of the manifest and `docs/commands.md` say what
+    entries with `gofmt -s -w` and `rumdl fmt` as fixing forms, `rumdl fmt`'s
+    exit status with an unfixable finding left recorded here, `rumdl check`
+    as a file form, and package forms for `go vet`, `shadow` and
+    `staticcheck` whose output over a fixture names the file on each
+    finding's line; the checkpoint spec's account of the manifest and
+    `docs/checkpoint-and-ticket-audit.md` say what
     the three forms are, checked against `ele checkpoint ci --help`; and `task
     check FORCE=1` passes
+  - as of 2026-12-18: premise check. Holds: `internal/checkpoint` `Check`
+    stores `command`, `coverage`, `forced`, `kind`, `name`, `per_package`,
+    `reads` and `whole_tree`, and `Manifest` no version or number;
+    `Check.PerPackage` is read only by `planRound` and `regatePlanner`;
+    `StoreManifest` decodes with unknown fields refused and `manifestProblems`
+    refuses `hashes`, `listings` and `stored` from the session, so the forms
+    number is the session's to write; `LoadManifest` ignores unknown fields,
+    so a list stored before the forms loads with them empty;
+    `plugin/skills/checkpoint/references/CI.md` is the reference the session
+    derives the list from and names no form
+  - as of 2026-12-18: does not hold. The stored list for this repository has
+    no `format` check and one whole-tree `lint` check, `task lint`, which runs
+    `gofmt -s -l`, `go vet`, `shadow`, `staticcheck`, `shellcheck`,
+    `actionlint` and `rumdl check`, so forms per check put three package forms
+    and a file form on one check and the fixing forms on none. `rumdl fmt`
+    (0.3.2) exits 0 with an unfixable finding left and with only one, and has
+    no option to exit otherwise; `gofmt -s -w` exits 2 on a parse error.
+    `docs/commands.md` carries only the `ele checkpoint ci` usage line; the
+    manifest prose for users is in `docs/checkpoint-and-ticket-audit.md`.
+    `plugin/skills/checkpoint/SKILL.md` is 490 lines
+  - as of 2026-12-18: tool output, scratch fixtures: `go vet`, `go vet
+    -vettool=shadow`, `staticcheck -f text` and `rumdl check` each print
+    `path:line:col:` on every finding; `staticcheck -f stylish` names the path
+    once. Not checked: the directory `rumdl` prints paths relative to, and
+    `staticcheck -f text`'s path form run from inside the module
+  - as of 2026-12-18: the manifest stored for this repository holds six edit
+    entries under forms 1: `gofmt -s -w {files}` and `rumdl fmt {files}` as
+    fixes, each with ran exit 0; `rumdl check {files}` as a file form; `go
+    vet`, `go vet -vettool=<GOBIN>/shadow` and `staticcheck -checks=all,-ST1000
+    -f text -fail=all` as package forms. Run from a scratch module's root over
+    a fixture, each package form printed `p/p.go:<line>:<col>:` on its one
+    finding, exit 1; `rumdl check a.md` printed `a.md:<line>:<col>:` per
+    finding, exit 1; `rumdl fmt a.md` (0.3.2) fixed an MD009 and left an
+    MD057, exit 0
+  - asserted in the edit-manifest-forms commit: `internal/checkpoint` tests
+    store and print back a manifest holding each form, the fix with its ran
+    statuses, print one without the forms number as unused by the hook, and
+    refuse each malformed entry, each test red under a mutation of the rule it
+    covers; this repository's manifest, stored with the clone build, prints
+    six edit entries under forms 1; each package form and `rumdl check`, run
+    over a scratch fixture, named `path:line:col` on every finding, and `rumdl
+    fmt` exited 0 with an MD057 left; `rumdl check` and `rumdl fmt` given a
+    file their config excludes each filtered it out, exit 0, the file
+    unchanged, and `gofmt` has no excludes; the spec,
+    `docs/checkpoint-and-ticket-audit.md` and the checkpoint skill's CI
+    reference checked against `ele checkpoint ci --help`; the CI gate, `task
+    check FORCE=1`'s checks and `task audit`, passed
 - [ ] edit-hook: `ele edit-check` runs from a `PostToolBatch` entry in
       `plugin/hooks/hooks.json`. A new option `edit_checks`, of a new list
       kind taking any of `format`, `lint`, `ordering` and `wrap` separated by
@@ -432,6 +489,17 @@ The code and the tools:
       and is cut at 9,500 UTF-16 units with a line saying how many were left
       out. The entry's wrapper follows the probe's exit facts
   - blocked: edit-manifest-forms
+  - as of 2026-12-18: the forms now sit on the manifest's own list of hook
+    entries, one form each, not on the gate's checks; "each check with a
+    fixing form" and "each format or lint check" here read as those entries,
+    and the wording is to settle at this item's premise check
+  - as of 2026-12-18: a manifest stored before the forms makes `ele
+    checkpoint ci` exit 0 with a line that the hook will not use it and
+    `--refresh` re-derives it, never `re-derive`, so no checkpoint re-derives
+    it unasked and the hook does nothing in that repository until a CI or
+    task file moves; this item decides whether `ci` says `re-derive` there
+    while the option is on, and drops "not yet built" and "still to be
+    built" from `docs/checkpoint-and-ticket-audit.md` and the checkpoint spec
   - as of 2026-12-16: by edit-probe-plugin's Context, neither Claude Code
     2.1.345, seen live, nor the 2.1.295 floor, read from its strings, offers a
     MultiEdit tool; by the user's ruling, this item's pickup drops the

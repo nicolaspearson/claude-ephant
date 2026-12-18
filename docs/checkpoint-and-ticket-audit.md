@@ -31,7 +31,14 @@ Ask for one, or let Claude run it before saying the work is done. A run:
 4. **Runs the project's checks**, the ones its CI runs, beside the reviews.
    The first checkpoint in a repository reads its CI config and stores the
    check list with `ele checkpoint ci`; later ones read the list back until a
-   CI or task file changes. `ele checkpoint gate-run` runs them, each with its
+   CI or task file changes. Beside the checks, the list holds the commands
+   ele's edit-time checks, not yet built, will run on edited files, each one
+   form: a fixing form that rewrites the files given, a file form that checks
+   them, or a package form that checks their packages, with the file suffixes
+   it takes and, for a fixing form, the exit statuses that mean it ran. A
+   list stored without the forms number saying it was derived with them is
+   printed as unused by those checks. `ele checkpoint gate-run` runs the CI
+   checks, each with its
    own pass or fail in the log, so one failed check is never hidden behind a
    later passing one. Fixes start without waiting for that run to end, and afterwards only the
    checks that read a file the fixes or mutations touched run again, past any

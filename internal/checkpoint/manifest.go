@@ -17,7 +17,13 @@ import (
 	"time"
 )
 
-const packagesPlaceholder = "{packages}"
+const (
+	filesPlaceholder    = "{files}"
+	packagesPlaceholder = "{packages}"
+)
+
+// Raised on any change to the forms: a manifest stored under another is stale for the hook.
+const editForms = 1
 
 var checkKinds = []string{"build", "format", "lint", "other", "test"}
 
@@ -38,10 +44,22 @@ type Check struct {
 	WholeTree  bool     `json:"whole_tree,omitempty"`
 }
 
+// EditEntry holds exactly one of File, Fix and Package.
+type EditEntry struct {
+	File        string   `json:"file,omitempty"`
+	Fix         string   `json:"fix,omitempty"`
+	Name        string   `json:"name"`
+	Package     string   `json:"package,omitempty"`
+	RanStatuses []int    `json:"ran,omitempty"`
+	Suffixes    []string `json:"suffixes"`
+}
+
 type Manifest struct {
 	Checks      []Check     `json:"checks"`
 	Directories []string    `json:"directories"`
+	EditEntries []EditEntry `json:"edit,omitempty"`
 	Files       []string    `json:"files"`
+	Forms       int         `json:"forms,omitempty"`
 	Hashes      []StatePath `json:"hashes"`
 	Listings    []StatePath `json:"listings"`
 	Stored      time.Time   `json:"stored"`
@@ -74,6 +92,18 @@ func (m Manifest) Describe(w io.Writer) {
 		if check.PerPackage != "" {
 			fmt.Fprintf(&text, "  per package: %s\n", check.PerPackage)
 		}
+	}
+	if m.Forms == editForms {
+		fmt.Fprintf(&text, "Edit hook, forms %d: %d entries.\n", m.Forms, len(m.EditEntries))
+		for _, entry := range m.EditEntries {
+			form, command := entry.form()
+			fmt.Fprintf(&text, "- %s (%s, %s): %s\n", entry.Name, form, strings.Join(entry.Suffixes, " "), command)
+			if entry.Fix != "" {
+				fmt.Fprintf(&text, "  ran: exit %s\n", joinInts(entry.RanStatuses))
+			}
+		}
+	} else {
+		fmt.Fprintf(&text, "Edit hook: not derived with forms %d, so the hook will not use this manifest; --refresh re-derives it.\n", editForms)
 	}
 	fmt.Fprintf(&text, "Hashed: %s.\n", strings.Join(slices.Concat(m.Files, m.Directories), ", "))
 	_, _ = w.Write(text.Bytes())
@@ -152,6 +182,17 @@ func (c Check) splits() bool {
 	return c.PerPackage != "" && !c.Coverage
 }
 
+func (e EditEntry) form() (string, string) {
+	switch {
+	case e.Fix != "":
+		return "fixes files", e.Fix
+	case e.File != "":
+		return "checks files", e.File
+	default:
+		return "checks packages", e.Package
+	}
+}
+
 func (m Manifest) check(name string) (Check, bool) {
 	at := slices.IndexFunc(m.Checks, func(check Check) bool { return check.Name == name })
 	if at < 0 {
@@ -193,6 +234,14 @@ func cleanPaths(paths []string) []string {
 	return slices.Compact(cleaned)
 }
 
+func joinInts(values []int) string {
+	texts := make([]string, 0, len(values))
+	for _, value := range values {
+		texts = append(texts, fmt.Sprint(value))
+	}
+	return strings.Join(texts, ", ")
+}
+
 func manifestFile(ctx context.Context, root string) (string, error) {
 	file, err := ReviewedFile(ctx, root)
 	if err != nil {
@@ -204,17 +253,20 @@ func manifestFile(ctx context.Context, root string) (string, error) {
 func manifestProblems(manifest Manifest) []string {
 	var problems []string
 	seen := map[string]bool{}
+	nameProblem := func(name string, label string) {
+		switch {
+		case name == "":
+			problems = append(problems, label+": no name")
+		case strings.ContainsAny(name, "=, \t\n"):
+			problems = append(problems, label+": a name holds no =, comma or space")
+		case seen[name]:
+			problems = append(problems, label+": named twice")
+		}
+		seen[name] = true
+	}
 	for index, check := range manifest.Checks {
 		name := cmp.Or(check.Name, fmt.Sprintf("check %d", index+1))
-		switch {
-		case check.Name == "":
-			problems = append(problems, name+": no name")
-		case strings.ContainsAny(check.Name, "=, \t\n"):
-			problems = append(problems, name+": a name holds no =, comma or space")
-		case seen[check.Name]:
-			problems = append(problems, name+": named twice")
-		}
-		seen[check.Name] = true
+		nameProblem(check.Name, name)
 		if check.Command == "" || check.Forced == "" {
 			problems = append(problems, name+": needs a command and its forced form, the same command where no cache applies")
 		}
@@ -226,6 +278,40 @@ func manifestProblems(manifest Manifest) []string {
 		}
 		if check.PerPackage != "" && !strings.Contains(check.PerPackage, packagesPlaceholder) {
 			problems = append(problems, fmt.Sprintf("%s: per_package holds %s where the packages go", name, packagesPlaceholder))
+		}
+	}
+	if manifest.Forms != 0 && manifest.Forms != editForms {
+		problems = append(problems, fmt.Sprintf("forms %d is not one this ele stores, which takes forms %d; upgrade ele", manifest.Forms, editForms))
+	}
+	if len(manifest.EditEntries) > 0 && manifest.Forms != editForms {
+		problems = append(problems, fmt.Sprintf("edit entries need forms %d, saying the list was derived with them", editForms))
+	}
+	for index, entry := range manifest.EditEntries {
+		name := cmp.Or(entry.Name, fmt.Sprintf("edit entry %d", index+1))
+		nameProblem(entry.Name, name)
+		set := 0
+		for _, form := range []string{entry.File, entry.Fix, entry.Package} {
+			if form != "" {
+				set++
+			}
+		}
+		if set != 1 {
+			problems = append(problems, name+": give exactly one of fix, file and package")
+		}
+		if entry.Fix != "" && !strings.Contains(entry.Fix, filesPlaceholder) {
+			problems = append(problems, fmt.Sprintf("%s: fix holds %s where the files go", name, filesPlaceholder))
+		}
+		if entry.File != "" && !strings.Contains(entry.File, filesPlaceholder) {
+			problems = append(problems, fmt.Sprintf("%s: file holds %s where the files go", name, filesPlaceholder))
+		}
+		if entry.Package != "" && !strings.Contains(entry.Package, packagesPlaceholder) {
+			problems = append(problems, fmt.Sprintf("%s: package holds %s where the packages go", name, packagesPlaceholder))
+		}
+		if (entry.Fix != "") != (len(entry.RanStatuses) > 0) {
+			problems = append(problems, name+": a fix, and only a fix, gives ran, the exit statuses that mean it ran")
+		}
+		if len(entry.Suffixes) == 0 || slices.ContainsFunc(entry.Suffixes, func(suffix string) bool { return !strings.HasPrefix(suffix, ".") || len(suffix) < 2 }) {
+			problems = append(problems, name+": suffixes lists the file suffixes it takes, each starting with a dot, as .go")
 		}
 	}
 	for _, named := range slices.Concat(manifest.Files, manifest.Directories) {
