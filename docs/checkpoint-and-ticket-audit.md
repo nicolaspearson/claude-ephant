@@ -66,7 +66,10 @@ Ask for one, or let Claude run it before saying the work is done. A run:
    [`ele checkpoint commits`](commands.md#used-by-the-skills-and-hooks): the
    change's paths still uncommitted, each in one commit and a
    rename by both names, split by glob where the change splits cleanly. It
-   never commits
+   never commits. At or past
+   [`compact_hint_at`](handoffs-and-reminders.md#when-to-hand-off), its last
+   line proposes `/clear` once you commit, with `/ele:handoff` first only
+   where the change leaves work no plan line carries
 
 In a run tab, a session a [run](commands.md#specs-and-runs) opened for one plan
 item, the checkpoint prints no commit command: it records the item's report,

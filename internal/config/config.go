@@ -89,7 +89,7 @@ var Options = []Option{
 	},
 	{
 		Default:     150000,
-		Description: "Context tokens from which the Stop hook suggests /compact or /ele:wrap, again every 100k past it; 0 turns the hint off.",
+		Description: "Context tokens from which the Stop hook suggests /compact or /ele:wrap, again every 100k past it, and a checkpoint's report proposes /clear; 0 turns both off.",
 		Kind:        KindInteger,
 		Name:        "compact_hint_at",
 	},

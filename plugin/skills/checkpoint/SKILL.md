@@ -389,10 +389,17 @@ and Prose ones when the skill call has scrolled out of its view.
   proven at HEAD; `ele plan check` warnings with no line, or off the change's
   lines.
 
+Then compare `ele context --size` with `ele config get compact_hint_at`, 0
+meaning off; a refusal from either leaves the line out, and the report says
+so. At or past the threshold, the report's last line proposes `/clear` once
+the commit lands, a checkpoint's end being a natural break: `/ele:handoff`
+first only where the change leaves work no plan line carries, no active plan
+holding it or the user declining §7's line.
+
 §10 is done when every file on the change list carries a verdict from the bugs
 and conventions-prose reviewers, or is named unreviewed, every requirement the
 brief quotes carries one from the spec reviewer when it ran, and every entry on
-§5's running list appears in the report, under its reviewer's label where a reviewer raised it.
+§5's running list appears in the report, under its reviewer's label where a reviewer raised it, and, at or past `compact_hint_at`, the report's last line proposes `/clear`.
 
 ## 11. Record
 

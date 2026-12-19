@@ -93,6 +93,12 @@ threshold, and 0 turns the suggestion off:
 The suggestion can come a turn late: Claude Code can run the hook before the
 turn's own size is written to the transcript.
 
+A checkpoint at or past the same threshold ends its report by proposing
+`/clear` once its commit lands, since a checkpoint's end is a natural break.
+It proposes `/ele:handoff` first only where the change leaves work no plan
+line carries: no active plan holds it, or you declined the plan line the
+checkpoint proposed. 0 turns this off too.
+
 `ele context --size` prints the running session's context in tokens.
 
 ## Reminders

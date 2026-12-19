@@ -1571,6 +1571,42 @@ quality held."
     against `ele --help` and `ele config`, and a real checkpoint in a session
     past `compact_hint_at` proposes `/clear`, with `/ele:handoff` only where no
     progress line covers what comes next
+  - as of 2026-12-19, premise check: `compact_hint_at` is `internal/config`'s
+    integer option, default 150000, 0 turning the Stop hook's hint off, read
+    by `cmd/ele` `compactHintAt`; `ele context --size` (`cmd/ele`
+    `contextSize`) prints the running session's context, from a subagent too,
+    through the same `lastContextTokens` the hook reads. None of the five
+    texts names `/clear` or a handoff at a checkpoint's end, and the
+    checkpoint skill names neither command nor the option
+  - as of 2026-12-19: outside a run tab the checkpoint never sees its commit
+    land, since §9 prints the commands for the user, so "once its commit
+    lands" is worded as the report's closing line, `/clear` once committed;
+    in a run tab `ele run commit` runs after §10 to §12, and a tab ticked by
+    it is closed by the coordinator's `ele run wait`, so the line matters
+    there mainly for a commit short of done
+  - as of 2026-12-19: `.documentation/specs/design.md` Session handoff says
+    `/ele:handoff` is "written when the user asks, with no proposal", which
+    this item's ruling changes; the ruling also reverses an October decision
+    that the Stop hook, not the checkpoint, suggests the fresh start. The
+    hook's hint (`cmd/ele` `sizeHint`) speaks once per 100k band and says
+    `/ele:wrap` then `/clear` after a checkpoint, `advance` clearing
+    `MidTask`, so a checkpoint turn crossing a band can show both
+  - as of 2026-12-19: the installed `ele` is f7c712041951, behind the clone
+    (no `checkpoint commits` in its `--help`); the commands this item names,
+    `ele context --size` and `ele config get compact_hint_at`, are in both
+  - as of 2026-12-19: the five texts say so, and `README.md`,
+    `docs/data-and-privacy.md`, the `.documentation/specs/design.md` Options
+    bullet and `internal/config`'s `compact_hint_at` description name the
+    checkpoint's proposal too; `ele context --size` and `compact_hint_at`
+    checked against `ele context --help` and `ele config` in the installed
+    and the clone build. Not yet seen in a real checkpoint: this session's
+    checkpoint ran the installed plugin, f7c712041951, whose skill lacks the
+    change
+  - next: in a `task dev` session, or after the change is pushed to `main`,
+    `task install:local` and `/reload-plugins`, a real checkpoint in a session
+    at or past `compact_hint_at`, or with it set lower, ends its report
+    proposing `/clear`, with `/ele:handoff` first only where the change leaves
+    work no plan line carries
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/checkpoint-cost.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan done

@@ -276,7 +276,8 @@ overrides and what each does.
 - **`colour`**, on: highlights the messages ele shows you; `NO_COLOR` turns it
   off
 - **`compact_hint_at`**, 150000: context tokens from which ele suggests
-  `/compact` or `/ele:wrap`; 0 turns it off
+  `/compact` or `/ele:wrap`, and a checkpoint proposes `/clear`; 0 turns both
+  off
 - **`edit_checks`**, empty: per owner only, set with `--owner`, a list of
   `format`, `lint`, `ordering` and `wrap` separated by commas. After each
   batch of edits, `format` runs the repository's formatter over the files it
