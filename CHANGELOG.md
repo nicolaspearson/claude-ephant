@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.9.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.8.0...v1.9.0) (2026-12-19)
+
+
+### Features
+
+* **checkpoint:** keep a run's copies and give the re-review a fixes-only diff ([148dbb6](https://github.com/nicolaspearson/claude-ephant/commit/148dbb66ce62afa03340024cebe76aa9f323d161))
+* **checkpoint:** store the edit hook's fixing, file and package forms in the CI manifest ([af281ed](https://github.com/nicolaspearson/claude-ephant/commit/af281ed9a7561fdaa48b8b85de7563c976612117))
+* **edit-check:** end a batch no check takes as untaken, not clean ([2121f6f](https://github.com/nicolaspearson/claude-ephant/commit/2121f6f2989e83f58203201d4b9d706805ae2ea7))
+* **edit-check:** format and lint each batch of edits for an owner with edit_checks set ([ad404db](https://github.com/nicolaspearson/claude-ephant/commit/ad404db10768ba02c485fad989264cc2ccfc30ae))
+* **edit-check:** hint Go functions, methods and fields left out of the byte order HEAD kept ([6b7726f](https://github.com/nicolaspearson/claude-ephant/commit/6b7726f12d835f5cdc388cc323a679dfc6e367e7))
+* **edit-check:** hint Markdown prose lines past the file's width or left ragged ([109ae23](https://github.com/nicolaspearson/claude-ephant/commit/109ae233027e138ca9f88f628aa25cdfbf024646))
+* **edit-check:** log each batch, hold hinted findings per session and add edit-check stats ([531533d](https://github.com/nicolaspearson/claude-ephant/commit/531533d286393902434c4914efa8540551208b5d))
+* **session-start:** fit every start-block section to a room under Claude Code's preview cut ([0066e46](https://github.com/nicolaspearson/claude-ephant/commit/0066e4653bab4d123da69d6e83753408cb71951c))
+
+
+### Bug Fixes
+
+* **checkpoint:** read the done claim from the Stop input when the transcript lags ([49c1cf4](https://github.com/nicolaspearson/claude-ephant/commit/49c1cf47d937afc23add73e9f6f1f64a9fbda188))
+* **transcript:** name the files of omp's @@:open edits ([68e235c](https://github.com/nicolaspearson/claude-ephant/commit/68e235c30f380dc0ba0fff32710c8da319c1ca3e))
+
 ## [1.8.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.7.0...v1.8.0) (2026-12-18)
 
 
