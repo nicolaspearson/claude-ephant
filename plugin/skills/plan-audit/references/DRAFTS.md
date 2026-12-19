@@ -1,5 +1,7 @@
 # Drafts mode
 
+§ numbers below are `ticket-audit/SKILL.md`'s.
+
 With `drafts` and paths: the paths are unstarted drafts, audited for a review
 loop. It reports, asking the user nothing and changing nothing. In scope are
 the drafts and every active plan of the repository, listed by `ele plan list`

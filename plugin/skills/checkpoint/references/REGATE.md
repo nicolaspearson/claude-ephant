@@ -1,6 +1,6 @@
 # Re-gate
 
-§ numbers below are `SKILL.md`'s.
+§ numbers below are `checkpoint/SKILL.md`'s.
 
 Each rerun round, §6's and any §8 needs, reruns each §2 check that reads a file
 edited since the last run started, a fix or a mutation, and each check no log

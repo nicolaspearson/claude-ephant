@@ -164,20 +164,7 @@ func checkEntries(dir string) ([]string, error) {
 
 func checkLinks(skillDir string, path string, content string) []string {
 	var problems []string
-	var open string
-	for number, line := range strings.Split(content, "\n") {
-		if marker := fence.FindStringSubmatch(line); marker != nil {
-			switch {
-			case open == "":
-				open = marker[1]
-			case marker[1][0] == open[0] && len(marker[1]) >= len(open) && strings.TrimSpace(line) == marker[1]:
-				open = ""
-			}
-			continue
-		}
-		if open != "" {
-			continue
-		}
+	for number, line := range unfenced(content) {
 		for _, span := range codeSpan.FindAllStringSubmatch(line, -1) {
 			if !skillPath.MatchString(span[1]) {
 				continue
@@ -239,18 +226,10 @@ func checkSkill(dir string) ([]string, error) {
 		return nil, err
 	}
 	problems = append(problems, found...)
-	err = filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() || filepath.Ext(path) != ".md" {
-			return err
-		}
-		markdown, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		problems = append(problems, checkLinks(dir, path, strings.ReplaceAll(string(markdown), "\r\n", "\n"))...)
-		return nil
+	found, err = walkMarkdown(dir, func(path string, content string) []string {
+		return checkLinks(dir, path, content)
 	})
-	return problems, err
+	return append(problems, found...), err
 }
 
 func firstCell(row string) string {
@@ -324,4 +303,42 @@ func sectionRows(path string, heading string) ([]string, error) {
 		}
 	}
 	return rows, nil
+}
+
+// Blanked, not dropped: callers number lines by index.
+func unfenced(content string) []string {
+	lines := strings.Split(content, "\n")
+	var open string
+	for index, line := range lines {
+		if marker := fence.FindStringSubmatch(line); marker != nil {
+			switch {
+			case open == "":
+				open = marker[1]
+			case marker[1][0] == open[0] && len(marker[1]) >= len(open) && strings.TrimSpace(line) == marker[1]:
+				open = ""
+			}
+			lines[index] = ""
+			continue
+		}
+		if open != "" {
+			lines[index] = ""
+		}
+	}
+	return lines
+}
+
+func walkMarkdown(root string, check func(path string, content string) []string) ([]string, error) {
+	var problems []string
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || filepath.Ext(path) != ".md" {
+			return err
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		problems = append(problems, check(path, strings.ReplaceAll(string(raw), "\r\n", "\n"))...)
+		return nil
+	})
+	return problems, err
 }

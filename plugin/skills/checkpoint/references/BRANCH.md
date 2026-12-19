@@ -1,5 +1,7 @@
 # Branch scope
 
+§ numbers below are `checkpoint/SKILL.md`'s.
+
 Every commit since the base, plus the uncommitted work. Throughout `SKILL.md`,
 HEAD, where it names what the change is compared against, reads the base: a
 path returned to the base leaves the change list, every scope and freeze passes

@@ -14,7 +14,8 @@ go on below, running only the sections it names.
 A plan audit runs ticket-audit's engine over plans. `<ticket-audit>` is
 `ticket-audit/SKILL.md` in the skills directory holding this skill's base
 directory. Read it first and follow its sections, with each item standing for a
-ticket and the differences below. Then run this skill's own methods.
+ticket and the differences below. Then run this skill's own methods. § numbers
+below are `ticket-audit/SKILL.md`'s.
 
 Plan files are repository files: every fix is an edit made on approval, never a
 script. Notes go through the `ele:remember` skill's Propose section.

@@ -1,5 +1,7 @@
 # HEAD export
 
+§ numbers below are `checkpoint/SKILL.md`'s.
+
 Reproduce the red check in a fresh export of HEAD, which needs no git write:
 
 ```sh

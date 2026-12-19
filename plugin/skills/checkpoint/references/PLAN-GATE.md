@@ -1,6 +1,6 @@
 # Plan files on the change list
 
-§ numbers below are `SKILL.md`'s.
+§ numbers below are `checkpoint/SKILL.md`'s.
 
 §4's `gate-run` call takes `--plan <path>` for each plan file still on disk,
 which runs `ele plan check` over it, and the round `ele checkpoint regate`

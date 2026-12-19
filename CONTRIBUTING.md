@@ -97,6 +97,14 @@ as new as the plugin.
   `docs/commands.md`'s Used by the skills and hooks table, naming no present
   skill or command fails too; it also holds `plugin.json`'s name and
   description equal to `marketplace.json`'s entry for `ele`
+- `test` also includes the section lint, in `internal/skilllint`, over all
+  Markdown under `plugin/` and `.documentation/specs`: every `§N` outside
+  fences and code spans resolves to a `## N.` heading, against the skill
+  whose name is attached to it on its line or across one line break
+  (`ticket-audit's §10`, `checkpoint §2`, `§7 of the checkpoint's SKILL.md`),
+  else the file's declaration, "§ numbers below are `<skill>/SKILL.md`'s",
+  else its own headings; a declaration naming no skill fails, and a spec `§N`
+  must have its skill name attached, since specs carry no declaration
 - `test` also includes the help check, in `cmd/ele`: every synopsis line of
   ele's help, cmd/ele's `usage`, is a whole line of `docs/commands.md`, and
   every `ele` line in that file's code fences is one of them, so a changed

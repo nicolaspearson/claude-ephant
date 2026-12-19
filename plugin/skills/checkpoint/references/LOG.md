@@ -1,5 +1,7 @@
 # Log fields
 
+§ numbers below are `checkpoint/SKILL.md`'s.
+
 The values each field of `ele checkpoint log`'s record takes. `log` adds `date`,
 `head`, `repository`, `session`, `duration` and `mutations` itself; leave them
 out.

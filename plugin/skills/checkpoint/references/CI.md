@@ -1,6 +1,6 @@
 # The CI check list
 
-§ numbers below are `SKILL.md`'s.
+§ numbers below are `checkpoint/SKILL.md`'s.
 
 Read the CI config — `.gitlab-ci.yml`, `.github/workflows/`, and the task
 targets they call — and list its checks: typecheck and build, lint, tests with

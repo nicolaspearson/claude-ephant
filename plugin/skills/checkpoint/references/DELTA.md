@@ -1,5 +1,7 @@
 # Delta scope
 
+§ numbers below are `checkpoint/SKILL.md`'s.
+
 The freeze decides delta scope. Where a checkpoint froze a path on the
 change list and the record still holds those bytes, the freeze also writes
 `checkpoint-<repo>.delta.diff`: each such path against the bytes that checkpoint

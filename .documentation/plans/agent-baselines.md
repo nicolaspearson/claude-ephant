@@ -46,32 +46,37 @@ since run tabs load the installed plugin, not the clone.
 
 ## Context
 
-- As of 2026-12-19: 189 `§N` tokens sit in 15 files of three skills,
-  checkpoint, ticket-audit and plan-audit, and every one resolves; none sit in
-  `plugin/reference`, `plugin/commands`, `plugin/agents` or a `reviewers/`
-  file. Nothing checks them: no `§` in any Go, YAML or shell file
+- As of 2026-12-19 (67de211): 186 `§N` tokens sit in 15 files of three
+  skills, checkpoint, ticket-audit and plan-audit, and every one resolves;
+  none sit in `plugin/reference`, `plugin/commands`, `plugin/agents`,
+  `plugin/evals` or a `reviewers/` file. Nothing checks them: no `§` in any
+  Go, YAML or shell file
 - As of 2026-12-19: checkpoint's `references/*.md` resolve against its
   `SKILL.md`; five (CI, PLAN, PLAN-GATE, REGATE, RUN-TAB) say so in a "§
   numbers below are `SKILL.md`'s" sentence, which wraps in PLAN and RUN-TAB
   and follows other text on PLAN's and RUN-TAB's lines, and six (BRANCH, DELTA, GO-LINT,
   HEAD-EXPORT, LOG, OUTSIDE-GIT) do not. plan-audit has no numbered headings:
-  its `§N` mean ticket-audit's, which only its "Ticket-audit's sections, for
-  plans" heading says
-- As of 2026-12-19: the forms a `§` lint must read are bare `§N`, `§N's`,
-  `§N to §M` (also split across lines), `§N and §M`, `§N, §M`, a `- §N:` list
-  prefix, a cross-skill "ticket-audit's §10", "`SKILL.md` §7", and a named
-  sub-part "(§1, The run)". Three headings contain `§` themselves (RUN-TAB's
-  `## §7: …` and `## §9: …`, ticket-audit's `## Methods, §3 to §8`) and are
-  not numbered headings. `.documentation/specs` uses `§` on 11 lines in 4
-  files (checkpoint-and-ticket-audit, checkpoint-cost, design, super-agent),
-  with forms the skills do not use: an en-dash range `§3–§8`, a postfix
-  target "§7 and §9 of the checkpoint's `SKILL.md`", "ticket-audit §2" with no
+  its `§N` mean ticket-audit's, as its opening, naming
+  `ticket-audit/SKILL.md`, and its "Ticket-audit's sections, for plans"
+  heading say
+- As of 2026-12-19 (67de211): the forms a `§` lint must read are bare `§N`,
+  `§N's`, `§N to §M` (also split across lines), `§N to §M's`, `§N and §M`
+  (also split across lines), `§N, §M`, `§N's and any §M`, a parenthesised
+  `(§N)`, a `- §N` list prefix with or without a colon, a cross-skill
+  "ticket-audit's §10" (also split across lines before its `§N`), "`SKILL.md`
+  §7", and a named sub-part "(§1, The run)". Three headings contain `§`
+  themselves (RUN-TAB's `## §7: …` and `## §9: …`, ticket-audit's
+  `## Methods, §3 to §8`) and are not numbered headings.
+  `.documentation/specs` uses `§` on 12 lines in 4 files
+  (checkpoint-and-ticket-audit, checkpoint-cost, design, super-agent), with
+  forms the skills do not use: an en-dash range `§3–§8`, a postfix target
+  "§7 and §9 of the checkpoint's `SKILL.md`", "ticket-audit §2" with no
   possessive, and a pronoun "its Methods, §3 to §8". In
   checkpoint-and-ticket-audit, lines 9 and 10 name no skill, line 16 names
   only plan-audit though its numbers are ticket-audit's, line 35 names two
-  skills and line 39 names only `references/RUN-TAB.md`; design's line 198
-  names two skills in its `§` sentence, and its `§N is done when` sits in a
-  code span
+  skills, line 39 names only `references/RUN-TAB.md` and line 51 names none;
+  design's line 198 names two skills in its `§` sentence, and its line 196's
+  `§N is done when` sits in a code span
 - As of 2026-12-19: `internal/skilllint` runs only as `go test`, against the
   real tree in `TestPluginSkills` and its siblings, so `task test` inside
   `task check` runs it and CI with it. `checkSkill` checks each skill alone
@@ -232,7 +237,7 @@ since run tabs load the installed plugin, not the clone.
 
 ## Actions
 
-- [ ] section-refs: a `skilllint` rule that fails a `§N` resolving to no `## N.`
+- [x] section-refs: a `skilllint` rule that fails a `§N` resolving to no `## N.`
   heading in its target file, over all Markdown under `plugin/` and, through
   a second entry point beside `Check`, the `§` lines in
   `.documentation/specs`; the fixed declaration sentence in BRANCH, DELTA,
@@ -240,8 +245,10 @@ since run tabs load the installed plugin, not the clone.
   `plugin/skills/checkpoint/references`, in plan-audit's `SKILL.md` and
   `references/DRAFTS.md` naming `ticket-audit/SKILL.md`, and the five
   existing sentences reworded to it; the spec `§` lines naming no skill
-  (checkpoint-and-ticket-audit's lines 9, 10, 16 and 39 as of 2026-12-19)
-  reworded to name theirs; the new rule in CONTRIBUTING.md's skill-lint list
+  (checkpoint-and-ticket-audit's lines 9, 10, 16, 35, 39 and 51,
+  checkpoint-cost's 93 and design's 198, as of 2026-12-19) reworded to name
+  theirs, design's 198 naming ticket-audit's; the new rule in
+  CONTRIBUTING.md's skill-lint list
   - done when the real-tree tests pass; a table test covers each form the
     Context lists, the spec forms included, a wrapped declaration, a heading
     containing `§`, and a `§` in a fence or code span left unread;
@@ -253,6 +260,39 @@ since run tabs load the installed plugin, not the clone.
     skill name attached fails, and a `§N` in a Markdown file under
     `plugin/reference` is read; and CONTRIBUTING.md's skill-lint list states
     the rule
+  - as of 2026-12-19, premise check at 67de211: 186 `§N` tokens in the same
+    15 files, every one resolving (1c71ec7, b0b7c16 and df833bb dropped
+    three); the six references still carry no declaration and the five
+    sentences read as Context says; no `§` in a fence anywhere, and the one
+    in a code span is design's line 196, not 198
+  - as of 2026-12-19: spec `§` lines are 12, not 11; besides lines 9, 10,
+    16 and 39, these attach no skill under the Decision's shapes and so need
+    rewording: checkpoint-and-ticket-audit line 35 ("Checkpoint's SKILL.md"
+    before the `§2`), line 51 ("§8's fingerprint compare", added by
+    1c71ec7), checkpoint-cost line 93 ("its Methods, §3 to §8") and design
+    line 198 ("plan-audit's methods, §3 to §8": a word between skill and
+    `§`, and plan-audit has no numbered headings)
+  - as of 2026-12-19, skill forms Context does not list: `§3 and / §6`
+    split across lines (ticket-audit `SKILL.md`), `ticket-audit / §1` split
+    (plan-audit `SKILL.md`), `§3 to §8's methods`, a parenthesised `(§2)`,
+    a list prefix with no colon (`- §3 runs`), and `§6's and any §8`
+  - as of 2026-12-19: `internal/skilllint` `TestPluginSkills` passes only
+    `plugin/skills` to `Check`, so reading `plugin/reference` needs an entry
+    point taking the plugin root, as `CheckCollisions` and `CheckDocs` do;
+    `plugin/evals` holds 156 Markdown files and no `§`. `checkLinks` skips
+    fences but not code spans. plan-audit `SKILL.md`'s opening also names
+    `ticket-audit/SKILL.md` as the sections it follows, not only its
+    "Ticket-audit's sections, for plans" heading
+  - asserted in the section-refs commit: `internal/skilllint`
+    `TestPluginSections` and `TestSpecSections` pass on the real tree, having
+    failed on every undeclared reference and the 8 spec lines before the
+    declarations and rewords; a scratch copy with checkpoint's `## 7.`
+    renumbered fails both, naming the 13 references it strands, in its
+    `SKILL.md`, PLAN, RUN-TAB and super-agent's spec; the table tests cover
+    every Context form, attachment before and after a `§N` bounded by a blank
+    line or heading, and a code span wrapped but not across a blank line, each
+    behaviour seen red under mutation; `task check FORCE=1` and `task audit`
+    green on the final tree
 - [ ] control-path-gate: the fixed control-path refusal under auto-pilot in
   `cmd/ele` `commitRun`, as Decisions has it, with a subtest in
   `TestRunCommitMakesOneCommitOfTheNamedPaths` and a table test of the

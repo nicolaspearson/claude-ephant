@@ -3,7 +3,7 @@
 A run tab is a session a run opened for one plan item: `ele run tab` exits 0
 in it and prints the run, the tab, the item, the plan's path and the run's
 mode: `Run <id> tab <tab>: item <item> of <plan path>; <mode>`. § numbers
-below are `SKILL.md`'s.
+below are `checkpoint/SKILL.md`'s.
 
 No dialog opens in a run tab. The run's hook records a question tool call for
 the coordinator and refuses it, and the coordinator asks the user. So the

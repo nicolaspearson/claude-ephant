@@ -1,5 +1,7 @@
 # Files outside git
 
+§ numbers below are `checkpoint/SKILL.md`'s.
+
 A file outside git, in a symlinked or unversioned directory, holds work git
 never reports, and `ele checkpoint hash` cannot see an edit to it. Where the
 change edits one:

@@ -90,12 +90,12 @@ quality held."
   2026-12-17; in effect from the release carrying audit-agents): their
   methods always run in `ele:explorer`, not only the premises method split
   across subagents above about fifteen open tickets (ticket-audit §2) or the
-  remaining methods after a compaction (its Methods, §3 to §8), the range's
-  81 plan-audit runs having made 53 main-thread calls each. checkpoint moves
-  no more of its work into a subagent: its parent owns verification and
-  fixes, and the planned scope, regate, commits and conventions commands are
-  what cuts its cost, though its 247 runs held 3.40B of the main thread's
-  10.54B cache reads
+  remaining methods after a compaction (ticket-audit's §3 to §8, its Methods),
+  the range's 81 plan-audit runs having made 53 main-thread calls each.
+  checkpoint moves no more of its work into a subagent: its parent owns
+  verification and fixes, and the planned scope, regate, commits and
+  conventions commands are what cuts its cost, though its 247 runs held 3.40B
+  of the main thread's 10.54B cache reads
   - rejected: wrap gathering its state in a subagent, at 46 calls a run over
     16 runs, because its figure is small beside the audits'
   - rejected: mutation-batch running its batch in a subagent, because it is
