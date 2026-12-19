@@ -55,7 +55,10 @@ Ask for one, or let Claude run it before saying the work is done. A run:
    task file, runs them all again. A red test is fixed in the code, never
    changed to pass; what a test asserts changes only for a behaviour change the
    work sets out to make, and the report names it
-5. **Re-reviews** the fixes, and proposes a plan tick or progress line
+5. **Re-reviews** the fixes from a diff of what moved since the review, a file
+   a fix returned to `HEAD` or deleted included, and proposes a plan tick or
+   progress line. Changes you ask for after the report are a rework: a new
+   checkpoint whose reviewers read only what moved since the one before
 6. **Reports** each reviewer's findings, fixed, refuted or left, and prints the
    commit commands for you to run. It never commits
 
@@ -120,19 +123,20 @@ Each run is logged to `logs/checkpoints.jsonl` in the
 The copies of reviewed files stay under `~/.claude/cache/`, whatever
 `CLAUDE_CONFIG_DIR` says.
 `/ele:checkpoint-stats [YYYY-MM-DD|Nd]` reports from it: which reviewer found
-what, how much was refuted, what the re-review and the checks caught, how long
-runs took, and what each cost by mode: the main thread's tool calls and the
-main thread's and subagents' tokens, from the checkpoint run in your sessions
-that logged it, found by the session each line records, or by repository and
-time for a line from before ele recorded one. Use it to tune the skill, not to
-judge the code. A run over a
-repository under `$TMPDIR`, `/tmp` or `/private/tmp`, such as a test fixture in
-a session scratchpad, is logged but left out of the report, which says how many
-it left out. Reviews of a merge
-request or branch are logged there too and reported in a section of their own,
-with how often you skipped what the reviewers found and how many anchored
-comments each forge kept, moved, refused or gave no position back for. A review logged again after a
-later finding is counted once, from the later line.
+what, how much was refuted, what the re-review and the checks caught, which
+checks each re-gate reran and which reviewer files the re-review read, how long
+runs took, those with a rework apart, and what each cost by mode: the main
+thread's tool calls and the main thread's and subagents' tokens, from the
+checkpoint run in your sessions that logged it, found by the session each line
+records, or by repository and time for a line from before ele recorded one.
+Use it to tune the skill, not to judge the code. A run over a repository under
+`$TMPDIR`, `/tmp` or `/private/tmp`, such as a test fixture in a session
+scratchpad, is logged but left out of the report, which says how many it left
+out. Reviews of a merge request or branch are logged there too and reported in
+a section of their own, with how often you skipped what the reviewers found and
+how many anchored comments each forge kept, moved, refused or gave no position
+back for. A review logged again after a later finding is counted once, from the
+later line.
 
 Checkpoints from before the log started are counted by `/ele:mine` and
 `ele mine --report` instead, and a report of either can help tune the shipped

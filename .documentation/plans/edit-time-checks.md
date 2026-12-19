@@ -332,7 +332,9 @@ The code and the tools:
   2026-12-16 reading above is the earlier, rougher one
   - as of 2026-12-18: the option went on for the personal owner that day,
     before cost-after has read its 14 days, so this ordering no longer holds
-    and cost-after's window may hold hinted sessions
+    and cost-after's window may hold hinted sessions; ruled by the user that
+    day: cost-after names the option among the reasons outside its plan for
+    what moved, and those sessions stay in
 - The hook never holds a session up: each check has 5 seconds and the checks
   of one call 10, under a hook `timeout` of 15; a check that runs over its own
   5 is stopped with its children, logged, left out and not run again in that
@@ -1041,12 +1043,6 @@ The code and the tools:
       .documentation/plans/edit-time-checks.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-18, from edit-batch-cost: the option went on for the personal owner
-  on 2026-12-18 and stays on until edit-trial-result rules, so
-  checkpoint-cost's cost-after window, not yet open, may hold sessions the
-  hook hinted; rule whether cost-after leaves those sessions out or names the
-  hook as a reason outside its plan, and write the ruling in both plans
 
 ## Out of scope
 

@@ -169,7 +169,8 @@ func TestMutateCountsIntoTheOpenRunAndTheLogTakesEveryRepositorysRun(t *testing.
 	logPath := filepath.Join(t.TempDir(), "checkpoints.jsonl")
 	record, problems, err := Problems(strings.NewReader(with(t, func(record map[string]any) {
 		delete(record, "mutations")
-		record["version"] = recordVersion
+		record["regate"], record["rereview_files"] = []any{}, []any{"bugs"}
+		record["rework"], record["version"] = false, recordVersion
 	})))
 	require.NoError(t, err)
 	require.Empty(t, problems)

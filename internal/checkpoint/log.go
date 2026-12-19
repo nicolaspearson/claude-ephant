@@ -29,8 +29,11 @@ var (
 const (
 	mutateVersion = 1
 	// recordVersion is the newest log rule set this binary holds a record to; each new rule raises it, and a record is held to its own number's rules, one without a version to none.
-	recordVersion = mutateVersion
+	recordVersion = reworkVersion
+	reworkVersion = 2
 )
+
+var rereviewFiles = []string{"bugs", "conventions-prose", "spec"}
 
 var reviewScopes = []string{"local-branch", "mr"}
 
@@ -98,7 +101,7 @@ func Append(ctx context.Context, root string, record map[string]any, logPath str
 	if err = os.Remove(run + ".started"); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return nil
+	return removeCopies(run)
 }
 
 func IsReview(record map[string]any) bool {
@@ -168,7 +171,7 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 	counts := [][]string{{"change", "files"}, {"change", "lines"}}
 	if review {
 		counts = append(counts, []string{"dropped", "excluded"}, []string{"dropped", "minor"}, []string{"dropped", "raised"})
-		for _, name := range []string{"mutations", "rereview"} {
+		for _, name := range []string{"mutations", "regate", "rereview", "rereview_files", "rework"} {
 			if _, present := record[name]; present {
 				problems = append(problems, name+" is absent on a review, since none runs; leave it out")
 			}
@@ -204,6 +207,7 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 		if _, present := record["hand_mutations"]; present {
 			problems = append(problems, mutationCountProblems(record, "hand_mutations")...)
 		}
+		problems = append(problems, reworkProblems(record, version)...)
 	}
 	for _, path := range counts {
 		if !wholeNumber(valueAt(record, path...)) {
@@ -349,6 +353,51 @@ func number(value any) (float64, bool) {
 	}
 	parsed, err := literal.Float64()
 	return parsed, err == nil
+}
+
+func reworkProblems(record map[string]any, version int) []string {
+	var problems []string
+	switch rework, present := record["rework"]; {
+	case present && rework != true && rework != false:
+		problems = append(problems, "rework is true or false")
+	case !present && version >= reworkVersion:
+		problems = append(problems, "rework is required: true where this checkpoint reviews a change asked for after the last one's report, else false")
+	}
+	switch rounds, present := record["regate"]; {
+	case present:
+		list, ok := rounds.([]any)
+		if !ok {
+			problems = append(problems, "regate is not a list of rounds")
+		}
+		for index, round := range list {
+			checks, ok := round.([]any)
+			if !ok || len(checks) == 0 || slices.ContainsFunc(checks, func(check any) bool { name, ok := check.(string); return !ok || name == "" }) {
+				problems = append(problems, fmt.Sprintf("regate[%d] is not a list of the check names its round printed", index))
+			}
+		}
+	case version >= reworkVersion:
+		problems = append(problems, "regate is required: the check names each re-gate round printed, [] for none")
+	}
+	files, present := record["rereview_files"]
+	ran := record["rereview"] == "ran"
+	switch {
+	case present && !ran:
+		problems = append(problems, "rereview_files belongs to a re-review that ran; leave it out")
+	case present:
+		list, ok := files.([]any)
+		if !ok || len(list) == 0 {
+			problems = append(problems, "rereview_files is not a list of the reviewer files the re-review read")
+		}
+		for index, file := range list {
+			problems = append(problems, notOneOf(fmt.Sprintf("rereview_files[%d]", index), file, rereviewFiles...)...)
+			if text, ok := file.(string); ok && slices.Contains(list[:index], any(text)) {
+				problems = append(problems, fmt.Sprintf("rereview_files[%d] repeats %s", index, toJSON(file)))
+			}
+		}
+	case ran && version >= reworkVersion:
+		problems = append(problems, "rereview_files is required on a re-review that ran: each reviewer file it read")
+	}
+	return problems
 }
 
 func startedAt(marker string) (int64, bool) {

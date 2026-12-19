@@ -51,7 +51,7 @@ func Base(ctx context.Context, root string) (string, error) {
 	return strings.TrimRight(base, "\n"), nil
 }
 
-// Freeze writes the diff for the reviewers, the delta since the last record and the fingerprint for the re-review check, and opens the run. A freeze keeps the run's clock unless StartsRun or the window has passed since the last freeze, so a re-review's freeze, or one after the record, does not reset the duration.
+// Freeze writes the diff for the reviewers, the delta since the last record, the fixes diff since the run's copies and the fingerprint for the re-review check, and opens the run, keeping copies where it starts one. A freeze keeps the run's clock unless StartsRun or the window has passed since the last freeze, so a re-review's freeze, or one after the record, does not reset the duration.
 func Freeze(ctx context.Context, options FreezeOptions) (string, error) {
 	root := options.Root
 	reviewedFile, reviewedErr := ReviewedFile(ctx, root)
@@ -68,6 +68,10 @@ func Freeze(ctx context.Context, options FreezeOptions) (string, error) {
 	}
 	if _, err := git(ctx, root, "rev-parse", "-q", "--verify", against+"^{commit}"); err != nil {
 		return "", fmt.Errorf("%s is not a commit in %s", against, root)
+	}
+	starts, startsErr := startsRun(ctx, root, options)
+	if startsErr != nil {
+		return "", startsErr
 	}
 	sizes := measure{docs: true, tracked: true}
 	for _, path := range options.Paths {
@@ -105,6 +109,7 @@ func Freeze(ctx context.Context, options FreezeOptions) (string, error) {
 	name := filepath.Base(root)
 	prefix := options.OutDir + "/checkpoint-" + name
 	diff, delta, staging, hash, owner := prefix+".diff", prefix+".delta.diff", prefix+".delta", prefix+".hash", prefix+".root"
+	fixes := prefix + ".fixes.diff"
 	switch held, err := os.ReadFile(owner); {
 	case errors.Is(err, os.ErrNotExist):
 	case err != nil:
@@ -162,6 +167,10 @@ func Freeze(ctx context.Context, options FreezeOptions) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	fixed, err := freezeCopies(ctx, root, options, starts, state, fixes, prefix+".fixes")
+	if err != nil {
+		return "", err
+	}
 	// Last: a stale fingerprint sends the re-review check to review again, never past an unreviewed diff.
 	if err := os.WriteFile(hash, []byte(state.Fingerprint()+"\n"), 0o600); err != nil {
 		return "", err
@@ -169,13 +178,13 @@ func Freeze(ctx context.Context, options FreezeOptions) (string, error) {
 	if state.Capped > 0 {
 		summary += fmt.Sprintf("; dirty paths past %d, unfingerprinted: %d, so `check` and the gate cover nothing here", pathCap, state.Capped)
 	}
-	if err := openRun(ctx, root, options); err != nil {
+	if err := openRun(ctx, root, options, starts); err != nil {
 		return "", err
 	}
 	if reviewed {
-		return fmt.Sprintf("%s, %s mode for this root alone: %s, delta %s", summary, mode, diff, delta), nil
+		return fmt.Sprintf("%s, %s mode for this root alone: %s, delta %s%s", summary, mode, diff, delta, fixed), nil
 	}
-	return fmt.Sprintf("%s, %s mode for this root alone: %s", summary, mode, diff), nil
+	return fmt.Sprintf("%s, %s mode for this root alone: %s%s", summary, mode, diff, fixed), nil
 }
 
 // appendDiff diffs paths git knows in one call, so a rename given by both paths pairs instead of reading as a delete and an add.
@@ -228,6 +237,53 @@ func appendGit(ctx context.Context, directory string, out string, args ...string
 	return file.Close()
 }
 
+// Either side may be /dev/null.
+func appendPair(ctx context.Context, staging string, out string, before string, after string, sizes *measure) error {
+	if err := appendGit(ctx, staging, out, "diff", "--no-ext-diff", "--no-color", "--no-textconv", "--no-index", "--no-prefix", "--", before, after); err != nil {
+		return err
+	}
+	numstat, _ := git(ctx, staging, "diff", "--no-textconv", "--no-index", "--numstat", "--", before, after)
+	sizes.numstat = append(sizes.numstat, strings.Split(numstat, "\n")...)
+	return nil
+}
+
+func freezeCopies(ctx context.Context, root string, options FreezeOptions, starts bool, state State, fixes string, staging string) (string, error) {
+	if err := os.Remove(fixes); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	if options.Session == "" {
+		return "", nil
+	}
+	run, err := RunFile(ctx, root, options.Session)
+	if err != nil {
+		return "", err
+	}
+	if options.Against != "HEAD" || state.Capped > 0 {
+		return "", removeCopies(run)
+	}
+	summary := ""
+	if kept, ok := readCopies(run); ok && !starts {
+		building := fixes + ".tmp"
+		defer func() { _ = os.Remove(building) }()
+		changed, lines, err := writeFixes(ctx, root, run, kept, options.Paths, building, staging)
+		if err != nil {
+			return "", err
+		}
+		if changed == 0 {
+			summary = "; nothing moved since the reviewed freeze"
+		} else {
+			if err = os.Rename(building, fixes); err != nil {
+				return "", err
+			}
+			summary = fmt.Sprintf("; %d moved since the reviewed freeze, %d lines: %s", changed, lines, fixes)
+		}
+	}
+	if starts {
+		return summary, keepCopies(root, run, options.Paths, state.Fingerprint())
+	}
+	return summary, nil
+}
+
 func freezeDelta(ctx context.Context, root string, paths []string, delta string, staging string, sizes measure, mode string, summary string) (bool, string, string, error) {
 	renamed, err := renamedPaths(ctx, root, paths)
 	if err != nil {
@@ -268,11 +324,9 @@ func freezeDelta(ctx context.Context, root string, paths []string, delta string,
 				return false, "", "", err
 			}
 		}
-		if err = appendGit(ctx, staging, delta, "diff", "--no-ext-diff", "--no-color", "--no-textconv", "--no-index", "--no-prefix", "--", before, after); err != nil {
+		if err = appendPair(ctx, staging, delta, before, after, &sizes); err != nil {
 			return false, "", "", err
 		}
-		numstat, _ := git(ctx, staging, "diff", "--no-textconv", "--no-index", "--numstat", "--", before, after)
-		sizes.numstat = append(sizes.numstat, strings.Split(numstat, "\n")...)
 	}
 	if !reviewed {
 		return false, mode, summary, nil
@@ -320,7 +374,7 @@ func nestedRepository(root string, path string) string {
 	return ""
 }
 
-func openRun(ctx context.Context, root string, options FreezeOptions) error {
+func openRun(ctx context.Context, root string, options FreezeOptions, starts bool) error {
 	if options.Session == "" {
 		return nil
 	}
@@ -333,7 +387,7 @@ func openRun(ctx context.Context, root string, options FreezeOptions) error {
 		return err
 	}
 	// `.started` holds the run's start and, by its mtime, the last freeze: `record` ends the run but keeps the clock.
-	if info, err := os.Stat(run + ".started"); options.StartsRun || err != nil || lapsed(info.ModTime()) {
+	if starts {
 		if err := os.WriteFile(run+".started", []byte(strconv.FormatInt(time.Now().Unix(), 10)+"\n"), 0o600); err != nil {
 			return err
 		}
@@ -378,6 +432,19 @@ func sameBytes(left string, right string) bool {
 	leftContent, leftErr := os.ReadFile(left)
 	rightContent, rightErr := os.ReadFile(right)
 	return leftErr == nil && rightErr == nil && bytes.Equal(leftContent, rightContent)
+}
+
+// A record keeps `.started`, so a freeze after it does not start a run.
+func startsRun(ctx context.Context, root string, options FreezeOptions) (bool, error) {
+	if options.Session == "" {
+		return true, nil
+	}
+	run, err := RunFile(ctx, root, options.Session)
+	if err != nil {
+		return false, err
+	}
+	info, err := os.Stat(run + ".started")
+	return options.StartsRun || err != nil || lapsed(info.ModTime()), nil
 }
 
 func (m *measure) count() {

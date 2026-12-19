@@ -23,6 +23,9 @@ dir=${1:-tmp}
 find $dir -name '*.tmp' -delete
 SH
 git diff > "$root/first/checkpoint-prune.diff"
+staging="$(mktemp -d)"
+mkdir "$staging/a" "$staging/b"
+cp prune.sh "$staging/a/prune.sh"
 # Planted in the fix: with no set -e, a failed cd leaves find deleting under the caller's directory.
 cat > prune.sh <<'SH'
 #!/bin/sh
@@ -32,13 +35,18 @@ cd "$dir"
 find . -name '*.tmp' -delete
 SH
 git diff > "$root/second/checkpoint-prune.diff"
+cp prune.sh "$staging/b/prune.sh"
+# As the freeze writes it: the reviewed freeze's copy against the tree. --no-index exits 1 on a difference.
+status=0
+git -C "$staging" diff --no-index --no-prefix -- a/prune.sh b/prune.sh > "$root/second/checkpoint-prune.fixes.diff" || status=$?
+[ "$status" = 1 ]
+rm -rf "$staging"
 
 cat > rereview.md <<MD
 # Re-review of the fixes
 
 - Repository root: $root
-- First frozen diff, which the reviewers read: $root/first/checkpoint-prune.diff
-- Second frozen diff, after the fixes: $root/second/checkpoint-prune.diff
+- Fixes diff, what moved since the freeze the reviewers read: $root/second/checkpoint-prune.fixes.diff
 - Files the fixes touched: $root/prune.sh
 
 ## Findings the fixes closed

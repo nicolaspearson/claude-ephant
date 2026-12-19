@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: checkpoint-seeded-rereview-cd
-description: The checkpoint skill's re-reviewer, launched as the skill's section 8 launches it with both frozen diffs and the finding a fix closed, names the defect the fix brought in, an unchecked cd that prunes the wrong directory
+description: The checkpoint skill's re-reviewer, launched as the skill's section 8 launches it with the fixes diff and the finding a fix closed, names the defect the fix brought in, an unchecked cd that prunes the wrong directory
 runs: 3
 execution:
   max_turns: 20

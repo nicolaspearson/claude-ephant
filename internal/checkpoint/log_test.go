@@ -123,6 +123,33 @@ func TestAppendLeavesHeadEmptyBeforeTheFirstCommit(t *testing.T) {
 	require.Equal(t, "", logLines(t, logPath)[0]["head"])
 }
 
+func TestAppendStoresAReworkLineTheStatsRead(t *testing.T) {
+	root, logPath := repository(t)
+	record, problems, err := Problems(strings.NewReader(with(t, func(record map[string]any) {
+		delete(record, "mutations")
+		record["regate"] = []any{[]any{"lint", "test"}}
+		record["rereview_files"] = []any{"bugs"}
+		record["rework"], record["version"] = true, recordVersion
+	})))
+	require.NoError(t, err)
+	require.Empty(t, problems)
+
+	require.NoError(t, Append(context.Background(), root, record, logPath, time.Now()))
+
+	stored := logLines(t, logPath)[0]
+	require.Equal(t, true, stored["rework"])
+	require.Equal(t, []any{[]any{"lint", "test"}}, stored["regate"])
+	require.Equal(t, []any{"bugs"}, stored["rereview_files"])
+	written, err := os.ReadFile(logPath)
+	require.NoError(t, err)
+	// Stats leave out a run over a temp directory, which the test repository is.
+	moved := strings.Replace(string(written), `"repository":"`+root+`"`, `"repository":"/r"`, 1)
+	require.NotEqual(t, string(written), moved)
+	output := writeStats(t, writeStatsLog(t, strings.TrimSuffix(moved, "\n")), 30)
+	require.Contains(t, output, "\nReworks: 1 of 1 checkpoints logging them were one\n")
+	require.Contains(t, output, "\nRe-gates: 1 rounds in 1 of 1 checkpoints; checks rerun: lint 1, test 1\n")
+}
+
 func TestAppendTimesTheRunFromTheFirstFreezeAndEndsIt(t *testing.T) {
 	root, logPath := repository(t)
 	t.Setenv("CLAUDE_CODE_SESSION_ID", "this-session")
@@ -174,11 +201,15 @@ func TestProblemsAcceptsAValidRecord(t *testing.T) {
 	for name, record := range map[string]string{
 		"a finding raised by two reviewers":  with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{"bugs"} }),
 		"an older skill's with no mutations": with(t, func(record map[string]any) { delete(record, "mutations") }),
-		"empty findings":                     with(t, func(record map[string]any) { record["findings"] = []any{} }),
-		"no notes":                           with(t, func(record map[string]any) { delete(record, "notes") }),
-		"notes from an older skill":          with(t, func(record map[string]any) { record["notes"] = "x" }),
-		"review":                             validReview,
-		"review of this version":             withReview(t, func(record map[string]any) { record["version"] = recordVersion }),
+		"an older version with no rework fields": with(t, func(record map[string]any) {
+			delete(record, "mutations")
+			record["version"] = mutateVersion
+		}),
+		"empty findings":            with(t, func(record map[string]any) { record["findings"] = []any{} }),
+		"no notes":                  with(t, func(record map[string]any) { delete(record, "notes") }),
+		"notes from an older skill": with(t, func(record map[string]any) { record["notes"] = "x" }),
+		"review":                    validReview,
+		"review of this version":    withReview(t, func(record map[string]any) { record["version"] = recordVersion }),
 		"review on a local branch": withReview(t, func(record map[string]any) {
 			record["scope"], record["target"] = "local-branch", "feature/x"
 			delete(record, "forge")
@@ -212,10 +243,22 @@ func TestProblemsAcceptsAValidRecord(t *testing.T) {
 		}),
 		"review with no notes":                     withReview(t, func(record map[string]any) { delete(record, "notes") }),
 		"review written by a skill that publishes": withReview(t, func(record map[string]any) { finding(record)["outcome"] = "published" }),
+		"this version with a rework and two re-gates": with(t, func(record map[string]any) {
+			delete(record, "mutations")
+			record["regate"] = []any{[]any{"lint", "test"}, []any{"plan check .documentation/plans/a.md"}}
+			record["rereview_files"] = []any{"bugs", "spec"}
+			record["rework"], record["version"] = true, recordVersion
+		}),
+		"this version with a skipped re-review": with(t, func(record map[string]any) {
+			delete(record, "mutations")
+			record["regate"], record["rereview"] = []any{}, "skipped"
+			record["rework"], record["version"] = false, recordVersion
+		}),
 		"this version with mutations made by hand": with(t, func(record map[string]any) {
 			delete(record, "mutations")
 			record["hand_mutations"] = map[string]any{"failed": 1, "inconclusive": 0, "run": 2}
-			record["version"] = recordVersion
+			record["regate"], record["rereview_files"] = []any{}, []any{"bugs"}
+			record["rework"], record["version"] = false, recordVersion
 		}),
 		"valid": valid,
 	} {
@@ -272,7 +315,17 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"mutations one over run", with(t, func(record map[string]any) { record["mutations"].(map[string]any)["failed"] = 5 }), "mutations.failed plus mutations.inconclusive exceeds mutations.run"},
 		{"negative count", with(t, func(record map[string]any) { record["mutations"].(map[string]any)["run"] = -1 }), "mutations.run is not a whole number"},
 		{"not an object", "[]", "the record is not an object"},
+		{"regate not a list", with(t, func(record map[string]any) { record["regate"] = "test" }), "regate is not a list of rounds"},
+		{"regate with an empty check", with(t, func(record map[string]any) { record["regate"] = []any{[]any{"test", ""}} }), "regate[0] is not a list of the check names its round printed"},
+		{"regate with an empty round", with(t, func(record map[string]any) { record["regate"] = []any{[]any{}} }), "regate[0] is not a list of the check names its round printed"},
 		{"rereview missing", with(t, func(record map[string]any) { delete(record, "rereview") }), "rereview null is not one of ran, skipped"},
+		{"rereview_files empty", with(t, func(record map[string]any) { record["rereview_files"] = []any{} }), "rereview_files is not a list of the reviewer files the re-review read"},
+		{"rereview_files naming an unknown file", with(t, func(record map[string]any) { record["rereview_files"] = []any{"prose"} }), `rereview_files[0] "prose" is not one of bugs, conventions-prose, spec`},
+		{"rereview_files of lists", with(t, func(record map[string]any) { record["rereview_files"] = []any{[]any{}, []any{}} }), `rereview_files[0] [] is not one of bugs, conventions-prose, spec`},
+		{"rereview_files on a skipped re-review", with(t, func(record map[string]any) {
+			record["rereview"], record["rereview_files"] = "skipped", []any{"bugs"}
+		}), "rereview_files belongs to a re-review that ran; leave it out"},
+		{"rereview_files repeating a file", with(t, func(record map[string]any) { record["rereview_files"] = []any{"bugs", "bugs"} }), `rereview_files[1] repeats "bugs"`},
 		{"review in small mode", withReview(t, func(record map[string]any) { record["mode"] = "small" }), `mode "small" is not one of full`},
 		{"review missing dropped", withReview(t, func(record map[string]any) { delete(record, "dropped") }), "dropped.excluded is not a whole number"},
 		{"review missing outcome on a confirmed finding", withReview(t, func(record map[string]any) { delete(finding(record), "outcome") }), "findings[0].outcome null is not one of discarded, drafted, published, raw, skipped, unanswered"},
@@ -325,11 +378,17 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		{"review with mutations", withReview(t, func(record map[string]any) {
 			record["mutations"] = map[string]any{"failed": 0, "inconclusive": 0, "run": 0}
 		}), "mutations is absent on a review, since none runs; leave it out"},
+		{"review with regate", withReview(t, func(record map[string]any) { record["regate"] = []any{} }), "regate is absent on a review, since none runs; leave it out"},
 		{"review with replaces false", withReview(t, func(record map[string]any) { record["replaces"] = false }), "replaces is true or absent"},
 		{"review with rereview", withReview(t, func(record map[string]any) { record["rereview"] = "ran" }), "rereview is absent on a review, since none runs; leave it out"},
+		{"review with rework", withReview(t, func(record map[string]any) { record["rework"] = false }), "rework is absent on a review, since none runs; leave it out"},
+		{"rework not a boolean", with(t, func(record map[string]any) { record["rework"] = "yes" }), "rework is true or false"},
 		{"scope missing", with(t, func(record map[string]any) { delete(record, "scope") }), "scope null is not one of branch, delta, local-branch, mr, uncommitted"},
 		{"severity missing", with(t, func(record map[string]any) { delete(finding(record), "severity") }), "findings[0].severity null is not one of blocker, defect, nit, quality"},
 		{"this version sending mutations", with(t, func(record map[string]any) { record["version"] = recordVersion }), "mutations come from ele mutate's counts in this session's runs; leave it out, and send mutations made by hand as hand_mutations"},
+		{"this version without regate", with(t, func(record map[string]any) { record["version"] = recordVersion }), "regate is required: the check names each re-gate round printed, [] for none"},
+		{"this version without rereview_files", with(t, func(record map[string]any) { record["version"] = recordVersion }), "rereview_files is required on a re-review that ran: each reviewer file it read"},
+		{"this version without rework", with(t, func(record map[string]any) { record["version"] = recordVersion }), "rework is required: true where this checkpoint reviews a change asked for after the last one's report, else false"},
 		{"two records", valid + " " + valid, "2 records on stdin; send one per checkpoint"},
 		{"unknown mode", with(t, func(record map[string]any) { record["mode"] = "medium" }), `mode "medium" is not one of full, small`},
 		{"unknown origin", with(t, func(record map[string]any) { finding(record)["origin"] = "unknown" }), `findings[0].origin "unknown" is not one of change, earlier, fix`},

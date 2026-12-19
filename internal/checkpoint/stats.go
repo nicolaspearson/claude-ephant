@@ -52,10 +52,14 @@ type Run struct {
 	Mode          string
 	Mutations     map[string]float64
 	Notes         map[string]float64
+	Regate        [][]string
 	Replaces      bool
 	Repository    string
 	Rereview      string
+	RereviewFiles []string
 	Reviewed      string
+	Rework        bool
+	ReworkLogged  bool
 	Scope         string
 	Session       string
 	Target        string
@@ -250,6 +254,8 @@ func Report(w io.Writer, runs []Run) {
 	WriteMostCommon(w, late, func(key [2]string) string { return fmt.Sprintf("%-9s %-32s", key[0], key[1]) })
 	fmt.Fprintln(w, "\nOlder than the change (origin earlier), by category")
 	WriteMostCommon(w, older, func(category string) string { return fmt.Sprintf("%-32s", category) })
+
+	reportReworks(w, runs)
 
 	mutations := map[string]float64{}
 	notes := map[string]float64{}
@@ -552,9 +558,14 @@ func parseRun(line string) (Run, time.Time, bool) {
 	run.ChangeUnknown, _ = object["change_unknown"].(bool)
 	run.Duration, run.Timed = integral(object["duration"])
 	run.Forge, _ = object["forge"].(string)
+	run.Regate = stringLists(object["regate"])
 	run.Replaces, _ = object["replaces"].(bool)
 	run.Repository, _ = object["repository"].(string)
+	if files := stringLists([]any{object["rereview_files"]}); len(files) == 1 {
+		run.RereviewFiles = files[0]
+	}
 	run.Reviewed, _ = object["reviewed"].(string)
+	run.Rework, run.ReworkLogged = object["rework"].(bool)
 	run.Session, _ = object["session"].(string)
 	run.Target, _ = object["target"].(string)
 	run.When = when
@@ -577,6 +588,93 @@ func plural(count int) string {
 		return ""
 	}
 	return "s"
+}
+
+// A line without `rework` predates it, not a run without one.
+func reportReworks(w io.Writer, runs []Run) {
+	logged, reworks, rounds, regated, read := 0, 0, 0, 0, 0
+	checks, files := map[string]int{}, map[string]int{}
+	durations := map[bool][]float64{}
+	for _, run := range runs {
+		if !run.ReworkLogged {
+			continue
+		}
+		logged++
+		if run.Rework {
+			reworks++
+		}
+		if len(run.Regate) > 0 {
+			regated++
+		}
+		rounds += len(run.Regate)
+		for _, round := range run.Regate {
+			for _, check := range round {
+				checks[check]++
+			}
+		}
+		if len(run.RereviewFiles) > 0 {
+			read++
+		}
+		for _, file := range run.RereviewFiles {
+			files[file]++
+		}
+		if run.Timed && run.Duration > 0 {
+			durations[run.Rework] = append(durations[run.Rework], float64(run.Duration))
+		}
+	}
+	if logged == 0 {
+		fmt.Fprintln(w, "\nReworks, re-gates and re-review files: no checkpoint logs them")
+		return
+	}
+	fmt.Fprintf(w, "\nReworks: %d of %d checkpoints logging them were one", reworks, logged)
+	for _, held := range []bool{true, false} {
+		label := map[bool]string{false: "others", true: "reworks"}[held]
+		if len(durations[held]) > 0 {
+			fmt.Fprintf(w, "; median duration of %s %.1fm over %d", label, Median(durations[held])/60, len(durations[held]))
+		}
+	}
+	fmt.Fprintln(w)
+	rerun := "none"
+	if len(checks) > 0 {
+		names := slices.SortedFunc(maps.Keys(checks), func(left string, right string) int {
+			return cmp.Or(checks[right]-checks[left], strings.Compare(left, right))
+		})
+		counted := make([]string, 0, len(names))
+		for _, name := range names {
+			counted = append(counted, fmt.Sprintf("%s %d", name, checks[name]))
+		}
+		rerun = strings.Join(counted, ", ")
+	}
+	fmt.Fprintf(w, "Re-gates: %d rounds in %d of %d checkpoints; checks rerun: %s\n", rounds, regated, logged, rerun)
+	counts := make([]string, 0, len(rereviewFiles))
+	for _, file := range rereviewFiles {
+		counts = append(counts, fmt.Sprintf("%s %d", file, files[file]))
+	}
+	fmt.Fprintf(w, "Re-review files read, over %d re-reviews: %s\n", read, strings.Join(counts, ", "))
+}
+
+func stringLists(value any) [][]string {
+	outer, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	lists := make([][]string, 0, len(outer))
+	for _, entry := range outer {
+		inner, ok := entry.([]any)
+		if !ok {
+			return nil
+		}
+		list := make([]string, 0, len(inner))
+		for _, item := range inner {
+			text, ok := item.(string)
+			if !ok {
+				return nil
+			}
+			list = append(list, text)
+		}
+		lists = append(lists, list)
+	}
+	return lists
 }
 
 // The log holds git's physical toplevel: /tmp's and TMPDIR's symlink-resolved forms must match too.

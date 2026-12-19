@@ -15,7 +15,15 @@ out.
 - `mode`: `full`, `small`.
 - `origin`: `change`, `earlier` (code older than the change), `fix` (introduced
   by a fix in this run).
+- `regate`: each round §6 ran, as its `== round:` line lists the checks,
+  `ele plan check <path>` included: in `regate.log`, read before a full rerun
+  deletes it, and for that rerun in `gate.log`; `[]` where §6 ran none.
 - `rereview`: `ran`, `skipped` (§8 found the fingerprint unmoved).
+- `rereview_files`: where `rereview` is `ran`, the reviewer files §8's prompt
+  named: `bugs`, `conventions-prose`, `spec`; left out where it is `skipped`.
+- `rework`: `true` where this checkpoint reviews a change the user asked for
+  after the report of one this session just recorded (`references/DELTA.md`'s
+  Rework), else `false`.
 - `scope`: `branch`, `delta` (the freeze wrote a delta), `uncommitted`.
 - `severity`: `blocker` (wrong on the main path: wrong output, lost data, a broken
   build), `defect` (wrong only in a reachable edge case), `quality` (correct, but
@@ -28,7 +36,7 @@ out.
   `user`, origin `earlier`.
 - `verdict`: `deliberate` (confirmed and left on purpose), `fixed`, `open`
   (reported as a question), `refuted`.
-- `version`: `1`, the log rules this skill writes to.
+- `version`: `2`, the log rules this skill writes to.
 
 ## Mutations
 

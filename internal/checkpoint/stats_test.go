@@ -147,6 +147,28 @@ func TestWriteStatsCreditsSeverityAndSharedFindingsAndTimesRuns(t *testing.T) {
 	}
 }
 
+func TestWriteStatsKeepsRunsWithAReworkApartAndCountsReGatesAndReReviewFiles(t *testing.T) {
+	older := statsRecord(`"duration":60,`, "[]", "small")
+	skipped := strings.Replace(statsRecord(`"duration":240,"regate":[["test"]],"rework":false,`, "[]", "small"), `"rereview":"ran"`, `"rereview":"skipped"`, 1)
+	logPath := writeStatsLog(t,
+		statsRecord(`"duration":600,"regate":[["lint","test"],["test"]],"rereview_files":["bugs","spec"],"rework":true,`, "[]", "full"),
+		statsRecord(`"duration":120,"regate":[],"rereview_files":["bugs"],"rework":false,`, "[]", "small"),
+		skipped,
+		older,
+	)
+
+	output := writeStats(t, logPath, 30)
+
+	for _, line := range []string{
+		"Reworks: 1 of 3 checkpoints logging them were one; median duration of reworks 10.0m over 1; median duration of others 3.0m over 2",
+		"Re-gates: 3 rounds in 2 of 3 checkpoints; checks rerun: test 3, lint 1",
+		"Re-review files read, over 2 re-reviews: bugs 2, conventions-prose 0, spec 1",
+	} {
+		require.Contains(t, strings.Split(output, "\n"), line, output)
+	}
+	require.Contains(t, writeStats(t, writeStatsLog(t, older), 30), "\nReworks, re-gates and re-review files: no checkpoint logs them\n", "an older line is no run without a rework")
+}
+
 func TestWriteStatsLeavesOutRunsOverATemporaryRepository(t *testing.T) {
 	temporary := t.TempDir()
 	resolved, err := filepath.EvalSymlinks(temporary)

@@ -77,9 +77,16 @@ func (s State) hashes() map[string]string {
 	return hashes
 }
 
-// Close ends a run that stops without a record, so it stops the clock too; a record leaves the clock for the log.
+// Close ends a run that stops without a record, so it stops the clock and drops the copies too; a record leaves both for the log.
 func Close(ctx context.Context, root string, session string) error {
-	return endRun(ctx, root, session, ".frozen", ".open", ".started", ".state")
+	if err := endRun(ctx, root, session, ".frozen", ".open", ".started", ".state"); err != nil {
+		return err
+	}
+	run, err := RunFile(ctx, root, session)
+	if err != nil {
+		return err
+	}
+	return removeCopies(run)
 }
 
 // Covered ignores dirt outside paths: another session's work does not hold a reviewed turn.
@@ -809,7 +816,7 @@ func sweepStale(ctx context.Context, root string) {
 	}
 	cutoff := time.Now().Add(-staleAfter)
 	sweep(filepath.Dir(file), cutoff, func(name string) bool {
-		return elesName.MatchString(name) && (slices.Contains([]string{".frozen", ".mutations", ".open", ".started", ".state"}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
+		return elesName.MatchString(name) && (slices.Contains([]string{copiesSuffix, ".frozen", ".mutations", ".open", ".started", ".state"}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
 	})
 	if directory, err := stateDirectory(); err == nil {
 		sweep(directory, cutoff, func(string) bool { return true })

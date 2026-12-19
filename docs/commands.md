@@ -1070,17 +1070,23 @@ over 200 paths are changed, past the fingerprint's cap.
 `freeze` writes each path's diff against `HEAD`, or `--base`, into `<dir>` with
 a fingerprint, says how many dirty paths past 200 went unfingerprinted, and
 opens or extends the session's run for two hours; `--start`, or a freeze two
-hours after the last, restarts its clock. It takes each path literally, never
-as a glob, diffs its bytes, never a textconv, and refuses a root that is not a
-repository, a `--base` that is not a commit, a path with no change, an
-untracked path that is not a file, a directory or an untracked symlink to one,
-an untracked path inside a nested repository, a path inside `.git`, a path not
-relative to the root as git prints it, one holding a newline, a repository with
-no commit yet, and a `<dir>` holding another root's checkpoint files. A file
-git's attributes mark binary still diffs as binary. A call missing its root,
-`<dir>`, `--base` commit or paths prints the reason before the synopsis. `hash`
-prints the fingerprint of the changed paths, a symlink hashed by its link text
-as git does, for comparing with a freeze's.
+hours after the last, restarts its clock. A freeze that starts a run keeps
+copies of its paths for the session, which outlast `record` until `log` or
+`close`; each later freeze in the run writes `checkpoint-<repo>.fixes.diff`,
+what moved since those copies over the paths of both freezes, a path returned to
+`HEAD` or deleted included, or, where nothing moved, says so and writes none. A
+`--base` freeze, or one past 200 dirty paths, keeps no copies and writes no
+fixes diff. It takes each path literally, never as a glob, diffs its bytes,
+never a textconv, and refuses a root that is not a repository, a `--base` that
+is not a commit, a path with no change, an untracked path that is not a file, a
+directory or an untracked symlink to one, an untracked path inside a nested
+repository, a path inside `.git`, a path not relative to the root as git prints
+it, one holding a newline, a repository with no commit yet, and a `<dir>`
+holding another root's checkpoint files. A file git's attributes mark binary
+still diffs as binary. A call missing its root, `<dir>`, `--base` commit or
+paths prints the reason before the synopsis. `hash` prints the fingerprint of
+the changed paths, a symlink hashed by its link text as git does, for comparing
+with a freeze's.
 `record` marks what the run froze as reviewed, as its last freeze saw it, and
 ends the run, refusing when a frozen path moved since that freeze; it keeps
 the previous record's other paths that are still dirty, each at the bytes that
@@ -1091,14 +1097,14 @@ there. `log` appends a checkpoint's or review's record, read on stdin.
 refusing an absolute glob, one with a `.`, `..` or empty segment, one matching
 any path such as `*` or `**`, and one matching over half the repository's
 tracked and untracked paths.
-Every freeze sweeps abandoned runs' files, crashed records' tmp files, and
-sessions' opt-outs, baselines and edited-path lists, once untouched for 7 days;
-a record stays. `density` measures the comment share of the diff since
-`--ref`. `gate`, `snapshot` and `end` read their hook's input on stdin, and run
-by hand on a terminal they say so and exit 1, rather than wait. `end` deletes
-the ending session's lists of edited paths, which keep its uncommitted files
-out of other sessions' gates, except when it ended by `/clear` or `/resume`,
-whose process carries on. `stats` reports what checkpoints
+Every freeze sweeps abandoned runs' files and copies, crashed records' tmp
+files, and sessions' opt-outs, baselines and edited-path lists, once untouched
+for 7 days; a record stays. `density` measures the comment share of the diff
+since `--ref`. `gate`, `snapshot` and `end` read their hook's input on stdin,
+and run by hand on a terminal they say so and exit 1, rather than wait. `end`
+deletes the ending session's lists of edited paths, which keep its uncommitted
+files out of other sessions' gates, except when it ended by `/clear` or
+`/resume`, whose process carries on. `stats` reports what checkpoints
 found from `--since`, by default 30 days back from `--until` or from today, to
 before `--until`, then what
 each cost: it syncs first, unless `--no-sync`, and joins each logged checkpoint
@@ -1113,8 +1119,13 @@ record sent its own, `mutations`: the counts `mutate` kept in every run of this
 session, summed and then cleared, zeros where none ran. A record carrying
 `version` is held to that version's rules, one above this ele's refused with a
 line to upgrade; from version 1, a sent `mutations` is refused, while
-`hand_mutations` keeps a count of mutations made by hand apart. A record with
-no `version` is an older skill's.
+`hand_mutations` keeps a count of mutations made by hand apart. From version 2
+a checkpoint names `rework`, whether it reviewed a change asked for after the
+report of a checkpoint the session had just recorded; `regate`, each re-gate
+round's check names; and, where the re-review ran, `rereview_files`, the
+reviewer files it read. `stats` counts them over the lines that carry them,
+with the duration of runs with a rework and without apart. A record with no
+`version` is an older skill's.
 
 `mutate` breaks the code a test covers and reads what the tests make of it.
 Each mutation, `--file`'s `--old` anchor replaced by `--new`, or each line of

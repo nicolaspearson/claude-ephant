@@ -122,13 +122,15 @@ quality held."
   or `ele:architect` is not listed, ticket-audit's and plan-audit's method
   subagents name no type and so run on the session's model, and mine launches
   a general agent a batch. How many launches each makes is not measured
-- As of 2026-12-16: only `ele checkpoint record` keeps copies of reviewed
-  bytes, and it ends the run, deleting the run's markers but its start time;
-  `checkpoint-<repo>.delta.diff` diffs against the last record
-  (`internal/checkpoint`, `Record`, `Freeze` and `freezeDelta`). So inside a
-  run the re-reviewer is given two whole diffs, and a rework before the record
-  starts a whole-diff checkpoint. The skill's "goes red once, in this run" and
-  "Every review runs fresh" make each mutation rerun in each checkpoint
+- As of 2026-12-18, before freeze-copies: only `ele checkpoint record` keeps
+  copies of reviewed bytes (gate-run's `gate.start.d` copies dirty Go files for
+  the re-gate, not reviewed bytes), and it ends the run, deleting the run's
+  markers but its start time; `checkpoint-<repo>.delta.diff` diffs against the
+  last record (`internal/checkpoint`, `Record`, `Freeze` and `freezeDelta`).
+  So inside a run the re-reviewer is given two whole diffs, and a rework
+  before the record starts a whole-diff checkpoint. The skill's "goes red
+  once, in this run" and "Every review runs fresh" make each mutation rerun in
+  each checkpoint
 - As of 2026-12-16: no Go code mutates source or runs a user's test command,
   and no ele command runs a subprocess under a timeout (`context.WithTimeout`
   appears in one test and no command's code). The log counts a mutation as
@@ -166,7 +168,7 @@ quality held."
   rerun the full gate. The Stop gate counts an `ele checkpoint` subcommand as
   work unless `cmd/ele`'s `eleNotWork` lists it, as it lists `base`, `check`,
   `density`, `hash`, `log`, `record` and `stats`, and not `freeze` or `close`
-- As of 2026-12-16: `plugin/skills/checkpoint/SKILL.md` is 499 lines at HEAD
+- As of 2026-12-18: `plugin/skills/checkpoint/SKILL.md` is 490 lines at HEAD
   against the skill lint's limit of under 500 (`internal/skilllint`,
   `maxSkillLines`). rex-mode's and matt-pocock-port's items edit the same file
 - As of 2026-12-16: the research's parent breakdown put a checkpoint at about
@@ -1014,7 +1016,7 @@ quality held."
       `references/LOG.md`, `references/PLAN-GATE.md`, the review skill's log
       step, the spec's Log bullet, the review spec's log lines,
       `docs/improving-ele.md` and design.md's Mining say what changed
-  - blocked: ci-manifest, matt-pocock-port/design-heuristics,
+  - blocked: matt-pocock-port/design-heuristics,
     matt-pocock-port/test-antipatterns; the list takes the hunts those two add
   - next: when this item ticks, propose the correction skill as a plan
     candidate, the list it waited on being there
@@ -1136,26 +1138,23 @@ quality held."
     the clone's `ele mutate`, 57 mutations; `task check FORCE=1` and
     `task audit` green through `ele checkpoint gate-run`
 - [ ] freeze-copies: a freeze that starts a run, by `--start` or after the
-      two-hour lapse, replaces any earlier copies with copies of what it
-      froze, kept per session and repository beside the run's markers and
-      swept with them, with the fingerprint of the last freeze a review was
-      given, the starting one or a rework's. A later freeze in the same run
-      also writes a fixes-only diff against them, over the paths of both
-      freezes so that a path a fix returned to HEAD or deleted still shows,
-      and the re-reviewer is given it in place of the two whole diffs. A
-      rework before the record goes on in the same run: the skill's Scope says
-      when its freeze leaves out `--start`, and the rework's reviewers read
-      only what moved. Branch scope, a capped freeze and a file outside git
-      keep no copies and the two whole diffs. The log gains whether the run
-      held a rework, which checks each re-gate reran, by their manifest names,
-      and which reviewer files the re-review read, and stats prints them, runs
-      with a rework apart. The skill's Scope, Re-review and Log steps,
-      `references/DELTA.md`, `references/LOG.md`, the spec's run and record
-      bullets, `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md` and
-      `ele checkpoint freeze --help` say so
-  - blocked: ci-manifest, gate-sessions/foreign-edits,
-    gate-sessions/record-merge; the last two rewrite `Record`, the delta and
-    the sweep
+      two-hour lapse, replaces any earlier copies with copies of what it froze,
+      kept per session and repository beside the run's markers, outlasting a
+      record as `.started` and `.mutations` do, removed by `ele checkpoint log`
+      or `close` and swept with them, with the fingerprint of that freeze. A
+      later freeze in the same run also writes a fixes-only diff against them,
+      over the paths of both freezes so that a path a fix returned to HEAD or
+      deleted still shows, and the re-reviewer is given it in place of the two
+      whole diffs. A rework, a change asked for after the report, is a new
+      checkpoint whose delta reviews only what moved since the record. Branch
+      scope, a capped freeze and a file outside git keep no copies and the two
+      whole diffs. The log gains whether the checkpoint was a rework, which
+      checks each re-gate reran, by their manifest names, and which reviewer
+      files the re-review read, and stats prints them, runs with a rework apart.
+      The skill's Scope, Re-review and Log steps, `references/DELTA.md`,
+      `references/LOG.md`, the spec's run and record bullets,
+      `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md` and `ele
+      checkpoint freeze --help` say so
   - done when a test freezes, edits one path and freezes again, and the
     fixes-only diff holds that edit alone; a test returns a frozen path to
     HEAD and the diff shows its removal; a test starts a new run over the same
@@ -1163,7 +1162,48 @@ quality held."
     logged line with a rework and a re-gate is stored and printed by stats;
     each has gone red once; and a real checkpoint with a fix gives its
     re-reviewer that diff, its transcript showing a Read of each reviewer file
-    that applied, and a real rework before a record goes on in its run
+    that applied
+  - as of 2026-12-18, premise check at f1d34f2: all three blockers are
+    ticked. A run's markers are `internal/checkpoint` `RunFile`s per
+    repository and session (`.started`, `.frozen`, `.state`, `.open`,
+    `.mutations`); `Record`'s `endRun` removes `.frozen`, `.open` and
+    `.state`, so the only per-run fingerprint, `.state`, is gone by the time
+    `ele checkpoint log` runs, and log-faults and mutate-credit need the
+    copies and fingerprint to outlast a record as `.started` and `.mutations`
+    do, and `sweepStale` to know their suffix. `freezeDelta` diffs against
+    the repository's record, which `carryReviewed` may fill from another
+    session, not against this run's first freeze. `Freeze` refuses a path
+    with no change, so the fixes-only diff takes the first freeze's paths
+    from the stored copies, not its arguments. Branch scope is the `against
+    == "HEAD"` test in `Freeze`; a capped freeze is `State.Capped`, which
+    only labels the summary; a file outside git has no code, the skill never
+    freezes one. `Problems` allows any unknown log field, so the new fields
+    need rules. `GateRun` writes `== round:` lines into `regate.log`, which a
+    full rerun deletes. The skill has no rework rule yet. The seeded eval
+    `checkpoint-seeded-rereview-cd`'s grader `passes-inputs` requires both
+    whole diffs in the re-reviewer's prompt
+  - ruled by the user, 2026-12-18: a rework's freeze passes `--rework`,
+    which writes the fixes-only diff against the stored copies and then
+    replaces them and the fingerprint, keeping the run's clock and mutations,
+    and refuses with `--start` or with no open run; a plain later freeze
+    writes the fixes-only diff and replaces nothing. `passes-inputs` changes
+    in this item to require the fixes-only diff
+  - ruled by the user, 2026-12-19, superseding the `--rework` ruling above: the
+    checkpoint's review found the skill records and logs in the turn it
+    reports, so no run is open when a rework is asked and `--rework` could
+    never run. `--rework` is dropped; a rework is a new `--start` checkpoint
+    whose delta diffs against the bytes the record reviewed, logged with
+    `rework` true
+  - as of 2026-12-19: built: copies kept per run, the fixes-only diff,
+    `rework`, `regate` and `rereview_files` in the log at version 2, stats,
+    docs, spec, skill and the `passes-inputs` grader; 16 mutations of the new
+    tests went red in a checkpoint run. Not observed: a real checkpoint whose
+    re-reviewer reads the fixes diff, since that checkpoint's run lapsed while
+    a ruling waited and its re-review got both whole diffs
+  - next: after this lands, a checkpoint with a fix run in one sitting on a
+    build carrying it; check its re-review prompt names
+    `checkpoint-<repo>.fixes.diff` and its transcript Reads each reviewer file
+    that applied, then tick
 - [ ] mutate-credit: a mutation `ele mutate` recorded as red, with its
       `--test` files, is credited in a later checkpoint of the same session
       while those files and the mutated file hash as they did then; one given
@@ -1173,12 +1213,17 @@ quality held."
       `references/LOG.md`, the spec, `docs/checkpoint-and-ticket-audit.md`,
       `docs/commands.md` and `ele mutate --help` say when a red is carried and
       when it reruns
-  - blocked: freeze-copies, mutate-command
+  - blocked: freeze-copies
   - done when a test records a red, changes neither file and sees it credited
     after a record; changes the test file, then the mutated file, and sees it
     rerun each time; records one with no `--test` file and sees it rerun; each
-    having gone red once; and the log's mutation counts say how many were
-    credited
+    having gone red once; a bun test mutation that turns its named test red
+    is read as red; and the log's mutation counts say how many were credited
+  - as of 2026-12-18, from gate-sessions' checkpoint: `ele mutate` reads only
+    go test output, so a bun test mutation (`bun test ./omp`) that turned its
+    test red printed `inconclusive: a failure it cannot read (exit 1)` though
+    its log showed `(fail)` on the named test; omp extension mutations are
+    read by hand and not counted red
 - [ ] log-faults: the log's known faults. A checkpoint logged `rereview:
       skipped` whose bytes at the record differ from the last freeze a review
       was given is refused, from the fingerprint freeze-copies keeps, in a
@@ -1188,7 +1233,7 @@ quality held."
       longer refused, as mutate-command has already done for a record without
       a `mutations` field. The checkpoint skill's Log step,
       `references/LOG.md` and the spec's Log bullet say what changed
-  - blocked: freeze-copies, mutate-command
+  - blocked: freeze-copies
   - done when a test for each fault fixed, the loosened refusal included, has
     gone red once; a rework with no later fix logs `rereview: skipped` and is
     stored; and each fault not fixed has its reason written here
@@ -1200,9 +1245,6 @@ quality held."
       the paths the session keeps. The skill's Scope keeps what needs
       judgement; `eleNotWork`, the spec, `docs/commands.md` and `ele
       checkpoint scope --help` say so
-  - blocked: gate-sessions/foreign-edits, gate-sessions/record-merge; they
-    change how the gate reads a session's paths and what the coverage check
-    prints
   - done when a test over a tree with a rename, an untracked directory and a
     path staged differently prints all three lists, a tree mid-merge is
     refused, each having gone red once, and a real checkpoint's Scope makes no
@@ -1316,7 +1358,7 @@ quality held."
 - [ ] eval-after: on the user's word, the seeded suite is run again once the
       new reviewer agent and the fixes-only re-review are in, and its verdicts
       written beside eval-seeded's
-  - blocked: freeze-copies, session-reviewer
+  - blocked: freeze-copies
   - done when both sets of verdicts sit side by side under this item, each
     first-review case's record shows `ele:session-reviewer` launched and the
     re-review case's the fixes-only diff given, and a defect caught before and
@@ -1333,37 +1375,34 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: commits-command, conventions-command, eval-after, log-faults,
-    log-vocabulary, mutate-credit, regate-command
+  - blocked: commits-command, eval-after, log-faults, log-vocabulary,
+    mutate-credit
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
+  - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal
+    owner since 2026-12-18, so sessions in the window may carry edit-check
+    hints; it is named among the reasons outside this plan for what moved,
+    and those sessions stay in
   - done when both sets of measures sit side by side under this item, each
     requirement has a verdict, and each one not met has the user's ruling
     written here
+- [ ] clear-hint: checkpoint, once its commit lands above `compact_hint_at`,
+      proposes `/clear`, with `/ele:handoff` only where no plan progress line
+      covers what comes next; the checkpoint skill, the
+      `.documentation/specs/checkpoint-and-ticket-audit.md` Checkpoint
+      section's Plans bullet, `docs/checkpoint-and-ticket-audit.md`, the
+      `.documentation/specs/design.md` Session handoff section and
+      `docs/handoffs-and-reminders.md` "When to hand off" say so
+  - done when the five texts say so, each command or setting named checked
+    against `ele --help` and `ele config`, and a real checkpoint in a session
+    past `compact_hint_at` proposes `/clear`, with `/ele:handoff` only where no
+    progress line covers what comes next
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/checkpoint-cost.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
       .documentation/plans/checkpoint-cost.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-17, from hint-decision: checkpoint, once its commit lands above
-  `compact_hint_at`, proposes `/clear`, with `/ele:handoff` only where no plan
-  progress line covers what comes next; the checkpoint skill, the
-  `.documentation/specs/checkpoint-and-ticket-audit.md` Checkpoint section's
-  Plans bullet, `docs/checkpoint-and-ticket-audit.md`, the
-  `.documentation/specs/design.md` Session handoff section and
-  `docs/handoffs-and-reminders.md` "When to hand off" say so
-- 2026-12-18, from gate-sessions' checkpoint: `ele mutate` reads only go test
-  output, so a bun test mutation (`bun test ./omp`) that turned its test red
-  printed `inconclusive: a failure it cannot read (exit 1)` though its log
-  showed `(fail)` on the named test; omp extension mutations are read by hand
-  and not counted red
-- 2026-12-18, from edit-time-checks' edit-batch-cost: `edit_checks` went on
-  for the personal owner on 2026-12-18 and stays on until edit-time-checks'
-  edit-trial-result rules, so cost-after's window, not yet open, may hold
-  sessions the hook hinted; the ruling is asked once, in edit-time-checks'
-  Inbox, and written in both plans
 
 ## Out of scope
 

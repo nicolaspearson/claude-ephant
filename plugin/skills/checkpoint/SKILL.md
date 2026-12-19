@@ -330,21 +330,23 @@ a file outside git (`references/OUTSIDE-GIT.md`), or a held tick, which no fix
 moves. With no fix made, the second freeze below repeats the first and only the
 Spec bullet applies.
 
-Freeze again, into a second directory so the first freeze survives; git cannot
-diff the fixes alone without a stash or commit. Create the directory first. Name
-the change list plus every file a fix created, less any path a fix returned to
-HEAD and any untracked file it deleted — the freeze refuses a path with nothing
-to diff. Launch one fresh `ele:checkpoint-reviewer`, Bugs included on purpose,
-or, where that type is not listed, the general agent passing `effort: high`, with:
+Freeze again into a second directory, created first, naming the change list plus
+every file a fix created, less any path a fix returned to HEAD and any untracked
+file it deleted — the freeze refuses a path with nothing to diff. It writes
+`checkpoint-<repo>.fixes.diff`, what moved since the reviewed freeze, such paths
+included; where a freeze wrote none, or a file outside git changed, the
+re-reviewer gets both directories' frozen diffs. Launch one fresh
+`ele:checkpoint-reviewer`, Bugs included on purpose, or, where that type is not
+listed, the general agent passing `effort: high`, with:
 
-- Both frozen diffs, the files the fixes touched and the findings they fixed
+- The fixes diffs, the files the fixes touched and the findings they fixed
 - The brief's Settled, Report only and Errors fields, Report only also naming `regate.log` where §6 wrote one
 - When the spec reviewer ran, §7 wrote a line or held a tick: each such item
   quoted whole as the brief quotes it, what the change sets out to deliver and the
   brief's Observed field; for a held tick, also the commits holding its work
   where any are committed
 
-It reads the reviewer files that apply, scoped to what the fixes changed:
+Its prompt names, by absolute path, the reviewer files that apply to the fixes:
 
 - **Bugs**, if any code changed: what did the fixes break or fail to close?
 - **Conventions**, if anything was renamed, moved or reordered, or a fix closed
@@ -437,10 +439,8 @@ ele checkpoint log <root> <<'EOF'
  "findings": [{"also_raised_by": ["bugs"], "category": "stale-comment", "origin": "fix",
    "severity": "quality", "source": "prose", "stage": "rereview",
    "summary": "Comment still names the old flag.", "verdict": "fixed"}],
- "mode": "full",
- "rereview": "ran",
- "scope": "uncommitted",
- "version": 1}
+ "mode": "full", "regate": [["test"]], "rereview": "ran", "rereview_files": ["bugs"],
+ "rework": false, "scope": "uncommitted", "version": 2}
 EOF
 ```
 

@@ -104,6 +104,28 @@ func TestFreezeChoosesTheModeFromLinesAndKind(t *testing.T) {
 	}
 }
 
+func TestFreezeCopiesEndWithTheLogOrTheClose(t *testing.T) {
+	root := project(t)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", session)
+	run, err := RunFile(context.Background(), root, session)
+	require.NoError(t, err)
+	other, err := RunFile(context.Background(), root, "another-session")
+	require.NoError(t, err)
+	writeFile(t, root, "main.go", "package main // one\n")
+	freeze(t, root, FreezeOptions{StartsRun: true}, "main.go")
+	freeze(t, root, FreezeOptions{Session: "another-session", StartsRun: true}, "main.go")
+	require.NoError(t, Record(context.Background(), root, session))
+	require.DirExists(t, run+".copies", "the copies outlast a record")
+
+	require.NoError(t, Append(context.Background(), root, map[string]any{}, filepath.Join(t.TempDir(), "log.jsonl"), time.Now()))
+	require.NoDirExists(t, run+".copies", "the log ends the run's copies")
+
+	freeze(t, root, FreezeOptions{StartsRun: true}, "main.go")
+	require.NoError(t, Close(context.Background(), root, session))
+	require.NoDirExists(t, run+".copies", "close ends the run's copies")
+	require.DirExists(t, other+".copies", "another session's run keeps its own")
+}
+
 func TestFreezeCountsABinaryOrUntrackedPathAsFullMode(t *testing.T) {
 	root := project(t)
 	writeFile(t, root, "blob.bin", "\x00\x01")
@@ -189,6 +211,30 @@ func TestFreezeDiffsTheBytesNotATextconv(t *testing.T) {
 	require.Contains(t, diff, "+fresh\n")
 	require.NotContains(t, diff, "NEW")
 	require.NotContains(t, diff, "FRESH")
+}
+
+func TestFreezeKeepsNoCopiesForABranchReviewOrPastThePathCap(t *testing.T) {
+	root := project(t)
+	out := t.TempDir()
+	fixes := filepath.Join(out, "checkpoint-"+filepath.Base(root)+".fixes.diff")
+	run, err := RunFile(context.Background(), root, session)
+	require.NoError(t, err)
+	writeFile(t, root, "main.go", "package main // one\n")
+	freeze(t, root, FreezeOptions{OutDir: out, StartsRun: true}, "main.go")
+	require.DirExists(t, run+".copies")
+
+	writeFile(t, root, "main.go", "package main // two\n")
+	freeze(t, root, FreezeOptions{Against: head(t, root), OutDir: out}, "main.go")
+	require.NoDirExists(t, run+".copies", "a branch review covers commits, which no copy describes")
+	require.NoFileExists(t, fixes)
+
+	under := make([]string, 0, pathCap)
+	for index := range pathCap {
+		under = append(under, fmt.Sprintf("a/%03d.txt", index))
+		writeFile(t, root, under[index], "x\n")
+	}
+	freeze(t, root, FreezeOptions{OutDir: out, StartsRun: true}, append(under, "main.go")...)
+	require.NoDirExists(t, run+".copies", "past the path cap no fingerprint stands for the copies")
 }
 
 func TestFreezeKeepsTheLastDiffWhenGitFails(t *testing.T) {
@@ -444,6 +490,36 @@ func TestFreezeRefusesPathsItCannotDiff(t *testing.T) {
 	require.ErrorContains(t, err, "is not a git repository")
 }
 
+func TestFreezeStartsTheCopiesAfreshWithEachRun(t *testing.T) {
+	root := project(t)
+	out := t.TempDir()
+	fixes := filepath.Join(out, "checkpoint-"+filepath.Base(root)+".fixes.diff")
+	run, err := RunFile(context.Background(), root, session)
+	require.NoError(t, err)
+	writeFile(t, root, "main.go", "package main\n// one\n")
+	freeze(t, root, FreezeOptions{OutDir: out, StartsRun: true}, "main.go")
+	writeFile(t, root, "main.go", "package main\n// one\n// two\n")
+	freeze(t, root, FreezeOptions{OutDir: out}, "main.go")
+	require.FileExists(t, fixes)
+
+	writeFile(t, root, "main.go", "package main\n// one\n// two\n// three\n")
+	require.NotContains(t, freeze(t, root, FreezeOptions{OutDir: out, StartsRun: true}, "main.go"), "reviewed freeze")
+	require.NoFileExists(t, fixes, "--start gives its review the whole diff")
+	writeFile(t, root, "main.go", "package main\n// one\n// two\n// three\n// four\n")
+	freeze(t, root, FreezeOptions{OutDir: out}, "main.go")
+	require.Contains(t, readFile(t, fixes), "+// four")
+	require.NotContains(t, readFile(t, fixes), "+// three")
+
+	past := time.Now().Add(-121 * time.Minute)
+	require.NoError(t, os.Chtimes(run+".started", past, past))
+	writeFile(t, root, "main.go", "package main\n// five\n")
+	freeze(t, root, FreezeOptions{OutDir: out}, "main.go")
+	require.NoFileExists(t, fixes, "a freeze past the window starts a run")
+	writeFile(t, root, "main.go", "package main\n// six\n")
+	freeze(t, root, FreezeOptions{OutDir: out}, "main.go")
+	require.Contains(t, readFile(t, fixes), "-// five")
+}
+
 func TestFreezeSweepsFilesUntouchedForAWeek(t *testing.T) {
 	root := project(t)
 	reviewed := filepath.Dir(reviewedFile(t, root))
@@ -451,7 +527,7 @@ func TestFreezeSweepsFilesUntouchedForAWeek(t *testing.T) {
 	require.NoError(t, err)
 	old := time.Now().Add(-8 * 24 * time.Hour)
 	record, fresh := filepath.Join(reviewed, strings.Repeat("a", 40)), filepath.Join(reviewed, strings.Repeat("f", 40))
-	stale := []string{record + ".def.started", record + ".def.open", record + ".def.frozen", record + ".def.state", record + ".tmp-1", filepath.Join(scratch, "abc.optout"), filepath.Join(scratch, "abc")}
+	stale := []string{record + ".def.copies", record + ".def.started", record + ".def.open", record + ".def.frozen", record + ".def.state", record + ".tmp-1", filepath.Join(scratch, "abc.optout"), filepath.Join(scratch, "abc")}
 	kept := []string{record, record + ".paths", filepath.Join(record+".d", "main.go"), filepath.Join(reviewed, "not-ele.state"), fresh + ".def.started", filepath.Join(scratch, "fresh.optout")}
 	for _, path := range append(slices.Clone(stale), kept...) {
 		writeFile(t, filepath.Dir(path), filepath.Base(path), "x\n")
@@ -561,6 +637,59 @@ func TestFreezeWritesTheDeltaSinceTheLastRecord(t *testing.T) {
 	require.NoFileExists(t, delta, "a copy that no longer matches the record is no record")
 }
 
+func TestFreezeWritesTheFixesOfAPathHeadHeldAsASymlink(t *testing.T) {
+	root := project(t)
+	out := t.TempDir()
+	fixes := filepath.Join(out, "checkpoint-"+filepath.Base(root)+".fixes.diff")
+	require.NoError(t, os.Symlink("main.go", filepath.Join(root, "link")))
+	runGit(t, root, "add", "link")
+	runGit(t, root, "commit", "-qm", "link")
+	writeFile(t, root, "main.go", "package main // one\n")
+	freeze(t, root, FreezeOptions{OutDir: out, StartsRun: true}, "main.go")
+	require.NoError(t, os.Remove(filepath.Join(root, "link")))
+	require.NoError(t, os.Symlink("other.go", filepath.Join(root, "link")))
+
+	require.Contains(t, freeze(t, root, FreezeOptions{OutDir: out}, "link", "main.go"), "; 1 moved since the reviewed freeze, 2 lines: ")
+
+	moved := readFile(t, fixes)
+	require.Contains(t, moved, "-main.go")
+	require.Contains(t, moved, "+other.go")
+	require.NotContains(t, moved, "new file mode", "HEAD's link is diffed as a link, not a file turned into one")
+}
+
+func TestFreezeWritesTheFixesSinceTheReviewedFreeze(t *testing.T) {
+	root := project(t)
+	out := t.TempDir()
+	fixes := filepath.Join(out, "checkpoint-"+filepath.Base(root)+".fixes.diff")
+	writeFile(t, root, "main.go", "package main\n// one\n")
+	writeFile(t, root, "kept.go", "package main // kept\n")
+	writeFile(t, root, "gone.go", "package main // gone\n")
+	freeze(t, root, FreezeOptions{OutDir: out, StartsRun: true}, "gone.go", "kept.go", "main.go")
+	require.NoFileExists(t, fixes, "the freeze a review reads whole has nothing to diff against")
+
+	writeFile(t, root, "main.go", "package main\n// one\n// two\n")
+	require.Contains(t, freeze(t, root, FreezeOptions{OutDir: out}, "gone.go", "kept.go", "main.go"), "; 1 moved since the reviewed freeze, 1 lines: "+fixes)
+	require.Equal(t, "+// two", plusMinus(readFile(t, fixes)))
+	require.Contains(t, readFile(t, fixes), "+++ b/main.go")
+	require.NoError(t, Record(context.Background(), root, session))
+
+	writeFile(t, root, "main.go", "package main\n")
+	require.NoError(t, os.Remove(filepath.Join(root, "gone.go")))
+	writeFile(t, root, "new.go", "package main // new\n")
+	require.Contains(t, freeze(t, root, FreezeOptions{OutDir: out}, "kept.go", "new.go"), "; 3 moved since the reviewed freeze")
+	moved := readFile(t, fixes)
+	require.Contains(t, moved, "--- a/gone.go\n+++ /dev/null")
+	require.Contains(t, moved, "-// one", "a path a fix returned to HEAD shows though no freeze names it")
+	require.Contains(t, moved, "--- /dev/null\n+++ b/new.go")
+	require.NotContains(t, moved, "kept.go")
+	require.NotContains(t, moved, "+// two", "a plain freeze leaves the copies as they were")
+
+	writeFile(t, root, "main.go", "package main\n// one\n")
+	writeFile(t, root, "gone.go", "package main // gone\n")
+	require.Contains(t, freeze(t, root, FreezeOptions{OutDir: out}, "gone.go", "kept.go", "main.go"), "; nothing moved since the reviewed freeze")
+	require.NoFileExists(t, fixes)
+}
+
 func base(t *testing.T, root string) string {
 	t.Helper()
 	commit, err := Base(context.Background(), root)
@@ -586,6 +715,16 @@ func numbered(lines int) string {
 		fmt.Fprintf(&text, "%s\n", strings.Repeat("x", line%7+1))
 	}
 	return text.String()
+}
+
+func plusMinus(diff string) string {
+	var changed []string
+	for line := range strings.SplitSeq(diff, "\n") {
+		if (strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++")) || (strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---")) {
+			changed = append(changed, line)
+		}
+	}
+	return strings.Join(changed, "\n")
 }
 
 func readFile(t *testing.T, path string) string {
