@@ -720,8 +720,8 @@ each.
 | `ele spec check`                                | `/ele:spec`, for both readiness levels; `/ele:super-agent`, with `--run`, before it starts or resumes a run |
 | `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `passed`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
 | `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
-| `ele checkpoint check`                          | `/ele:checkpoint`, `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
-| `ele checkpoint ci`, `close`, `conventions`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record`, `regate` | `/ele:checkpoint` |
+| `ele checkpoint check`                          | `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
+| `ele checkpoint ci`, `close`, `conventions`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record`, `regate`, `scope` | `/ele:checkpoint` |
 | `ele checkpoint log`                            | `/ele:checkpoint` and `/ele:review`                |
 | `ele checkpoint stats`                          | `/ele:checkpoint-stats`                            |
 | `ele mutate`                                    | `/ele:checkpoint`: each new or changed test seen red |
@@ -762,6 +762,7 @@ ele checkpoint log [<root>] < <record.json>
 ele checkpoint optout <root> <glob>...
 ele checkpoint record [<root>]
 ele checkpoint regate <root> <scratchpad>
+ele checkpoint scope <root> [--base <commit>]
 ele checkpoint snapshot < <prompt-hook.json>
 ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
 ele mutate --batch <file> [--timeout <duration>] [--log <file>] -- <test command>...
@@ -1067,6 +1068,17 @@ directory's repository. `base` prints the merge-base a branch checkpoint diffs
 against. `check` exits 0 when every changed path is what a checkpoint
 recorded, and 1 when anything changed since, none ran, nothing is changed, or
 over 200 paths are changed, past the fingerprint's cap.
+
+`scope` prints `check`'s line against `HEAD` with anything changed, then the
+change list against `HEAD`, or against `--base` as a branch freeze takes it,
+headed by its path and line counts: tracked and untracked paths, untracked ones
+marked `?` and expanded to their files, a rename by both paths, ele's data
+directory left off. Then the paths staged differently from the working tree, and
+the renames. On a clean tree against `HEAD` it prints the commits ahead of the
+upstream, else `origin/HEAD`, instead, and any path staged differently. With `--base` it prints
+no coverage line, since a record never covers a branch review. It refuses
+unmerged paths, exit 1, naming each, and a `--base` that is not a commit.
+
 `freeze` writes each path's diff against `HEAD`, or `--base`, into `<dir>` with
 a fingerprint, says how many dirty paths past 200 went unfingerprinted, and
 opens or extends the session's run for two hours; `--start`, or a freeze two

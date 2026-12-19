@@ -1137,7 +1137,7 @@ quality held."
     counts with no `mutations` sent. Each new or changed test went red under
     the clone's `ele mutate`, 57 mutations; `task check FORCE=1` and
     `task audit` green through `ele checkpoint gate-run`
-- [ ] freeze-copies: a freeze that starts a run, by `--start` or after the
+- [x] freeze-copies: a freeze that starts a run, by `--start` or after the
       two-hour lapse, replaces any earlier copies with copies of what it froze,
       kept per session and repository beside the run's markers, outlasting a
       record as `.started` and `.mutations` do, removed by `ele checkpoint log`
@@ -1200,10 +1200,15 @@ quality held."
     tests went red in a checkpoint run. Not observed: a real checkpoint whose
     re-reviewer reads the fixes diff, since that checkpoint's run lapsed while
     a ruling waited and its re-review got both whole diffs
-  - next: after this lands, a checkpoint with a fix run in one sitting on a
-    build carrying it; check its re-review prompt names
-    `checkpoint-<repo>.fixes.diff` and its transcript Reads each reviewer file
-    that applied, then tick
+  - asserted at 148dbb6, and observed in the scope-command checkpoint on the
+    clone build of it: `internal/checkpoint` tests freeze, edit one path and
+    freeze again for a fixes-only diff of that edit, return a frozen path to
+    HEAD and see its removal, start a new run for a whole diff, keep no copies
+    for a branch freeze, and store a rework and re-gate line that stats
+    prints, each having gone red under `ele mutate`. That checkpoint's §8
+    freeze wrote `checkpoint-claude-ephant.fixes.diff`, 10 paths moved, its
+    re-review prompt named it, and the re-reviewer's transcript Reads it and
+    bugs.md, conventions-prose.md and spec.md
 - [ ] mutate-credit: a mutation `ele mutate` recorded as red, with its
       `--test` files, is credited in a later checkpoint of the same session
       while those files and the mutated file hash as they did then; one given
@@ -1213,7 +1218,6 @@ quality held."
       `references/LOG.md`, the spec, `docs/checkpoint-and-ticket-audit.md`,
       `docs/commands.md` and `ele mutate --help` say when a red is carried and
       when it reruns
-  - blocked: freeze-copies
   - done when a test records a red, changes neither file and sees it credited
     after a record; changes the test file, then the mutated file, and sees it
     rerun each time; records one with no `--test` file and sees it rerun; each
@@ -1233,22 +1237,48 @@ quality held."
       longer refused, as mutate-command has already done for a record without
       a `mutations` field. The checkpoint skill's Log step,
       `references/LOG.md` and the spec's Log bullet say what changed
-  - blocked: freeze-copies
   - done when a test for each fault fixed, the loosened refusal included, has
     gone red once; a rework with no later fix logs `rereview: skipped` and is
     stored; and each fault not fixed has its reason written here
-- [ ] scope-command: `ele checkpoint scope <root>` runs the coverage check and
-      prints the change list with untracked files marked, the
-      staged-differently and rename lists, and the diff's size, refusing
-      unmerged paths. The skill's Scope runs it again after the formatter, in
-      place of its second status read, and the freeze stays its own call over
-      the paths the session keeps. The skill's Scope keeps what needs
-      judgement; `eleNotWork`, the spec, `docs/commands.md` and `ele
-      checkpoint scope --help` say so
+- [x] scope-command: `ele checkpoint scope <root> [--base <commit>]` runs the
+      coverage check and prints the change list with untracked files marked, the
+      staged-differently and rename lists, and the diff's size, against `--base`
+      where given as the freeze takes it, refusing unmerged paths; on a clean
+      tree it prints the commits ahead of the upstream. The skill's Scope runs
+      it again after the formatter, in place of its second status read, and the
+      freeze stays its own call over the paths the session keeps. The skill's
+      Scope keeps what needs judgement; `eleNotWork`, the spec,
+      `docs/commands.md` and `ele checkpoint scope --help` say so
   - done when a test over a tree with a rename, an untracked directory and a
     path staged differently prints all three lists, a tree mid-merge is
     refused, each having gone red once, and a real checkpoint's Scope makes no
     git call
+  - as of 2026-12-19, premise check at 148dbb6: no `scope` subcommand exists.
+    The coverage check is `cmd/ele` `checkpointCheck` over `internal/checkpoint`
+    `Reviewed`. Reusable: `dirtyPaths` (tracked plus untracked, untracked
+    expanded but not marked), `renamedPaths` (HEAD fixed), `measure` (sized
+    only inside `Freeze`), `diffBase`, `git`. New: a staged-differently
+    comparison and an unmerged refusal; no porcelain or `--cached` read exists
+    in `internal/checkpoint`. `eleNotWork`'s checkpoint list takes `scope`
+    between `regate` and `stats`; the subcommand map, `main.go` synopsis,
+    `help.go` overview and purpose, and `docs/commands.md`'s fence and Used by
+    row follow, `TestCommandsDocHoldsEveryUsageLine` holding the fence. Skill
+    text naming §1's status: §9 and two Errors rows. `references/BRANCH.md`
+    swaps in `git diff <base> --name-status -M`, and the unpushed-commits
+    offer names no command: both are git calls `<root>` alone leaves. Nothing
+    counts a checkpoint's git calls; the session index's `tool` entries
+    between the skill call and the `--start` freeze can count them
+  - asserted in the scope-command commit: `internal/checkpoint`
+    `TestReadScope` tests over a committed fixture: a rename, an untracked
+    directory and a path staged differently print all three lists; a tree
+    mid-merge is refused; also a base that is not a commit, a rename in the
+    working tree with an intent-to-add path, a staged copy whose working copy
+    is back at HEAD, ele's data directory left off, and the commits ahead on a
+    clean tree. `cmd/ele`
+    `TestRunCheckpointScopePrintsTheCoverageLineOnlyAgainstHEAD` holds the
+    coverage line. Each went red under `ele mutate`. This checkpoint's Scope
+    ran `ele checkpoint scope` from a build of the change, then the freeze,
+    and made no git call
 - [x] regate-command: `ele checkpoint regate <root> <scratchpad>` prints the
       `gate-run` call to make, with `--only` and each check's packages where
       the manifest has a per-package form, without it where the gate must run
@@ -1319,7 +1349,6 @@ quality held."
       path another split took, and prints nothing in a run tab, where `ele run
       commit` commits. The skill's Commit message step, `eleNotWork`, the
       spec, `docs/commands.md` and `ele checkpoint commits --help` say so
-  - blocked: scope-command
   - done when tests for a glob that takes no path, a path two splits take, a
     path no split takes, a rename and a dirty path the freeze did not name
     have each gone red once, and a real checkpoint's printed commands come
@@ -1358,7 +1387,6 @@ quality held."
 - [ ] eval-after: on the user's word, the seeded suite is run again once the
       new reviewer agent and the fixes-only re-review are in, and its verdicts
       written beside eval-seeded's
-  - blocked: freeze-copies
   - done when both sets of verdicts sit side by side under this item, each
     first-review case's record shows `ele:session-reviewer` launched and the
     re-review case's the fixes-only diff given, and a defect caught before and

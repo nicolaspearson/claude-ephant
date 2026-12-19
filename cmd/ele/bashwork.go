@@ -17,7 +17,7 @@ var (
 	}
 	// Reads, or ele's own bookkeeping, which changes no repository file. Nil takes any subcommand.
 	eleNotWork = map[string][]string{
-		"checkpoint": {"base", "check", "ci", "conventions", "density", "hash", "log", "record", "regate", "stats"},
+		"checkpoint": {"base", "check", "ci", "conventions", "density", "hash", "log", "record", "regate", "scope", "stats"},
 		"config":     {"get", "list"},
 		"context":    nil,
 		"edit-check": {"stats"},

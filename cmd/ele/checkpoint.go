@@ -45,6 +45,7 @@ func checkpointCommand(ctx context.Context, args []string, stdin io.Reader, stdo
 		"optout":      checkpointOptout,
 		"record":      checkpointRecord,
 		"regate":      checkpointRegate,
+		"scope":       checkpointScope,
 		"snapshot":    checkpointSnapshot,
 		"stats":       checkpointStats,
 	}
@@ -68,15 +69,9 @@ func checkpointBase(ctx context.Context, args []string, _ io.Reader, stdout io.W
 
 func checkpointCheck(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
 	return withCheckpointRoot(ctx, "checkpoint check", args, stdout, stderr, func(root string) int {
-		if !checkpoint.Reviewed(ctx, root) {
-			if _, capped := checkpoint.DirtyPaths(ctx, root); capped > 0 {
-				fmt.Fprintf(stdout, "not covered: %s has changed paths past the fingerprint's cap: %d\n", root, capped)
-				return 1
-			}
-			fmt.Fprintf(stdout, "not covered: %s has changed since a checkpoint, or none ran\n", root)
+		if !checkpointCoverage(ctx, root, stdout) {
 			return 1
 		}
-		fmt.Fprintf(stdout, "covered: every changed path in %s is what a checkpoint reviewed\n", root)
 		return 0
 	})
 }
@@ -177,6 +172,19 @@ func checkpointConventions(ctx context.Context, args []string, _ io.Reader, stdo
 		}
 		return 0
 	})
+}
+
+func checkpointCoverage(ctx context.Context, root string, stdout io.Writer) bool {
+	if !checkpoint.Reviewed(ctx, root) {
+		if _, capped := checkpoint.DirtyPaths(ctx, root); capped > 0 {
+			fmt.Fprintf(stdout, "not covered: %s has changed paths past the fingerprint's cap: %d\n", root, capped)
+			return false
+		}
+		fmt.Fprintf(stdout, "not covered: %s has changed since a checkpoint, or none ran\n", root)
+		return false
+	}
+	fmt.Fprintf(stdout, "covered: every changed path in %s is what a checkpoint reviewed\n", root)
+	return true
 }
 
 func checkpointDensity(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
@@ -490,6 +498,32 @@ func checkpointRoot(ctx context.Context, positional []string, stderr io.Writer) 
 		return "", false
 	}
 	return root, true
+}
+
+func checkpointScope(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("checkpoint scope", stderr)
+	base := flags.String("base", "HEAD", "list the change against this `commit`, as a branch freeze takes it")
+	positional, err := parseInterspersed(flags, args)
+	if err != nil || len(positional) != 1 {
+		if err == nil {
+			fmt.Fprintln(stderr, "ele: checkpoint scope needs a root")
+		}
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	root, ok := checkpointRoot(ctx, positional, stderr)
+	if !ok {
+		return 2
+	}
+	scope, err := checkpoint.ReadScope(ctx, root, *base)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	if *base == "HEAD" && len(scope.Paths) > 0 {
+		checkpointCoverage(ctx, root, stdout)
+	}
+	scope.Write(stdout, root)
+	return 0
 }
 
 // checkpointSnapshot is the prompt hook. The baseline spans a stop-to-stop cycle, not a prompt: a message sent while the turn runs would otherwise re-baseline over edits already made.

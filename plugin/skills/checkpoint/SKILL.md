@@ -13,52 +13,41 @@ Every review runs fresh: no pass is credited from earlier in the session but as
 
 ## 1. Scope
 
-Per repository the change touches, first:
+Per repository the change touches, first; for a branch review read
+`references/BRANCH.md` first and pass its base:
 
 ```sh
-ele checkpoint check <root>
+ele checkpoint scope <root> [--base <base>]
 ```
 
-Covered in every repository: a checkpoint reviewed these exact bytes, and
-staging or committing part of them since does not change that. Say so, repeat its
-commit commands if its report is in view, and stop. Run anyway only when the user
-asks for a fresh review — the record does not see a changed convention file or
-ticket — or for a branch review, which the record never covers.
+Against HEAD with anything changed, its first line says whether a checkpoint
+covers the change. Covered in every repository: a checkpoint reviewed these
+exact bytes, and staging or committing part of them since does not change that.
+Say so, repeat its commit commands if its report is in view, and stop. Run
+anyway only when the user asks for a fresh review — the record does not see a
+changed convention file or ticket — or for a branch review, which the record
+never covers.
 
-Otherwise:
+The rest is the change list, headed by its path and line counts, untracked files
+marked `?` and expanded to their files, each rename by both paths; then the
+paths staged differently from the working tree, for the brief and §9, and the
+renames. It refuses unmerged paths, from a conflict still being resolved: stop
+and say so; this is not a checkpoint.
 
-```sh
-git -C <root> status --porcelain --untracked-files=all
-git -C <root> diff HEAD --stat
-```
-
-Read the two status columns:
-
-- **`U` in either, or `AA` / `DD`** — unmerged paths, from a merge, rebase,
-  cherry-pick, revert or conflicted stash. Stop and say so; this is not a
-  checkpoint.
-- **First column `M`, `A`, `R`, `C` or `T`, second `M`, `D` or `T`** — the staged
-  copy differs from the working tree; list these paths for the brief and for §9.
-
-List any rename by both its old and new path.
-
-Nothing uncommitted and nothing untracked: say so and stop, this is not a
-checkpoint — unless commits sit unpushed, in which case offer a branch review
-(below), or the caller named a branch-scope base. **Outside git**: a change
-editing a file in a symlinked or unversioned directory, which git never reports,
-is a checkpoint on a clean tree too; read `references/OUTSIDE-GIT.md` first.
+Nothing changed: say so and stop, this is not a checkpoint — unless it counts
+commits ahead of its base, in which case offer a branch review (below), or the
+caller named a branch-scope base. **Outside git**: a change editing a file in a
+symlinked or unversioned directory, which git never reports, is a checkpoint on
+a clean tree too; read `references/OUTSIDE-GIT.md` first.
 
 **Branch scope**, when the user asks for a review of the branch or accepts the
 offer, or `/ele:plan` pickup runs it over work already committed with a base it
-names: read `references/BRANCH.md` first; it changes what the sections
-below mean.
+names: read `references/BRANCH.md` first; it changes what the sections below
+mean.
 
-Build the change list: every tracked file in the diff, every untracked file from
-that status, every changed file outside git (`references/OUTSIDE-GIT.md`).
-`git diff HEAD` does not show untracked files, and a review given only the diff
-reviews none of them — the files a change adds usually carry its logic. Without
-`--untracked-files=all` a new directory is one `?? dir/` line, which the freeze
-refuses. Uncommitted work unrelated to this change stays off the list.
+The change list is `ele checkpoint scope`'s, plus every changed file outside git
+(`references/OUTSIDE-GIT.md`), less uncommitted work unrelated to this change.
+Keep its untracked files: the files a change adds usually carry its logic.
 
 Run the repository's formatter over the paths on the change list, so work off
 the list keeps its bytes. Run its linter over the packages (or directories)
@@ -66,13 +55,12 @@ holding them, with no fix flag, since a fixing run over a package rewrites
 siblings off the list; in a Go repository, read `references/GO-LINT.md` first.
 Fix by hand what it reports on lines the change touched; anything else is
 pre-existing, left, and named in §10. What these catch never reaches a reviewer
-as a finding. Then re-read `git status --porcelain` for those paths: a staged
-file the formatter rewrote now differs from its staged copy, and joins the
-staged-differently list for the brief and §9.
+as a finding. Then run `ele checkpoint scope` again: a staged file the formatter
+rewrote joins its staged-differently list, and a path it returned to HEAD leaves
+the change list.
 
 Freeze each repository's diff into the session scratchpad directory, naming every
-path on the change list as its own argument, relative to the root. Leave off any
-path the formatter returned to HEAD; it leaves the change list too:
+path on the change list as its own argument, relative to the root:
 
 ```sh
 ele checkpoint freeze <root> <scratchpad> [--base <base>] --start -- <path> <path> ...
@@ -369,7 +357,7 @@ One line, subject only, in the repo's own style. More than one commit where the
 change splits cleanly, and say why it splits. Run `ele run tab`: where it exits 0 this is a run tab, so read `references/RUN-TAB.md` first; its exit 1, `ele: not a run tab`, is an expected answer, not a failure.
 
 Print the exact commands for the user to run. Per commit: an `add` of that
-commit's untracked paths, each file by name as §1's status lists it, unquoted,
+commit's untracked paths, each file by name as §1's change list names it, unquoted,
 then a `commit` naming that commit's paths after `--`, a rename by both its old
 and new path. A commit given paths takes their working-tree copies and leaves
 anything else staged where it is, so the staged-differently paths from §1 ship
@@ -462,12 +450,11 @@ error here: §5, §6 and Stopping early handle it.
 
 | Error contains | Class | One fix |
 | --- | --- | --- |
-| `<path> is a directory`, `is inside the repository at` or `is neither tracked nor a file` from `freeze` | A directory, or an untracked path missing | Replace a directory with its files from §1's status, checkpointing a submodule or clone as its own repository; drop a missing one |
+| `<path> is a directory`, `is inside the repository at` or `is neither tracked nor a file` from `freeze` | A directory, or an untracked path missing | Replace a directory with its files from §1's change list, checkpointing a submodule or clone as its own repository; drop a missing one |
 | The harness reports the agent type `…checkpoint-reviewer` or `…session-reviewer` unknown | Plugin agent not loaded | Launch the general agent with the same prompt and `effort: high` |
 | `command not found: <tool>` in a §2 check | The check cannot run here | Report it unverified; no retry |
 | `have the change re-reviewed` from `record` | An edit after the last freeze, or a run with no saved fingerprint, unreviewed | Re-review it per §8, then freeze and record; never freeze and record alone |
 | `holds the checkpoint files of` from `freeze` | Two repositories share a basename | Freeze this one into its own subdirectory of the scratchpad, and use that directory for its §8 hash |
-| `not covered: <root> has changed…` from `check`, exit 1 | Expected answer, not a failure | Go on with §1's status; never rerun |
 
 ## Stopping early
 

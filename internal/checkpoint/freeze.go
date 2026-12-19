@@ -66,8 +66,8 @@ func Freeze(ctx context.Context, options FreezeOptions) (string, error) {
 	if against == "HEAD" && diffBase(ctx, root) != "HEAD" {
 		return "", fmt.Errorf("%s has no commit yet; commit once, then checkpoint", root)
 	}
-	if _, err := git(ctx, root, "rev-parse", "-q", "--verify", against+"^{commit}"); err != nil {
-		return "", fmt.Errorf("%s is not a commit in %s", against, root)
+	if err := verifyCommit(ctx, root, against); err != nil {
+		return "", err
 	}
 	starts, startsErr := startsRun(ctx, root, options)
 	if startsErr != nil {
@@ -364,6 +364,21 @@ func known(ctx context.Context, root string, against string, path string) bool {
 	return err == nil && slices.Contains(strings.Split(listed, "\x00"), path)
 }
 
+func nameStatus(output string) ([]string, []string) {
+	fields := strings.Split(strings.TrimSuffix(output, "\x00"), "\x00")
+	var paths, renamed []string
+	for at := 0; at+1 < len(fields); at += 2 {
+		if strings.HasPrefix(fields[at], "R") && at+2 < len(fields) {
+			renamed = append(renamed, fields[at+1], fields[at+2])
+			paths = append(paths, fields[at+1], fields[at+2])
+			at++
+			continue
+		}
+		paths = append(paths, fields[at+1])
+	}
+	return paths, renamed
+}
+
 // A submodule or clone holds a `.git` entry, and the parent lists only its directory, never its untracked files.
 func nestedRepository(root string, path string) string {
 	for directory := filepath.Dir(path); directory != "."; directory = filepath.Dir(directory) {
@@ -412,14 +427,7 @@ func renamedPaths(ctx context.Context, root string, paths []string) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	fields := strings.Split(strings.TrimSuffix(output, "\x00"), "\x00")
-	var renamed []string
-	for at := 0; at+1 < len(fields); at += 2 {
-		if strings.HasPrefix(fields[at], "R") && at+2 < len(fields) {
-			renamed = append(renamed, fields[at+1], fields[at+2])
-			at++
-		}
-	}
+	_, renamed := nameStatus(output)
 	return renamed, nil
 }
 
@@ -445,6 +453,13 @@ func startsRun(ctx context.Context, root string, options FreezeOptions) (bool, e
 	}
 	info, err := os.Stat(run + ".started")
 	return options.StartsRun || err != nil || lapsed(info.ModTime()), nil
+}
+
+func verifyCommit(ctx context.Context, root string, commit string) error {
+	if _, err := git(ctx, root, "rev-parse", "-q", "--verify", commit+"^{commit}"); err != nil {
+		return fmt.Errorf("%s is not a commit in %s", commit, root)
+	}
+	return nil
 }
 
 func (m *measure) count() {

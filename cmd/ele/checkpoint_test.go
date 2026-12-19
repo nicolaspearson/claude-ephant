@@ -856,6 +856,22 @@ func TestRunCheckpointRegatePrintsTheRerunRoundForAPlanFileEditedSinceTheGate(t 
 	require.Equal(t, "Edited since the last round: .documentation/plans/p.md.\n- docs: .documentation/plans/p.md\nele checkpoint gate-run "+root+" "+scratchpad+" --only docs --plan "+filepath.Join(root, ".documentation/plans/p.md")+"\n", output)
 }
 
+func TestRunCheckpointScopePrintsTheCoverageLineOnlyAgainstHEAD(t *testing.T) {
+	root := hookRepository(t)
+	head, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
+	require.NoError(t, err)
+	base := strings.TrimSpace(string(head))
+	writeTestFile(t, root, "main.go", "package main // edited\n")
+
+	output, code := runCheckpoint(t, "scope", root)
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "not covered: "+root+" has changed since a checkpoint, or none ran\nchange list against HEAD, 1 paths, 2 lines, untracked marked ?:\n  main.go\nstaged differently: none\nrenamed: none\n", output)
+
+	output, code = runCheckpoint(t, "scope", root, "--base", base)
+	require.Equal(t, 0, code, output)
+	require.True(t, strings.HasPrefix(output, "change list against "+base+","), output)
+}
+
 func TestRunCheckpointSnapshotKeepsTheBaselineOfATurnStillRunning(t *testing.T) {
 	root := hookRepository(t)
 	snapshotHook(t)
