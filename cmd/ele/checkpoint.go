@@ -409,6 +409,12 @@ func checkpointLog(ctx context.Context, args []string, stdin io.Reader, stdout i
 		fmt.Fprintf(stderr, "ele: the record is not JSON: %v\n", err)
 		return 2
 	}
+	if len(problems) == 0 {
+		if problems, err = checkpoint.RunProblems(ctx, root, record); err != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", err)
+			return 1
+		}
+	}
 	if len(problems) > 0 {
 		fmt.Fprintln(stderr, "ele: record refused:")
 		for _, problem := range problems {

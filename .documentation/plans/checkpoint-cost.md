@@ -1268,9 +1268,10 @@ quality held."
     read `(fail) ele's omp extension > a resumed session only syncs` as red,
     and its repeats, one in a later run, printed `credited` with an empty test
     log. The gate green before the fixes, and its re-gate after
-- [ ] log-faults: the log's known faults. A checkpoint logged `rereview:
+- [x] log-faults: the log's known faults. A checkpoint logged `rereview:
       skipped` whose bytes at the record differ from the last freeze a review
-      was given is refused, from the fingerprint freeze-copies keeps, in a
+      was given is refused, from the paths the run's last freeze found moved
+      since the reviewed freeze, kept beside freeze-copies' copies, in a
       record of this item's version number; a duration logged as 0 after a
       re-review is first reproduced, then fixed, or written here as not
       reproduced; and an empty `also_raised_by` is read as absent and no
@@ -1280,6 +1281,49 @@ quality held."
   - done when a test for each fault fixed, the loosened refusal included, has
     gone red once; a rework with no later fix logs `rereview: skipped` and is
     stored; and each fault not fixed has its reason written here
+  - as of 2026-12-19, premise check at f7c7120: the fingerprint freeze-copies
+    keeps (`internal/checkpoint` `runCopies.Fingerprint`, read by no code) is
+    the whole tree's `WriteState` at the run's opening freeze, so another
+    session's edit or a commit moves it with no reviewed path changed; it
+    cannot carry this check. `Record` already refuses a frozen path moved
+    since the last freeze, so the fault is only a fix frozen again after the
+    review, whose freeze overwrites the `.hash` §8 compares. Nothing records
+    which freeze a reviewer was given; the run's opening freeze is the one.
+    `findingProblems` refused `[]` on every version; mutate-command's loosening
+    for a missing `mutations` was likewise ungated, a looser rule dodging
+    nothing. Record version 2 was current
+  - as of 2026-12-19: built in place of the fingerprint: each later freeze
+    keeps the paths `writeFixes` found moved since the reviewed freeze as
+    `moved` in the run's copies directory, removed when nothing moved and
+    replaced with the copies by a freeze starting a run; `RunProblems`, called
+    by `ele checkpoint log` after `Problems`, refuses `rereview: skipped` at
+    version 3 (`skipVersion`) while that list holds a path. Blind spot: a
+    freeze past the two-hour open window starts a new run whose copies no
+    reviewer saw, so a fix frozen that late goes unrefused; a branch or capped
+    freeze keeps no copies and goes unchecked; in a checkpoint over two
+    repositories only the logged root's run is read. An empty `also_raised_by`
+    is accepted on every version
+  - as of 2026-12-19, duration 0 not reproduced, so not fixed: no re-review
+    path sets it. `Append` writes `duration` only from a parseable `.started`,
+    which only a freeze starting a run writes, a later freeze keeping it, so
+    0 needs that freeze in the same second as the log line, the chained
+    freeze and log the skill already bans; a lapse restart gives a short
+    duration, not 0. The log holds 13 lines with `duration` 0, 9 from before
+    that ban and 4 after (2026-12-01 twice, 12-04, 12-13), 2 of them
+    `skipped`; none carries `session`, so none joins to a transcript, and
+    the code read explains none of the 4 short of a chained freeze and log,
+    which the skill bans, or clock skew, neither observed. No reproduction
+    was run
+  - asserted in the log-faults commit: `internal/checkpoint` and `cmd/ele`
+    tests: an empty `also_raised_by` is accepted; over real freezes and
+    `ele checkpoint log`, at version 3 a skipped re-review is refused once a
+    later freeze moved a path since the reviewed one (exit 2, nothing
+    stored), not at version 2 or for `ran`, and is cleared by an undone fix or
+    a restarted run, each going red under `ele mutate` (7 of 7); a rework with
+    no later fix logs `skipped` and is stored. Duration 0 written as not
+    reproduced, a ruling the user accepted. Not observed: a real checkpoint
+    logging version 3, since the installed release ele refuses it until this
+    ships
 - [x] scope-command: `ele checkpoint scope <root> [--base <commit>]` runs the
       coverage check and prints the change list with untracked files marked, the
       staged-differently and rename lists, and the diff's size, against `--base`
@@ -1443,7 +1487,7 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: commits-command, eval-after, log-faults, log-vocabulary
+  - blocked: commits-command, eval-after, log-vocabulary
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal

@@ -1136,8 +1136,9 @@ a checkpoint names `rework`, whether it reviewed a change asked for after the
 report of a checkpoint the session had just recorded; `regate`, each re-gate
 round's check names; and, where the re-review ran, `rereview_files`, the
 reviewer files it read. `stats` counts them over the lines that carry them,
-with the duration of runs with a rework and without apart. A record with no
-`version` is an older skill's.
+with the duration of runs with a rework and without apart. From version 3 a
+skipped re-review is refused where the run's last freeze found a path moved
+since the reviewed freeze. A record with no `version` is an older skill's.
 
 `mutate` breaks the code a test covers and reads what the tests make of it.
 Each mutation, `--file`'s `--old` anchor replaced by `--new`, or each line of

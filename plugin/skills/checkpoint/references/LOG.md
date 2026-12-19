@@ -5,7 +5,7 @@ The values each field of `ele checkpoint log`'s record takes. `log` adds `date`,
 out.
 
 - `also_raised_by`: optional; the other sources that raised a finding merged into
-  this one, so the severity table still credits each.
+  this one, so the severity table still credits each; `[]` reads as none.
 - `change`: files on the change list, and lines added plus removed.
 - `hand_mutations`: optional; `run`, `failed` and `inconclusive` for mutations
   made by hand where `ele mutate` could not make them, kept apart from the
@@ -18,7 +18,9 @@ out.
 - `regate`: each round §6 ran, as its `== round:` line lists the checks,
   `ele plan check <path>` included: in `regate.log`, read before a full rerun
   deletes it, and for that rerun in `gate.log`; `[]` where §6 ran none.
-- `rereview`: `ran`, `skipped` (§8 found the fingerprint unmoved).
+- `rereview`: `ran`, `skipped` (§8 found the fingerprint unmoved); `log` refuses
+  `skipped` where the run's last freeze found a path moved since the reviewed
+  freeze.
 - `rereview_files`: where `rereview` is `ran`, the reviewer files §8's prompt
   named: `bugs`, `conventions-prose`, `spec`; left out where it is `skipped`.
 - `rework`: `true` where this checkpoint reviews a change the user asked for
@@ -36,7 +38,7 @@ out.
   `user`, origin `earlier`.
 - `verdict`: `deliberate` (confirmed and left on purpose), `fixed`, `open`
   (reported as a question), `refuted`.
-- `version`: `2`, the log rules this skill writes to.
+- `version`: `3`, the log rules this skill writes to.
 
 ## Mutations
 

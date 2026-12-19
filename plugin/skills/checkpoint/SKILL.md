@@ -428,7 +428,7 @@ ele checkpoint log <root> <<'EOF'
    "severity": "quality", "source": "prose", "stage": "rereview",
    "summary": "Comment still names the old flag.", "verdict": "fixed"}],
  "mode": "full", "regate": [["test"]], "rereview": "ran", "rereview_files": ["bugs"],
- "rework": false, "scope": "uncommitted", "version": 2}
+ "rework": false, "scope": "uncommitted", "version": 3}
 EOF
 ```
 
@@ -436,7 +436,10 @@ Each field's values are in `references/LOG.md`.
 
 `ele checkpoint log` adds `duration` from the freeze that opened the run, where
 one did, and `mutations`, `ele mutate`'s counts in this session's runs; it refuses a
-record the stats would misread, naming the field.
+record the stats would misread, naming the field, and a `skipped` re-review where
+the last freeze found a path moved since the reviewed one: launch §8's re-review
+over `checkpoint-<repo>.fixes.diff` whatever its skip rule says, then freeze
+again, record and log `rereview: ran`.
 
 §12 is done when `ele checkpoint log` prints `logged: <root>` with one finding
 per entry on the running list.

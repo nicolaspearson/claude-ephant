@@ -29,8 +29,9 @@ var (
 const (
 	mutateVersion = 1
 	// recordVersion is the newest log rule set this binary holds a record to; each new rule raises it, and a record is held to its own number's rules, one without a version to none.
-	recordVersion = reworkVersion
+	recordVersion = skipVersion
 	reworkVersion = 2
+	skipVersion   = 3
 )
 
 var rereviewFiles = []string{"bugs", "conventions-prose", "spec"}
@@ -229,6 +230,24 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 	return record, problems, nil
 }
 
+// RunProblems holds a record Problems passed to this session's run in root. Record refuses bytes moved since the last
+// freeze, so with the re-review skipped, a path that freeze found moved since the reviewed one is a fix no reviewer saw.
+func RunProblems(ctx context.Context, root string, record map[string]any) ([]string, error) {
+	version, _ := number(record["version"])
+	if IsReview(record) || record["rereview"] != "skipped" || int(version) < skipVersion {
+		return nil, nil
+	}
+	run, err := RunFile(ctx, root, Session())
+	if err != nil {
+		return nil, nil
+	}
+	moved, err := readMoved(run)
+	if err != nil || len(moved) == 0 {
+		return nil, err
+	}
+	return []string{fmt.Sprintf("rereview is skipped, but %s moved since the reviewed freeze; have the fixes re-reviewed, freeze again, record, and log rereview ran", strings.Join(moved, ", "))}, nil
+}
+
 // A refused anchor fails the whole call: its finding logs discarded, never drafted.
 // Published: a review skill from before drafts, still installed beside a newer binary.
 func anchorProblems(name string, finding map[string]any) []string {
@@ -275,7 +294,7 @@ func findingProblems(index int, finding map[string]any, review bool) []string {
 			}
 		}
 		switch {
-		case !ok || len(list) == 0 || len(sources) != len(list):
+		case !ok || len(sources) != len(list):
 			problems = append(problems, name+".also_raised_by is not a list of sources")
 		case slices.Contains(sources, source):
 			problems = append(problems, fmt.Sprintf("%s.also_raised_by repeats its source %s", name, toJSON(finding["source"])))

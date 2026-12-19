@@ -199,6 +199,7 @@ func TestLogPathPrefersCheckpointLog(t *testing.T) {
 
 func TestProblemsAcceptsAValidRecord(t *testing.T) {
 	for name, record := range map[string]string{
+		"a finding no other reviewer raised": with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{} }),
 		"a finding raised by two reviewers":  with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{"bugs"} }),
 		"an older skill's with no mutations": with(t, func(record map[string]any) { delete(record, "mutations") }),
 		"an older version with no rework fields": with(t, func(record map[string]any) {
@@ -276,7 +277,6 @@ func TestProblemsRefusesARecordTheStatsWouldMisread(t *testing.T) {
 		record  string
 		problem string
 	}{
-		{"also_raised_by empty", with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{} }), "findings[0].also_raised_by is not a list of sources"},
 		{"also_raised_by names a source twice", with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{"bugs", "bugs"} }), "findings[0].also_raised_by names a source twice"},
 		{"also_raised_by not a list", with(t, func(record map[string]any) { finding(record)["also_raised_by"] = "bugs" }), "findings[0].also_raised_by is not a list of sources"},
 		{"also_raised_by repeats the source, first", with(t, func(record map[string]any) { finding(record)["also_raised_by"] = []any{"prose", "bugs"} }), `findings[0].also_raised_by repeats its source "prose"`},
@@ -437,6 +437,52 @@ func TestRootKeepsATrailingSpaceInThePath(t *testing.T) {
 
 	require.NoError(t, err)
 	require.True(t, strings.HasSuffix(root, "repository "), root)
+}
+
+func TestRunProblemsHoldsOnlyASkippedReReviewOfThisVersionToTheLastFreezesMoves(t *testing.T) {
+	root := project(t)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", session)
+	record := func(rereview string, version int) map[string]any {
+		t.Helper()
+		parsed, problems, err := Problems(strings.NewReader(with(t, func(record map[string]any) {
+			delete(record, "mutations")
+			record["regate"], record["rereview"] = []any{}, rereview
+			record["rework"], record["version"] = false, version
+			if rereview == "ran" {
+				record["rereview_files"] = []any{"bugs"}
+			}
+		})))
+		require.NoError(t, err)
+		require.Empty(t, problems)
+		return parsed
+	}
+	runProblems := func(record map[string]any) []string {
+		t.Helper()
+		problems, err := RunProblems(context.Background(), root, record)
+		require.NoError(t, err)
+		return problems
+	}
+	require.Empty(t, runProblems(record("skipped", skipVersion)), "no run, no moves")
+	writeFile(t, root, "main.go", "package main // reviewed\n")
+	freeze(t, root, FreezeOptions{StartsRun: true}, "main.go")
+	writeFile(t, root, "main.go", "package main // fixed\n")
+	writeFile(t, root, "new.go", "package main // new\n")
+	freeze(t, root, FreezeOptions{}, "main.go", "new.go")
+
+	require.Equal(t, []string{"rereview is skipped, but main.go, new.go moved since the reviewed freeze; have the fixes re-reviewed, freeze again, record, and log rereview ran"}, runProblems(record("skipped", skipVersion)))
+	require.Empty(t, runProblems(record("ran", skipVersion)))
+	require.Empty(t, runProblems(record("skipped", reworkVersion)), "an older version is held to no rule it predates")
+
+	writeFile(t, root, "main.go", "package main // reviewed\n")
+	require.NoError(t, os.Remove(filepath.Join(root, "new.go")))
+	freeze(t, root, FreezeOptions{}, "main.go")
+	require.Empty(t, runProblems(record("skipped", skipVersion)), "a fix undone moves nothing the review did not see")
+
+	writeFile(t, root, "main.go", "package main // fixed again\n")
+	freeze(t, root, FreezeOptions{}, "main.go")
+	require.NotEmpty(t, runProblems(record("skipped", skipVersion)))
+	freeze(t, root, FreezeOptions{StartsRun: true}, "main.go")
+	require.Empty(t, runProblems(record("skipped", skipVersion)), "a new run drops the unlogged run's moves")
 }
 
 func edited(t *testing.T, base string, change func(record map[string]any)) string {

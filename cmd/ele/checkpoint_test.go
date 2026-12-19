@@ -770,6 +770,48 @@ func TestRunCheckpointLogRefusesARecordAndKeepsTheFreezeTimeForTheRetry(t *testi
 	require.True(t, strings.HasPrefix(output, "ele: the record is not JSON: "), output)
 }
 
+func TestRunCheckpointLogRefusesASkippedReReviewOverAFixButStoresAReworkWithNone(t *testing.T) {
+	root, logPath := checkpointRepository(t)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "this-session")
+	t.Setenv("ELE_HOME", t.TempDir())
+	t.Setenv("TMPDIR", t.TempDir())
+	skipped := strings.Replace(logRecord, `"mutations":{"failed":0,"inconclusive":0,"run":0},`, `"regate":[],"rework":false,"version":3,`, 1)
+	checkpointRun := func(start ...string) {
+		t.Helper()
+		output, code := runCheckpoint(t, append(append([]string{"freeze", root, t.TempDir()}, start...), "--", "main.go")...)
+		require.Equal(t, 0, code, output)
+		output, code = runCheckpoint(t, "record", root)
+		require.Equal(t, 0, code, output)
+	}
+	writeMain := func(content string) {
+		t.Helper()
+		require.NoError(t, os.WriteFile(filepath.Join(root, "main.go"), []byte(content), 0o600))
+	}
+	writeMain("package main // reviewed\n")
+	output, code := runCheckpoint(t, "freeze", root, t.TempDir(), "--start", "--", "main.go")
+	require.Equal(t, 0, code, output)
+	writeMain("package main // fixed\n")
+	checkpointRun()
+
+	output, code = runCheckpointLog(t, skipped, root)
+	require.Equal(t, 2, code)
+	require.Equal(t, "ele: record refused:\n  rereview is skipped, but main.go moved since the reviewed freeze; have the fixes re-reviewed, freeze again, record, and log rereview ran\n", output)
+	require.NoFileExists(t, logPath)
+	output, code = runCheckpointLog(t, strings.Replace(skipped, `"rereview":"skipped"`, `"rereview":"ran","rereview_files":["bugs"]`, 1), root)
+	require.Equal(t, 0, code, output)
+
+	writeMain("package main // reworked\n")
+	checkpointRun("--start")
+	output, code = runCheckpointLog(t, strings.Replace(skipped, `"rework":false`, `"rework":true`, 1), root)
+	require.Equal(t, 0, code, output)
+	written, err := os.ReadFile(logPath)
+	require.NoError(t, err)
+	lines := strings.Split(strings.TrimSuffix(string(written), "\n"), "\n")
+	require.Len(t, lines, 2)
+	require.Contains(t, lines[1], `"rereview":"skipped"`)
+	require.Contains(t, lines[1], `"rework":true`)
+}
+
 func TestRunCheckpointLogRefusesOutsideARepository(t *testing.T) {
 	t.Chdir(t.TempDir())
 
