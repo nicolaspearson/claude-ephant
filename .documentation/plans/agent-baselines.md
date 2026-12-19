@@ -372,6 +372,12 @@ since run tabs load the installed plugin, not the clone.
 
 ## Inbox
 
+- 2026-12-19, from section-refs' checkpoint re-review: `internal/skilllint`'s
+  `fence` regexp takes 0 to 3 spaces of indent, so a fence indented inside a
+  list item (plan-audit `references/CANDIDATES.md`'s indented sh block) is not
+  seen as a fence by `unfenced`; `checkLinks` and the § lint then read its body
+  as prose. It holds no § or link today
+
 ## Out of scope
 
 - A changed-line cap on auto-pilot commits: no number fits every repository and the checkpoint reviews every byte (ruled 2026-12-19, from the plan's design round)
