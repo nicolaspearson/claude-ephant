@@ -527,7 +527,7 @@ func TestFreezeSweepsFilesUntouchedForAWeek(t *testing.T) {
 	require.NoError(t, err)
 	old := time.Now().Add(-8 * 24 * time.Hour)
 	record, fresh := filepath.Join(reviewed, strings.Repeat("a", 40)), filepath.Join(reviewed, strings.Repeat("f", 40))
-	stale := []string{record + ".def.copies", record + ".def.started", record + ".def.open", record + ".def.frozen", record + ".def.state", record + ".tmp-1", filepath.Join(scratch, "abc.optout"), filepath.Join(scratch, "abc")}
+	stale := []string{record + ".def.copies", record + ".def.credits", record + ".def.started", record + ".def.open", record + ".def.frozen", record + ".def.state", record + ".tmp-1", filepath.Join(scratch, "abc.optout"), filepath.Join(scratch, "abc")}
 	kept := []string{record, record + ".paths", filepath.Join(record+".d", "main.go"), filepath.Join(reviewed, "not-ele.state"), fresh + ".def.started", filepath.Join(scratch, "fresh.optout")}
 	for _, path := range append(slices.Clone(stale), kept...) {
 		writeFile(t, filepath.Dir(path), filepath.Base(path), "x\n")

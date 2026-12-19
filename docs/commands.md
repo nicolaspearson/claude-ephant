@@ -1143,27 +1143,34 @@ with the duration of runs with a rework and without apart. A record with no
 Each mutation, `--file`'s `--old` anchor replaced by `--new`, or each line of
 `--batch`, a JSON object with `expect`, `file`, `new`, `old` and optionally
 `name` and `test`, must name a file, an anchor and an expected test, all in one
-repository; `--test`, kept for crediting a red to a later checkpoint, is read
-by nothing yet. Holding a lock on that repository for the life of the call,
-which the system releases when the call ends, it runs the command after `--`
-once unmutated, refusing where that fails or runs past `--timeout`, 10 minutes
-by default. Then per mutation it writes the file's bytes to a journal, then the
-mutation, runs the command with its output captured to `--log`, kills the
-command's whole process group, restores the bytes and clears the journal. It
-prints `red` with the failing line naming `--expect`, read from Go's, vitest's,
-jest's, pytest's and cargo's output, each on its own name separator; `green`;
-`other` where only another test failed; or `inconclusive` for a build failure,
-a time-out, a failure it cannot read, or an anchor that does not occur exactly
-once, a mutation it never writes. An interrupt kills the command and restores
-the file. With this session's checkpoint run open in the file's repository,
-each result goes into that run's counts as it lands, every result in `run`, a
-red in `failed` and an inconclusive in `inconclusive`; the counts outlast
-`record` and are cleared by `log` or a freeze that starts a run. With none open
-it says the results are not counted. A journal left by a killed call makes the
-next call restore the file where it still holds the mutation, clear the journal
-where the file holds its original bytes, and refuse where it was edited since,
-until `--discard`, run in that repository, clears the journal; `checkpoint
-freeze` refuses while a journal is there or a call holds the lock.
+repository, and each `--test` an existing test file. Holding a lock on that
+repository for the life of the call, which the system releases when the call
+ends, it runs the command after `--` once unmutated, refusing where that fails
+or runs past `--timeout`, 10 minutes by default, and skipping it where every
+mutation is credited. Then per mutation it writes the file's bytes to a
+journal, then the mutation, runs the command with its output captured to
+`--log`, kills the command's whole process group, restores the bytes and clears
+the journal. It prints `red` with the failing line naming `--expect`, read from
+Go's, vitest's, jest's, bun's, pytest's and cargo's output, each on its own
+name separator; `green`; `other` where only another test failed; or
+`inconclusive` for a build failure, a time-out, a failure it cannot read, or an
+anchor that does not occur exactly once, a mutation it never writes. An
+interrupt kills the command and restores the file. With this session's
+checkpoint run open in the file's repository, each result goes into that run's
+counts as it lands, every result in `run`, a red in `failed` and an
+inconclusive in `inconclusive`; the counts outlast `record` and are cleared by
+`log` or a freeze that starts a run. With none open it says the results are not
+counted. A red counted in a run, given `--test`, is credited later in the
+session: a later call with the same file, anchor, replacement, expected test
+and test files prints `credited` without running it, counted in `credited` and
+not in `run`, while the mutated file and each test file hash as they did then;
+an edit to any of them runs it again. The credits outlast `record`, `log` and
+the next run's start, until a freeze sweeps them a week after the last one was
+added. A journal left by a killed call makes the next call restore the file
+where it still holds the mutation, clear the journal where the file holds its
+original bytes, and refuse where it was edited since, until `--discard`, run in
+that repository, clears the journal; `checkpoint freeze` refuses while a
+journal is there or a call holds the lock.
 
 `ticket claims` flags open GitHub tickets labelled `wayfinder:map` that grant
 themselves execution and `wayfinder:task` tickets naming a source path, only the

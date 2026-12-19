@@ -9,7 +9,7 @@ rather than what is there. Reviews run in subagents that have seen only the
 brief. Tool and path names follow `reference/harness.md` in the plugin root.
 
 Every review runs fresh: no pass is credited from earlier in the session but as
-§1 says.
+§1 says and where `ele mutate` prints `credited`.
 
 ## 1. Scope
 
@@ -249,11 +249,11 @@ re-review findings were something a fix broke, mostly comments and ordering, so:
 
 Then:
 
-- **Every new or changed test goes red once, in this run**, through `ele mutate`,
-  its forms in `references/LOG.md`: it counts only in a run open in that
-  repository. `red` is the count; `green` is a finding, stage `mutation`;
-  `inconclusive` and `other` a mutation to sharpen and rerun. A batch past 2
-  minutes runs in the background. One it cannot make goes in `hand_mutations`.
+- **Every new or changed test goes red once**, through `ele mutate`, its forms
+  in `references/LOG.md`, counted only in a run open in that repository: `red`,
+  or `credited` if its files are unchanged; `green` a finding, stage `mutation`;
+  `inconclusive` and `other` to sharpen and rerun. A call past 2 minutes runs
+  in the background; a mutation it cannot make goes in `hand_mutations`.
 - **A red test is fixed in the code.** Never rewrite an expected value to what
   the code returns, weaken an assertion, widen a tolerance, or skip or delete a
   case to make it pass. What a test asserts changes only for a behaviour change
@@ -262,9 +262,9 @@ Then:
 - **Every scripted edit landed.** Grep for the new string, not the old one.
 
 §5 is done when every finding on the running list has a verdict, every confirmed
-one is fixed or routed as above, every new or changed test has gone red in this
-run, every test whose assertions changed follows a behaviour change this change
-sets out to make, and every scripted edit's new string is found.
+one is fixed or routed as above, every new or changed test is `red` or
+`credited` in this run, each changed assertion follows a behaviour change this
+change sets out to make, and every scripted edit's new string is found.
 
 ## 6. Gate
 

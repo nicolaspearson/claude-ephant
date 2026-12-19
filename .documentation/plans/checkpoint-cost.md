@@ -1209,15 +1209,15 @@ quality held."
     freeze wrote `checkpoint-claude-ephant.fixes.diff`, 10 paths moved, its
     re-review prompt named it, and the re-reviewer's transcript Reads it and
     bugs.md, conventions-prose.md and spec.md
-- [ ] mutate-credit: a mutation `ele mutate` recorded as red, with its
+- [x] mutate-credit: a mutation `ele mutate` recorded as red, with its
       `--test` files, is credited in a later checkpoint of the same session
       while those files and the mutated file hash as they did then; one given
       no `--test` file, and one not red, is never credited. The credits live
-      per session and repository beside the run's markers, outlasting a record
-      and swept with them. The skill's "in this run" rule,
-      `references/LOG.md`, the spec, `docs/checkpoint-and-ticket-audit.md`,
-      `docs/commands.md` and `ele mutate --help` say when a red is carried and
-      when it reruns
+      per session and repository beside the run's markers, outlasting a
+      record, a log and the next run's start, and swept with them. The
+      skill's "in this run" rule, `references/LOG.md`, the spec,
+      `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md` and `ele
+      mutate --help` say when a red is carried and when it reruns
   - done when a test records a red, changes neither file and sees it credited
     after a record; changes the test file, then the mutated file, and sees it
     rerun each time; records one with no `--test` file and sees it rerun; each
@@ -1228,6 +1228,46 @@ quality held."
     test red printed `inconclusive: a failure it cannot read (exit 1)` though
     its log showed `(fail)` on the named test; omp extension mutations are
     read by hand and not counted red
+  - as of 2026-12-19, premise check at 49cb13d: `checkpoint` `failures` reads
+    go, vitest, `[×✗✕]`, jest, pytest and cargo lines, not go alone; no
+    pattern reads bun's `(fail) <describe> > <test> [0.50ms]`, and `duration`
+    strips `(…ms)` and bare `…ms` but not `[…ms]` (bun's format not checked).
+    `omp/ele.test.ts` is the bun suite to try it on
+  - as of 2026-12-19: `--test` lands in `checkpoint` `Mutation.Tests`, read by
+    nothing; `mutationRoot` neither checks the paths nor makes them absolute.
+    No credit code exists. `checkpoint` `mutate` reads `original` and
+    `restore` writes it back, so `sha1Hex(original)` is the mutated file's
+    hash after the call; the planning review's "hashes a test file it is never
+    told about" is answered by mutate-command's `--test`
+  - as of 2026-12-19: `Record` ends `.frozen`, `.open` and `.state` only, but
+    `Append` deletes the session's `.mutations`, `.started` and copies, and a
+    starting `openRun` deletes `.mutations`, so a credits file must outlast
+    `Append`, `openRun`, `Close` and `Record`. `sweepStale` matches by
+    `filepath.Ext` against a fixed list, so it takes a one-dot suffix added
+    there
+  - as of 2026-12-19: no `credited` count exists in `mutationCounts`,
+    `mutationCountProblems`, `parseCounts` or stats' Mutations line. Built
+    without a `recordVersion` bump: `log` writes `credited` from ele mutate's
+    counts and refuses a sent `mutations`, so no rule on the sent record moved.
+    `plugin/skills/checkpoint/SKILL.md`'s "Every review runs fresh: no pass is
+    credited from earlier in the session" also needs the carve-out; the spec
+    with the `ele mutate` bullet is `checkpoint-and-ticket-audit.md`
+  - as of 2026-12-19, ruled by the user: only a red counted in an open run is
+    recorded for credit, as a red outside one prints `not counted`; a call or
+    batch whose every mutation is credited skips the unmutated run
+  - asserted in the mutate-credit commit: `internal/checkpoint`
+    `TestMutateCreditsARedUntilItsTestFileOrMutatedFileChanges` records a red
+    in an open run, then record, log and a new run, and the same call prints
+    `credited`, runs no unmutated run and logs `credited` 1; a test file edit,
+    then a mutated file edit, each rerun it.
+    `TestMutateNeverCreditsARedWithNoTestFileOrOutsideAnOpenRun` reruns a red
+    with no `--test`, one made outside an open run, and a green, and runs the
+    unmutated run for a batch only partly credited. 16 `ele mutate` mutations
+    of these tests, the bun classify cases and the sweep, record and stats
+    lines all went red. A live clone-build `ele mutate` over `bun test ./omp`
+    read `(fail) ele's omp extension > a resumed session only syncs` as red,
+    and its repeats, one in a later run, printed `credited` with an empty test
+    log. The gate green before the fixes, and its re-gate after
 - [ ] log-faults: the log's known faults. A checkpoint logged `rereview:
       skipped` whose bytes at the record differ from the last freeze a review
       was given is refused, from the fingerprint freeze-copies keeps, in a
@@ -1403,8 +1443,7 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: commits-command, eval-after, log-faults, log-vocabulary,
-    mutate-credit
+  - blocked: commits-command, eval-after, log-faults, log-vocabulary
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal

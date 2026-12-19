@@ -27,7 +27,7 @@ func mutate(ctx context.Context, args []string, stdout io.Writer, stderr io.Writ
 	newText := flags.String("new", "", "the `text` that replaces the anchor")
 	oldText := flags.String("old", "", "the anchor `text`, which must occur exactly once in the file")
 	var tests repeatedFlag
-	flags.Var(&tests, "test", "a test file `path` the mutation's test lives in, accepted for crediting a red to a later checkpoint and read by nothing yet; repeatable")
+	flags.Var(&tests, "test", "a test file `path` the mutation's test lives in; a red counted in an open run is credited to a later call of the session naming the same test files, while they and the mutated file are unchanged; repeatable")
 	timeout := flags.Duration("timeout", 10*time.Minute, "kill each test command run past this `duration`")
 	before, command := args, []string(nil)
 	if at := slices.Index(args, "--"); at >= 0 {

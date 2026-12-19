@@ -87,7 +87,7 @@ func TestAppendKeysTheLineSortedAndCompact(t *testing.T) {
 
 	written, err := os.ReadFile(logPath)
 	require.NoError(t, err)
-	require.Regexp(t, `^\{"a":\{"b":1e2,"y":"<&>"\},"date":"2026-10-20T00:00:00Z","head":"[0-9a-f]{40}","mutations":\{"failed":0,"inconclusive":0,"run":0\},"repository":"[^"]+","z":1.0\}\n$`, string(written))
+	require.Regexp(t, `^\{"a":\{"b":1e2,"y":"<&>"\},"date":"2026-10-20T00:00:00Z","head":"[0-9a-f]{40}","mutations":\{"credited":0,"failed":0,"inconclusive":0,"run":0\},"repository":"[^"]+","z":1.0\}\n$`, string(written))
 }
 
 func TestAppendLeavesAnOpenRunsClockWhenLoggingAReview(t *testing.T) {

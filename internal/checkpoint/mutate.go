@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -20,6 +22,7 @@ import (
 )
 
 const (
+	outcomeCredited     = "credited"
 	outcomeGreen        = "green"
 	outcomeInconclusive = "inconclusive"
 	outcomeOther        = "other"
@@ -28,7 +31,7 @@ const (
 
 var (
 	buildFailure = regexp.MustCompile(`\[(build|setup) failed\]|error TS[0-9]+:|error\[E[0-9]+\]|ERROR collecting|ImportError while importing|● Test suite failed to run`)
-	duration     = regexp.MustCompile(`\s+\(?[0-9.]+\s*m?s\)?$`)
+	duration     = regexp.MustCompile(`\s+[(\[]?[0-9.]+\s*m?s[)\]]?$`)
 	// Each runner names a failed test its own way, so each matches the expected name on its own separator: a bare substring credits a red to a test sharing a prefix.
 	failures = []failurePattern{
 		{regexp.MustCompile(`^\s*--- FAIL: (\S+)`), func(name, expect string) bool {
@@ -36,6 +39,7 @@ var (
 		}},
 		{regexp.MustCompile(`FAIL\s+\S+ > (.+)`), pathMatch(" > ")},
 		{regexp.MustCompile(`^\s*[×✗✕]\s+(.+)`), pathMatch(" > ")},
+		{regexp.MustCompile(`^\(fail\) (.+)`), pathMatch(" > ")},
 		{regexp.MustCompile(`^\s*● (.+)`), pathMatch(" › ")},
 		{regexp.MustCompile(`^FAILED (\S+)`), func(name, expect string) bool {
 			test := name
@@ -72,6 +76,15 @@ type Mutation struct {
 	Tests  []string `json:"test,omitempty"`
 }
 
+type credit struct {
+	Expect string            `json:"expect"`
+	File   string            `json:"file"`
+	Hash   string            `json:"hash"`
+	New    string            `json:"new"`
+	Old    string            `json:"old"`
+	Tests  map[string]string `json:"tests"`
+}
+
 type failurePattern struct {
 	line    *regexp.Regexp
 	matches func(name string, expect string) bool
@@ -83,7 +96,9 @@ type journal struct {
 	Original []byte `json:"original"`
 }
 
+// Credited stays out of Run: a credited red never ran, and Run is the inconclusive share's base.
 type mutationCounts struct {
+	Credited     int `json:"credited"`
 	Failed       int `json:"failed"`
 	Inconclusive int `json:"inconclusive"`
 	Run          int `json:"run"`
@@ -100,7 +115,19 @@ type testRun struct {
 	timedOut bool
 }
 
+func (c credit) same(earlier credit) bool {
+	return c.sameMutation(earlier) && c.Hash == earlier.Hash && maps.Equal(c.Tests, earlier.Tests)
+}
+
+func (c credit) sameMutation(earlier credit) bool {
+	return c.Expect == earlier.Expect && c.File == earlier.File && c.New == earlier.New && c.Old == earlier.Old
+}
+
 func (c *mutationCounts) add(result mutationResult) {
+	if result.outcome == outcomeCredited {
+		c.Credited++
+		return
+	}
 	c.Run++
 	switch result.outcome {
 	case outcomeRed:
@@ -111,13 +138,14 @@ func (c *mutationCounts) add(result mutationResult) {
 }
 
 func (c *mutationCounts) merge(other mutationCounts) {
+	c.Credited += other.Credited
 	c.Failed += other.Failed
 	c.Inconclusive += other.Inconclusive
 	c.Run += other.Run
 }
 
 func (c mutationCounts) record() map[string]any {
-	return map[string]any{"failed": c.Failed, "inconclusive": c.Inconclusive, "run": c.Run}
+	return map[string]any{"credited": c.Credited, "failed": c.Failed, "inconclusive": c.Inconclusive, "run": c.Run}
 }
 
 // DiscardJournal clears a killed call's journal without restoring, for a file edited since.
@@ -175,21 +203,44 @@ func Mutate(ctx context.Context, options MutateOptions) error {
 	}
 	defer func() { _ = log.Close() }()
 	fmt.Fprintf(options.Output, "output: %s\n", logPath)
-	baseline := runTests(ctx, options, log, "unmutated")
-	switch {
-	case ctx.Err() != nil:
-		return fmt.Errorf("interrupted before any mutation: %w", ctx.Err())
-	case baseline.timedOut:
-		return fmt.Errorf("the test command, unmutated, ran past %s; nothing was mutated", options.Timeout)
-	case baseline.exit != 0:
-		return fmt.Errorf("the test command fails unmutated (exit %d); make it pass first, nothing was mutated", baseline.exit)
+	run := ""
+	if options.Session != "" {
+		if run, err = RunFile(ctx, root, options.Session); err != nil {
+			return err
+		}
+	}
+	fingerprints := make([]credit, len(options.Mutations))
+	for index, mutation := range options.Mutations {
+		if fingerprints[index], err = creditFor(mutation); err != nil {
+			return err
+		}
+	}
+	var credits []credit
+	if run != "" {
+		if credits, err = readCredits(run + ".credits"); err != nil {
+			return err
+		}
+	}
+	credited := make([]bool, len(options.Mutations))
+	allCredited := true
+	for index := range options.Mutations {
+		credited[index] = slices.ContainsFunc(credits, fingerprints[index].same)
+		allCredited = allCredited && credited[index]
+	}
+	// Each credited red had its own unmutated run when it went red.
+	if !allCredited {
+		baseline := runTests(ctx, options, log, "unmutated")
+		switch {
+		case ctx.Err() != nil:
+			return fmt.Errorf("interrupted before any mutation: %w", ctx.Err())
+		case baseline.timedOut:
+			return fmt.Errorf("the test command, unmutated, ran past %s; nothing was mutated", options.Timeout)
+		case baseline.exit != 0:
+			return fmt.Errorf("the test command fails unmutated (exit %d); make it pass first, nothing was mutated", baseline.exit)
+		}
 	}
 	countsFile := ""
-	if Open(ctx, root, options.Session) {
-		run, runErr := RunFile(ctx, root, options.Session)
-		if runErr != nil {
-			return runErr
-		}
+	if run != "" && Open(ctx, root, options.Session) {
 		countsFile = run + ".mutations"
 	}
 	for index, mutation := range options.Mutations {
@@ -197,9 +248,18 @@ func Mutate(ctx context.Context, options MutateOptions) error {
 		if label == "" {
 			label = fmt.Sprintf("%d %s", index+1, mutation.File)
 		}
-		result, mutateErr := mutate(ctx, options, mutation, reviewed+".journal", log, label)
-		if mutateErr != nil {
-			return mutateErr
+		result := mutationResult{detail: "red earlier in this session, its file and test files unchanged since", outcome: outcomeCredited}
+		if !credited[index] {
+			var mutateErr error
+			if result, mutateErr = mutate(ctx, options, mutation, reviewed+".journal", log, label); mutateErr != nil {
+				return mutateErr
+			}
+		}
+		// Only a red counted in an open run is carried: one outside a run was never counted.
+		if result.outcome == outcomeRed && countsFile != "" && len(fingerprints[index].Tests) > 0 && ctx.Err() == nil {
+			if err = addCredit(run+".credits", fingerprints[index]); err != nil {
+				return err
+			}
 		}
 		// An interrupted run's result is no result; the file is restored by now.
 		if ctx.Err() != nil {
@@ -225,7 +285,7 @@ func Mutate(ctx context.Context, options MutateOptions) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(options.Output, "this session's run in %s now counts: %d run, %d red, %d inconclusive\n", root, total.Run, total.Failed, total.Inconclusive)
+	fmt.Fprintf(options.Output, "this session's run in %s now counts: %d run, %d red, %d inconclusive, %d credited\n", root, total.Run, total.Failed, total.Inconclusive, total.Credited)
 	return nil
 }
 
@@ -236,6 +296,19 @@ func addCounts(path string, result mutationResult) error {
 	}
 	counts.add(result)
 	encoded, err := json.Marshal(counts)
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(path, append(encoded, '\n'))
+}
+
+func addCredit(path string, entry credit) error {
+	credits, err := readCredits(path)
+	if err != nil {
+		return err
+	}
+	credits = slices.DeleteFunc(credits, entry.sameMutation)
+	encoded, err := json.Marshal(append(credits, entry))
 	if err != nil {
 		return err
 	}
@@ -275,6 +348,31 @@ func classify(run testRun, expect string) mutationResult {
 		return mutationResult{detail: "only " + strings.Join(failed, ", ") + " failed", outcome: outcomeOther}
 	}
 	return mutationResult{detail: fmt.Sprintf("a failure it cannot read (exit %d)", run.exit), outcome: outcomeInconclusive}
+}
+
+// Called before any mutation: restore writes those bytes back, so the hash holds after the call.
+func creditFor(mutation Mutation) (credit, error) {
+	path, err := filepath.Abs(mutation.File)
+	if err != nil {
+		return credit{}, err
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return credit{}, err
+	}
+	entry := credit{Expect: mutation.Expect, File: path, Hash: sha1Hex(string(content)), New: mutation.New, Old: mutation.Old, Tests: map[string]string{}}
+	for _, test := range mutation.Tests {
+		testPath, absErr := filepath.Abs(test)
+		if absErr != nil {
+			return credit{}, absErr
+		}
+		testContent, readErr := os.ReadFile(testPath)
+		if readErr != nil {
+			return credit{}, readErr
+		}
+		entry.Tests[testPath] = sha1Hex(string(testContent))
+	}
+	return entry, nil
 }
 
 func mutate(ctx context.Context, options MutateOptions, mutation Mutation, journalPath string, log *os.File, label string) (mutationResult, error) {
@@ -338,8 +436,10 @@ func mutationRoot(ctx context.Context, mutations []Mutation) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if info, statErr := os.Stat(path); statErr != nil || !info.Mode().IsRegular() {
-			return "", fmt.Errorf("%s is not a file", mutation.File)
+		for _, file := range append([]string{mutation.File}, mutation.Tests...) {
+			if info, statErr := os.Stat(file); statErr != nil || !info.Mode().IsRegular() {
+				return "", fmt.Errorf("%s is not a file", file)
+			}
 		}
 		found, err := Root(ctx, filepath.Dir(path))
 		if err != nil {
@@ -373,6 +473,21 @@ func readCounts(path string) (mutationCounts, error) {
 		return counts, fmt.Errorf("%s: %w", path, err)
 	}
 	return counts, nil
+}
+
+func readCredits(path string) ([]credit, error) {
+	content, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var credits []credit
+	if err = json.Unmarshal(content, &credits); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return credits, nil
 }
 
 func restore(path string, original []byte, mode os.FileMode, journalPath string) error {

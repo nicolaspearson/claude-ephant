@@ -486,7 +486,6 @@ func StateFile(session string, root string) (string, error) {
 	return filepath.Join(directory, sha1Hex(session+"\n"+root)), nil
 }
 
-// ValidateOptout refuses an absolute glob or one with a `.`, `..` or empty segment, one matching an arbitrary probe path, and one matching over half the repository's paths.
 func ValidateOptout(ctx context.Context, root string, globs ...string) error {
 	for _, glob := range globs {
 		if strings.HasPrefix(glob, "/") {
@@ -808,7 +807,7 @@ func sweep(directory string, cutoff time.Time, stale func(name string) bool) {
 }
 
 // sweepStale removes what nothing else does: the files of runs abandoned without a record or close, a crashed record's
-// tmp names, and ended sessions' opt-outs, baselines and edited lists, a killed session's included.
+// tmp names, ended sessions' mutation credits, and their opt-outs, baselines and edited lists, a killed session's included.
 func sweepStale(ctx context.Context, root string) {
 	file, err := ReviewedFile(ctx, root)
 	if err != nil {
@@ -816,7 +815,7 @@ func sweepStale(ctx context.Context, root string) {
 	}
 	cutoff := time.Now().Add(-staleAfter)
 	sweep(filepath.Dir(file), cutoff, func(name string) bool {
-		return elesName.MatchString(name) && (slices.Contains([]string{copiesSuffix, ".frozen", ".mutations", ".open", ".started", ".state"}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
+		return elesName.MatchString(name) && (slices.Contains([]string{copiesSuffix, ".credits", ".frozen", ".mutations", ".open", ".started", ".state"}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
 	})
 	if directory, err := stateDirectory(); err == nil {
 		sweep(directory, cutoff, func(string) bool { return true })

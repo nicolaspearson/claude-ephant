@@ -64,6 +64,9 @@ func TestClassifyReadsEachRunnersFailingLine(t *testing.T) {
 		outcome string
 		output  string
 	}{
+		{"breaks here", "bun", outcomeRed, "(fail) outer group > breaks here [3.63ms]\n"},
+		{"top level fail", "bun outside a describe", outcomeRed, "(fail) top level fail [0.08ms]\n"},
+		{"breaks", "bun test sharing a prefix", outcomeOther, "(fail) outer group > breaks here [3.63ms]\n"},
 		{"parser::rejects", "cargo", outcomeRed, "test parser::rejects ... FAILED\n"},
 		{"rejects", "cargo named without its module", outcomeRed, "test parser::rejects ... FAILED\n"},
 		{"rejects", "cargo test sharing a prefix", outcomeOther, "test parser::rejects_empty ... FAILED\n"},
@@ -163,7 +166,7 @@ func TestMutateCountsIntoTheOpenRunAndTheLogTakesEveryRepositorysRun(t *testing.
 		{Expect: "TestA", File: filepath.Join(first, "code.txt"), New: "REDA", Old: "beta"},
 	}
 	require.NoError(t, Mutate(context.Background(), mutateOptions(first, firstMutations, &output)))
-	require.Contains(t, output.String(), "this session's run in "+first+" now counts: 2 run, 1 red, 1 inconclusive\n")
+	require.Contains(t, output.String(), "this session's run in "+first+" now counts: 2 run, 1 red, 1 inconclusive, 0 credited\n")
 	secondMutations := []Mutation{{Expect: "TestA", File: filepath.Join(second, "code.txt"), New: "alphX", Old: "alpha"}}
 	require.NoError(t, Mutate(context.Background(), mutateOptions(second, secondMutations, &output)))
 	logPath := filepath.Join(t.TempDir(), "checkpoints.jsonl")
@@ -177,11 +180,41 @@ func TestMutateCountsIntoTheOpenRunAndTheLogTakesEveryRepositorysRun(t *testing.
 
 	require.NoError(t, Append(context.Background(), first, record, logPath, time.Now()))
 
-	require.Equal(t, map[string]any{"failed": json.Number("1"), "inconclusive": json.Number("1"), "run": json.Number("3")}, logLines(t, logPath)[0]["mutations"])
+	require.Equal(t, map[string]any{"credited": json.Number("0"), "failed": json.Number("1"), "inconclusive": json.Number("1"), "run": json.Number("3")}, logLines(t, logPath)[0]["mutations"])
 	counts, files, err := sessionMutations("this-session")
 	require.NoError(t, err)
 	require.Empty(t, files, "the log clears every run's counts it took")
 	require.Equal(t, mutationCounts{}, counts)
+}
+
+func TestMutateCreditsARedUntilItsTestFileOrMutatedFileChanges(t *testing.T) {
+	root := mutateRepository(t)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "this-session")
+	writeFile(t, root, "code_test.txt", "checks code\n")
+	code := filepath.Join(root, "code.txt")
+	mutation := []Mutation{{Expect: "TestA", File: code, New: "REDA", Old: "alpha", Tests: []string{filepath.Join(root, "code_test.txt")}}}
+	reviewed, err := ReviewedFile(context.Background(), root)
+	require.NoError(t, err)
+	startRun(t, root)
+	require.Contains(t, mutateOutput(t, root, mutation), "1 "+code+": red: ")
+	logCheckpoint(t, root)
+	startRun(t, root)
+
+	credited := mutateOutput(t, root, mutation)
+	unmutatedLog := readFile(t, reviewed+".mutate.log")
+	writeFile(t, root, "code_test.txt", "checks code harder\n")
+	afterTestEdit := mutateOutput(t, root, mutation)
+	writeFile(t, root, "code.txt", "delta "+original)
+	afterCodeEdit := mutateOutput(t, root, mutation)
+	logged := logCheckpoint(t, root)
+
+	require.Contains(t, credited, "1 "+code+": credited: red earlier in this session, its file and test files unchanged since\n")
+	require.Contains(t, credited, "now counts: 0 run, 0 red, 0 inconclusive, 1 credited\n")
+	require.NotContains(t, unmutatedLog, "== unmutated", "a call whose every mutation is credited skips the unmutated run")
+	require.Contains(t, afterTestEdit, "1 "+code+": red: ")
+	require.Contains(t, afterCodeEdit, "1 "+code+": red: ")
+	require.Contains(t, afterCodeEdit, "now counts: 2 run, 2 red, 0 inconclusive, 1 credited\n")
+	require.Equal(t, map[string]any{"credited": json.Number("1"), "failed": json.Number("2"), "inconclusive": json.Number("0"), "run": json.Number("2")}, logged)
 }
 
 func TestMutateKillsTheCommandAndRestoresTheFileOnAnInterrupt(t *testing.T) {
@@ -209,6 +242,39 @@ func TestMutateKillsTheCommandAndRestoresTheFileOnAnInterrupt(t *testing.T) {
 	reviewed, err := ReviewedFile(context.Background(), root)
 	require.NoError(t, err)
 	require.NoFileExists(t, reviewed+".journal")
+}
+
+func TestMutateNeverCreditsARedWithNoTestFileOrOutsideAnOpenRun(t *testing.T) {
+	root := mutateRepository(t)
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "this-session")
+	writeFile(t, root, "code_test.txt", "checks code\n")
+	code := filepath.Join(root, "code.txt")
+	// The credited one last, so a batch judged by its last mutation alone would skip the unmutated run.
+	mutations := []Mutation{
+		{Expect: "TestA", File: code, Name: "bare", New: "REDA", Old: "gamma"},
+		{Expect: "TestA", File: code, Name: "missed", New: "alphX", Old: "alpha", Tests: []string{filepath.Join(root, "code_test.txt")}},
+		{Expect: "TestA", File: code, Name: "tested", New: "REDA", Old: "alpha", Tests: []string{filepath.Join(root, "code_test.txt")}},
+	}
+	reviewed, err := ReviewedFile(context.Background(), root)
+	require.NoError(t, err)
+
+	outside := mutateOutput(t, root, mutations[2:])
+	startRun(t, root)
+	first := mutateOutput(t, root, mutations)
+	logCheckpoint(t, root)
+	startRun(t, root)
+	second := mutateOutput(t, root, mutations)
+	secondLog := readFile(t, reviewed+".mutate.log")
+
+	require.Contains(t, outside, "tested: red: ")
+	require.Contains(t, outside, "not counted: ")
+	require.Contains(t, first, "tested: red: ", "a red outside an open run was never counted, so it is not carried")
+	require.Contains(t, first, "bare: red: ")
+	require.Contains(t, second, "tested: credited: ")
+	require.Contains(t, second, "bare: red: ", "a red given no test file reruns")
+	require.Contains(t, first, "missed: green\n")
+	require.Contains(t, second, "missed: green\n", "only a red is credited")
+	require.Contains(t, secondLog, "== unmutated", "a batch with any mutation not credited runs the unmutated run")
 }
 
 func TestMutateReadsTheCommandsOwnExitPastAChildHoldingItsOutput(t *testing.T) {
@@ -297,6 +363,17 @@ func TestMutateRefusesAKilledRunsJournalOverAnEditedFileUntilDiscarded(t *testin
 	require.Equal(t, "edited since "+original, readFile(t, code))
 }
 
+func TestMutateRefusesAMissingTestFileBeforeRunningAny(t *testing.T) {
+	root := mutateRepository(t)
+	var output bytes.Buffer
+	mutations := []Mutation{{Expect: "TestA", File: filepath.Join(root, "code.txt"), New: "REDA", Old: "alpha", Tests: []string{filepath.Join(root, "gone_test.txt")}}}
+
+	err := Mutate(context.Background(), mutateOptions(root, mutations, &output))
+
+	require.ErrorContains(t, err, filepath.Join(root, "gone_test.txt")+" is not a file")
+	require.Empty(t, output.String())
+}
+
 func TestMutateRefusesASecondCallAndAFreezeWhileOneRuns(t *testing.T) {
 	root := mutateRepository(t)
 	signals := t.TempDir()
@@ -363,6 +440,21 @@ func killedRun(t *testing.T) (string, string, string) {
 	return root, code, reviewed + ".journal"
 }
 
+func logCheckpoint(t *testing.T, root string) any {
+	t.Helper()
+	require.NoError(t, Record(context.Background(), root, "this-session"))
+	record, problems, err := Problems(strings.NewReader(with(t, func(record map[string]any) {
+		delete(record, "mutations")
+		record["regate"], record["rereview_files"] = []any{}, []any{"bugs"}
+		record["rework"], record["version"] = false, recordVersion
+	})))
+	require.NoError(t, err)
+	require.Empty(t, problems)
+	logPath := filepath.Join(t.TempDir(), "checkpoints.jsonl")
+	require.NoError(t, Append(context.Background(), root, record, logPath, time.Now()))
+	return logLines(t, logPath)[0]["mutations"]
+}
+
 func mutateOptions(root string, mutations []Mutation, output *bytes.Buffer) MutateOptions {
 	return MutateOptions{
 		Command:   []string{"sh", "tests.sh"},
@@ -372,6 +464,13 @@ func mutateOptions(root string, mutations []Mutation, output *bytes.Buffer) Muta
 		Session:   os.Getenv("CLAUDE_CODE_SESSION_ID"),
 		Timeout:   time.Second,
 	}
+}
+
+func mutateOutput(t *testing.T, root string, mutations []Mutation) string {
+	t.Helper()
+	var output bytes.Buffer
+	require.NoError(t, Mutate(context.Background(), mutateOptions(root, mutations, &output)))
+	return output.String()
 }
 
 func mutateRepository(t *testing.T) string {
@@ -412,6 +511,13 @@ func runMutateHelper(encoded string) int {
 		return 1
 	}
 	return 0
+}
+
+func startRun(t *testing.T, root string) {
+	t.Helper()
+	writeFile(t, root, "notes.txt", "a change under review\n")
+	_, err := Freeze(context.Background(), FreezeOptions{Against: "HEAD", OutDir: t.TempDir(), Paths: []string{"notes.txt"}, Root: root, Session: "this-session", StartsRun: true})
+	require.NoError(t, err)
 }
 
 func waitForFile(t *testing.T, path string) {

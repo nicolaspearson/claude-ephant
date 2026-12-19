@@ -51,6 +51,9 @@ ele mutate --batch "$S/mutations.jsonl" -- go test -count=1 ./pkg/...
 
 A `--batch` line is `{"expect": …, "file": …, "name": …, "new": …, "old": …,
 "test": [<test file>…]}`. The command's output is in the file `output:` names.
-A killed call's journal is restored by the next call, which says so, cleared
-where the file holds its original bytes, or refused where the file was edited
-since; `ele mutate --discard` then clears it.
+Name every test file a mutation's test reads, the same ones each call: a red
+counted in a run, with its test files, prints `credited` in a later call of the
+session until its file or a test file changes, and counts as gone red; one with
+no `--test` always reruns. A killed call's journal is restored by the next
+call, which says so, cleared where the file holds its original bytes, or
+refused where the file was edited since; `ele mutate --discard` then clears it.

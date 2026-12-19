@@ -111,7 +111,7 @@ func TestWriteStatsCountsVerdictsRereviewsOlderFindingsAndMutations(t *testing.T
 		strings.NewReplacer(`"origin":"change"`, `"origin":"fix"`, `"stage":"review"`, `"stage":"rereview"`).Replace(statsFinding(``, "prose", ``, "fixed")),
 		strings.NewReplacer(`"category":"x"`, `"category":"y"`, `"origin":"change"`, `"origin":"earlier"`, `"stage":"review"`, `"stage":"rereview"`).Replace(statsFinding(``, "prose", ``, "deliberate")),
 	}
-	loggedRun := strings.NewReplacer(`"failed":0,"inconclusive":0,"run":0`, `"failed":1,"inconclusive":1,"run":3`).Replace(statsRecord(``, "["+strings.Join(findings, ",")+"]", "full"))
+	loggedRun := strings.NewReplacer(`"failed":0,"inconclusive":0,"run":0`, `"credited":2,"failed":1,"inconclusive":1,"run":3`).Replace(statsRecord(``, "["+strings.Join(findings, ",")+"]", "full"))
 	skipped := strings.Replace(statsRecord(``, "[]", "small"), `"rereview":"ran"`, `"rereview":"skipped"`, 1)
 	skipped = strings.Replace(skipped, `"notes":{"approved":0,"proposed":0},`, ``, 1)
 
@@ -120,7 +120,7 @@ func TestWriteStatsCountsVerdictsRereviewsOlderFindingsAndMutations(t *testing.T
 	require.Contains(t, output, "\nrereview   prose          full        1        0     0           1         0%\nreview     bugs           full        0        2     1           0        66%\n")
 	require.Contains(t, output, "\nRe-reviews: ran in 1 of 2 checkpoints (skipped when nothing changed after the first review)\n  found something confirmed: 1 of 1\n  broken by a fix: 1\n  missed by the first review: 1\n")
 	require.Contains(t, output, "\nOlder than the change (origin earlier), by category\n  y                                1\n")
-	require.Contains(t, output, "\nMutations: 3 run, 1 failed as meant, 1 inconclusive (33%)\nDuration")
+	require.Contains(t, output, "\nMutations: 3 run, 1 failed as meant, 1 inconclusive (33%), 2 credited\nDuration")
 	require.NotContains(t, output, "Notes:")
 }
 

@@ -267,7 +267,7 @@ func Report(w io.Writer, runs []Run) {
 			notes[key] += count
 		}
 	}
-	fmt.Fprintf(w, "\nMutations: %s run, %s failed as meant, %s inconclusive (%s)\n", whole(mutations["run"]), whole(mutations["failed"]), whole(mutations["inconclusive"]), percent(mutations["inconclusive"], mutations["run"]))
+	fmt.Fprintf(w, "\nMutations: %s run, %s failed as meant, %s inconclusive (%s), %s credited\n", whole(mutations["run"]), whole(mutations["failed"]), whole(mutations["inconclusive"]), percent(mutations["inconclusive"], mutations["run"]), whole(mutations["credited"]))
 	// Only mined runs carry notes; parseRun reads none from the log.
 	if len(notes) > 0 {
 		fmt.Fprintf(w, "Notes: %s proposed, %s approved\n", whole(notes["proposed"]), whole(notes["approved"]))
