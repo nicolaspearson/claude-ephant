@@ -479,22 +479,30 @@ the user.
     constant exempt, and that both show the marker, and the spec's
     SessionStart
     injection section and `docs/rex.md` describe the narrow block
-- [ ] rex-narrow-skills: under `narrow_output`, plan, review, checkpoint, pr
-      and write-report give tables as lists and diffs as a summary of what
-      changed, and recall prints its resume as two lines, `cd ~/'<rest>'`
-      (the absolute path where it is outside home), then
-      `claude --resume <uuid>`, with `export CLAUDE_CONFIG_DIR=…` on a line
-      of its own first where the spec's Recall section gives a prefix; the
-      resume line is exempt from the constant as an unbreakable token
-  - blocked: rex-options; needs the option
+- [ ] rex-narrow-skills: under `narrow_output`, plan, review, checkpoint, pr,
+      write-report and recipe's scope table give tables as lists and diffs as
+      a summary of what changed, and recall prints its resume as two lines,
+      `cd ~/'<rest>'` (the absolute path where it is outside home), then
+      `claude --resume <uuid>`, or for an omp session a narrow form of
+      `omp --resume '<transcript path>'`, with `export CLAUDE_CONFIG_DIR=…`
+      on a line of its own first where the spec's Recall section gives a
+      prefix; the resume line is exempt from the constant as an unbreakable
+      token
+  - blocked: rex-options, recipe-scope/recipe-scope-skill; needs the option
+    and the scope table
+  - as of 2026-12-19: from the inbox (2026-12-09, from the omp-support plan
+    audit; 2026-12-15, from recipe-scope's review); on 2026-12-09 an omp
+    session's resume line was about 140 columns, and its narrow form is not
+    designed
   - done when, with `narrow_output` on, a checkpoint and a review viewed on
     the iPhone show no table and no code block, command or path wider than
-    the constant; plan's, pr's and write-report's skill text gate their wide
-    forms on `ele config get narrow_output`; a recall test asserts the
-    resume lines, profile line included; and the spec's Recall and Plans
-    sections,
-    `checkpoint-and-ticket-audit.md`, `review.md`, `pr.md`, `report.md` and
-    `docs/rex.md` describe the narrow forms
+    the constant; plan's, pr's and write-report's skill text, and recipe's for
+    its scope table, gate their wide forms on `ele config get narrow_output`;
+    a recall test asserts the resume lines, profile line and an omp session's
+    included; `/ele:recipe scope` shows its table as a list; and the spec's
+    Recall, Plans and Recipes sections, `checkpoint-and-ticket-audit.md`,
+    `review.md`, `pr.md`, `report.md`, `docs/recipes.md` and `docs/rex.md`
+    describe the narrow forms
 - [ ] rex-narrow-toggle: `docs/rex.md` gives the `init.lua` steps for a Rex
       custom action that flips `narrow_output`, its title saying what it
       does and placed near the top of the phone's command palette
@@ -507,13 +515,18 @@ the user.
     phone's palette under a title naming what it does, and running it flips
     `ele config get narrow_output`
 - [ ] rex-catchup: a `/ele:catchup` skill says in at most 5 lines what
-      happened in the session since the prompt before `/ele:catchup`: turns,
-      files touched, what waits on the user; with its rows in
-      `docs/commands.md` and `README.md`
-  - done when `/ele:catchup` after a multi-turn stretch prints a digest of
-    at most 5 lines naming what waits on the user, and its rows, the spec's
-    Names table Skills row, its Integration skill list and a `docs/rex.md`
-    section are in
+      happened in the session since the prompt before `/ele:catchup`, turns
+      and files touched, then lists everything that waits on the user outside
+      that cap; with its rows in `docs/commands.md` and `README.md` and its
+      `eleSkills` entry in `internal/transcript`
+  - as of 2026-12-19: reworded from the inbox (2026-12-16, from the
+    matt-pocock-port plan audit); the user ruled on 2026-12-16 that the cap
+    covers what happened and never what waits on them
+    ([the research](../research/synthesis.md), question 21)
+  - done when `/ele:catchup` after a multi-turn stretch prints at most 5
+    lines of what happened, then each thing that waits on the user, and its
+    rows, the `eleSkills` entry, the spec's Names table Skills row, its
+    Integration skill list and a `docs/rex.md` section are in
 - [ ] rex-open: under `narrow_output` with `REX_BLOCK` set, checkpoint's
       report, review's findings, a pr body and plan's diffs go to a file an
       `ele` command writes through `internal/redact` into the system temp
@@ -535,6 +548,16 @@ the user.
     the four skills (`checkpoint-and-ticket-audit.md`, `review.md`, `pr.md`,
     the spec's Plans section) and `docs/rex.md` describe the opened and
     printed forms
+- [ ] rex-picker-recheck: a live run with `rex-live-check` that, on the
+      iPhone, picks a non-default option with arrows and Enter in a
+      multi-question call and the first option of a single-question
+      two-option picker, and checks each against the answer recorded, since
+      the planning run's two wrong answers under rex-picker-answers stay
+      unexplained
+  - as of 2026-12-19: from the inbox (2026-12-10, from closing
+    rex-live-check)
+  - done when that phone run's two picks each match the answer recorded, or
+    a mismatch is reproduced and written under the item
 - [ ] rex-docs: `docs/rex.md`'s setup section (`rex skill setup`, folder
       trust, the option, the toggle, and that Rex shows Claude Code's status
       with no ele hook), and a link to the page from `README.md`
@@ -559,26 +582,6 @@ the user.
   `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
   a tap on the in-pane picker opens the keyboard (Enter then picks the
   recommended option)
-- 2026-12-09, from the omp-support plan audit: rex-narrow-skills' narrow
-  resume line covers only `claude --resume <uuid>`; `ele recall` prints
-  `omp --resume '<transcript path>'` for an omp session, about 140 columns,
-  and no plan says its narrow form
-- 2026-12-10, from closing rex-live-check: a live run with `rex-live-check`
-  that, on the iPhone, picks a non-default option with arrows and Enter in a
-  multi-question call and the first option of a single-question two-option
-  picker, and checks each against the answer recorded, since the planning
-  run's two wrong answers under rex-picker-answers stay unexplained
-- 2026-12-15, from recipe-scope's review: `/ele:recipe scope`, which
-  recipe-scope's recipe-scope-skill adds, prints a table of links, unlinks
-  and records that no narrow form covers; rex-narrow-skills names plan,
-  review, checkpoint, pr and write-report, not recipe, and the Out of scope
-  line on recipe's wide questions covers a drafted skill, not this table
-- 2026-12-16, from the matt-pocock-port plan audit: rex-catchup names its
-  rows and spec lines but not the `eleSkills` entry in `internal/transcript`,
-  whose test requires the list to equal the skill directories; and it caps
-  the digest at 5 lines "naming what waits on the user", where the user
-  ruled on 2026-12-16 ([the research](../research/synthesis.md), question
-  21) that the cap covers what happened and never what waits on them
 
 ## Out of scope
 

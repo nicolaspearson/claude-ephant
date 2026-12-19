@@ -2959,6 +2959,36 @@ auto-pilot that answers what the spec already settles.
     plan path where today it needs a `kind: spec` file ready to run
   - as of 2026-12-12: from the inbox (2026-12-11, from planning); no
     requirement or done-when covers a one-plan run
+- [ ] commit-after-write: where cmd/ele `commitRun` fails after its git
+      write, reading the commit's time or appending its event, the commit
+      still reads as the tab's own or a refusal is recorded, so the wait
+      can close the tab
+  - as of 2026-12-19: from the inbox (2026-12-15, from the commit-origin
+    checkpoint); today the sha stays recorded with no `by`, so the tab's own
+    commit reads as made outside and no refusal is recorded; not seen happen
+  - done when a test failing the time read, and one failing the event
+    append, after a commit each see the commit recorded as the tab's own or
+    a refusal recorded, each having gone red once
+- [ ] spawn-profile: a coordinator on another Claude profile than its
+      launcher's cannot spawn tabs it cannot ring
+  - as of 2026-12-19: from the inbox (2026-12-17, from dev resume-profile);
+    a run with no tab bound yet passes the resume profile check, so such a
+    coordinator spawns tabs on the launcher's profile; a check at spawn or
+    at the first bind would close it
+  - as of 2026-12-19, from the inbox triage's checkpoint: a launcher of plain
+    `claude` or a wrapper names no profile spawn can read; the first bind's
+    transcript does, so pickup weighs the bind check against the done-when's
+    spawn refusal
+  - done when `ele run spawn` refuses, naming both profiles, where the
+    coordinator's `CLAUDE_CONFIG_DIR` differs from the launcher's, with a
+    test that has gone red once
+- [ ] run-comments: cmd/ele/run.go's doc comments on lockRun, reread,
+      resolveRun, tabRun, tabWritesIn and writeRunSections, which restate
+      their code, are cut or carry a fact the code does not
+  - as of 2026-12-19: from the inbox (2026-12-17, from the dev
+    resume-profile checkpoint's density sweep, left out of that change)
+  - done when each of the six is cut or carries such a fact, and a
+    conventions-prose review passes cmd/ele/run.go
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into
@@ -2969,20 +2999,6 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-15, from the commit-origin checkpoint: where cmd/ele
-  `commitRun` fails after its git write, reading the commit's time or
-  appending its event, the sha stays recorded with no `by`, so the
-  tab's own commit reads as made outside and the wait never closes the
-  tab, with no refusal recorded; not seen happen
-- 2026-12-17, from dev resume-profile: a run with no tab bound yet passes the
-  resume profile check, so a coordinator on the wrong profile then spawns tabs
-  on the launcher's profile that it cannot ring; a check at spawn or at the
-  first bind would close it
-- 2026-12-17, from dev resume-profile checkpoint: cmd/ele/run.go holds doc
-  comments that restate their code (lockRun, reread, resolveRun, tabRun,
-  tabWritesIn, writeRunSections), flagged by the checkpoint's density sweep and
-  left out of that change
 
 ## Out of scope
 

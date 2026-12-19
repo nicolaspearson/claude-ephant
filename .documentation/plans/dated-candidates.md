@@ -584,16 +584,19 @@ capture.
     `reminders` off; `docs/handoffs-and-reminders.md` Reminders and design.md
     Reminders and SessionStart injection describe it; and `ele reminder list`
     in each trial project shows its owner's new nudge and no trial nudge
+- [ ] candidate-close: a candidate closed as done stays closed with every
+      earlier wording of it, through a flag on `ele forget` or another way
+      settled at pickup
+  - as of 2026-12-19: from the inbox (2026-12-16, from a plan candidate
+    review); `ele forget` on a note that superseded another makes the older
+    note live again, right for a note forgotten as a mistake and wrong for a
+    candidate closed as done: on 2026-11-22, forgetting a done candidate
+    revived an earlier wording of the same candidate
+  - done when closing a done candidate leaves no earlier wording of it live,
+    with a test that has gone red once
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/dated-candidates.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/dated-candidates.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-16, from a plan candidate review: `ele forget` on a note that
-  superseded another makes the older note live again, which is right for a
-  note forgotten as a mistake and wrong for a candidate closed as done: as of
-  2026-11-22, forgetting a done candidate revived an earlier wording of the
-  same candidate. Should `ele forget` take a flag, or a done candidate close
-  another way, that keeps the superseded chain closed?
 
 ## Out of scope
 
