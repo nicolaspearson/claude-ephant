@@ -721,7 +721,7 @@ each.
 | `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `passed`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
 | `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
 | `ele checkpoint check`                          | `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
-| `ele checkpoint ci`, `close`, `conventions`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record`, `regate`, `scope` | `/ele:checkpoint` |
+| `ele checkpoint ci`, `close`, `commits`, `conventions`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record`, `regate`, `scope` | `/ele:checkpoint` |
 | `ele checkpoint log`                            | `/ele:checkpoint` and `/ele:review`                |
 | `ele checkpoint stats`                          | `/ele:checkpoint-stats`                            |
 | `ele mutate`                                    | `/ele:checkpoint`: each new or changed test seen red |
@@ -751,6 +751,7 @@ ele checkpoint base [<root>]
 ele checkpoint check [<root>]
 ele checkpoint ci [--refresh] [--store <file>] [<root>]
 ele checkpoint close [<root>]
+ele checkpoint commits <root> --subject <subject> [--split <glob=subject>...]
 ele checkpoint conventions <root> -- <path>...
 ele checkpoint density [--ref <ref>] [<root>]
 ele checkpoint end < <session-end-hook.json>

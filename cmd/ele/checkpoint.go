@@ -34,6 +34,7 @@ func checkpointCommand(ctx context.Context, args []string, stdin io.Reader, stdo
 		"check":       checkpointCheck,
 		"ci":          checkpointCI,
 		"close":       checkpointClose,
+		"commits":     checkpointCommits,
 		"conventions": checkpointConventions,
 		"density":     checkpointDensity,
 		"end":         checkpointEnd,
@@ -145,6 +146,45 @@ func checkpointClose(ctx context.Context, args []string, _ io.Reader, stdout io.
 		fmt.Fprintf(stdout, "closed: %s\n", root)
 		return 0
 	})
+}
+
+func checkpointCommits(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("checkpoint commits", stderr)
+	var splitFlags repeatedFlag
+	flags.Var(&splitFlags, "split", "a `glob=subject` commit of the paths the glob takes, * crossing /; repeatable")
+	subject := flags.String("subject", "", "the `subject` of the commit taking every path no --split takes")
+	positional, err := parseInterspersed(flags, args)
+	if err != nil || len(positional) != 1 || *subject == "" {
+		if err == nil {
+			fmt.Fprintln(stderr, "ele: checkpoint commits needs a root and --subject")
+		}
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	var splits []checkpoint.Split
+	for _, value := range splitFlags {
+		glob, splitSubject, ok := strings.Cut(value, "=")
+		if !ok || glob == "" || splitSubject == "" {
+			fmt.Fprintf(stderr, "ele: --split %s is not glob=subject\n", value)
+			return rejectCall(flags, nil, stdout, stderr)
+		}
+		splits = append(splits, checkpoint.Split{Glob: glob, Subject: splitSubject})
+	}
+	root, ok := checkpointRoot(ctx, positional, stderr)
+	if !ok {
+		return 2
+	}
+	// Not ELE_RUN alone: it outlives an ended run or a cleared tab, where ele run commit refuses.
+	if _, _, notATab := tabRun("commit"); notATab == nil {
+		fmt.Fprintln(stderr, "ele: a run tab commits through ele run commit, so no command is printed")
+		return 0
+	}
+	commits, err := checkpoint.Commits(ctx, root, checkpoint.Session(), *subject, splits)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	checkpoint.WriteCommits(stdout, root, commits)
+	return 0
 }
 
 func checkpointConventions(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {

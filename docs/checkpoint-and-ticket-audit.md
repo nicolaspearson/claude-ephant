@@ -62,7 +62,11 @@ Ask for one, or let Claude run it before saying the work is done. A run:
    progress line. Changes you ask for after the report are a rework: a new
    checkpoint whose reviewers read only what moved since the one before
 6. **Reports** each reviewer's findings, fixed, refuted or left, and prints the
-   commit commands for you to run. It never commits
+   commit commands for you to run, from
+   [`ele checkpoint commits`](commands.md#used-by-the-skills-and-hooks): the
+   change's paths still uncommitted, each in one commit and a
+   rename by both names, split by glob where the change splits cleanly. It
+   never commits
 
 In a run tab, a session a [run](commands.md#specs-and-runs) opened for one plan
 item, the checkpoint prints no commit command: it records the item's report,

@@ -856,6 +856,130 @@ func TestRunCheckpointRecordSubcommandsRefuseBadCalls(t *testing.T) {
 	require.Equal(t, "not covered: "+root+" has changed since a checkpoint, or none ran\n", output)
 }
 
+func TestRunCheckpointCommitsPrintsTheLastFreezesUncommittedPathsByCommit(t *testing.T) {
+	root := hookRepository(t)
+	t.Setenv("ELE_RUN", "")
+	writeTestFile(t, root, "old.go", "package main\n\nfunc old() {}\n")
+	writeTestFile(t, root, "docs/guide.md", "# Guide\n")
+	runGit(t, root, "add", "old.go", "docs/guide.md")
+	runGit(t, root, "commit", "-qm", "base")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", hookSession)
+	resolved, err := checkpoint.Root(context.Background(), root)
+	require.NoError(t, err)
+	commits := func(t *testing.T, args ...string) (string, int) {
+		t.Helper()
+		output, code := runCheckpoint(t, append([]string{"commits", root}, args...)...)
+		return strings.ReplaceAll(output, "git -C "+resolved+" --literal-pathspecs ", "git "), code
+	}
+
+	output, code := commits(t, "--subject", "feat: x")
+	require.Equal(t, 1, code, output)
+	require.Contains(t, output, "no freeze in")
+
+	writeTestFile(t, root, "main.go", "package main\n\nfunc main() {}\n")
+	runGit(t, root, "mv", "old.go", "new.go")
+	writeTestFile(t, root, "docs/guide.md", "# Guide\n\nMore.\n")
+	writeTestFile(t, root, "docs/new page.md", "# New\n")
+	writeTestFile(t, root, "=eq.md", "# Eq\n")
+	writeTestFile(t, root, "theirs.go", "package main\n")
+	_, code = runCheckpoint(t, "freeze", root, t.TempDir(), "--", "main.go", "new.go", "old.go", "docs/guide.md", "docs/new page.md", "=eq.md")
+	require.Equal(t, 0, code)
+
+	t.Run("a path no split takes, a rename and a dirty path the freeze did not name", func(t *testing.T) {
+		output, code := commits(t, "--subject", "feat: it's x")
+		require.Equal(t, 0, code, output)
+		require.Equal(t, "git add -- 'docs/new page.md' '=eq.md'\ngit commit -m 'feat: it'\\''s x' -- main.go old.go new.go docs/guide.md 'docs/new page.md' '=eq.md'\n", output)
+	})
+	t.Run("a split taking one name of a rename takes both", func(t *testing.T) {
+		output, code := commits(t, "--subject", "feat: x", "--split", "docs/*=docs: y", "--split", "new.go=refactor: z")
+		require.Equal(t, 0, code, output)
+		require.Equal(t, "git add -- '=eq.md'\ngit commit -m 'feat: x' -- main.go '=eq.md'\ngit add -- 'docs/new page.md'\ngit commit -m 'docs: y' -- docs/guide.md 'docs/new page.md'\ngit commit -m 'refactor: z' -- old.go new.go\n", output)
+	})
+	t.Run("a glob that takes no path", func(t *testing.T) {
+		output, code := commits(t, "--subject", "feat: x", "--split", "theirs.go=chore: y")
+		require.Equal(t, 1, code, output)
+		require.Contains(t, output, "--split theirs.go takes no uncommitted path")
+	})
+	t.Run("a path two splits take", func(t *testing.T) {
+		output, code := commits(t, "--subject", "feat: x", "--split", "*.md=docs: y", "--split", "docs/*=docs: z")
+		require.Equal(t, 1, code, output)
+		require.Contains(t, output, "docs/guide.md is taken by both --split *.md and --split docs/*")
+	})
+	t.Run("a split that is not glob=subject", func(t *testing.T) {
+		output, code := commits(t, "--subject", "feat: x", "--split", "docs/*")
+		require.Equal(t, 2, code, output)
+		require.Contains(t, output, "--split docs/* is not glob=subject")
+	})
+	t.Run("ELE_RUN left from a run no longer live", func(t *testing.T) {
+		t.Setenv("ELE_RUN", runTestID)
+		t.Setenv("ELE_RUN_TAB", "t1")
+		output, code := commits(t, "--subject", "feat: x")
+		require.Equal(t, 0, code, output)
+		require.Contains(t, output, "git commit -m 'feat: x' -- ")
+	})
+	t.Run("a run tab", func(t *testing.T) {
+		t.Setenv("ELE_RUN", runTestID)
+		t.Setenv("ELE_RUN_TAB", "t1")
+		seedRun(t, runTestID,
+			ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
+			ledger.Event{Kind: ledger.EventSpawn, Tab: "t1"},
+			ledger.Event{Kind: ledger.EventBind, Session: hookSession, Tab: "t1"},
+		)
+		var stdout, stderr bytes.Buffer
+		code := checkpointCommand(context.Background(), []string{"commits", root, "--subject", "feat: x"}, strings.NewReader(""), &stdout, &stderr)
+		require.Equal(t, 0, code, stderr.String())
+		require.Empty(t, stdout.String())
+		require.Equal(t, "ele: a run tab commits through ele run commit, so no command is printed\n", stderr.String())
+	})
+}
+
+func TestRunCheckpointCommitsTakesOnlyTheUncommittedPartAndRefusesHalfARename(t *testing.T) {
+	root := hookRepository(t)
+	t.Setenv("ELE_RUN", "")
+	writeTestFile(t, root, "a.go", "package main\n")
+	writeTestFile(t, root, "b.go", "package main\n")
+	writeTestFile(t, root, "c.go", "package main\n")
+	runGit(t, root, "add", "a.go", "b.go", "c.go")
+	runGit(t, root, "commit", "-qm", "base")
+	base, err := exec.Command("git", "-C", root, "rev-parse", "HEAD").Output()
+	require.NoError(t, err)
+	writeTestFile(t, root, "a.go", "package main\n\nfunc a() {}\n")
+	runGit(t, root, "commit", "-qam", "branch")
+	writeTestFile(t, root, "b.go", "package main\n\nfunc b() {}\n")
+	t.Setenv("CLAUDE_CODE_SESSION_ID", hookSession)
+	resolved, err := checkpoint.Root(context.Background(), root)
+	require.NoError(t, err)
+	commits := func(t *testing.T) (string, int) {
+		t.Helper()
+		output, code := runCheckpoint(t, "commits", root, "--subject", "feat: x")
+		return strings.ReplaceAll(output, "git -C "+resolved+" --literal-pathspecs ", "git "), code
+	}
+
+	t.Run("a branch freeze's committed path", func(t *testing.T) {
+		_, code := runCheckpoint(t, "freeze", root, t.TempDir(), "--base", strings.TrimSpace(string(base)), "--", "a.go", "b.go")
+		require.Equal(t, 0, code)
+		output, code := commits(t)
+		require.Equal(t, 0, code, output)
+		require.Equal(t, "git commit -m 'feat: x' -- b.go\n", output)
+	})
+	t.Run("every frozen path committed since the freeze", func(t *testing.T) {
+		_, code := runCheckpoint(t, "freeze", root, t.TempDir(), "--", "b.go")
+		require.Equal(t, 0, code)
+		runGit(t, root, "commit", "-qm", "b", "--", "b.go")
+		output, code := commits(t)
+		require.Equal(t, 1, code, output)
+		require.Contains(t, output, "no path the last freeze in "+resolved+" named is uncommitted")
+	})
+	t.Run("a freeze naming one side of a rename", func(t *testing.T) {
+		runGit(t, root, "mv", "c.go", "d.go")
+		_, code := runCheckpoint(t, "freeze", root, t.TempDir(), "--", "d.go")
+		require.Equal(t, 0, code)
+		output, code := commits(t)
+		require.Equal(t, 1, code, output)
+		require.Contains(t, output, "the last freeze names one side of the rename c.go -> d.go")
+	})
+}
+
 func TestRunCheckpointConventionsPrintsTheGlobalFileItsImportAndEachInstructionFileDownToThePath(t *testing.T) {
 	root := hookRepository(t)
 	global := t.TempDir()

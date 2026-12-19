@@ -504,8 +504,9 @@ func resultNames(lines []string) map[string]bool {
 }
 
 // shellWord quotes a word only where the shell would read it otherwise.
+// A leading = is quoted: zsh expands `=name` to a command's path.
 func shellWord(word string) string {
-	if word != "" && strings.Trim(word, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./,:=@%+-") == "" {
+	if word != "" && word[0] != '=' && strings.Trim(word, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./,:=@%+-") == "" {
 		return word
 	}
 	return shellQuote(word)

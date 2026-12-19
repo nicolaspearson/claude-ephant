@@ -1424,7 +1424,7 @@ quality held."
     holds the printed call. Each went red under `ele mutate`. On this
     repository, regate's own printed round reran six checks, `test` over six
     packages and `test-omp` not called, and ended `gate exit 0`
-- [ ] commits-command: `ele checkpoint commits <root> --subject <subject>
+- [x] commits-command: `ele checkpoint commits <root> --subject <subject>
       [--split <glob>=<subject>...]` prints the `add` and `commit` commands
       over the paths the run's last freeze named, never a dirty path off it,
       each path in exactly one commit and a rename by both names, the subjects
@@ -1437,6 +1437,34 @@ quality held."
     path no split takes, a rename and a dirty path the freeze did not name
     have each gone red once, and a real checkpoint's printed commands come
     from the command
+  - as of 2026-12-19, premise check at 1c71ec7: the run's last freeze keeps
+    its paths alone in the run file's `.frozen` (`internal/checkpoint`
+    `openRun`), no status, rename pairing or base; `Record` and `Close`
+    delete it, so the command runs before §11's record and reads nothing
+    after one. Renames come from `ReadScope`'s `Renamed`, untracked paths
+    from its `Untracked`; a branch freeze's committed paths are dropped by
+    keeping only frozen paths still uncommitted against HEAD. Globs use
+    `MatchGlob`, `*` crossing `/`
+  - decided in the build, 2026-12-19: a rename stays in one commit, a split
+    whose glob takes either name taking both; a freeze naming one side of a
+    rename is refused; `--split` cuts at its first `=`; the `--subject`
+    commit prints first, then the splits in the order given; commands are
+    `git -C <root> --literal-pathspecs`, the subject always single-quoted and
+    a path only where the shell needs it; a run tab is told by `tabRun`, as
+    `ele run commit` tells it, since `ELE_RUN` outlives an ended run. The
+    synopsis is `[--split <glob=subject>...]`, not the title's
+    `<glob>=<subject>`: `cmd/ele` `TestRunAnswersHelpForEveryCommand` wants a
+    flag's placeholder whole in the synopsis, as gate-run's
+    `<check[=packages]>` is
+  - asserted in the commits-command commit: through `checkpointCommand`,
+    subtests of a glob taking no path, a path two splits take, a path no
+    split takes, a staged rename and a dirty path the freeze left off each
+    went red under `ele mutate`, as did a branch freeze's committed path, a
+    freeze with every path committed, half a rename, a run tab and a stale
+    `ELE_RUN`. This item's own checkpoint ran in a run tab, where it prints
+    no command; after that checkpoint's freeze the clone build, run with
+    `ELE_RUN` unset, printed an `add` and two `commit` commands, each frozen
+    path in exactly one commit, and in the tab printed none
 - [x] conventions-command: `ele checkpoint conventions <root> -- <path>...`
       prints the user's global instructions file and the files it imports,
       each `CLAUDE.md` and `AGENTS.md` from the root down to each path's
@@ -1487,7 +1515,7 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: commits-command, eval-after, log-vocabulary
+  - blocked: eval-after, log-vocabulary
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal

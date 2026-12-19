@@ -30,7 +30,7 @@ never covers.
 
 The rest is the change list, headed by its path and line counts, untracked files
 marked `?` and expanded to their files, each rename by both paths; then the
-paths staged differently from the working tree, for the brief and §9, and the
+paths staged differently from the working tree, for the brief, and the
 renames. It refuses unmerged paths, from a conflict still being resolved: stop
 and say so; this is not a checkpoint.
 
@@ -356,15 +356,12 @@ a file a fix or mutation touched has run since, ending as §6 requires.
 One line, subject only, in the repo's own style. More than one commit where the
 change splits cleanly, and say why it splits. Run `ele run tab`: where it exits 0 this is a run tab, so read `references/RUN-TAB.md` first; its exit 1, `ele: not a run tab`, is an expected answer, not a failure.
 
-Print the exact commands for the user to run. Per commit: an `add` of that
-commit's untracked paths, each file by name as §1's change list names it, unquoted,
-then a `commit` naming that commit's paths after `--`, a rename by both its old
-and new path. A commit given paths takes their working-tree copies and leaves
-anything else staged where it is, so the staged-differently paths from §1 ship
-as reviewed and work the user staged for another commit stays out.
+Print, for the user to run, what `ele checkpoint commits <root> --subject
+<subject> [--split <glob=subject>...]` prints over the last freeze: a path no
+split's glob takes, `*` crossing `/`, goes in the `--subject` commit. Fix what
+a refusal names and rerun it.
 
-§9 is done when every path on the change list appears in exactly one printed
-commit: both sides of each rename, and each untracked path also in an `add`.
+§9 is done when the printed commands are that output, verbatim.
 
 ## 10. Report
 
