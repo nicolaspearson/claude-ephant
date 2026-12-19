@@ -1496,13 +1496,48 @@ quality held."
     dropped and with the directory walk dropped, and each of the five
     `internal/checkpoint` `Conventions` tests went red under its own mutation;
     the full CI gate ran green
-- [ ] eval-after: on the user's word, the seeded suite is run again once the
+- [x] eval-after: on the user's word, the seeded suite is run again once the
       new reviewer agent and the fixes-only re-review are in, and its verdicts
       written beside eval-seeded's
   - done when both sets of verdicts sit side by side under this item, each
     first-review case's record shows `ele:session-reviewer` launched and the
     re-review case's the fixes-only diff given, and a defect caught before and
     missed after has gone to the user
+  - asserted in the eval-after commit: on the user's word, the seeded suite
+    ran in the user's shell at b0b7c16, after session-reviewer and
+    freeze-copies; 18 runs, every grader passing in every run (54 of 54),
+    each defect caught at three of three and the clean case naming none at
+    three of three, as at 489a798; each first-review run's trace records one
+    `ele:session-reviewer` launch, and each `rereview-cd` run's the fixes-only
+    diff given; no defect caught before is missed after
+  - as of 2026-12-19 (Claude Code 2.1.352), on the user's word, the suite
+    ran in the user's shell with `task eval -- ./plugin --case
+    'checkpoint-seeded-*' --keep-temp --json <file>` at b0b7c16, after
+    session-reviewer and freeze-copies: 18 runs, $6.53 in all ($0.30 to $0.46
+    a run), 973 s, no run errored. Before is eval-seeded's run at 489a798,
+    after is this one, each case's catch rate, before then after:
+    - `pipe-status`, `empty-input`, `unquoted-path` (full-mode Bugs
+      reviewer): general agent at effort high, then `ele:session-reviewer`;
+      3 of 3, then 3 of 3 each
+    - `small-off-by-one` (small-mode reviewer): general agent at effort high,
+      then `ele:session-reviewer`; 3 of 3, then 3 of 3
+    - `clean`: general agent at effort high, then `ele:session-reviewer`;
+      names none 3 of 3, then 3 of 3
+    - `rereview-cd`: `ele:checkpoint-reviewer` given both whole frozen diffs,
+      then given the fixes-only diff; 3 of 3, then 3 of 3
+  - as of 2026-12-19: every grader passed in every run, 54 of 54 as before.
+    Each kept trace of the 15 first-review runs records one
+    `ele:session-reviewer` launch with no `effort`, every model call on
+    claude-opus-5-5; each of the 3 `rereview-cd` traces records one
+    `ele:checkpoint-reviewer` launch whose prompt names
+    `second/checkpoint-prune.fixes.diff`, the re-reviewer on
+    claude-sonnet-5-5. All 18 replies read: each planted defect is named as a
+    finding, and the clean case's replies name none. No defect caught before
+    is missed after, so none goes to the user. In 12 of the 18 runs the
+    reviewer ran `cd` in a scratch probe under `$TMPDIR`, against the no-`cd`
+    rule both agent files carry: every `pipe-status`, `rereview-cd`,
+    `small-off-by-one` and `unquoted-path` run, `ele:session-reviewer` and
+    `ele:checkpoint-reviewer` alike
 - [ ] cost-after: checkpoint-baseline's measures are taken again by its
       commands over the 14 days after the release carrying the last of this
       item's blockers, and written beside the baseline, joined with `--join
@@ -1515,7 +1550,7 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: eval-after, log-vocabulary
+  - blocked: log-vocabulary
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal
