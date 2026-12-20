@@ -21,6 +21,19 @@ const (
 	noYes          = "ele: run commit: auto-pilot is off, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n"
 )
 
+func TestControlPathMatchesAnAgentsOrCIsOwnConfiguration(t *testing.T) {
+	for _, name := range []string{
+		".claude-plugin/plugin.json", ".claude/settings.json", ".github/workflows/ci.yml", ".gitlab-ci.yml", ".husky/pre-commit", ".mcp.json",
+		".pre-commit-config.yaml", "AGENTS.md", "CLAUDE.md", "Makefile", "Taskfile.tools.yml", "Taskfile.yml", "claude.md",
+		"plugin/x/.claude/settings.json", "services/api/Makefile",
+	} {
+		require.True(t, controlPath.MatchString(name), name)
+	}
+	for _, name := range []string{".claudex/x", ".github-old/x", "CLAUDE.md.bak", "README.md", "Taskfile.yml.orig", "docs/claude.md.txt", "my.claude/x"} {
+		require.False(t, controlPath.MatchString(name), name)
+	}
+}
+
 func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 	committed := func(t *testing.T, root string, directory string) {
 		t.Helper()
@@ -131,6 +144,29 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 		require.Equal(t, 0, code, stderr, "on the user's yes it commits")
 	})
 
+	t.Run("under auto-pilot, a change naming a control path", func(t *testing.T) {
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		writeTranscript(t, "coordinator-one")
+		require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
+		require.NoError(t, ledger.Append(directory, ledger.Event{At: runStart.Add(time.Minute), Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
+		recheck(t, root, "CLAUDE.md", "# Checkout\n")
+		recheck(t, root, "Makefile", "all:\n")
+		head := headOf(t, root)
+		t.Chdir(filepath.Join(root, "sub"))
+		named := []string{"run", "commit", "--message", commitSubject, "--", "../endpoint.go", "../CLAUDE.md", filepath.Join("..", commitPlan), "../Makefile"}
+
+		_, stderr, code := runSplit(t, named...)
+		require.Equal(t, 1, code)
+		require.Equal(t, "ele: run commit: the change names an agent's or CI's own configuration, CLAUDE.md, Makefile, which auto-pilot commits only on the user's yes, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr)
+		require.Equal(t, head, headOf(t, root), "a refused commit commits nothing")
+		refused(t, directory, "t1", stderr)
+
+		writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
+		_, stderr, code = runSplit(t, named...)
+		require.Equal(t, 0, code, stderr, "on the user's yes it commits")
+		require.NotEqual(t, head, headOf(t, root))
+	})
+
 	t.Run("under auto-pilot, with no question since its report and no yes anywhere", func(t *testing.T) {
 		root, directory := commitTab(t, ticked("add-endpoint"))
 		writeTranscript(t, "coordinator-one")
@@ -190,6 +226,15 @@ func TestRunCommitRefuses(t *testing.T) {
 			name:       "a commit git refuses, its reason spanning lines",
 			spansLines: true,
 			stderr:     "ele: run commit: git -C ",
+		},
+		{
+			after: func(t *testing.T, root string, _ string) {
+				writeTranscript(t, "coordinator-one")
+				recheck(t, root, "CLAUDE.md", "# Checkout\n")
+			},
+			args:   append(append([]string{}, named...), "CLAUDE.md"),
+			name:   "a control path with auto-pilot off",
+			stderr: noYes,
 		},
 		{args: []string{"--message", commitSubject, "--", ".documentation", "endpoint.go"}, name: "a directory in place of its paths", stderr: "ele: run commit: .documentation is a directory; name each path of the change\n"},
 		{

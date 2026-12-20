@@ -129,6 +129,14 @@ writes the reword only on `Commit`. The coordinator never answers a commit
 question for you, and never sends you to a tab's window to give evidence or a
 ruling.
 
+A change to an agent's or CI's own configuration asks too, even on
+auto-pilot, before the tab writes its tick: a path with a `.claude`,
+`.claude-plugin`, `.github` or `.husky` folder or file in it, or a file named
+`.gitlab-ci.yml`, `.mcp.json`, `.pre-commit-config.yaml`, `AGENTS.md`,
+`CLAUDE.md`, `Makefile`, `Taskfile.yml` or `Taskfile.<name>.yml`, in any
+folder and any letter case. Such a change sets the rules the next change is
+held to, so auto-pilot never commits it on its own.
+
 Pick `Hold` and the tab writes a progress line and stops with nothing
 committed. Answer in your own words and the tab does what you said; where
 that leaves the commit open, it writes a progress line and stops the same
@@ -152,10 +160,12 @@ and asks you to commit the tick.
 `ele run commit` checks your yes itself. It refuses unless
 [`run_commits`](#letting-tabs-commit) is on, the message is a conventional
 commit, the checkpoint's record covers the paths, the plan file ticks
-exactly the tab's item, the tab has reported, and, with auto-pilot off, for
-a commit that ticks nothing, or where the tab asked its commit question, the
-coordinator's own transcript shows you picked `Commit` for that item in the
-picker. An answer the coordinator only claims you gave is not enough.
+exactly the tab's item, the tab has reported, and, for a commit short of
+done or after the item's tick in either mode, for any commit with auto-pilot
+off, or, on auto-pilot, for a change to an agent's or CI's own configuration
+or where the tab asked its commit question, the coordinator's own transcript
+shows you picked `Commit` for that item in the picker. An answer the
+coordinator only claims you gave is not enough.
 
 That last check is best-effort. A transcript is a plain file of yours that a
 session's shell can write, so the check stops a session that is mistaken,
@@ -173,7 +183,9 @@ auto-pilot on
 
 With it on, the coordinator may answer a tab's question for you, and a tab
 commits its item once its checkpoint passes, without the commit question,
-unless its tick rests on evidence or a ruling only you give.
+unless the commit stops short of done or comes after the item's tick, its
+tick rests on evidence or a ruling only you give or on a reword you must
+accept, or it changes an agent's or CI's own configuration.
 
 The coordinator answers only with the option the tab marked recommended, or
 with another of the tab's options that a requirement or decision of the spec
@@ -207,7 +219,7 @@ The grant has limits worth knowing:
 - Once granted, it stays on until you switch it off. It is granted against
   the spec as it stands: once the spec file changes, the coordinator's
   answers are refused until you grant again, while a tab still commits its
-  item without the commit question
+  item without the commit question where auto-pilot lets it
 - It is a best-effort check, like the commit's yes. ele reads the
   coordinator's transcript for a prompt you typed, and text sent into the
   coordinator's pane with `rex send` is recorded exactly as typed text. It

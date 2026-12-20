@@ -92,8 +92,8 @@ written.
 
 `ele run tab` prints the run's mode after the plan's path. Where it prints
 `auto-pilot`, the user has switched it on for the run and §9 asks no commit
-question for a change that ticks the item, unless the tick rests on the user,
-as below. In this order:
+question for a change that ticks the item, unless the tick rests on the user
+or the change names a control path, as below. In this order:
 
 1. Run `ele run report`, as in §9.
 2. Write the tick; an `align-<n>` tab's change has none, and its commit
@@ -109,12 +109,19 @@ tick, still goes up as §9's question, auto-pilot or not: auto-pilot's grant
 covers an item judged done, and `ele run commit` refuses such a change
 without the user's yes. So does a tick that rests on the user's evidence or
 ruling, or wants a reword accepted, as §7 says: auto-pilot's grant does not
-cover what only the user can give. Once the tab has asked its commit
-question, `ele run commit` wants the user's own yes, and the coordinator
-answers no commit question by auto-pilot. An `align-<n>` tab's plan edit is
-the exception and commits as above. Read the mode again with `ele run tab`
-before step 2, not from an earlier turn: the user can switch it back. Under
-`manual`, §9's question is asked.
+cover what only the user can give. So does a change naming a control path,
+an agent's or CI's own configuration: a path with a `.claude`,
+`.claude-plugin`, `.github` or `.husky` component, or a file named
+`.gitlab-ci.yml`, `.mcp.json`, `.pre-commit-config.yaml`, `AGENTS.md`,
+`CLAUDE.md`, `Makefile`, `Taskfile.yml` or `Taskfile.<name>.yml`, at any
+depth and in any letter case. After step 1, ask §9's question from its step
+2 in place of writing the tick, so a `Hold` leaves none; `ele run commit`
+refuses such a change under auto-pilot without the user's yes. Once the tab
+has asked its commit question, `ele run commit` wants the user's own yes,
+and the coordinator answers no commit question by auto-pilot. An `align-<n>`
+tab's plan edit is the exception and commits as above. Read the mode again
+with `ele run tab` before step 2, not from an earlier turn: the user can
+switch it back. Under `manual`, §9's question is asked.
 
 §9 is done under auto-pilot when the report is recorded and the commit is
 made.
@@ -142,8 +149,9 @@ with `git`. What the refusal names decides the next step, auto-pilot or not:
   transcript says Commit to <item> since …`. Ask §9's question again, from
   its step 2, its text holding the refusal as printed after the subject and
   the paths, and commit on the answer. Under auto-pilot this refusal comes
-  only for a change that ticks nothing, a tab that asked its commit
-  question, or once the user has switched the mode back.
+  only for a change that ticks nothing, a change naming a control path, a
+  tab that asked its commit question, or once the user has switched the mode
+  back.
 - **Anything else**, such as `run_commits` being off, a signing failure or a
   plan file that does not parse as last committed, is the user's to settle.
   Ask one question through the question tool: its text the refusal as

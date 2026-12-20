@@ -29,6 +29,8 @@ const (
 	noTickShort    = "short of done"
 )
 
+var controlPath = regexp.MustCompile(`(?i)(^|/)(\.(claude|claude-plugin|github|husky)(/|$)|(\.gitlab-ci\.yml|\.mcp\.json|\.pre-commit-config\.yaml|AGENTS\.md|CLAUDE\.md|Makefile|Taskfile(\.[^/]+)?\.yml)$)`)
+
 var conventionalSubject = regexp.MustCompile(`^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: \S.*$`)
 
 func askedCommit(state ledger.State, tab ledger.Tab, since time.Time) bool {
@@ -118,7 +120,11 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 		return refuse("a commit %s needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to %s since %s", noTick, tab.Item, after)
 	case resolved.state.Mode != ledger.ModeAutoPilot:
 		return refuse("auto-pilot is off, and no picker answer in a coordinator's transcript says Commit to %s since %s", tab.Item, after)
-	// Under auto-pilot a tab asks about a tick only where it rests on the user: evidence, a ruling or a reword to accept.
+	case slices.ContainsFunc(paths, controlPath.MatchString):
+		controls := slices.DeleteFunc(slices.Clone(paths), func(named string) bool { return !controlPath.MatchString(named) })
+		return refuse("the change names an agent's or CI's own configuration, %s, which auto-pilot commits only on the user's yes, and no picker answer in a coordinator's transcript says Commit to %s since %s", strings.Join(controls, ", "), tab.Item, after)
+	// With no control path named, a tab under auto-pilot asks only where its tick rests on the user: evidence, a ruling or
+	// a reword to accept.
 	case askedCommit(resolved.state, tab, since):
 		return refuse("%s asked its commit question, so its commit needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to %s since %s", tab.Item, tab.Item, after)
 	}

@@ -293,7 +293,7 @@ since run tabs load the installed plugin, not the clone.
     line or heading, and a code span wrapped but not across a blank line, each
     behaviour seen red under mutation; `task check FORCE=1` and `task audit`
     green on the final tree
-- [ ] control-path-gate: the fixed control-path refusal under auto-pilot in
+- [x] control-path-gate: the fixed control-path refusal under auto-pilot in
   `cmd/ele` `commitRun`, as Decisions has it, with a subtest in
   `TestRunCommitMakesOneCommitOfTheNamedPaths` and a table test of the
   regexp; `cmd/ele/help.go`'s `run commit` purpose, `docs/commands.md`,
@@ -311,6 +311,52 @@ since run tabs load the installed plugin, not the clone.
   - next: super-agent/two-repo-run's rerun meets the new refusal on any item
     whose change names a control path; its done-when counts typed prompts and
     typed commits, which a picker yes breaks neither of
+  - as of 2026-12-20, premise check at af2199b: Context and Decision hold.
+    `commitRun`'s second switch runs `saidCommit`, the `noTick` ask, the
+    manual-mode refusal, then `askedCommit`, so the new case goes between the
+    last two and a picker yes passes it through `saidCommit` with no new
+    code; the shared tail ends the `noTick`, manual-mode and `askedCommit`
+    refusals. Match the regexp over the `planPath`-normalised paths, not the
+    raw arguments (`../CLAUDE.md` from a subdirectory); a rename names both
+    paths and a deletion is a named path, so both reach it. No control-path,
+    deletion or size rule exists anywhere
+  - as of 2026-12-20: `commitTab` pre-writes a picker yes and asks q1 at the
+    report's instant, so the ordinary auto-pilot subtest appends a later
+    report and the manual-mode subtest empties the transcript; `CLAUDE.md`
+    must be frozen and recorded by the checkpoint too. No test compares
+    help.go's `run commit` purpose with `docs/commands.md`'s list, so their
+    order is checked by hand
+  - as of 2026-12-20, existing drift: help.go's purpose and
+    `docs/commands.md` list the manual-mode refusal before `noTick`, the code
+    the reverse; docs/super-agent.md "Questions, commits and your yes" says a
+    commit ticking nothing needs a yes only with auto-pilot on, and its
+    "Auto-pilot", and docs/plans.md, leave ticks-nothing out; the spec's
+    checkpoint Plans sub-bullet names no exception at all
+  - as of 2026-12-20: super-agent spec's "The commit" rules are numbered 1
+    to 7 and rule 7 is `askedCommit`; a rule before it renumbers it, cited
+    nowhere outside the spec. RUN-TAB's "No yes found" lists when the
+    refusal comes under auto-pilot and needs the control-path case. This
+    repository's own `CLAUDE.md`, `Taskfile*.yml`, `.github/`, `.claude/`
+    and both `.claude-plugin/` are control paths once it lands
+  - as of 2026-12-20, ruled by the user: the drift above is fixed in the
+    same sentences as the control-path case
+  - asserted in the control-path-gate commit: `cmd/ele`
+    `TestControlPathMatchesAnAgentsOrCIsOwnConfiguration` matches each
+    Requirement 4 name, `plugin/x/.claude/settings.json`, `claude.md` and
+    `Taskfile.tools.yml` and none of `CLAUDE.md.bak`, `.github-old/x`,
+    `.claudex/x`, `Taskfile.yml.orig`; at `ele run commit`'s exit code,
+    stderr, ledger and HEAD, `TestRunCommitMakesOneCommitOfTheNamedPaths`'
+    control-path subtest, run from a subdirectory with `../CLAUDE.md` and
+    `../Makefile` named after `../endpoint.go`, refuses under auto-pilot
+    naming only `CLAUDE.md, Makefile`, then commits on a picker yes; the
+    existing unasked auto-pilot subtest still commits; `TestRunCommitRefuses`
+    keeps the manual-mode refusal for `CLAUDE.md`; each new or changed test
+    went red under mutation (case removed, `(?i)` dropped, file-name anchor
+    dropped, path filter widened, first path only, raw arguments, manual case
+    skipped); help.go and `docs/commands.md` list the refusal in code order;
+    every document the item names states when a tab asks; super-agent's
+    commit Decision names the exception; `task check FORCE=1` and
+    `task audit` green on the final tree
   - done when the table test matches each name Requirement 4 lists, one
     nested (`plugin/x/.claude/settings.json`), one in another letter case
     (`claude.md`) and `Taskfile.tools.yml`, and matches none of
@@ -341,8 +387,8 @@ since run tabs load the installed plugin, not the clone.
   tick, as a question with no recommended option so auto-pilot cannot answer
   it; CONTRIBUTING.md's Checks and CLAUDE.md's Docs line naming the new
   check
-  - blocked: control-path-gate; its `CLAUDE.md` edit then commits under the
-    gate where a run works it with the rebuilt `ele`
+  - as of 2026-12-20: control-path-gate is ticked, so its `CLAUDE.md` edit
+    commits under the gate where a run works it with the rebuilt `ele`
   - done when both tests pass on the tree; before its fix, the `cmd/ele` test
     fails naming `ele owner project` in `.documentation/specs/design.md`; in a
     scratch copy, an unknown flag on a real command, a renamed third word of a
@@ -368,15 +414,23 @@ since run tabs load the installed plugin, not the clone.
     adding one for a key `Options` lacks, or changing one documented default
     fails it naming the key and the doc; and CONTRIBUTING.md's Checks states
     it
+- [ ] list-fences: `internal/skilllint` `unfenced` treats a fence indented
+  under a list item as a fence, so `checkLinks` and the § lint leave its body
+  unread, as plan-audit `references/CANDIDATES.md`'s indented sh block needs;
+  moved from the inbox 2026-12-20, where section-refs' checkpoint re-review
+  left it on 2026-12-19
+  - done when a table test with a fence indented inside a list item leaves
+    its body unread and goes red with the fix reverted, and the real-tree
+    tests pass
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/agent-baselines.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/agent-baselines.md`, and delete this plan
 
 ## Inbox
 
-- 2026-12-19, from section-refs' checkpoint re-review: `internal/skilllint`'s
-  `fence` regexp takes 0 to 3 spaces of indent, so a fence indented inside a
-  list item (plan-audit `references/CANDIDATES.md`'s indented sh block) is not
-  seen as a fence by `unfenced`; `checkLinks` and the § lint then read its body
-  as prose. It holds no § or link today
+- 2026-12-20, from control-path-gate's checkpoint review: names that fit
+  Requirement 4's reason but match no `controlPath` alternative:
+  `Taskfile.yaml` and `Taskfile.dist.yaml`, Task's other default names,
+  `CLAUDE.local.md`, `GNUmakefile`, and `.gitlab/ci/*.yml` includes. Growing
+  the list changes Requirement 4, the user's to rule
 
 ## Out of scope
 

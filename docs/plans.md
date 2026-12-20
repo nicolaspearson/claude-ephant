@@ -229,9 +229,11 @@ Claude triages the inbox. In a run tab, a session a
 item `ele run tab` prints and asks no start question, and it does not wait for
 your commit: its checkpoint sends the tick and the commit up as one question
 for the run's coordinator to ask you, and on your yes, or under auto-pilot
-without asking unless the tick rests on evidence or a ruling only you give,
-commits the item itself. It is not asked for notes either: they go into the
-item's report, which the coordinator reads and proposes from.
+without asking unless the commit stops short of done or comes after the
+item's tick, the tick rests on evidence or a ruling only you give or on a
+reword you must accept, or the change names an agent's or CI's own
+configuration, commits the item itself. It is not asked for notes either:
+they go into the item's report, which the coordinator reads and proposes from.
 
 Every question `/ele:plan` asks, which plan, whether to start, a reword, a
 settled blocker, is a picker with its recommended answer first, and what you

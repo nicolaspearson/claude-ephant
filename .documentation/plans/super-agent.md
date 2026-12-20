@@ -216,25 +216,27 @@ auto-pilot that answers what the spec already settles.
   - rejected: recorded under the item with no confirmation, because the user
     reviews nothing unless they read every diff
 - Commit is the boundary: a tab commits only through `ele run commit`, a
-  conventional message, one item per commit, after a passing checkpoint,
-  under auto-pilot on its own and with auto-pilot off on the user's yes in
-  the coordinator's picker; the user types no commit in either mode. The
-  binary takes that yes from the coordinator's transcripts, a picker result
-  naming the item answered after the item's report, never from the ledger
-  alone, since a ledger answer marked the user's is only the session's word.
-  That check is best-effort: a transcript line is unsigned and the file is
-  the user's own, which a session's shell can write, so it stops a session
-  that is mistaken, not one that forges, the same standing `run_commits`
-  has; a commit is local and can be undone. `ele run commit` refuses in
-  either mode until the user has run `ele config set run_commits true`:
-  that is the user's setting, beside the exception they write into their
-  own Git rule for the model to read, and no security boundary, since `ele
-  config set` refuses only where `CLAUDECODE` is set and a session that
-  drives Rex can run it in a shell tab; the spec says both plainly. Push
-  and deploy stay the user's: the coordinator asks in its picker whether a
-  ready group is safe to push or deploy, and only on yes does it show the
-  queue's push command, which carries only the pushable commits and names
-  foreign commits a push would carry
+  conventional message, one item per commit, after a passing checkpoint, under
+  auto-pilot on its own and with auto-pilot off on the user's yes in the
+  coordinator's picker; the user types no commit in either mode. Under
+  auto-pilot a change naming a control path, an agent's or CI's own
+  configuration, still needs that yes, since such a change sets the rules the
+  next change is held to. The binary takes that yes from the coordinator's
+  transcripts, a picker result naming the item answered after the item's
+  report, never from the ledger alone, since a ledger answer marked the user's
+  is only the session's word. That check is best-effort: a transcript line is
+  unsigned and the file is the user's own, which a session's shell can write,
+  so it stops a session that is mistaken, not one that forges, the same
+  standing `run_commits` has; a commit is local and can be undone. `ele run
+  commit` refuses in either mode until the user has run `ele config set
+  run_commits true`: that is the user's setting, beside the exception they
+  write into their own Git rule for the model to read, and no security
+  boundary, since `ele config set` refuses only where `CLAUDECODE` is set and
+  a session that drives Rex can run it in a shell tab; the spec says both
+  plainly. Push and deploy stay the user's: the coordinator asks in its picker
+  whether a ready group is safe to push or deploy, and only on yes does it
+  show the queue's push command, which carries only the pushable commits and
+  names foreign commits a push would carry
   - rejected: printing a commit command for the user to run with auto-pilot
     off, because typing commits is babysitting Requirement 10 removes
   - rejected: reading `~/.claude/CLAUDE.md` for the exception, because the
