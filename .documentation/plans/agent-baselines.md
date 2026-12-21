@@ -110,15 +110,16 @@ since run tabs load the installed plugin, not the clone.
 - As of 2026-12-19, citations in `docs/` and specs that resolve to nothing,
   found by hand; the check gives the full list: `ele owner project` in
   `.documentation/specs/design.md` (the command is `ele owner add-project`);
-  `ele checkpoint commits` in `.documentation/specs/checkpoint-cost.md`, a
-  requirement checkpoint-cost/commits-command builds; and spans shaped like
-  citations that cite nothing here: file names (`config.json`,
-  `checkpoint.txt`), illustrative examples (`store.Save` in specs/review.md),
-  ADR directories in users' repositories (`docs/adr` in docs/plans.md),
-  quoted messages, and `ele help <command>`, dispatched in `run` but absent
-  from `usage`. The other stale names found (`duringCondition`, `parseSince`,
-  `quotedHeredoc`, `removeStaleStopState`, `cycle` for `Cycle`) sit in plans,
-  out of the check's scope
+  and spans shaped like citations that cite nothing here: file names
+  (`config.json`, `checkpoint.txt`), illustrative examples (`store.Save` in
+  specs/review.md), ADR directories in users' repositories (`docs/adr` in
+  docs/plans.md), quoted messages, and `ele help <command>`, dispatched in
+  `run` but absent from `usage`. The other stale names found
+  (`duringCondition`, `parseSince`, `quotedHeredoc`, `removeStaleStopState`,
+  `cycle` for `Cycle`) sit in plans, out of the check's scope
+- As of 2026-12-20: `ele checkpoint commits`, cited in
+  `.documentation/specs/checkpoint-cost.md`, resolves: a `cmd/ele` `usage`
+  line since b0b7c16
 - As of 2026-12-19: `cmd/ele` `usage` is the synopsis source and `synopses`
   in `cmd/ele` filters it per command; both are in package `main`, so a check
   of `ele` citations is a test in `cmd/ele`
@@ -182,7 +183,10 @@ since run tabs load the installed plugin, not the clone.
   nothing after it; an alternation `a|b` is expanded into each path; flags
   after a bare `--` are not read; `--help` and `-h` pass on any path,
   `--version` and `-v` only with no command path; a `<placeholder>` word is
-  skipped; `ele help` is accepted as a top-level command
+  skipped; `ele help` is accepted as a top-level command; a fenced line is
+  read up to the first `#` after a space. Reason for the last: fenced `ele`
+  lines carry shell comments, and a `--word` in one would read as a flag; no
+  `usage` line holds a `#` after a space (ruled 2026-12-20)
 - A span shaped like a citation that cites nothing here is excluded by form
   where a rule names it: an identifier must be exported or declared, a span
   ending in a known file extension is a file name, and a span holding `: <`
@@ -369,7 +373,7 @@ since run tabs load the installed plugin, not the clone.
     `ele run commit --help`'s list of refusals and in `docs/commands.md`'s;
     each document the item names states when a tab asks; and super-agent's
     commit Decision names the exception
-- [ ] doc-citations: a new `internal/doclint` package, with a real-tree test,
+- [x] doc-citations: a new `internal/doclint` package, with a real-tree test,
   that resolves each path, `pkg.Ident` and package-plus-identifier citation
   in the prose of `docs/` and `.documentation/specs` against the repository,
   joining wrapped spans; a test in `cmd/ele` beside
@@ -378,9 +382,7 @@ since run tabs load the installed plugin, not the clone.
   each test the forms Decisions excludes left unread, an allow-list for code
   not yet built and a list of names not this repository's, one reason per
   entry, the first failing a listed citation that resolves and both failing
-  one no document holds; `ele checkpoint commits` on the
-  `cmd/ele` list while checkpoint-cost/commits-command has not built it, its
-  entry for that item to drop once built, which the failure names; the stale
+  one no document holds, the failure naming the entry to drop; the stale
   citations it finds fixed, `ele owner project` in
   `.documentation/specs/design.md` among them, and one whose fix needs a
   ruling on whether the doc or the code is wrong put to the user before the
@@ -389,6 +391,22 @@ since run tabs load the installed plugin, not the clone.
   check
   - as of 2026-12-20: control-path-gate is ticked, so its `CLAUDE.md` edit
     commits under the gate where a run works it with the rebuilt `ele`
+  - as of 2026-12-20, premise check at 875f2ea: `ele checkpoint commits` is
+    built, a `cmd/ele` `usage` line since b0b7c16, and
+    checkpoint-cost/commits-command is ticked, so its allow-list entry would
+    fail on arrival; `ele owner project` in `.documentation/specs/design.md`
+    still resolves to nothing (`usage` has `ele owner add-project`); no
+    existing check resolves paths or `pkg.Ident` (`task lint-docs` greps line
+    numbers and note ids, `internal/skilllint` checks `/ele:` rows and `§N`);
+    `task test` runs `go test ./...`, so a new package needs no Taskfile
+    change; `TestCommandsDocHoldsEveryUsageLine` reads only unindented fences
+    and lines of `docs/commands.md`; `usage` holds no `a|b` command words, so
+    `ele flag good|bad` expands to its `flag good` and `flag bad` lines
+  - as of 2026-12-20: fenced `ele` lines in docs/plans.md,
+    docs/data-and-privacy.md and docs/handoffs-and-reminders.md carry a
+    trailing `# comment`, which Decisions now cuts at the first `#` after a
+    space; prose sentences starting "ele" (docs/improving-ele.md,
+    docs/notes-and-recall.md) are not fenced lines
   - done when both tests pass on the tree; before its fix, the `cmd/ele` test
     fails naming `ele owner project` in `.documentation/specs/design.md`; in a
     scratch copy, an unknown flag on a real command, a renamed third word of a
@@ -402,6 +420,16 @@ since run tabs load the installed plugin, not the clone.
     test asserts a non-zero count of citations read per form; the tick line
     gives the count of citations fixed; and CONTRIBUTING.md's Checks and
     CLAUDE.md state the check
+  - asserted in the doc-citations commit: on the tree, `internal/doclint`
+    `TestDocsCiteCodeThatExists` and `cmd/ele` `TestDocsCiteOnlyUsage` pass
+    under `task check FORCE=1`, each asserting a non-zero count per form
+    read; before its fix the `cmd/ele` test failed naming `ele owner project`
+    in `.documentation/specs/design.md`; 1 citation fixed, to
+    `ele owner add-project`, and none needed a doc-or-code ruling; the
+    done-when's scratch-copy cases are fixture tables (`TestCode`,
+    `TestCheck`, `TestParse`, `TestUsageCitations`) run through the same
+    reader and list code, each going red under mutation, and dropping one
+    entry from either test's foreign list turns that real-tree test red
 - [ ] config-docs: a test in `internal/config` asserting that the README's
   options list, the `docs/data-and-privacy.md` Options table and
   `.documentation/specs/design.md`'s Options bullet each hold exactly
@@ -419,18 +447,26 @@ since run tabs load the installed plugin, not the clone.
   unread, as plan-audit `references/CANDIDATES.md`'s indented sh block needs;
   moved from the inbox 2026-12-20, where section-refs' checkpoint re-review
   left it on 2026-12-19
+  - as of 2026-12-20: `internal/doclint` `Parse` splits fences with
+    `unfenced`'s loop but its own `fence` regexp, which opens one at any
+    indentation, from doc-citations' review; this item's fix should leave one
+    splitter both packages call
   - done when a table test with a fence indented inside a list item leaves
     its body unread and goes red with the fix reverted, and the real-tree
     tests pass
+- [ ] control-path-names: `cmd/ele` `controlPath` and its test cover
+  `Taskfile.yaml`, `Taskfile.<name>.yaml`, `CLAUDE.local.md`, `GNUmakefile`
+  and `.gitlab/ci/*.yml`, names that fit Requirement 4's reason but match no
+  alternative; moved from the inbox 2026-12-20, where control-path-gate's
+  checkpoint review left it, the user ruling the list grows
+  - blocked: Requirement 4 naming these files, the user's own edit; remove
+    this line once it does
+  - done when an auto-pilot `ele run commit` naming each refuses without a
+    picker yes, the `controlPath` table test holds each and goes red with the
+    regexp reverted, and `docs/super-agent.md` and the spec list them
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/agent-baselines.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/agent-baselines.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-20, from control-path-gate's checkpoint review: names that fit
-  Requirement 4's reason but match no `controlPath` alternative:
-  `Taskfile.yaml` and `Taskfile.dist.yaml`, Task's other default names,
-  `CLAUDE.local.md`, `GNUmakefile`, and `.gitlab/ci/*.yml` includes. Growing
-  the list changes Requirement 4, the user's to rule
 
 ## Out of scope
 

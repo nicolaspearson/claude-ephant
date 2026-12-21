@@ -35,6 +35,10 @@ breaks the running session's hooks; `task upgrade` puts the release back.
   command
 - Cite a package and an identifier, never a `.go` or `.html` line number:
   `task lint-docs` fails one under `docs/` or `.documentation/`
+- A path, `pkg.Ident`, package beside an identifier or `ele` command cited
+  in `docs/` or the specs must exist: the citation check in `task test`
+  fails one that does not, unless its test lists it as unbuilt or not this
+  repository's, with a reason
 
 ## Plans
 

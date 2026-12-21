@@ -11,13 +11,135 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicolaspearson/claude-ephant/internal/doclint"
 )
+
+var (
+	commandWord     = regexp.MustCompile(`^[a-z][a-z-]*$`)
+	foreignCommands = map[string]string{
+		"ele could not":  "the opening of ele's warning lines, which its highlighting matches",
+		"ele run review": "a read command a control-path decision rejected, named in its rejected: line",
+		"ele run:":       "the opening of the run guard's deny reasons",
+		"ele run: sent to the coordinator as <ids>": "the run question hook's deny reason",
+	}
+	unbuiltCommands = map[string]string{}
+)
+
+func citesUsage(fields []string) bool {
+	paths := usagePaths()
+	prefixOf := func(words []string) (prefix bool, full bool) {
+		for _, path := range paths {
+			if len(path) >= len(words) && slices.Equal(path[:len(words)], words) {
+				prefix = true
+				full = full || len(path) == len(words)
+			}
+		}
+		return prefix, full
+	}
+	depth := 0
+	for depth < len(fields) && commandWord.MatchString(fields[depth]) {
+		if prefix, _ := prefixOf(fields[:depth+1]); !prefix {
+			break
+		}
+		depth++
+	}
+	path, rest := fields[:depth], fields[depth:]
+	_, full := prefixOf(path)
+	placeholder := func(field string) bool { return strings.HasPrefix(strings.TrimLeft(field, "["), "<") }
+	switch {
+	case depth == 0 && len(rest) > 0 && rest[0] == "help":
+		return true
+	case depth == 0 && len(rest) > 0 && !placeholder(rest[0]) && !strings.HasPrefix(rest[0], "-"):
+		return false
+	}
+	flags := usageFlags(path)
+	for _, field := range rest {
+		if field == "--" {
+			return true
+		}
+		name, _, _ := strings.Cut(strings.TrimRight(strings.TrimLeft(field, "[(\"'"), "]).,;:\"'…"), "=")
+		switch {
+		case name == "--help" || name == "-h":
+		case name == "--version" || name == "-v":
+			if depth > 0 {
+				return false
+			}
+		case strings.HasPrefix(name, "-"):
+			if !flags[name] {
+				return false
+			}
+		case !full && depth > 0 && !placeholder(field):
+			return false
+		}
+	}
+	return true
+}
+
+func expandAlternatives(fields []string) [][]string {
+	expanded := [][]string{nil}
+	for _, field := range fields {
+		alternatives := strings.Split(field, "|")
+		if len(alternatives) == 1 || !slices.ContainsFunc(alternatives, commandWord.MatchString) || slices.ContainsFunc(alternatives, func(word string) bool { return !commandWord.MatchString(word) }) {
+			alternatives = []string{field}
+		}
+		var next [][]string
+		for _, prefix := range expanded {
+			for _, alternative := range alternatives {
+				next = append(next, append(slices.Clone(prefix), alternative))
+			}
+		}
+		expanded = next
+	}
+	return expanded
+}
 
 func runSplit(t *testing.T, args ...string) (string, string, int) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
 	code := run(context.Background(), args, &stdout, &stderr)
 	return stdout.String(), stderr.String(), code
+}
+
+// docs/commands.md's unindented fenced ele lines must equal usage lines whole, a stricter hold, so only its spans are
+// read here.
+func usageCitations(document doclint.Document) []doclint.Citation {
+	cite := func(form string, line int, text string) doclint.Citation {
+		resolves := !slices.ContainsFunc(expandAlternatives(strings.Fields(text)[1:]), func(fields []string) bool { return !citesUsage(fields) })
+		return doclint.Citation{Form: form, Line: line, Resolves: resolves, Text: text}
+	}
+	var citations []doclint.Citation
+	for _, current := range document.Spans {
+		if strings.HasPrefix(current.Text, "ele ") && !strings.Contains(current.Text, ": <") {
+			citations = append(citations, cite("prose", current.Line, current.Text))
+		}
+	}
+	if document.Path == "docs/commands.md" {
+		return citations
+	}
+	for _, line := range document.Fenced {
+		text, _, _ := strings.Cut(strings.TrimSpace(line.Text), " #")
+		if strings.HasPrefix(text, "ele ") {
+			citations = append(citations, cite("fenced", line.Number, strings.TrimSpace(text)))
+		}
+	}
+	return citations
+}
+
+func usageFlags(path []string) map[string]bool {
+	flags := map[string]bool{}
+	for _, line := range usageLines() {
+		fields := strings.Fields(line)[1:]
+		if len(fields) < len(path) || !slices.Equal(fields[:len(path)], path) || (len(fields) > len(path) && commandWord.MatchString(fields[len(path)])) {
+			continue
+		}
+		for _, field := range fields[len(path):] {
+			if name := strings.TrimRight(strings.TrimLeft(field, "["), "]."); strings.HasPrefix(name, "-") && name != "--" {
+				flags[name] = true
+			}
+		}
+	}
+	return flags
 }
 
 func usageLines() []string {
@@ -29,12 +151,11 @@ func usageLines() []string {
 }
 
 func usagePaths() [][]string {
-	word := regexp.MustCompile(`^[a-z][a-z-]*$`)
 	var paths [][]string
 	for _, line := range usageLines() {
 		var path []string
 		for _, field := range strings.Fields(line)[1:] {
-			if !word.MatchString(field) {
+			if !commandWord.MatchString(field) {
 				break
 			}
 			path = append(path, field)
@@ -64,6 +185,15 @@ func TestCommandsDocHoldsEveryUsageLine(t *testing.T) {
 			require.True(t, slices.Contains(synopses, line), "%q is in docs/commands.md's code fences but not in usage", line)
 		}
 	}
+}
+
+func TestDocsCiteOnlyUsage(t *testing.T) {
+	documents, err := doclint.Documents(filepath.Join("..", ".."))
+	require.NoError(t, err)
+	report := doclint.Check(documents, usageCitations, unbuiltCommands, foreignCommands)
+	require.Empty(t, report.Problems)
+	require.Positive(t, report.Read["fenced"])
+	require.Positive(t, report.Read["prose"])
 }
 
 func TestRunAnswersHelpForEveryCommand(t *testing.T) {
@@ -209,4 +339,52 @@ func TestRunRejectsAnUnknownFlagWithThatCommandsHelp(t *testing.T) {
 	require.True(t, strings.HasPrefix(stderr, "flag provided but not defined: -bogus\nele recall [--all"), stderr)
 	require.Contains(t, stderr, "  --limit <n>")
 	require.NotContains(t, stderr, "ele backup")
+}
+
+func TestUsageCitations(t *testing.T) {
+	tests := []struct {
+		document string
+		foreign  map[string]string
+		name     string
+		path     string
+		problem  string
+		read     map[string]int
+		unbuilt  map[string]string
+	}{
+		{name: "a bare -- before prose", document: "Run `ele run hold <commit> -- -rc1 x`.\n", read: map[string]int{"prose": 1}},
+		{name: "a flag of another line's path", document: "Run `ele edit-check --since 7d`.\n", problem: "docs/a.md:1: prose `ele edit-check --since 7d` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "a foreign entry no document holds", document: "Run `ele plan show`.\n", foreign: map[string]string{"ele gone": "reason"}, problem: "`ele gone` is on the foreign list but no document cites it, so drop its entry", read: map[string]int{"prose": 1}},
+		{name: "a group alone", document: "See `ele owner`.\n", read: map[string]int{"prose": 1}},
+		{name: "a group followed by a flag", document: "Run `ele owner --move`.\n", problem: "docs/a.md:1: prose `ele owner --move` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "a group followed by an unknown word", document: "Run `ele owner project`.\n", problem: "docs/a.md:1: prose `ele owner project` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "a placeholder for the command", document: "Run `ele <command> --help` or `ele help plan`.\n", read: map[string]int{"prose": 2}},
+		{name: "a quoted message", document: "It prints `ele could not read: <err>`.\n", read: map[string]int{}},
+		{name: "a removed alternative", document: "Run `ele flag good|bad|meh`.\n", problem: "docs/a.md:1: prose `ele flag good|bad|meh` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "a renamed third word", document: "Run `ele run hook promptx`.\n", problem: "docs/a.md:1: prose `ele run hook promptx` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "a resolving unbuilt entry", document: "Run `ele plan show`.\n", problem: "docs/a.md:1: `ele plan show` resolves, so drop its unbuilt entry (item-name)", read: map[string]int{"prose": 1}, unbuilt: map[string]string{"ele plan show": "item-name"}},
+		{name: "a stale fenced line in docs/commands.md", path: "docs/commands.md", document: "```sh\nele plan shw\n```\n", read: map[string]int{}},
+		{name: "a stale indented fenced line", document: "- Run:\n\n    ```sh\n    ele plan shw\n    ```\n", problem: "docs/a.md:4: fenced `ele plan shw` names nothing in the repository", read: map[string]int{"fenced": 1}},
+		{name: "a three-word path and alternatives", document: "Run `ele run hook prompt` and `ele flag good|bad <why>`.\n", read: map[string]int{"prose": 2}},
+		{name: "a trailing comment holding a flag", document: "```sh\nele plan show   # not --bogus\n```\n", read: map[string]int{"fenced": 1}},
+		{name: "a wrapped citation", document: "Run `ele plan\n  shw` now.\n", problem: "docs/a.md:1: prose `ele plan shw` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "an unknown command", document: "Run `ele bogus`.\n", problem: "docs/a.md:1: prose `ele bogus` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "an unknown flag on a real command", document: "Run `ele plan show --bogus`.\n", problem: "docs/a.md:1: prose `ele plan show --bogus` names nothing in the repository", read: map[string]int{"prose": 1}},
+		{name: "help on a group and version alone", document: "Run `ele run --help`, `ele --version` and `ele recall -h`.\n", read: map[string]int{"prose": 3}},
+		{name: "version after a command", document: "Run `ele plan show --version`.\n", problem: "docs/a.md:1: prose `ele plan show --version` names nothing in the repository", read: map[string]int{"prose": 1}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path := test.path
+			if path == "" {
+				path = "docs/a.md"
+			}
+			report := doclint.Check([]doclint.Document{doclint.Parse(path, test.document)}, usageCitations, test.unbuilt, test.foreign)
+			var want []string
+			if test.problem != "" {
+				want = []string{test.problem}
+			}
+			require.Equal(t, want, report.Problems)
+			require.Equal(t, test.read, report.Read)
+		})
+	}
 }
