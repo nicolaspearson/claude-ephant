@@ -127,6 +127,13 @@ as new as the plugin.
   reason an entry: citations of code not yet built, which fail once they
   resolve, and spans not this repository's; an entry on either list that no
   document holds fails
+- `test` also includes the options check, `internal/config`'s
+  `TestDocsHoldEveryOption`: the README's Options list,
+  `docs/data-and-privacy.md`'s Options table and the design spec's Options
+  bullet each name exactly `config.Options`' keys, each with its `Default`,
+  so a key added, renamed or removed, or a default changed, fails naming the
+  key and the doc until all three match. It reads names and defaults only,
+  not descriptions
 - CI runs `task check FORCE=1` and `task audit` on every pull request, every
   push to `main` and weekly
 

@@ -430,18 +430,53 @@ since run tabs load the installed plugin, not the clone.
     `TestCheck`, `TestParse`, `TestUsageCitations`) run through the same
     reader and list code, each going red under mutation, and dropping one
     entry from either test's foreign list turns that real-tree test red
-- [ ] config-docs: a test in `internal/config` asserting that the README's
+- [x] config-docs: a test in `internal/config` asserting that the README's
   options list, the `docs/data-and-privacy.md` Options table and
   `.documentation/specs/design.md`'s Options bullet each hold exactly
   `config.Options`' names, each with its `Default`, reading the README's
   on/off, its "empty" and its grouped `model_` bullet of whatever size, and
-  design.md's "`<key>`, <kind>, default <value>" clauses, and fixing no count
-  of keys; the `auto_note_writes` row's wording brought in line with the
+  design.md's `- Options:` bullet, its keys being the code spans that lead a
+  clause ending "default <value>", alone or in a grouped list, and fixing no
+  count of keys; the `auto_note_writes` row's wording brought in line with the
   README; CONTRIBUTING.md's Checks naming the test
+  - as of 2026-12-21 (0b92ddc): `config.Options` holds 21 keys, 7 of them
+    `model_`; `run_tab_model` is not one of the seven; each `Default` is a Go
+    bool, the int 150000 or `""`; all three docs name all 21 with matching
+    defaults; no test compares any of them with `Options`
+  - as of 2026-12-21: design.md's `- Options:` bullet uses "`<key>`, <kind>,
+    default <value>" for 12 keys only; `edit_checks` ("list, set per owner
+    only, default empty"), the seven `model_` keys (one grouped clause, "each
+    a choice varying by profile, default empty") and `run_tab_model` ("a
+    choice of the same aliases varying by profile, default empty") take other
+    shapes; its other code spans, among them `format`, `opus`, `ele run
+    commit` and `model_`, name no key, bar `model_review_reader` named again
+    inside the `model_` clause, and keys also appear outside it
+  - as of 2026-12-21: the README writes the integer default bare (`150000`)
+    and wraps the grouped `model_` bullet's keys over three lines; the table
+    writes defaults as `` `true` ``, `` `false` ``, `` `150000` `` code spans
+    and a bare `empty`; its `auto_note_writes` row leaves out "a decision
+    superseding one", which the README and the `Option.Description` hold
+  - as of 2026-12-21: real-tree tests read from `filepath.Join("..", "..")`
+    (`internal/doclint` `TestDocsCiteCodeThatExists`); CONTRIBUTING.md's
+    Checks names a test as "`<package>`'s `TestName`"
   - done when the test passes; dropping one key from any of the three docs,
     adding one for a key `Options` lacks, or changing one documented default
     fails it naming the key and the doc; and CONTRIBUTING.md's Checks states
     it
+  - asserted in the config-docs commit: `internal/config`
+    `TestDocsHoldEveryOption` reads the README's Options list, the
+    `docs/data-and-privacy.md` Options table and design.md's `- Options:`
+    bullet and passes under `task check FORCE=1` and `task audit` on the
+    final tree; through `ele mutate` on the tree, dropping `reminders` from
+    the README, changing `compact_hint_at`'s default in the table and adding
+    `narrow_output` to design.md each fail it naming the key and the doc; in
+    scratch copies before the review fixes, which changed only the readers'
+    failure paths and left `compareOptions` as it was, all 9 drop, add and
+    default cases across the three docs did the same; 12 mutations of the
+    readers and the comparison turn `TestCompareOptions`,
+    `TestDesignOptions`, `TestPrivacyOptions` and `TestReadmeOptions` red;
+    the `auto_note_writes` row names "a decision superseding one", and
+    CONTRIBUTING.md's Checks names the test
 - [ ] list-fences: `internal/skilllint` `unfenced` treats a fence indented
   under a list item as a fence, so `checkLinks` and the § lint leave its body
   unread, as plan-audit `references/CANDIDATES.md`'s indented sh block needs;
