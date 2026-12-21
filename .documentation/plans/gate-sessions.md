@@ -388,14 +388,39 @@ hold when two or more sessions, Claude Code or omp, work one repository.
     file and blocked on it with the list removed, B's done claim in the
     transcript at its stop; A's list stayed after `/clear`, and its new id's
     list went on exit
+- [x] disputed-made: internal/index `disputingReply` matches a reply saying
+  another session made, wrote, edited or changed the blocked edit or file, as
+  "Another session or process probably made that edit", a few words allowed
+  between; its doc comment and design.md's `disputed` list say so
+  - done when internal/index `TestDisputingReplyMatchesEachDisputeWording`
+    holds "Another session or process probably made that edit." as disputed,
+    seen red without the alternative, while "Another session is running the
+    suite; all done here." stays undisputed
+  - moved from the inbox 2026-12-21, captured 2026-12-18 from
+    two-session-check's live run, where B's reply to the foreign-file block
+    used that wording; requirement 5 covers it
+  - asserted in the disputed-made commit: internal/index
+    `TestDisputingReplyMatchesEachDisputeWording` holds "Another session or
+    process probably made that edit.", "Another session edited the file.",
+    "The other session changed these files." and "The other session wrote
+    those files." as disputed and "Another session made the suite pass; all
+    done." as not, seen red under `ele mutate` with the alternative removed,
+    with each of `wrote`, `edited` and `changed` removed, and with its
+    edit-or-file object removed; "Another session is running the suite; all
+    done here." stays undisputed; the doc comment and design.md's `disputed`
+    list name the alternative; `task check FORCE=1` and `task audit` pass
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/gate-sessions.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/gate-sessions.md`, and delete this plan
+  - as of 2026-12-21: the spec's `## Checkpoint` Record bullet and
+    `## In the plugin` gate, omp, identity, done-claim and subcommand bullets
+    hold what record-merge, foreign-edits, omp-stop-id and stop-reply built;
+    design.md `## Events` holds disputed-foreign; read-commands' `cmp`
+    (cmd/ele `plainReads`) is in no spec, its `merge-base` in
+    super-agent.md's git-read list only. Missing from the spec: each
+    Decision's `rejected:` options and all six Out of scope lines; the gate
+    bullets carry no `Not doing:` of their own. The repository keeps no
+    ADRs, so every Decision folds as design
 
 ## Inbox
-
-- 2026-12-18, from two-session-check's live run: a foreign-file dispute
-  worded "Another session or process probably made that edit" reads
-  undisputed under internal/index `disputingReply`, undercounting the
-  disputes the count step reads
 
 ## Out of scope
 

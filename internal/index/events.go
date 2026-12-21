@@ -34,9 +34,10 @@ const (
 )
 
 // Misses a dispute worded otherwise, and matches a reply echoing the block's own "waiting on" or "investigation". Another
-// session's files are disputed by the possessive, "another session's" or "not mine"; a bare mention of another session is
-// not, though a possessive that refuses nothing, as "the other session's suite passed", still matches.
-var disputingReply = regexp.MustCompile(`(?i)(not|n't) a checkpoint|mid-task|read-only|no files? changed|not done|isn't done|waiting on|investigation|(another|other) session's|(\bnot|n't) mine\b`)
+// session's files are disputed by the possessive, "another session's" or "not mine", or by that session having made,
+// written, edited or changed the edit or file; a bare mention of another session is not, though either form refusing
+// nothing, as "the other session's suite passed" or "another session made the file compile", still matches.
+var disputingReply = regexp.MustCompile(`(?i)(not|n't) a checkpoint|mid-task|read-only|no files? changed|not done|isn't done|waiting on|investigation|(another|other) session's|(another|other) session( \w+){0,3} (made|wrote|edited|changed) (that|the|this|those|these) (edit|file)s?\b|(\bnot|n't) mine\b`)
 
 // Where another block shares the Stop, a one-sentence reply naming a note answers that block's notes ask.
 var (
