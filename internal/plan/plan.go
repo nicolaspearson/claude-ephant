@@ -435,7 +435,14 @@ func (e Edge) String() string {
 
 // Fenced marks each line Parse reads as a fence or inside one.
 func Fenced(lines []string) []bool {
+	fenced, _ := Fences(lines)
+	return fenced
+}
+
+// Fences returns Fenced's marks and, apart, each line inside a fence, its opener and closer left out.
+func Fences(lines []string) ([]bool, []bool) {
 	fenced := make([]bool, len(lines))
+	bodies := make([]bool, len(lines))
 	fence := ""
 	var lists containers
 	for index, line := range lines {
@@ -446,8 +453,9 @@ func Fenced(lines []string) []bool {
 		}
 		fence = stepFence(fence, line, base)
 		fenced[index] = inside || fence != ""
+		bodies[index] = inside && fence != ""
 	}
-	return fenced
+	return fenced, bodies
 }
 
 // Heading reads a line as Parse reads a heading: its level and its text.

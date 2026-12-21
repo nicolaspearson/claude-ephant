@@ -139,7 +139,12 @@ func TestParse(t *testing.T) {
 	document := Parse("docs/a.md", "- Run:\n\n    ```sh\n    ele plan show\n    ```\n\n  `ele plan\n  check` after.\n")
 	require.Equal(t, []Line{{Number: 4, Text: "    ele plan show"}}, document.Fenced)
 	require.Equal(t, []Span{{End: 32, Line: 7, Start: 14, Text: "ele plan check"}}, document.Spans)
+	nested := Parse("docs/c.md", "- a\n  - b\n\n      ```\n      `ele x`\n      ```\n")
+	require.Equal(t, []Line{{Number: 5, Text: "      `ele x`"}}, nested.Fenced)
+	require.Empty(t, nested.Spans)
+	require.Empty(t, Parse("docs/d.md", "    ```\n    ele x\n    ```\n").Fenced)
+	require.Empty(t, Parse("docs/e.md", "```go `x`\nele y\n").Fenced)
 	unclosed := Parse("docs/b.md", "```\n```sh\nele x\n```\n~~~\nele y")
-	require.Equal(t, []Line{{Number: 3, Text: "ele x"}, {Number: 6, Text: "ele y"}}, unclosed.Fenced)
+	require.Equal(t, []Line{{Number: 2, Text: "```sh"}, {Number: 3, Text: "ele x"}, {Number: 6, Text: "ele y"}}, unclosed.Fenced)
 	require.Empty(t, unclosed.Spans)
 }

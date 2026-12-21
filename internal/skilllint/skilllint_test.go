@@ -37,6 +37,7 @@ func TestCheck(t *testing.T) {
 		{name: "link after a longer fence holding a shorter one", problem: "guide.md:6: link to after.md does not resolve", files: map[string]string{"references/guide.md": "````\n```\n[a](gone.md)\n```\n````\n[b](after.md)\n"}},
 		{name: "link after a line indented past a fence", problem: "guide.md:2: link to gone.md does not resolve", files: map[string]string{"references/guide.md": "    ```\n[a](gone.md)\n"}},
 		{name: "link from a reference that does not resolve", problem: "guide.md:1: link to other.md does not resolve", files: map[string]string{"references/guide.md": "Read [other](other.md).\n"}},
+		{name: "link in a fence indented under a nested list item", files: map[string]string{"references/guide.md": "- a\n  - b\n\n    ```sh\n    [a](gone.md)\n    ```\n"}},
 		{name: "link that does not resolve", problem: "SKILL.md:6: link to references/gone.md does not resolve", files: map[string]string{"SKILL.md": strings.Replace(goodSkill, "guide.md#start", "gone.md", 1)}},
 		{name: "links skipped in code, to anchors, to absolute paths and to URLs", files: map[string]string{"references/guide.md": "`[a](gone.md)` [b](#start) [c](https://example.com/x) [d](mailto:a@b.c) [e](/abs/gone.md)\n```\n[f](gone.md)\n```\n~~~\n[g](gone.md)\n~~~\n"}},
 		{name: "name missing", problem: `front matter name "" is not the directory's "good"`, files: map[string]string{"SKILL.md": "---\ndescription: Do a thing. Use when asked.\n---\n"}},

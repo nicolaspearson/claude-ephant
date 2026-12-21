@@ -44,6 +44,7 @@ func TestCheckSections(t *testing.T) {
 		{name: "declared stale number", path: "skills/good/references/guide.md", content: declared + "Run §9.\n", problems: []string{"guide.md:3: §9 is not a `## 9.` heading in good/SKILL.md"}},
 		{name: "en-dash range", path: "skills/good/SKILL.md", content: goodSections + "outside §2–§5.\n", problems: []string{"§4 is not", "§5 is not"}},
 		{name: "fence and code span not read", path: "skills/good/SKILL.md", content: goodSections + "```\n§9\n```\nthe `§9 is done when` line\n"},
+		{name: "fence under a nested list item not read", path: "skills/good/SKILL.md", content: goodSections + "- a\n  - b\n\n    ```\n    §9\n    ```\n"},
 		{name: "heading containing a section number", path: "skills/good/references/guide.md", content: declared + "## §2: one question\n"},
 		{name: "heading containing a section number is not a numbered heading", path: "skills/good/references/guide.md", content: "## §2: one question\n", problems: []string{"§2: the file has no numbered headings"}},
 		{name: "list", path: "skills/good/SKILL.md", content: goodSections + "§1, §2 and Stopping early.\n"},

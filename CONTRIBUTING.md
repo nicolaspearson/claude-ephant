@@ -99,12 +99,13 @@ as new as the plugin.
   description equal to `marketplace.json`'s entry for `ele`
 - `test` also includes the section lint, in `internal/skilllint`, over all
   Markdown under `plugin/` and `.documentation/specs`: every `§N` outside
-  fences and code spans resolves to a `## N.` heading, against the skill
-  whose name is attached to it on its line or across one line break
-  (`ticket-audit's §10`, `checkpoint §2`, `§7 of the checkpoint's SKILL.md`),
-  else the file's declaration, "§ numbers below are `<skill>/SKILL.md`'s",
-  else its own headings; a declaration naming no skill fails, and a spec `§N`
-  must have its skill name attached, since specs carry no declaration
+  code spans and fences, fences read as `ele plan` reads them, resolves to a
+  `## N.` heading, against the skill whose name is attached to it on its line
+  or across one line break (`ticket-audit's §10`, `checkpoint §2`,
+  `§7 of the checkpoint's SKILL.md`), else the file's declaration, "§ numbers
+  below are `<skill>/SKILL.md`'s", else its own headings; a declaration naming
+  no skill fails, and a spec `§N` must have its skill name attached, since
+  specs carry no declaration
 - `test` also includes the help check, in `cmd/ele`: every synopsis line of
   ele's help, cmd/ele's `usage`, is a whole line of `docs/commands.md`, and
   every `ele` line in that file's code fences is one of them, so a changed
@@ -112,21 +113,21 @@ as new as the plugin.
   command path `usage` names, so a new command or subcommand needs no other
   test edit
 - `test` also includes the citation check over `docs/` and
-  `.documentation/specs`, wrapped code spans joined. `internal/doclint` holds
-  each code citation in prose to the tree: a repository path under an
-  existing top-level directory, `pkg.Ident` naming a package under
-  `internal/`, and a Go package beside an identifier; an identifier is read
-  only when exported or declared, a span ending in a file extension is a file
-  name unless the package declares the name, and a path under `.git` is not
-  read. `cmd/ele`'s `TestDocsCiteOnlyUsage` holds each `ele` citation in
-  prose, and each fenced `ele` line outside `docs/commands.md` up to the
-  first `#` after a space, to `usage`: the longest command path, then its
-  flags, a group only alone or before `--help`, `-h`, a `<placeholder>` or a
-  bare `--`, `a|b` expanded, nothing read after a bare `--`, and a span
-  holding `: <` left as a quoted message. Each test keeps two lists, one
-  reason an entry: citations of code not yet built, which fail once they
-  resolve, and spans not this repository's; an entry on either list that no
-  document holds fails
+  `.documentation/specs`, wrapped code spans joined and fences read as
+  `ele plan` reads them. `internal/doclint` holds each code citation in prose
+  to the tree: a repository path under an existing top-level directory,
+  `pkg.Ident` naming a package under `internal/`, and a Go package beside an
+  identifier; an identifier is read only when exported or declared, a span
+  ending in a file extension is a file name unless the package declares the
+  name, and a path under `.git` is not read. `cmd/ele`'s
+  `TestDocsCiteOnlyUsage` holds each `ele` citation in prose, and each fenced
+  `ele` line outside `docs/commands.md` up to the first `#` after a space, to
+  `usage`: the longest command path, then its flags, a group only alone or
+  before `--help`, `-h`, a `<placeholder>` or a bare `--`, `a|b` expanded,
+  nothing read after a bare `--`, and a span holding `: <` left as a quoted
+  message. Each test keeps two lists, one reason an entry: citations of code
+  not yet built, which fail once they resolve, and spans not this
+  repository's; an entry on either list that no document holds fails
 - `test` also includes the options check, `internal/config`'s
   `TestDocsHoldEveryOption`: the README's Options list,
   `docs/data-and-privacy.md`'s Options table and the design spec's Options

@@ -477,15 +477,43 @@ since run tabs load the installed plugin, not the clone.
     `TestDesignOptions`, `TestPrivacyOptions` and `TestReadmeOptions` red;
     the `auto_note_writes` row names "a decision superseding one", and
     CONTRIBUTING.md's Checks names the test
-- [ ] list-fences: `internal/skilllint` `unfenced` treats a fence indented
-  under a list item as a fence, so `checkLinks` and the § lint leave its body
-  unread, as plan-audit `references/CANDIDATES.md`'s indented sh block needs;
-  moved from the inbox 2026-12-20, where section-refs' checkpoint re-review
-  left it on 2026-12-19
+- [x] list-fences: `internal/skilllint` `unfenced` reads a fence indented 4
+  or more spaces under a nested list item as prose, so `checkLinks` and the §
+  lint read its body, as in plan-audit `references/CANDIDATES.md`'s indented
+  sh block; moved from the inbox 2026-12-20, where section-refs' checkpoint
+  re-review left it on 2026-12-19
+  - asserted in the list-fences commit: skilllint `unfenced` and doclint
+    `Parse` read fences through `plan.Fenced` and `plan.Fences`, measuring
+    indent from the list item's content column; the `TestCheck` and
+    `TestCheckSections` rows with a fence under a nested list item went red
+    through `ele mutate` with the list-aware base reverted, and doclint
+    `TestParse`'s nested, top-level indented, backtick info string and
+    unclosed assertions each went red at its own line with nesting depth,
+    the four-column rule, the backtick rule or the body split broken; the
+    real-tree tests (`TestPluginSkills`, `TestPluginSections`,
+    `TestSpecSections`, `TestDocsCiteCodeThatExists`,
+    `TestDocsCiteOnlyUsage`) pass under `task check FORCE=1`; a probe over
+    the tree found only CANDIDATES.md's `sh` block reading differently
+  - as of 2026-12-21: the user chose `plan.Fenced` as the one splitter
   - as of 2026-12-20: `internal/doclint` `Parse` splits fences with
     `unfenced`'s loop but its own `fence` regexp, which opens one at any
     indentation, from doc-citations' review; this item's fix should leave one
     splitter both packages call
+  - as of 2026-12-21, before the fix: `internal/skilllint` `fence` was
+    `^ {0,3}` from column 0, so `unfenced` read a fence indented 4 or more
+    spaces under a nested list item as prose, CANDIDATES.md's `sh` block
+    under "Into the inbox" among them. The block's body holds no code span,
+    link or §, so nothing tripped
+  - as of 2026-12-21: `plan.Fenced` measures a fence's indent from its list
+    item's content column, and `internal/spec`, `internal/editcheck` and
+    `internal/ticket` called it before the fix; `internal/plan` imports no
+    internal package, so both linters can call it with no cycle. It also
+    refuses a backtick opener whose info string holds a backtick, and
+    returns flags, not blanked lines
+  - as of 2026-12-21, before the fix: doclint `Parse`'s doc comment called
+    its any-indentation `fence` deliberate, and a top-level line indented 4
+    spaces opened a fence there; `internal/checkpoint` `codeFence` is a third
+    splitter, left out of this item
   - done when a table test with a fence indented inside a list item leaves
     its body unread and goes red with the fix reverted, and the real-tree
     tests pass

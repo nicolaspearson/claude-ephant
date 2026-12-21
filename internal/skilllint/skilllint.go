@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/nicolaspearson/claude-ephant/internal/plan"
 )
 
 const (
@@ -25,7 +27,6 @@ var (
 	codeSpan  = regexp.MustCompile("`([^`]*)`")
 	continued = regexp.MustCompile(`(?m)^description:.*\n[ \t]`)
 	eleName   = regexp.MustCompile("`/ele:([a-z0-9-]+)`")
-	fence     = regexp.MustCompile("^ {0,3}(`{3,}|~{3,})")
 	link      = regexp.MustCompile(`\]\(([^)\s]+)\)`)
 	skillName = regexp.MustCompile(`^[a-z0-9-]+$`)
 	// Skills point at their own files in code spans, not links.
@@ -308,19 +309,8 @@ func sectionRows(path string, heading string) ([]string, error) {
 // Blanked, not dropped: callers number lines by index.
 func unfenced(content string) []string {
 	lines := strings.Split(content, "\n")
-	var open string
-	for index, line := range lines {
-		if marker := fence.FindStringSubmatch(line); marker != nil {
-			switch {
-			case open == "":
-				open = marker[1]
-			case marker[1][0] == open[0] && len(marker[1]) >= len(open) && strings.TrimSpace(line) == marker[1]:
-				open = ""
-			}
-			lines[index] = ""
-			continue
-		}
-		if open != "" {
+	for index, fenced := range plan.Fenced(lines) {
+		if fenced {
 			lines[index] = ""
 		}
 	}

@@ -8,10 +8,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/nicolaspearson/claude-ephant/internal/plan"
 )
 
 var (
-	fence = regexp.MustCompile("^[ \t]*(`{3,}|~{3,})")
 	// A Markdown code span may wrap but never crosses a blank line.
 	span    = regexp.MustCompile("`(?:[^`\n]|\n[ \t]*[^`\\s])*`")
 	wrapped = regexp.MustCompile(`[ \t]*\n[ \t]*`)
@@ -24,7 +25,7 @@ type Citation struct {
 	Text     string
 }
 
-// Document is a Markdown file in scope, its fenced lines blanked out of Prose and kept in Fenced.
+// Document is a Markdown file in scope, its fences blanked out of Prose and their bodies kept in Fenced.
 type Document struct {
 	Fenced []Line
 	Path   string
@@ -108,24 +109,15 @@ func Documents(root string) ([]Document, error) {
 	return documents, nil
 }
 
-// Parse splits content into prose and fenced lines; a fence opens at any indentation, so one inside a list item counts.
 func Parse(path string, content string) Document {
 	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
 	document := Document{Path: path}
-	var open string
+	fenced, bodies := plan.Fences(lines)
 	for index, line := range lines {
-		if marker := fence.FindStringSubmatch(line); marker != nil {
-			switch {
-			case open == "":
-				open = marker[1]
-			case marker[1][0] == open[0] && len(marker[1]) >= len(open) && strings.TrimSpace(line) == marker[1]:
-				open = ""
-			}
-			lines[index] = ""
-			continue
-		}
-		if open != "" {
+		if bodies[index] {
 			document.Fenced = append(document.Fenced, Line{Number: index + 1, Text: line})
+		}
+		if fenced[index] {
 			lines[index] = ""
 		}
 	}
