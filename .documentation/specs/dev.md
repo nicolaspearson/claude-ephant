@@ -34,10 +34,11 @@ tools, since another plugin's names change between versions.
 - Once the design is settled, dev writes what was agreed to a mini plan in the
   session scratchpad: `## Ask`, the task in the user's words; `## Requirements`,
   numbered, the done-when and each answer the user gave; `## Decisions`, the
-  design and each turned down with its reason; and `## Inbox`, follow-ups found
-  while building or reviewing. The checkpoint's comparison of what was built
-  against what was asked needs every answer, and the conversation alone loses
-  them to compaction; a session that compacted re-reads the file
+  design, the seams its tests sit at, and each design turned down with its
+  reason; and `## Inbox`, follow-ups found while building or reviewing. The
+  checkpoint's comparison of what was built against what was asked needs every
+  answer, and the conversation alone loses them to compaction; a session that
+  compacted re-reads the file
 - The scratchpad, not the repository: a file there is nothing to commit, close
   or delete, and is never on the checkpoint's change list. Not doing: a file in
   the repository, deleted at wrap or kept, since one is a plan to close and the
@@ -50,6 +51,20 @@ tools, since another plugin's names change between versions.
   session ended with neither loses them
 - The checkpoint's brief quotes the mini plan less its inbox: an inbox line is
   work the task left out, and quoted as asked it would read as missing
+- The seams are written into the mini plan's Decisions with the design, each
+  public interface a test crosses with what a test there catches and misses,
+  so testing lands where the design puts its interfaces and the checkpoint's
+  spec reviewer reads them as asked. Not doing: confirming the seams in a
+  question of their own, as mattpocock-skills' `tdd` does: they follow from
+  the design, and a further question delays the build
+- The build works in slices, one seam, one test and the code it needs, each
+  test run before the next is written: tests written in bulk ahead of the code
+  check the shape imagined for it. It requires no test seen failing first; the
+  checkpoint mutates the code each new or changed test covers, which is what
+  shows a test can fail. `plugin/reference/plan-practices.md` rejects
+  test-first as a plan's order, since what counts is a test that can fail, and
+  leaves test seams to when an item is built; dev's seams are that choice, and
+  the slices an order for the build, not for a plan
 
 ## Approvals
 

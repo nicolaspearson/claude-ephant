@@ -34,10 +34,11 @@ way. It writes no handoff then, since `/ele:plan new` explores for itself.
    the shape easiest to extend, and you pick one. With no real choice it states
    the one design and goes on. It then writes a mini plan of what you agreed,
    below. Nothing else is written before this point
-5. **Builds** the design you picked, without asking again, and runs what the
-   done-when names, or tells you what to run where it names a session of yours.
-   Work it finds that the task does not take goes in the mini plan's inbox,
-   not into the change
+5. **Builds** the design you picked, without asking again, one seam at a time:
+   a test and the code it needs, run before the next test is written, never
+   all the tests first. It runs what the done-when names, or tells you what to
+   run where it names a session of yours. Work it finds that the task does not
+   take goes in the mini plan's inbox, not into the change
 6. **Checkpoints** the change against the mini plan: the spec reviewer judges
    the done-when and each of your answers on its own, and reads the design as
    asked for
@@ -57,7 +58,8 @@ nothing is left to commit or delete. It has a plan's sections:
 
 - `## Ask`: the task in your words
 - `## Requirements`: numbered, the done-when first, then each answer you gave
-- `## Decisions`: the design and its files, and each design you turned down
+- `## Decisions`: the design and its files, the seams its tests sit at, each
+  with what a test there catches and misses, and each design you turned down
   with why
 - `## Inbox`: follow-ups found while building or reviewing, dated with where
   they came from

@@ -53,9 +53,22 @@ Then the misses that recur:
 - **Duplicated constants.** A number or string meaning the same thing in two
   files. The second copy is the one nobody updates.
 - **Tests coupled to what they do not test.** A selector naming DOM nesting, a
-  fixture depending on key order, an assertion on a log line.
-- **Vacuous tests.** A test proving a value was copied across stays
-  green when its consumer ignores it.
+  fixture depending on key order, an assertion on a log line. Or coupled to the
+  implementation: a mocked internal collaborator, a private method called
+  directly, a result read back through a side channel, such as a database
+  query, in place of the interface. It breaks on a refactor that keeps the
+  behaviour. Where tests live in the package, as Go's often do, calling an
+  unexported function is not coupling by itself: it is when the test asserts
+  how the behaviour is done, the calls made or the internal state left, where
+  a refactor keeping the exported behaviour would change it.
+- **Vacuous tests.** A test proving a value was copied across stays green when
+  its consumer ignores it. An expected value recomputed the way the code
+  computes it passes by construction; one taken from a literal, a worked
+  example or the spec can disagree with the code.
+- **Mock drift.** A mock at a boundary returns, raises or writes what the real
+  dependency never would, so the test passes against behaviour that does not
+  exist. Check it against the dependency's types, its documentation or a
+  recorded response.
 - **Tests changed to pass.** An expected value rewritten to what the code now
   returns, an assertion weakened, a tolerance widened, a case skipped or deleted,
   where the change does not set out to change the behaviour the test covers. The
@@ -81,7 +94,8 @@ above.
 
 Per finding:
 
-- `path:line` and confidence.
+- `path:line` and confidence, and the hunt's name, spelled as its bold heading
+  above, where a named one fits.
 - The input, state or ordering that produces the wrong output, and that output.
   "Might be flaky" is not a finding; "the assertion runs before the fetch
   resolves, so it passes only while the mock is synchronous" is. What cannot be

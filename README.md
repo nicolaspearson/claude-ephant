@@ -364,3 +364,6 @@ holds, and how to share it.
 GPL-3.0-or-later: see [LICENSE](LICENSE). The `/ele:pr` skill text is adapted
 from Matt Pocock's MIT-licensed mattpocock-skills; its notice is in
 [plugin/skills/pr/references/CREDITS.md](plugin/skills/pr/references/CREDITS.md).
+Parts of three of the checkpoint bugs reviewer's test hunts and `/ele:dev`'s
+test seams and slices are adapted from the same source; their notice is in
+[plugin/skills/checkpoint/references/CREDITS.md](plugin/skills/checkpoint/references/CREDITS.md).

@@ -353,15 +353,39 @@ burn less time and fewer tokens, with no drop in quality."
       verification through a side channel); a tautological expected value,
       recomputed the way the code computes it; and a boundary mock that
       returns what the real dependency never would. dev's design step writes
-      down the seams the tests will sit at, each with what it catches and
-      misses, and its build step works one seam, one test and one piece of
-      code at a time, never all the tests first. The credit goes in
-      checkpoint's `references/CREDITS.md`; the checkpoint spec, review.md,
+      down, under the mini plan's `## Decisions`, the seams the tests will sit
+      at, each with what it catches and misses, and its build step works one
+      seam, one test and one piece of code at a time, never all the tests
+      first: plan-practices' rejection of test-first ordering is for plans,
+      not dev's build. The credit goes in checkpoint's `references/CREDITS.md`
+      and README's Licence sentence names it; the checkpoint spec, review.md,
       dev.md and `docs/dev.md` say what changed
   - done when a checkpoint over a scratch change holding one planted instance
     of each of the three reports each under its name, one over a clean change
     with tests reports none of them, a mini plan written by a real `/ele:dev`
     run names its seams, and in that run's transcript the first test is run
+    before the second is written
+  - as of 2026-12-21, before the build: both hunts exist by those names under
+    bugs.md's Hunt; neither covers mocked collaborators, private methods, side
+    channels, a recomputed expected value or a boundary mock. dev's `SKILL.md`
+    Design and Build steps say nothing on tests or seams, and its mini plan
+    has no section for seams. `plugin/reference/plan-practices.md` rejects
+    "tests written first" as an order, for plans; the user ruled this item's
+    order a build rule outside it, seams under `## Decisions`.
+    `checkpoint/references/CREDITS.md` does not exist; pr's is the form, and
+    the checkpoint spec's SKILL.md size bullet lists checkpoint's reference
+    files by name. The checkpoint spec names one bugs hunt, in its "never
+    changed to pass" bullet. checkpoint-cost's log-vocabulary takes this
+    item's hunt names as log categories, and its D5 reads each reviewer item
+    apart, so this item lands in its own commit
+  - as of 2026-12-21: built, uncommitted. Two `ele:checkpoint-reviewer` runs
+    of the clone's `bugs.md` over a scratch Go `shop` package, unbriefed on the
+    plants: the planted change got Mock drift and Vacuous tests by name and
+    the coupled test under a loose name; once Output asked for the name as its
+    heading spells it, a rerun gave all three exactly. The clean change got
+    none of the three, only an absent-value panic and an uncovered case. Not
+    run against the old `bugs.md`. next: a real `/ele:dev` run, the user's,
+    whose mini plan names its seams and whose transcript runs the first test
     before the second is written
 - [ ] design-heuristics: `plugin/reference/architect.md` gains the deletion
       test, the interface as the test surface, and one adapter as a
@@ -371,14 +395,28 @@ burn less time and fewer tokens, with no drop in quality."
       primitive obsession, repeated switches, shotgun surgery, divergent
       change, message chains, refused bequest), each one line with its test,
       under the section's existing rules: a judgement call, dropped where a
-      convention file endorses the shape, never what the linter enforces. The
-      credit goes in checkpoint's `references/CREDITS.md`; the checkpoint spec
-      says what changed in Shape, which `/ele:review` does not run, and
-      design.md's Integration Agents bullet what changed for the architect
+      convention file endorses the shape, reported only with its evidence
+      named. The credit goes in checkpoint's `references/CREDITS.md` and
+      README's Licence sentence names it; the checkpoint spec gains a line
+      naming Shape's smells, a judgement call `/ele:review` does not run, and
+      design.md's Integration Agents bullet says what changed for the
+      architect
   - done when an architect launched on a scratch design question applies the
     deletion test by name, a checkpoint over a scratch change with a planted
     feature-envy method reports it as possible feature envy, and one over a
     clean change reports no smell
+  - as of 2026-12-21: architect.md has intro, Rules, Method and Report, no
+    credits section, and names a seam only in Rules' reuse bullet. Shape in
+    conventions-prose.md holds four smells (duplicated logic, middle man, not
+    reused, speculative generality), none of the nine; its rules are the
+    judgement call, dropped where a convention file endorses it, reported only
+    with evidence. "Skip what the linter and formatter settings already
+    enforce" sits under Conventions, not Shape. Conventions' Naming bullet
+    overlaps mysterious name. The checkpoint spec never mentions Shape; that
+    `/ele:review` skips Shape is in `.documentation/specs/review.md` and the
+    review skill. agent-writing-reference edits the same reviewer file and
+    specs. This item lands in its own commit, apart from test-antipatterns,
+    for checkpoint-cost's D5
 - [ ] eval-diagnose: `plugin/evals/diagnose-loop-first/`, a Go scaffold with a
       planted bug and a prompt to diagnose it and stop at the cause, so the
       case needs neither Edit nor git. Graded with the three grader types in
