@@ -1042,10 +1042,12 @@ line: for a read-only tab, and then, in this order:
   an answer recorded with `ele run answer` by itself
 - under auto-pilot, for a change naming a control path, an agent's or CI's
   own configuration (a path with a `.claude`, `.claude-plugin`, `.github` or
-  `.husky` component, or a file named `.gitlab-ci.yml`, `.mcp.json`,
-  `.pre-commit-config.yaml`, `AGENTS.md`, `CLAUDE.md`, `Makefile`,
-  `Taskfile.yml` or `Taskfile.<name>.yml`, at any depth and in any letter
-  case), unless you said yes as above
+  `.husky` component, a file under `.gitlab/ci/` ending `.yml`, or a file
+  named `.gitlab-ci.yml`, `.mcp.json`, `.pre-commit-config.yaml`,
+  `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`, `GNUmakefile`, `Makefile`,
+  `Taskfile.yml`, `Taskfile.yaml`, `Taskfile.<name>.yml` or
+  `Taskfile.<name>.yaml`, at any depth and in any letter case), unless you
+  said yes as above
 - under auto-pilot, for a tab that asked its commit question at or after its
   report and its last commit through `ele run commit`, unless you said yes
   as above

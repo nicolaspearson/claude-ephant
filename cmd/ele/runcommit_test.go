@@ -23,13 +23,17 @@ const (
 
 func TestControlPathMatchesAnAgentsOrCIsOwnConfiguration(t *testing.T) {
 	for _, name := range []string{
-		".claude-plugin/plugin.json", ".claude/settings.json", ".github/workflows/ci.yml", ".gitlab-ci.yml", ".husky/pre-commit", ".mcp.json",
-		".pre-commit-config.yaml", "AGENTS.md", "CLAUDE.md", "Makefile", "Taskfile.tools.yml", "Taskfile.yml", "claude.md",
-		"plugin/x/.claude/settings.json", "services/api/Makefile",
+		".GitLab/CI/x.yml", ".claude-plugin/plugin.json", ".claude/settings.json", ".github/workflows/ci.yml", ".gitlab-ci.yml", ".gitlab/ci/.yml",
+		".gitlab/ci/jobs/build.yml", ".gitlab/ci/test.yml", ".husky/pre-commit", ".mcp.json", ".pre-commit-config.yaml", "AGENTS.md", "CLAUDE.local.md", "CLAUDE.md",
+		"GNUmakefile", "Makefile", "TASKFILE.YAML", "Taskfile.dist.yaml", "Taskfile.tools.yml", "Taskfile.yaml", "Taskfile.yml", "claude.local.md", "claude.md",
+		"gnumakefile", "plugin/x/.claude/settings.json", "services/api/.gitlab/ci/x.yml", "services/api/GNUmakefile", "services/api/Makefile", "taskfile.dist.YAML",
 	} {
 		require.True(t, controlPath.MatchString(name), name)
 	}
-	for _, name := range []string{".claudex/x", ".github-old/x", "CLAUDE.md.bak", "README.md", "Taskfile.yml.orig", "docs/claude.md.txt", "my.claude/x"} {
+	for _, name := range []string{
+		".claudex/x", ".github-old/x", ".gitlab/ci.yml", ".gitlab/ci/README.md", ".gitlab/ci/x.yaml", ".gitlab/x.yml", "CLAUDE.local.md.bak", "CLAUDE.md.bak",
+		"README.md", "Taskfile.yaml.orig", "Taskfile.yml.orig", "docs/claude.md.txt", "my.claude/x", "my.gitlab/ci/x.yml", "xGNUmakefile",
+	} {
 		require.False(t, controlPath.MatchString(name), name)
 	}
 }
@@ -151,13 +155,21 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 		require.NoError(t, ledger.Append(directory, ledger.Event{At: runStart.Add(time.Minute), Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
 		recheck(t, root, "CLAUDE.md", "# Checkout\n")
 		recheck(t, root, "Makefile", "all:\n")
+		recheck(t, root, ".gitlab/ci/jobs/build.yml", "build:\n")
+		recheck(t, root, "CLAUDE.local.md", "# Mine\n")
+		recheck(t, root, "GNUmakefile", "all:\n")
+		recheck(t, root, "Taskfile.dist.yaml", "version: '3'\n")
+		recheck(t, root, "Taskfile.yaml", "version: '3'\n")
 		head := headOf(t, root)
 		t.Chdir(filepath.Join(root, "sub"))
-		named := []string{"run", "commit", "--message", commitSubject, "--", "../endpoint.go", "../CLAUDE.md", filepath.Join("..", commitPlan), "../Makefile"}
+		named := []string{
+			"run", "commit", "--message", commitSubject, "--", "../endpoint.go", "../CLAUDE.md", filepath.Join("..", commitPlan), "../Makefile",
+			"../.gitlab/ci/jobs/build.yml", "../CLAUDE.local.md", "../GNUmakefile", "../Taskfile.dist.yaml", "../Taskfile.yaml",
+		}
 
 		_, stderr, code := runSplit(t, named...)
 		require.Equal(t, 1, code)
-		require.Equal(t, "ele: run commit: the change names an agent's or CI's own configuration, CLAUDE.md, Makefile, which auto-pilot commits only on the user's yes, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr)
+		require.Equal(t, "ele: run commit: the change names an agent's or CI's own configuration, CLAUDE.md, Makefile, .gitlab/ci/jobs/build.yml, CLAUDE.local.md, GNUmakefile, Taskfile.dist.yaml, Taskfile.yaml, which auto-pilot commits only on the user's yes, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr)
 		require.Equal(t, head, headOf(t, root), "a refused commit commits nothing")
 		refused(t, directory, "t1", stderr)
 

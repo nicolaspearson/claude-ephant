@@ -29,7 +29,7 @@ const (
 	noTickShort    = "short of done"
 )
 
-var controlPath = regexp.MustCompile(`(?i)(^|/)(\.(claude|claude-plugin|github|husky)(/|$)|(\.gitlab-ci\.yml|\.mcp\.json|\.pre-commit-config\.yaml|AGENTS\.md|CLAUDE\.md|Makefile|Taskfile(\.[^/]+)?\.yml)$)`)
+var controlPath = regexp.MustCompile(`(?i)(^|/)(\.(claude|claude-plugin|github|husky)(/|$)|(\.gitlab/ci/.*\.yml|\.gitlab-ci\.yml|\.mcp\.json|\.pre-commit-config\.yaml|AGENTS\.md|CLAUDE(\.local)?\.md|(GNU)?Makefile|Taskfile(\.[^/]+)?\.ya?ml)$)`)
 
 var conventionalSubject = regexp.MustCompile(`^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: \S.*$`)
 

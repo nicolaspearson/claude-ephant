@@ -111,10 +111,12 @@ without the user's yes. So does a tick that rests on the user's evidence or
 ruling, or wants a reword accepted, as §7 says: auto-pilot's grant does not
 cover what only the user can give. So does a change naming a control path,
 an agent's or CI's own configuration: a path with a `.claude`,
-`.claude-plugin`, `.github` or `.husky` component, or a file named
-`.gitlab-ci.yml`, `.mcp.json`, `.pre-commit-config.yaml`, `AGENTS.md`,
-`CLAUDE.md`, `Makefile`, `Taskfile.yml` or `Taskfile.<name>.yml`, at any
-depth and in any letter case. After step 1, ask §9's question from its step
+`.claude-plugin`, `.github` or `.husky` component, a file under
+`.gitlab/ci/` ending `.yml`, or a file named `.gitlab-ci.yml`, `.mcp.json`,
+`.pre-commit-config.yaml`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`,
+`GNUmakefile`, `Makefile`, `Taskfile.yml`, `Taskfile.yaml`,
+`Taskfile.<name>.yml` or `Taskfile.<name>.yaml`, at any depth and in any
+letter case. After step 1, ask §9's question from its step
 2 in place of writing the tick, so a `Hold` leaves none; `ele run commit`
 refuses such a change under auto-pilot without the user's yes. Once the tab
 has asked its commit question, `ele run commit` wants the user's own yes,

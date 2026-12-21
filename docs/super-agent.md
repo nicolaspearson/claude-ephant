@@ -131,9 +131,11 @@ ruling.
 
 A change to an agent's or CI's own configuration asks too, even on
 auto-pilot, before the tab writes its tick: a path with a `.claude`,
-`.claude-plugin`, `.github` or `.husky` folder or file in it, or a file named
-`.gitlab-ci.yml`, `.mcp.json`, `.pre-commit-config.yaml`, `AGENTS.md`,
-`CLAUDE.md`, `Makefile`, `Taskfile.yml` or `Taskfile.<name>.yml`, in any
+`.claude-plugin`, `.github` or `.husky` folder or file in it, a `.yml` file
+anywhere under a `.gitlab/ci` folder, or a file named `.gitlab-ci.yml`,
+`.mcp.json`, `.pre-commit-config.yaml`, `AGENTS.md`, `CLAUDE.md`,
+`CLAUDE.local.md`, `GNUmakefile`, `Makefile`, `Taskfile.yml`,
+`Taskfile.yaml`, `Taskfile.<name>.yml` or `Taskfile.<name>.yaml`, in any
 folder and any letter case. Such a change sets the rules the next change is
 held to, so auto-pilot never commits it on its own.
 

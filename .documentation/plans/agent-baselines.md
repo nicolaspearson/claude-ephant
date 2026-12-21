@@ -39,10 +39,11 @@ since run tabs load the installed plugin, not the clone.
    `config.Options`' names and defaults
 4. An auto-pilot gate: `ele run commit` needs the user's yes for a change
    naming a path with a `.claude`, `.claude-plugin`, `.github` or `.husky`
-   component, or a file named `.gitlab-ci.yml`, `.mcp.json`,
-   `.pre-commit-config.yaml`, `AGENTS.md`, `CLAUDE.md`, `Makefile`,
-   `Taskfile.yml` or `Taskfile.<name>.yml`, at any depth and in any letter
-   case
+   component, a file under `.gitlab/ci/` ending `.yml`, or a file named
+   `.gitlab-ci.yml`, `.mcp.json`, `.pre-commit-config.yaml`, `AGENTS.md`,
+   `CLAUDE.md`, `CLAUDE.local.md`, `GNUmakefile`, `Makefile`, `Taskfile.yml`,
+   `Taskfile.yaml`, `Taskfile.<name>.yml` or `Taskfile.<name>.yaml`, at any
+   depth and in any letter case
 
 ## Context
 
@@ -517,16 +518,47 @@ since run tabs load the installed plugin, not the clone.
   - done when a table test with a fence indented inside a list item leaves
     its body unread and goes red with the fix reverted, and the real-tree
     tests pass
-- [ ] control-path-names: `cmd/ele` `controlPath` and its test cover
+- [x] control-path-names: `cmd/ele` `controlPath` and its test cover
   `Taskfile.yaml`, `Taskfile.<name>.yaml`, `CLAUDE.local.md`, `GNUmakefile`
   and `.gitlab/ci/*.yml`, names that fit Requirement 4's reason but match no
   alternative; moved from the inbox 2026-12-20, where control-path-gate's
   checkpoint review left it, the user ruling the list grows
-  - blocked: Requirement 4 naming these files, the user's own edit; remove
-    this line once it does
+  - asserted in the control-path-names commit: `cmd/ele` `controlPath`
+    matches `CLAUDE.local.md`, `GNUmakefile`, `Taskfile.yaml`,
+    `Taskfile.<name>.yaml` and a `.yml` file at any depth under
+    `.gitlab/ci/`, in any letter case, at
+    `TestControlPathMatchesAnAgentsOrCIsOwnConfiguration`, red through
+    `ele mutate` for each alternative dropped, narrowed, widened or made
+    case-sensitive, 10 mutations; an auto-pilot `ele run commit` from `sub/`
+    naming `.gitlab/ci/jobs/build.yml`, `CLAUDE.local.md`, `GNUmakefile`,
+    `Taskfile.dist.yaml` and `Taskfile.yaml` refuses naming each and commits
+    on a picker yes, in `TestRunCommitMakesOneCommitOfTheNamedPaths`'
+    control-path subtest, red with the regexp reverted to HEAD's;
+    `docs/super-agent.md`, `docs/commands.md`, checkpoint
+    `references/RUN-TAB.md`, the `run commit` help and the spec's rule 7
+    list them; every check of `task check FORCE=1` and `task audit` green on
+    the final tree
+  - as of 2026-12-21: the user extended Requirement 4 to name these files,
+    lifting the block
+  - as of 2026-12-21, premise check, before the fix: `cmd/ele` `controlPath`
+    is one `(?i)` regexp anchored `(^|/)`; traced by hand, not run, none of
+    the five names matches an alternative.
+    `TestControlPathMatchesAnAgentsOrCIsOwnConfiguration` holds two plain
+    lists, true and false; the end-to-end refusal is
+    `TestRunCommitMakesOneCommitOfTheNamedPaths`' "under auto-pilot, a
+    change naming a control path" subtest, its stderr naming each path
+  - as of 2026-12-21: the list is also written out in `docs/commands.md`'s
+    `ele run commit` refusals, checkpoint `references/RUN-TAB.md` and the
+    `run commit` help in `cmd/ele` `help.go`, beyond the two the done-when
+    then named; `internal/checkpoint` `unboundedNames` already lists
+    `GNUmakefile` and `Taskfile.yaml` as build-controlling
+  - as of 2026-12-21: the user ruled "under `.gitlab/ci/`" means at any depth
+    below it, `.gitlab/ci/jobs/build.yml` included
   - done when an auto-pilot `ele run commit` naming each refuses without a
     picker yes, the `controlPath` table test holds each and goes red with the
-    regexp reverted, and `docs/super-agent.md` and the spec list them
+    regexp reverted, and `docs/super-agent.md`, `docs/commands.md`,
+    checkpoint `references/RUN-TAB.md`, the `run commit` help and the spec
+    list them
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/agent-baselines.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/agent-baselines.md`, and delete this plan
 
 ## Inbox
