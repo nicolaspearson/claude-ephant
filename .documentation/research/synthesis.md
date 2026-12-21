@@ -91,7 +91,7 @@ without a fresh skill call; what starts each is not measured.
 | "An option changes a subagent's model, not its effort" | Confirmed | `docs/data-and-privacy.md`; 380e5de does not touch effort |
 | Recipe Find skips what "is not already a skill"; audit runs nothing | Confirmed | `plugin/skills/recipe/SKILL.md` `## 1. Find`; `references/AUDIT.md` |
 | No "design tree", hypothesis, bisect, tautological, mock drift, prototype, context pointer or leading word in `plugin/` | Confirmed | Each grep re-run: none |
-| `gate-sessions.md` rejected a hook-written claims ledger "at a cost not measured" | Confirmed | Its `## Decisions`. The cost of an ele process on every edit is still not measured |
+| `gate-sessions.md` rejected a hook-written claims ledger "at a cost not measured" | Confirmed | Now a `Not doing:` line under the gate in `.documentation/specs/checkpoint-and-ticket-audit.md`. The cost of an ele process on every edit is still not measured |
 | Only `run-tab-checkpoint` evals checkpoint | Confirmed | `plugin/evals/` holds it and `run-tab-pickup` |
 
 ### Per-skill decisions and source descriptions

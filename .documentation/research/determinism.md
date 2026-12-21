@@ -230,10 +230,10 @@ The pieces exist already:
   density hook.
 - **Speed.** `ele version` starts in 0.01 s and `ele checkpoint check` takes
   0.11 s (timed 2026-12-16), so an ele process per edit is affordable.
-- **A past decision.** `.documentation/plans/gate-sessions.md`, `## Decisions`,
-  rejected a PostToolUse claims ledger "at a cost not measured". That design
-  hashed the whole dirty tree on every call. The checks below read one file and
-  hash nothing.
+- **A past decision.** `.documentation/specs/checkpoint-and-ticket-audit.md`,
+  a `Not doing:` line under the gate, rejects a PostToolUse claims ledger "at a
+  cost not measured". That design hashed the whole dirty tree on every call.
+  The checks below read one file and hash nothing.
 
 ### 2.1 Run the repository's own formatter and linter on the edited file, at the edit
 
