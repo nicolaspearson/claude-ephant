@@ -1614,6 +1614,11 @@ quality held."
 
 ## Inbox
 
+- 2026-12-21, from closing gate-sessions: checkpoint-cost spec D16 still
+  says freeze-copies and scope-command wait on gate-sessions' record-merge
+  and foreign-edits; both landed and gate-sessions is closed, so the wait
+  reads stale
+
 ## Out of scope
 
 - Edit-time checks from a hook: edit-time-checks plans them (ruled 2026-12-16,
