@@ -306,8 +306,6 @@ quality held."
   after the formatter and with unrelated work left off
   - rejected: one call that lists and freezes, because the formatter's edits
     would land after the freeze and another session's files on the change list
-- freeze-copies and scope-command wait on gate-sessions' record-merge and
-  foreign-edits, which change the same code
 - A gate finding's `source` is `gate` and its `check` the check's name
 - The skills send a record version, a number each item that adds a log rule
   raises by one. `ele checkpoint log` holds a record to the rules of its
@@ -1560,7 +1558,7 @@ quality held."
   - done when both sets of measures sit side by side under this item, each
     requirement has a verdict, and each one not met has the user's ruling
     written here
-- [ ] clear-hint: checkpoint, once its commit lands above `compact_hint_at`,
+- [x] clear-hint: checkpoint, once its commit lands above `compact_hint_at`,
       proposes `/clear`, with `/ele:handoff` only where no plan progress line
       covers what comes next; the checkpoint skill, the
       `.documentation/specs/checkpoint-and-ticket-audit.md` Checkpoint
@@ -1602,22 +1600,23 @@ quality held."
     and the clone build. Not yet seen in a real checkpoint: this session's
     checkpoint ran the installed plugin, f7c712041951, whose skill lacks the
     change
-  - next: in a `task dev` session, or after the change is pushed to `main`,
-    `task install:local` and `/reload-plugins`, a real checkpoint in a session
-    at or past `compact_hint_at`, or with it set lower, ends its report
-    proposing `/clear`, with `/ele:handoff` first only where the change leaves
-    work no plan line carries
+  - as of 2026-12-21, premise check at ade04dd: the five texts still say so
+    and no commit after df833bb changed what they say of the checkpoint's
+    `/clear`, or `cmd/ele` `sizeHint`, `compactHintAt` or `contextSize`; the
+    loaded plugin, af2199b, holds df833bb; `ele config get compact_hint_at`
+    and `ele context --size` are in the installed `ele --help`. Only the real
+    checkpoint remains
+  - asserted in the clear-hint commit: a real `/ele:checkpoint` over the D16
+    removal, in a session whose `ele context --size` read 125151 against
+    `compact_hint_at` set to 20000, plugin at af2199b, ended its report
+    proposing `/clear` with no `/ele:handoff`, its change leaving no work
+    outside a plan line
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/checkpoint-cost.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
       .documentation/plans/checkpoint-cost.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-21, from closing gate-sessions: checkpoint-cost spec D16 still
-  says freeze-copies and scope-command wait on gate-sessions' record-merge
-  and foreign-edits; both landed and gate-sessions is closed, so the wait
-  reads stale
 
 ## Out of scope
 

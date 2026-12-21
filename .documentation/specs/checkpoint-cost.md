@@ -183,8 +183,6 @@ quality held."
   after the formatter and with unrelated work left off
   - rejected: one call that lists and freezes, because the formatter's edits
     would land after the freeze and another session's files on the change list
-- D16: freeze-copies and scope-command wait on gate-sessions' record-merge and
-  foreign-edits, which change the same code
 - D17: A gate finding's `source` is `gate` and its `check` the check's name, because a gate check's name can today sit only in `source`, which gave 124 names for a gate source
 - D18: The skills send a record version, a number each item that adds a log rule
   raises by one. `ele checkpoint log` holds a record to the rules of its
