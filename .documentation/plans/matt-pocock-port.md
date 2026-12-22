@@ -795,6 +795,12 @@ burn less time and fewer tokens, with no drop in quality."
 
 ## Inbox
 
+- 2026-12-22, from diagnose-skill's checkpoint: diagnose's Human steps has
+  the user set a secret in their own environment for the loop to read, but a
+  variable exported in the user's terminal mid-session never reaches the
+  session's shell; name a route that works, such as a wrapper that injects it
+  into one command, before the item's real-session run
+
 ## Out of scope
 
 - prototype and wizard: used under eight times each in the measured window,
