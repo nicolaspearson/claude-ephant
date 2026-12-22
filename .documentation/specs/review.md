@@ -82,12 +82,14 @@ Checkpoint's reviewer files, read by absolute path from
 
 The brief narrows the conventions and prose reviewer to its Conventions pass,
 without Shape findings and without the density run: prose, density and shape on
-another author's change are nits. The reviewer files take no review-only
-branches, so a change to one reaches checkpoint and review alike; what differs
-for a review is in the brief and the parent's filter. The bugs reviewer's "Tests
-coupled to what they do not test", "Vacuous tests" and "Mock drift" hunts reach
-a review as its other findings do, and the filter classifies them as any other,
-test coupling as quality or nit.
+another author's change are nits. Without Shape it does not read
+`plugin/reference/writing-for-agents.md`, which the reviewer reads only in
+Shape. The reviewer files take no review-only branches, so a change to one
+reaches checkpoint and review alike; what differs for a review is in the brief
+and the parent's filter. The bugs reviewer's "Tests coupled to what they do not
+test", "Vacuous tests" and "Mock drift" hunts reach a review as its other
+findings do, and the filter classifies them as any other, test coupling as
+quality or nit.
 
 Every reviewer runs as `ele:review-reader`, an agent type with Read, Grep and
 Glob only and the session's model, the conventions and spec reviewers launched

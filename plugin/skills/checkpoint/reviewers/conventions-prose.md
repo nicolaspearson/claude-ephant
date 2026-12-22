@@ -53,6 +53,12 @@ these, so each is a judgement call, dropped where a convention file endorses the
 shape, and reported only with its evidence named. A smell you cannot point at is
 not reported.
 
+- **Agent prose.** Where the change list holds a skill's file, an agent file, a
+  slash command, a reference file a skill points at, a `CLAUDE.md` or an
+  `AGENTS.md`, read `reference/writing-for-agents.md` in the plugin root, the
+  directory holding the `skills/` this file sits under, and judge those files'
+  added lines by it; name the section each finding breaks. Conventions then
+  opens by naming the file as read.
 - **Duplicated logic.** The same shape in two hunks or files of the change; name
   both by `path:line`.
 - **Middle man.** A function or type that only passes calls on; name its

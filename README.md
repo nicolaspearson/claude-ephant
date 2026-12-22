@@ -367,3 +367,6 @@ from Matt Pocock's MIT-licensed mattpocock-skills; its notice is in
 Parts of three of the checkpoint bugs reviewer's test hunts and `/ele:dev`'s
 test seams and slices are adapted from the same source; their notice is in
 [plugin/skills/checkpoint/references/CREDITS.md](plugin/skills/checkpoint/references/CREDITS.md).
+The guide to writing for agents is adapted from the same source; its notice is
+in the last section of
+[plugin/reference/writing-for-agents.md](plugin/reference/writing-for-agents.md).

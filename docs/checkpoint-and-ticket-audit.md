@@ -89,7 +89,12 @@ them: your `CLAUDE.md` and the files it imports, each `CLAUDE.md` and
 `AGENTS.md` from the repository root down to each changed file's directory with
 their imports, and the linter, formatter and `.editorconfig` files it knows by
 name. The checkpoint adds what those files point to in prose, such as a style
-guide.
+guide. When the change holds a skill, an agent file, a slash command, a
+reference file a skill points at, a `CLAUDE.md` or an `AGENTS.md`, it also
+reads ele's guide to writing for agents,
+`plugin/reference/writing-for-agents.md`, and reports what breaks it as
+possible findings, each naming its evidence, its reviewer opening its findings
+by naming the file as read.
 
 ### The Stop hook gate
 

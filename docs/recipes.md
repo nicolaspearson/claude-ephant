@@ -8,7 +8,9 @@ the steps.
 1. After running the procedure, type `/ele:recipe`, naming it if the session ran
    several: `/ele:recipe the release steps`
 2. Claude drafts a skill: a name, a description saying when to use it, and the
-   steps with the commands as they ran
+   steps with the commands as they ran. It first reads ele's guide to writing
+   for agents, `plugin/reference/writing-for-agents.md`, and drafts by it, as it
+   does for a recipe `/ele:wrap` offers
 3. Answer Write or Skip. A recipe is always asked, even with the
    `auto_note_writes` option on, unless you handed Claude the skill's exact
    words and asked for them to be saved

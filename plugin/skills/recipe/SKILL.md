@@ -37,7 +37,7 @@ Run `ele config get recipe_dir`. When it prints a path, that folder holds the re
 
 Pick a short kebab-case name saying what it does, such as `release-cli` or `rotate-staging-token`. Never overwrite `<name>`: with the folder set, one in the folder means pick another name; one in a target leaves that target alone, named in the report. Without the folder, one in any target means pick another name. Where a name that means picking another covers the same procedure, say so and stop.
 
-Draft the whole file:
+Read `reference/writing-for-agents.md` in the plugin root, then draft the whole file by it:
 
 - Front matter: `name` and a `description` saying what it does and when to use it, the trigger words the user would say
 - A one-line purpose, then numbered steps, each with the exact command or check as it ran, placeholders in `<angle brackets>` for what changes per run

@@ -282,16 +282,63 @@ burn less time and fewer tokens, with no drop in quality."
       leading words, stating the positive, one source of truth, and the hunt
       for sentences that change nothing. `/ele:recipe`'s Draft reads it, and
       checkpoint's conventions-prose reviewer reads it when the change list
-      holds a skill, an agent file, a `CLAUDE.md` or an `AGENTS.md`, as a
-      judgement call under the Shape section's rules, not a convention. Its
-      credit sits in its last section; `/ele:review` runs its conventions
-      reviewer without Shape findings, so it does not read the file.
-      design.md's Integration lists the file; the checkpoint spec, review.md
-      and the recipes and checkpoint pages say when it is read
+      holds a skill, an agent file, a slash command, a reference file a skill
+      points at, a `CLAUDE.md` or an `AGENTS.md`, as a judgement call under
+      the Shape section's rules, not a convention. Its credit sits in its last
+      section; `/ele:review` runs its conventions reviewer without Shape
+      findings, so it does not read the file. design.md's Integration lists
+      the file; the checkpoint spec, review.md and the recipes and checkpoint
+      pages say when it is read
   - done when a real session drafting a recipe reads the file before it shows
     the draft, seen as a read in its transcript, a checkpoint over a change to
     a skill file has its reviewer name the file among those it read, and one
     over a change with no such file does not read it
+  - as of 2026-12-22: before this item's change, the premise check held for
+    the file's absence, recipe SKILL.md `## 2. Draft` with no read (the draft
+    is shown in `## 3. Ask`), conventions-prose.md `## Shape` (judgement
+    calls, evidence named), review SKILL.md `## 5. Review` briefing "no
+    Shape, Prose or Density", and design.md `## Integration`'s reference list
+  - as of 2026-12-22: conventions-prose.md `## Output` lists no files read, so
+    the Shape bullet itself says Conventions opens by naming the file as read
+  - as of 2026-12-22: review.md `## Reviewers` says reviewer files take no
+    review-only branches; the read skips `/ele:review` only if it sits inside
+    `## Shape`, which the review brief drops, keyed on the brief's change list
+  - as of 2026-12-22: small mode runs one `ele:session-reviewer` over the
+    reviewer files, so a small skill change gets the read from it
+  - as of 2026-12-22: wrap SKILL.md's Recipe bullet drafts "per its Draft
+    step", so a wrap proposing a recipe reads the file too; design.md
+    `## Recipes` also describes Draft
+  - as of 2026-12-22: the checkpoint page is
+    `docs/checkpoint-and-ticket-audit.md`; before this item's change, none of
+    it, `docs/recipes.md`, `docs/review.md` or the checkpoint spec mentioned
+    Shape; design-heuristics edits the same `## Shape` and spec sentence, and
+    recipe-scope's recipe-scope-skill edits the same Draft step
+  - as of 2026-12-22: `plugin/reference/writing-for-agents.md` is the first
+    `plugin/reference/` file to carry a credit. Source: skills clone 4cf254e,
+    `skills/productivity/writing-for-agents/SKILL.md`; its When to split,
+    co-location, sprawl, environment-as-cache, relevance and sediment, and
+    SKILL-MECHANICS.md fall outside the item's eight topics
+  - as of 2026-12-22: `task eval` allows only Bash and Write, so an eval case
+    cannot show the Read; the done-when's real session is a live run
+  - as of 2026-12-22: the user chose: Shape says that Output names the file
+    when it was read; the file keeps the eight topics only; a wrap drafting a
+    recipe reads it too, said in design.md `## Recipes` and `docs/recipes.md`;
+    and, on a checkpoint question, that the trigger also takes slash commands
+    and reference files a skill points at, files the guide covers
+  - as of 2026-12-22: `plugin/reference/writing-for-agents.md` holds the eight
+    topics and its credit; recipe's Draft step and conventions-prose's Shape
+    "Agent prose" bullet read it; design.md, the checkpoint and review specs,
+    `docs/recipes.md` and `docs/checkpoint-and-ticket-audit.md` say when, and
+    README's Licence points at its credit. The full gate exited 0, forced;
+    the checkpoint's reviewers' findings were fixed and re-reviewed, and the
+    re-gate exited 0
+  - next: with a plugin carrying this change (`claude --plugin-dir
+    <clone>/plugin` after `task install`, or a release), run a live
+    `/ele:recipe` draft whose transcript shows a Read of the file before the
+    Write or Skip question; a checkpoint over a skill change whose Conventions
+    section opens by naming the file; and one over a change with no skill,
+    agent file, slash command, reference file a skill points at, `CLAUDE.md`
+    or `AGENTS.md`, whose reviewer transcript has no Read of it
 - [ ] grill-skill: `plugin/skills/grill/`, model-invoked. It maps the design
       as a tree of decisions, launches at most 3 `ele:explorer` agents for
       facts before the first round, asks each round's frontier by
