@@ -95,8 +95,10 @@ func TestReadScopeRefusesATreeMidMerge(t *testing.T) {
 	runGit(t, root, "checkout", "-q", branch)
 	writeFile(t, root, "main.go", "package main // ours\n")
 	runGit(t, root, "commit", "-qam", "ours")
-	_, err := git(context.Background(), root, "merge", "-q", "other")
-	require.Error(t, err, "the merge conflicts")
+	// Without an identity, merge refuses before it conflicts.
+	_, err := git(context.Background(), root, "-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "-q", "other")
+	require.Error(t, err)
+	require.NotEmpty(t, gitOutput(t, root, "ls-files", "-u"), "the merge conflicts")
 
 	_, err = ReadScope(context.Background(), root, "HEAD")
 	require.EqualError(t, err, root+" has unmerged paths, a conflict still being resolved: main.go; this is not a checkpoint")
