@@ -6,7 +6,10 @@ rounds over its frontier, facts found by the agent and decisions put to the
 user, and the end once the frontier is empty and the user confirms. ele asks
 each round through the question tool, where the source asks in chat, and keeps
 each outcome as a note; the explorer briefs, the Confirm question and the Keep
-step are ele's own.
+step are ele's own. `/ele:grill`'s ADR and glossary drafts take the place of
+`grill-with-docs` and `domain-modeling`. The glossary challenge is
+domain-modeling's, and so is the ADR test, by way of plan-audit's Close mode;
+domain-modeling's ADR and glossary formats are not ported.
 
 mattpocock-skills is released under this licence:
 

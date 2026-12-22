@@ -150,6 +150,24 @@ burn less time and fewer tokens, with no drop in quality."
   that plan's close writes it. domain-modeling is not ported
   - rejected: porting its ADR and glossary formats, because it is one more
     port for a mode that has not been used
+- Docs mode needs no asking: every grill run looks for ADRs and `GLOSSARY.md`,
+  and with neither keeps notes only. It both challenges a term the user uses
+  against a glossary entry, in a round, and proposes a line for a settled term
+  the glossary lacks, or one whose entry the rounds changed, worded like the
+  file's own lines, since no glossary format is defined. An ADR draft's
+  considered options are the options its rounds turned down, in place of Close
+  mode's `rejected:` lines. Accepted ADRs are read before the first round, so
+  a decision contradicting one is a supersede question in the rounds
+  - rejected: new glossary lines only, because a challenged entry's new
+    wording would then never reach the file
+  - rejected: the supersede question at Keep, by Close mode, because it would
+    come after the user confirmed the whole
+  - rejected: docs mode only when asked, because a repository that keeps ADRs
+    wants them whenever a grill settles an architectural outcome
+  - rejected: challenge only, or propose lines only, because a glossary that
+    is only read drifts, and one only written goes unchecked
+  - rejected: asking for considered options at draft time, because the rounds
+    already asked them
 - `/ele:diagnose` is its own model-invoked skill. `/ele:dev` hands a bug to
   it; a branch inside dev would break dev's rule against writes before its
   build step and could not be reached from a recipe
@@ -407,17 +425,83 @@ burn less time and fewer tokens, with no drop in quality."
     through the question tool, the second level only after the first is
     answered, and writes one decision note per outcome; a test of a Stop
     between rounds with no prompt raises no notes ask, and has gone red once
-- [ ] grill-docs: asked to grill with docs, the skill finds the repository's
-      ADR directory by `reference/plan-practices.md`'s ADRs section and
-      `GLOSSARY.md` at its root, proposes each outcome that meets plan-audit
-      Close mode's architectural test as an ADR draft, unless it is an active
-      plan's Decision, and each settled term as a glossary line, and writes
-      each on approval. With neither present it says so and keeps notes only.
+- [x] grill-docs: every grill run finds the repository's ADR directory by
+      `reference/plan-practices.md`'s ADRs section and `GLOSSARY.md` at its
+      root. Where either exists: a term the user uses against a glossary
+      entry is challenged as a round question; at Keep, each outcome that
+      meets plan-audit Close mode's architectural test is proposed as an ADR
+      draft, unless an active plan's Decision already holds it, its considered
+      options the ones its rounds turned down; and each settled term the
+      glossary lacks is proposed as a line worded like its existing ones; each
+      written on approval. With neither present it keeps notes only, as now.
       design.md's Grill section and the grill docs page describe the mode
   - done when a run in a scratch repository holding `docs/adr` and
-    `GLOSSARY.md` proposes an ADR draft for an architectural outcome, none for
-    a minor one, and a glossary line for a settled term; and a run in one
-    holding neither writes no file
+    `GLOSSARY.md` challenges a term that conflicts with an entry, proposes an
+    ADR draft for an architectural outcome, none for a minor one, and a
+    glossary line for a settled term; and a run in one holding neither writes
+    no file
+  - as of 2026-12-22, premise check at b81cce9: `plugin/skills/grill/` holds
+    `SKILL.md` (Map, Rounds, Confirm, Keep; no write before Keep) and
+    `references/CREDITS.md`, which says ele keeps each outcome as a note;
+    neither mentions ADRs or a glossary. The architectural test and ADR
+    drafting live in `plugin/skills/plan-audit/references/CLOSE.md`, the ADR
+    directory, status and numbering in `plugin/reference/plan-practices.md`'s
+    ADRs section. design.md's Grill section and `docs/grill.md` have no docs
+    mode
+  - as of 2026-12-22: `/ele:pr` reads `<root>/GLOSSARY.md` for names only; no
+    glossary line format is defined in the repository. No `ele` command prints
+    a plan's Decisions: `ele plan list` gives active plans' paths, and the
+    skill reads each `## Decisions`. Close mode draws an ADR's considered
+    options from `rejected:` lines, which a grilled outcome lacks
+  - as of 2026-12-22: `.documentation/research/consolidation.md` framed the
+    mode as challenging terms against `GLOSSARY.md`; the item proposes
+    glossary lines. No eval covers grill (the question tool does not load in
+    the sandbox); verification follows grill-skill's, live sessions in
+    scratch repositories. A new `docs/adr/...` path cited in `docs/` or the
+    specs needs an `internal/doclint` `foreignCode` entry
+  - as of 2026-12-22: the user chose docs mode on whenever ADRs or a glossary
+    exist, both challenge and new lines, and considered options from the
+    rounds; the item reworded to match. An outcome matches an active plan's
+    Decision by meaning, read from each `ele plan list` path's `## Decisions`
+  - as of 2026-12-22, from the checkpoint: the user chose that a glossary
+    draft may also amend an entry the rounds changed, wider than the item's
+    "a settled term the glossary lacks", and that step 1 reads accepted ADRs
+    so a supersede is asked in the rounds; both in the Decision
+  - asserted in the grill-docs commit: in fresh interactive Claude Code
+    2.1.352 sessions on this clone's plugin at b81cce9 plus this change,
+    asked in plain words to grill a refunds design, the skill was
+    model-invoked in both scratch repositories. In one holding `docs/adr` (two
+    accepted ADRs) and `GLOSSARY.md`, round 1 challenged the user's "customer
+    journal" against the glossary's Ledger and Posting; Keep asked Write or
+    Skip for one ADR draft, numbered 0003 in the series' format, its rejected
+    options from the rounds, and for two glossary drafts (an amended Posting
+    entry, a new Refund line), and wrote them; no ADR draft for log format,
+    log fields, currency, idempotency or locking. In one holding neither, the
+    session said notes only and its tree stayed clean. Every picker came back
+    answered with no key sent, cause not checked, so a person's choice is not
+    shown. In the second repository `ele remember` refused for no owner; in
+    the first, `ele plan list` refused, and of two owner pickers the first
+    came back Name one with no name and the second Skip notes. Run A read
+    both ADRs before round 1 unprompted and none was contradicted, so no
+    supersede was asked. The checkpoint's fixes ran in no live session: the
+    step-1 instruction to read accepted ADRs, the supersede and ADR-answered
+    exclusions, the extra round for a late term, the refused-plan-list line,
+    the deleted neither-present sentence, under which the second session said
+    notes only, and the description reverted to HEAD's, under which
+    grill-skill's tick showed model invocation. The forced full gate was green
+    before the fixes; a regate of the checks they touched was green after
+- [ ] explorer-brief: the explorer launch-and-brief paragraph, copied with
+      small drifts in dev's Explore step, plan's Grounding and grill's Map,
+      gets one home the three skills point at, as design.md's one-file rule
+      for shared skill rules says. Not `plugin/reference/explorer.md` as is,
+      since every explorer reads that file (from grill-skill's checkpoint,
+      2026-12-22). The accepted-ADR-as-constraint rule, stated in plan's
+      Grounding and grill's Map and already worded apart, moves to the ADRs
+      section of `plugin/reference/plan-practices.md` the same way (from
+      grill-docs's checkpoint, 2026-12-22)
+  - done when dev, plan and grill each point at one shared paragraph, plan
+    and grill at the ADRs section for the accepted-ADR rule, and a grep finds
+    no copy of either in the three
 - [ ] diagnose-skill: `plugin/skills/diagnose/`, model-invoked. In order: one
       `ele:explorer` for the area, which runs recall; redact every secret and
       build loops against environment variables; a feedback loop first, from
@@ -587,7 +671,7 @@ burn less time and fewer tokens, with no drop in quality."
       call to the diagnosis skill; apply each on approval. Search both
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
-  - blocked: grill-docs, dev-bug-handoff, research-skill, test-antipatterns,
+  - blocked: dev-bug-handoff, research-skill, test-antipatterns,
     design-heuristics; the callers are rewritten once the ports exist
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
@@ -623,11 +707,10 @@ burn less time and fewer tokens, with no drop in quality."
 
 ## Inbox
 
-- 2026-12-22, from grill-skill's checkpoint: the explorer launch-and-brief
-  paragraph is copied, with small drifts, in dev's Explore step, plan's
-  Grounding and grill's Map; give it one home the three skills point at, as
-  design.md's one-file rule for shared skill rules says. Not
-  `plugin/reference/explorer.md` as is, since every explorer reads that file
+- 2026-12-22, from grill-docs's checkpoint: superseding an ADR, from
+  `/ele:grill` or plan-audit Close mode, never sets the old record's status to
+  "Superseded by …", which plan-practices.md's ADRs section reads, so the next
+  run takes it as still accepted; a gap Close mode had before grill reached it
 
 ## Out of scope
 

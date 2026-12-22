@@ -115,7 +115,7 @@ omp:
 | Skill              | What it does                                                                     | Guide                                          |
 | ------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `/ele:dev`         | Take a task too small for a plan from an agreed done-when to a checkpoint        | [Dev](docs/dev.md)                             |
-| `/ele:grill`       | Settle a plan or design in rounds of questions, each outcome kept as a note      | [Grill](docs/grill.md)                         |
+| `/ele:grill`       | Settle a plan or design in rounds of questions, each outcome kept as a note, with ADR and glossary drafts where kept | [Grill](docs/grill.md)                         |
 | `/ele:plan`        | Work a plan one item, or one group's batch, a session, or write a new one        | [Plans](docs/plans.md)                         |
 | `/ele:plan-audit`  | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
 | `/ele:recipe`      | Keep a procedure you will run again as a skill of your own, or audit your skills | [Recipes](docs/recipes.md)                     |

@@ -3,7 +3,8 @@
 `/ele:grill` settles a plan, design or idea with you before anything is built.
 It works through the decisions one round at a time, asking only what nothing
 still open hangs on, until nothing is left to ask. Then it keeps what was
-decided as notes, so a later session starts with those decisions and does not
+decided as notes, and, where your repository keeps them, as ADR and glossary
+drafts you approve, so a later session starts with those decisions and does not
 ask them again.
 
 ```text
@@ -40,6 +41,29 @@ prompt, and the questions after it count as work again.
 `/ele:wrap` offers `Grill` for a question the session left open. It settles
 the question in the same rounds and keeps a settled outcome the same way, as
 a decision note.
+
+## ADRs and a glossary
+
+Where your repository keeps ADRs, in `docs/adr`, `.documentation/adr`,
+`docs/decisions` or the directory its `CLAUDE.md` names, or a `GLOSSARY.md` at
+its root, a run reads them first and keeps its outcomes there too:
+
+- An accepted ADR is taken as settled: a decision it answers is not asked, and
+  one that goes against it is asked as whether to supersede it
+- A word you use that conflicts with a glossary entry, or another name for
+  something the glossary names, becomes a question in the next round
+- At the end, a decision that is hard to reverse, surprising without context
+  and the result of a real trade-off is drafted as the next ADR in your series,
+  in the format of your latest one, or your template where you keep one. Its
+  considered options are the ones you turned down in the rounds. A decision an
+  accepted ADR already answers gets no draft, nor does one an active plan
+  already records, since that plan's close writes it
+- A term the rounds settled that the glossary lacks, or whose entry they
+  changed, is drafted as a line worded like the file's own
+
+Each draft is shown whole and written only when you choose `Write`. Whichever
+you choose, each decision is still proposed as a note. With neither ADRs nor a
+glossary, a run keeps notes only.
 
 ## Credits
 

@@ -32,7 +32,7 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | `/ele:checkpoint-stats` | What checkpoints found, which stage found it and what each cost, then reviews apart, over the last 30 days or since the date or `Nd` given; see [What checkpoints found](checkpoint-and-ticket-audit.md#what-checkpoints-found) |
 | `/ele:dev`              | Take a task too small for a plan from an agreed done-when to a checkpoint; see [Dev](dev.md) |
 | `/ele:flag`             | Flag a moment of the session as good or bad with why, or `list` the project's flags; see [Flags](notes-and-recall.md#flags) |
-| `/ele:grill`            | Settle a plan or design with you in rounds of questions, then keep each outcome as a note; see [Grill](grill.md) |
+| `/ele:grill`            | Settle a plan or design with you in rounds of questions, then keep each outcome as a note, and draft ADRs and glossary lines where your repository keeps them; see [Grill](grill.md) |
 | `/ele:handoff`          | Write the handoff the next session opens with, or `list` pending and closed ones; see [Handoffs](handoffs-and-reminders.md#handoffs) |
 | `/ele:mine`             | Judge past checkpoint runs and review cycles, for tuning the checkpoint skill; see [Mining](improving-ele.md#mining) |
 | `/ele:plan`             | Pick up the active plan, or `new <name>` or `convert <spec>`; see [Plans](plans.md)              |
