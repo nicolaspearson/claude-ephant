@@ -807,7 +807,7 @@ burn less time and fewer tokens, with no drop in quality."
     saying each probe's id and prediction in a reply, unmet in both runs. To
     dev-bug-handoff: the dev ending, unobserved. Not exercised by any run:
     the secret route.
-- [ ] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
+- [x] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
       its explorers, recognises a bug report and loads `ele:diagnose`, saying
       dev called it; diagnose's own explorer stands in for dev's, so recall
       still runs. The cause, and the red regression test or the missing
@@ -853,9 +853,15 @@ burn less time and fewer tokens, with no drop in quality."
     stops dev, proposing a handoff quoting its hypotheses file where one was
     written. Stated in dev's skill, specs/dev.md Mini plan, Approvals,
     Agents and Review, `docs/dev.md` and `docs/diagnose.md`
-  - next: the real `/ele:dev` session the done-when names, the user's to
-    run, with the clone's plugin and a bug report whose cause no note or
-    session describes
+  - asserted in the dev-bug-handoff commit: a real interactive `/ele:dev`
+    session with the clone's plugin, started on an empty ele data directory,
+    on a three-commit Go repo and a rounding bug report, loaded
+    `ele:diagnose` from intake, bisected to the introducing commit over
+    scratchpad exports, wrote nothing in the tree but the regression test
+    before its build edit, and diagnose ran Cleanup and ended after its
+    step 7, handing back to dev without giving its Reply. Dev put the cause
+    under the mini plan's Decisions and its checkpoint brief quoted it. It
+    skipped `ele:wrap` after both wrap proposals were declined
 - [ ] researcher-agent: `plugin/agents/researcher.md` with WebFetch,
       WebSearch, Glob, Grep and Read, sonnet, effort medium, and its role in
       `plugin/reference/researcher.md`: primary sources only, each claim
@@ -999,8 +1005,8 @@ burn less time and fewer tokens, with no drop in quality."
       call to the diagnosis skill; apply each on approval. Search both
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
-  - blocked: dev-bug-handoff, research-skill, test-antipatterns,
-    design-heuristics; the callers are rewritten once the ports exist
+  - blocked: research-skill, test-antipatterns, design-heuristics; the
+    callers are rewritten once the ports exist
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
     already have
