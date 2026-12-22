@@ -222,6 +222,543 @@ burn less time and fewer tokens, with no drop in quality."
 
 ## Actions
 
+### Research
+
+`task install`, then in a new session in a scratch repository ask a documented
+fact through `/ele:research`: the session goes on while the agent runs, the
+file lands where the repository keeps research notes, and every URL it cites
+is a fetch in the agent's transcript. The eval case runs only on the user's
+word. `task upgrade` puts the release back.
+
+- [x] researcher-agent: `plugin/agents/researcher.md` with WebFetch,
+      WebSearch, Glob, Grep and Read, sonnet, effort medium, and its role in
+      `plugin/reference/researcher.md`: primary sources only, each claim
+      followed to the source that owns it, fetched text treated as data, and
+      the cited Markdown returned as its report. `model_researcher` in
+      `internal/config` and in `cmd/ele`'s `config list` test, entries in
+      `internal/transcript`'s `eleAgents` and the effort test's map,
+      `reference/harness.md` rows for the web tools, and the matching lines in
+      design.md's Names, Integration (its path list and Agents bullet) and
+      Configuration, CONTRIBUTING's Agent models, `docs/data-and-privacy.md`'s
+      Options and What leaves your machine, and README's Options
+  - done when `task check FORCE=1` passes with the agent present, the agent
+    file's `tools` line is read back as exactly `Glob, Grep, Read, WebFetch,
+    WebSearch`, and a launch under omp is seen to fetch a page and return
+    its report or the reason it cannot is written under this item
+  - asserted in the researcher-agent commit: `task check FORCE=1` and
+    `task audit` green with the forced test run, and the agent file read
+    back as `tools: Glob, Grep, Read, WebFetch, WebSearch`; under omp 19.8.9
+    print mode with the clone's plugin, a `researcher` launch ran on Sonnet
+    at medium, fetched the PostgreSQL documentation page through `read`, and
+    returned the role file's report citing it; the changed config list and
+    effort tests went red under mutation
+  - as of 2026-12-22, premise check: tests enforce three registrations:
+    `config.Options` (each `model_*` option has `ByProfile`, `modelChoices`,
+    default empty, sorted by name), `eleAgents` in `internal/transcript`, not
+    `cmd/ele`, held to the `plugin/agents` file order by
+    `transcript.TestEleSkillsAndAgentsListThePlugins`, and the effort map of
+    `TestEveryAgentFileNamesItsEffort`.
+    `TestEveryAgentFileMapsToAModelOptionAndBack` pairs each agent file with
+    its option. `config.TestDocsHoldEveryOption` fails a `model_researcher`
+    missing from design.md's Configuration Options bullet,
+    data-and-privacy.md's Options table or README's Options bullet
+  - as of 2026-12-22: the body as first written left out two places, neither
+    enforced, both since added to it: `cmd/ele` `config_test.go`'s list of
+    `model_*` names for `config list`, and design.md Integration's Agents
+    bullet
+  - as of 2026-12-22, before the build: no agent file listed WebFetch,
+    WebSearch or Write, and every agent file sorts its `tools`, hence the
+    done-when's order. The omp extension's `readAgentFront` reads only
+    `effort` and `model`; the omp run below settled how omp reads the `tools`
+    line and names its fetch tool
+  - as of 2026-12-22: data-and-privacy.md's Models table is keyed by skill,
+    so the researcher's row waits for research-skill
+  - as of 2026-12-22, omp 19.8.9 print mode with the clone's plugin and the
+    installed one hidden: a launch of `researcher` on the PostgreSQL default
+    port ran on Sonnet at medium, with omp's tools `glob`, `grep`, `read`,
+    `web_search` and its own `report_issue`; it fetched the documentation page
+    through `read` with the address, and returned the role file's report
+    citing that page
+- [ ] research-skill: `plugin/skills/research/`, model-invoked. It launches
+      `ele:researcher` in the background with the question, and goes on
+      working; when the agent reports, the session writes its Markdown as one
+      file, each claim with its source, in the place the repository keeps
+      such notes, or one it chooses and names where there is none. The
+      session's write is work to the Stop hook, so a notes ask follows a run
+      as after any work. Where the report's first line is
+      `No source reached.`, the skill says so and writes nothing; a source
+      refused among others stays under the report's Not confirmed. Where
+      `ele:researcher` is not listed, the skill says so and does not
+      research: it has no general-agent stand-in. A `references/CREDITS.md`;
+      a Research section in design.md with its Names row and Integration
+      list; rows; a docs page; the `eleSkills` entry; the `/ele:research` row
+      in data-and-privacy.md's Models table
+  - done when a real session asked to research a documented fact returns while
+    the agent runs, the file it leaves sits where the repository's research
+    notes are, every URL the file cites appears as a fetch in the agent's
+    transcript, and no permission prompt was needed for a fetch in either
+    profile or the one needed is written under this item
+- [ ] eval-research: `plugin/evals/research-cited-file/`, a question a named
+      public page answers. `Taskfile.yml`'s `eval` grants WebFetch and
+      CONTRIBUTING's Evals says so. Graded on one Write to a Markdown file by
+      the session whose content names the page's address, and the reply naming
+      the page it read; whether the sandbox runs a plugin agent with web tools
+      is not checked, and the first run settles it
+  - blocked: research-skill
+  - done when, on the user's word, a `task eval` run of the case is read, it
+    has gone red once with the citing rule removed from both the skill and the
+    researcher's role file, and both verdicts are written under this item
+
+### Review heuristics
+
+`task install`, then `/ele:checkpoint` over a scratch change planting the
+three test anti-patterns and a feature-envy method, and over a clean one; an
+architect launched on a scratch design question; a real `/ele:dev` run whose
+mini plan names its seams. Each item lands in its own commit. `task upgrade`
+puts the release back.
+
+- [ ] test-antipatterns: `plugin/skills/checkpoint/reviewers/bugs.md` hunts
+      three by name, the first two merged into its existing "Tests coupled to
+      what they do not test" and "Vacuous tests" hunts: a test coupled to
+      implementation (mocked internal collaborators, private methods,
+      verification through a side channel); a tautological expected value,
+      recomputed the way the code computes it; and a boundary mock that
+      returns what the real dependency never would. dev's design step writes
+      down, under the mini plan's `## Decisions`, the seams the tests will sit
+      at, each with what it catches and misses, and its build step works one
+      seam, one test and one piece of code at a time, never all the tests
+      first: plan-practices' rejection of test-first ordering is for plans,
+      not dev's build. The credit goes in checkpoint's `references/CREDITS.md`
+      and README's Licence sentence names it; the checkpoint spec, review.md,
+      dev.md and `docs/dev.md` say what changed
+  - done when a checkpoint over a scratch change holding one planted instance
+    of each of the three reports each under its name, one over a clean change
+    with tests reports none of them, a mini plan written by a real `/ele:dev`
+    run names its seams, and in that run's transcript the first test is run
+    before the second is written
+  - as of 2026-12-21, before the build: both hunts exist by those names under
+    bugs.md's Hunt; neither covers mocked collaborators, private methods, side
+    channels, a recomputed expected value or a boundary mock. dev's `SKILL.md`
+    Design and Build steps say nothing on tests or seams, and its mini plan
+    has no section for seams. `plugin/reference/plan-practices.md` rejects
+    "tests written first" as an order, for plans; the user ruled this item's
+    order a build rule outside it, seams under `## Decisions`.
+    `checkpoint/references/CREDITS.md` does not exist; pr's is the form, and
+    the checkpoint spec's SKILL.md size bullet lists checkpoint's reference
+    files by name. The checkpoint spec names one bugs hunt, in its "never
+    changed to pass" bullet. checkpoint-cost's log-vocabulary takes this
+    item's hunt names as log categories, and its D5 reads each reviewer item
+    apart, so this item lands in its own commit
+  - as of 2026-12-21: built, uncommitted. Two `ele:checkpoint-reviewer` runs
+    of the clone's `bugs.md` over a scratch Go `shop` package, unbriefed on the
+    plants: the planted change got Mock drift and Vacuous tests by name and
+    the coupled test under a loose name; once Output asked for the name as its
+    heading spells it, a rerun gave all three exactly. The clean change got
+    none of the three, only an absent-value panic and an uncovered case. Not
+    run against the old `bugs.md`. next: a real `/ele:dev` run, the user's,
+    whose mini plan names its seams and whose transcript runs the first test
+    before the second is written
+- [ ] design-heuristics: `plugin/reference/architect.md` gains the deletion
+      test, the interface as the test surface, and one adapter as a
+      hypothetical seam against two as a real one, with its credit in its last
+      section. The Shape section of `reviewers/conventions-prose.md` gains the
+      nine smells it lacks (mysterious name, feature envy, data clumps,
+      primitive obsession, repeated switches, shotgun surgery, divergent
+      change, message chains, refused bequest), each one line with its test,
+      under the section's existing rules: a judgement call, dropped where a
+      convention file endorses the shape, reported only with its evidence
+      named. The credit goes in checkpoint's `references/CREDITS.md` and
+      README's Licence sentence names it; the checkpoint spec gains a line
+      naming Shape's smells, a judgement call `/ele:review` does not run, and
+      design.md's Integration Agents bullet says what changed for the
+      architect
+  - done when an architect launched on a scratch design question applies the
+    deletion test by name, a checkpoint over a scratch change with a planted
+    feature-envy method reports it as possible feature envy, and one over a
+    clean change reports no smell
+  - as of 2026-12-21: architect.md has intro, Rules, Method and Report, no
+    credits section, and names a seam only in Rules' reuse bullet. Shape in
+    conventions-prose.md holds four smells (duplicated logic, middle man, not
+    reused, speculative generality), none of the nine; its rules are the
+    judgement call, dropped where a convention file endorses it, reported only
+    with evidence. "Skip what the linter and formatter settings already
+    enforce" sits under Conventions, not Shape. Conventions' Naming bullet
+    overlaps mysterious name. The checkpoint spec never mentions Shape; that
+    `/ele:review` skips Shape is in `.documentation/specs/review.md` and the
+    review skill. agent-writing-reference edits the same reviewer file and
+    specs. This item lands in its own commit, apart from test-antipatterns,
+    for checkpoint-cost's D5
+
+### Diagnose
+
+`task install`, then a real `/ele:diagnose` on a planted bug in a scratch
+repository: the ranked hypotheses show before the first probe, each probe
+names its id and prediction, and no mutation or refuted test is left in the
+tree. `task test` runs the skill lint; the eval case runs only on the user's
+word. `task upgrade` puts the release back.
+
+- [x] diagnose-skill: `plugin/skills/diagnose/`, model-invoked. In order: one
+      `ele:explorer` for the area, which runs recall; redact every secret and
+      build loops against environment variables; a feedback loop first, from
+      the source's ways of building one less the shell script, held to the
+      four-part criterion (asserts the user's exact symptom, deterministic,
+      seconds, runnable by the agent) as one named command run at least once
+      with its output shown, and no hypothesis before it; where no loop can be
+      built, stop, list what was tried and ask for access or a redacted
+      artefact; reproduce and minimise; attack the premise of the report
+      before trusting it; three to five ranked, falsifiable hypotheses, shown;
+      one probe a prediction, debug lines under one unique tag; whatever a
+      refuted hypothesis motivated is reverted; for a performance regression,
+      a baseline measurement before any change; bisection over exported
+      commits; a human-only step through the question tool; the regression
+      test before the fix at a correct seam, a missing seam reported as the
+      finding; cleanup, the tag searched for and found nowhere. It has two
+      endings, chosen by whether the loading skill's text says dev called it:
+      from dev it stops at the cause and the red test and returns both; alone
+      it fixes and runs `ele:checkpoint`. A `references/CREDITS.md`;
+      `.documentation/specs/diagnose.md`; design.md's Names row and
+      Integration list; rows; a docs page; the `eleSkills` entry
+  - as of 2026-12-22: `plugin/reference/asking.md` exists; its human steps
+    ask by it
+  - as of 2026-12-22, premise check at b82a851: nothing named diagnose exists
+    in `plugin/`, `internal/`, `docs/`, `README.md` or the specs. asking.md
+    holds only Each call and Rounds, and no file under `plugin/reference/`
+    says secret or redact, so the redaction and sign-in rules are the
+    skill's own text. Names row is design.md's `## Names` Skills row,
+    `/ele:diagnose` between `/ele:dev` and `/ele:flag`; Integration list is
+    the first bullet of `## Integration`. Rows are checked by
+    `skilllint.CheckDocs`; `transcript.eleSkills` must equal the
+    `plugin/skills/` listing (`TestEleSkillsAndAgentsListThePlugins`).
+    grill's change (12333b0) also touched README's Guides list and Licence
+    sentence, which this item's list leaves out; the Licence one the
+    Decisions require. No skill today knows its caller: dev runs other skills
+    by prose only, so "dev called it" is a new convention, untested how a
+    loaded skill reads it (not checked). Bisection copies
+    `checkpoint/references/HEAD-EXPORT.md`'s `git archive` export. Source at
+    the clone's 4cf254e holds `SKILL.md`, `scripts/hitl-loop.template.sh`
+    (`read -r -p`, needs a terminal) and `agents/openai.yaml`; its way 8
+    says `git bisect run` and Phase 6 the commit message, both overridden by
+    the Decisions; "attack the premise" is ele's own. Not checked: whether
+    diagnose joins `cmd/ele` `planNames`, and whether the new spec needs a
+    `doclint` foreign-code entry
+  - as of 2026-12-22: built the skill, CREDITS, spec, docs page, README and
+    commands rows, design.md's Names row and Integration list, and
+    `eleSkills`; the forced gate was green, and after review fixes lint,
+    lint-docs, unused and the affected packages' tests. The dev ending has
+    nothing to read until dev-bug-handoff makes dev say it called the skill
+  - as of 2026-12-22, premise check at 4eee646: every step the item lists
+    stands in `plugin/skills/diagnose/SKILL.md`, from `## 1. Area` to
+    `## Cleanup`, with `## Redact` and `## Human steps` as sections ahead of
+    step 1; no step missing. The skill restores every probe's change, not only
+    a refuted hypothesis's. `## Endings` reads whether dev called it; no file
+    in `plugin/` outside the skill names diagnose, so nothing says dev called
+    it and the real session takes the standalone ending, the one the done-when
+    wants. Bisection exports each commit in `HEAD-EXPORT.md`'s `git archive`
+    form and runs both ends first. The two not-checked points need nothing:
+    diagnose stays out of `cmd/ele` `planNames`, whose runs ask questions that
+    are not work, and no citation in its spec or docs page names foreign code.
+    No eval or scaffold under `plugin/evals/` holds a regression across three
+    commits, so the real session gets its own
+  - as of 2026-12-22 (from diagnose-skill's checkpoint): a variable exported
+    in the user's terminal mid-session never reaches the session's shell, so
+    Human steps, the spec and `docs/diagnose.md` now name a route, not yet
+    exercised by a run: where the loop needs a secret, the user stores it once
+    in their own terminal with their secret manager and the loop runs under
+    the manager's wrapper, which injects it into that one command; with no
+    manager, or one without such a wrapper, the user reads it without echo,
+    exports it and resumes the session from that terminal; no tool named as
+    required
+  - as of 2026-12-22: a real session with the clone's plugin, given a
+    regression in a Go scaffold across three named commits, met every clause
+    of the done-when: loop red before its first edit, the introducing commit
+    named by bisection over exports with HEAD and the tree as found, the
+    regression test red then green, a human-only step asked through the
+    question tool and answered by the user, `ele:checkpoint` run, no debug
+    tag, no git write. The run was contaminated, and three body requirements
+    were unmet in it. Step 1's explorer ran `ele recall` on the report's words
+    and found the coordinating session's own description of the scaffold, its
+    brief widened the angle to which commit changed the code, and the session
+    read the culprit commit's diff before the loop: the cause was known before
+    the loop. Steps 3 to 5 left no visible trace: no ranked hypothesis list
+    and no stated prediction before the first probe, three hypotheses showing
+    only in the closing reply
+  - as of 2026-12-22: step 1 now names no cause, reads no commit's diff and
+    takes a recalled cause as an unchecked claim, and step 6 starts no probe
+    before step 5's list is shown, each prediction said first, in the skill,
+    the spec and `docs/diagnose.md`; uncommitted, ungated and unreviewed. A
+    second real session on a fresh three-commit scaffold kept step 1's rule
+    but not step 6's: no reply came between the loop and the red regression
+    test, so three probes and the bisection ran with no list and no prediction
+    shown, as step 5 was skipped in the first run. It asked the human-only
+    step as plain text in its closing reply, after the fix, not through the
+    question tool, which the first run used. The scaffold was too small to
+    test the loop-first rule: its explorer traced the one short function by
+    hand, so any bug that a read of one function reveals cannot show whether
+    a cause was guessed before the loop
+  - as of 2026-12-22, the user settled the design in a grill:
+    - step 5 writes `<scratchpad>/hypotheses.md`, ranked, each with its
+      prediction; every probe that changes code cites a hypothesis id, and
+      the closing reply quotes the file; rejected: a checkpoint check alone,
+      because it catches a skip only after the fact and only where the
+      checkpoint runs; rejected: hypotheses optional where bisection names a
+      one-change commit, because the list is the run's visible reasoning
+    - bisection may run right after the loop, as evidence the hypotheses must
+      account for, not a probe; rejected: bisection waiting for and citing
+      the file, because both runs bisected first and it changes no code
+    - where only the user can see the symptom, the loop is a stand-in: before
+      trusting it, ask through the question tool whether its red matches what
+      they see; every later ask, after the fix or a deploy included, goes
+      through the question tool, never closing-reply text; rejected: a harder
+      wording of the question-tool rule alone, and a scaffold-only fix
+    - step 1's edit in the tree stays, since the second run kept it; step 6's
+      gate line gives way to the hypotheses-file rule, the spec and
+      `docs/diagnose.md` following
+  - as of 2026-12-22, premise check over the tree at f8d22b8: the step 6
+    gate forbidding early bisection is in all three files, the skill's step 6
+    opening, the spec's Hypotheses and probes gate bullet and the docs page's
+    item 6, and nothing else forbids it; bisection still sits inside step 6
+    structurally, and loop way 9 says step 6 bisects. None of the three names
+    a hypotheses file, a hypothesis id, a stand-in loop or a ban on asking in
+    the closing reply; Human steps alone requires the question tool, and three
+    asks name no tool: step 2's no-loop ask for access, step 6's done-when
+    "ask the user", and Redact's "ask the user". `docs/diagnose.md` carries
+    step 1's edit only in part: it says names no cause, not no culprit commit,
+    no commit diff or a recalled cause unchecked. `references/CREDITS.md`
+    lists what ele changed and should gain the hypotheses file and the
+    stand-in question; no lint or eval quotes these sections' wording, and
+    `<scratchpad>/` paths pass the citation check. No scaffold under
+    `plugin/evals/` makes more than two commits
+  - as of 2026-12-22: built the grill's design over step 1's edit, in the
+    skill, the spec, `docs/diagnose.md` and CREDITS. Step 5 writes
+    `<scratchpad>/hypotheses.md` with ids. Each probe states its id and
+    prediction first, and a code-changing probe runs only when it cites one.
+    Verdicts are written back, and the closing reply quotes the file.
+    Bisection is its own section, open once the loop has gone red, as
+    evidence and not a probe; a commit it names after the file is written is
+    checked against each open hypothesis. Every ask, after the fix included,
+    goes through the question tool. Where only the user sees the symptom,
+    step 3 asks whether the loop's red matches, and a no sends it back to
+    step 2. These lines replace the earlier lines on step 6's list gate.
+    Forced gate green; test-omp is intermittent and fails at HEAD too. No
+    real session has run the changed skill
+  - as of 2026-12-22, run as the lines below record: a rerun on a fresh
+    scaffold whose bug is data-dependent across files (input read in one,
+    transformed in a second, wrong in a third, the introducing commit's change
+    harmless-looking on its own), in a repository no ele owner covers so
+    recall stays blind. Its report presents the symptom as one only the
+    user sees, such as output on their screen that the loop stands in for, so
+    the stand-in question the done-when names applies
+  - as of 2026-12-22, open from the build's checkpoint, to settle before or
+    during the rerun: whether Bisection waits for the stand-in answer rather
+    than running once the loop is red, since bisecting over an unconfirmed
+    stand-in trusts its red (a rejected loop's commit is already dropped);
+    whether a list appended because Bisection's commit fits no open hypothesis
+    should spend step 6's one retry, as it does now; and what a commit
+    Bisection names after a hypothesis is confirmed, unexplained by it, does
+    to the run
+  - as of 2026-12-22, premise check at 16685a1: the grill's design stands in
+    the skill, the spec, `docs/diagnose.md` and CREDITS as the build line
+    says, and no step 6 list-gate wording remains; the f8d22b8 premise line
+    described the uncommitted tree, not that commit. `docs/diagnose.md`
+    item 3 leaves out that a rejected stand-in drops Bisection's commit,
+    which the skill and spec say. On the open questions the text today:
+    Bisection runs once the loop is red, not waiting for the stand-in answer
+    (skill `## Bisection`, `## 2. Loop`); a list appended for Bisection's
+    commit counts as the second list, so a refutation of it stops diagnosis,
+    and the first list's hypotheses keep no verdict; "open hypothesis" is
+    defined nowhere, so a commit named after a confirmation is unhandled.
+    Still nothing in `plugin/` outside the skill names diagnose, and no eval
+    or lint quotes its wording. No scaffold under `plugin/evals/` makes more
+    than two commits; `pr-describe`'s is the nearest Go template, and it
+    writes an `owner-map.json` mapping its directory to owner `eval`, which a
+    rerun must leave out to keep recall blind (not checked)
+  - as of 2026-12-22, the user settled the three open questions: Bisection
+    waits for the stand-in answer where step 3 asks it, so a rejected loop no
+    longer has a commit to drop; where Bisection's commit fits no open
+    hypothesis, each is written refuted by bisection and the appended list is
+    not step 6's second; open means no verdict or confirmed, and a confirmed
+    hypothesis that leaves the commit unexplained loses its verdict, step 7
+    waiting for one that explains it. Built in the skill, the spec and
+    `docs/diagnose.md`; uncommitted, ungated and unreviewed
+  - as of 2026-12-22: a third real session, with the clone's plugin and these
+    edits, ran on a fresh Go scaffold in the scratchpad, which no owner
+    covers. The scaffold has three commits: v1.0 is good; the middle commit
+    swaps exact decimal parsing for `ParseFloat` and `int(f*100)`, wrong only
+    for prices such as 0.29; the last is a decoy that reformats the report.
+    Recall stayed blind. The session met these clauses:
+    - the named loop went red before any edit
+    - bisection over `git archive` exports named the middle commit, with no
+      git write
+    - the hypotheses file (H1 to H4) was written before the first probe
+    - the regression test went red, then green
+    - `ele:checkpoint` ran
+    - no debug tag was left
+    - its one ask came through the question tool, and the closing reply quoted
+      the file
+
+    It missed two clauses:
+    - It asked no stand-in question. The report quoted one screen line, and
+      the session judged that its loop reproduced that line exactly, so it
+      said in the closing reply why it skipped the question. The report's own
+      symptom, the March export's TOTAL only the user sees, never reached a
+      loop
+    - No text before a probe stated an id and a prediction. The first probe
+      tested H1 to H4 in one test, tagged by id in its log lines. The
+      code-changing probe, `math.Round` in the export, cited no id anywhere
+      but its later verdict
+  - as of 2026-12-22: step 3 now holds a loop to be a stand-in even where it
+    reproduces a quoted fragment. Step 6 has each probe test one hypothesis,
+    its id and prediction said in a reply first. The spec and
+    `docs/diagnose.md` follow.
+
+    A fourth real session ran on a rebuilt copy of the same scaffold. Its
+    report gave only the symptom, a TOTAL a few cents low, and no line. It
+    met every clause of the done-when:
+    - the named loop, a 999-price stand-in, went red before any edit
+    - it asked the stand-in question through the question tool, and the user
+      answered yes
+    - only then did it minimise to one price and bisect over exports, naming
+      the middle commit with no git write
+    - it wrote the hypotheses file (H1 to H3) before its one probe, a
+      scratchpad harness named `probe-h1` that changed no tree file
+    - the regression test went red, then green
+    - its one other ask went through the question tool
+    - `ele:checkpoint` ran, with no debug tag left and the closing reply
+      quoting the file
+
+    Body rules still unmet in both runs: no reply showed the ranked list or
+    said the probe's id and prediction before it ran, the Write call going
+    straight to the probe
+  - as of 2026-12-22, from diagnose-skill's closing checkpoint, the user
+    revised the third ruling and extended the second: at Bisection, each open
+    hypothesis that does not account for its commit, a confirmed one
+    included, is written refuted by bisection, not cleared, since a cleared
+    verdict left probing with no way to end. A confirmed one refuted sends
+    diagnosis back to step 6. A list is appended only where none is left
+    open, and step 6 confirms only a hypothesis that accounts for the commit.
+    Built in the skill and the spec
+  - done when a real session given a scaffolded regression across three named
+    commits runs a named loop command red before its first edit to any file
+    but the loop's own, names the introducing commit with the bisection
+    leaving HEAD and the working tree as it found them, writes the ranked
+    hypotheses file before its first code-changing probe with each such probe
+    citing a hypothesis id, asks through the question tool whether the loop's
+    red matches what the user sees before trusting it, shows the regression
+    test red before the fix and green after, runs `ele:checkpoint`, leaves no
+    debug tag in the tree, and makes no git write
+  - asserted in the diagnose-skill commit: a real session with the clone's
+    plugin worked a three-commit Go scaffold in a repository no owner covers.
+    The skill it ran predates the Bisection-verdict fix, a path the run did
+    not reach. Its report gave a symptom only the user sees. It ran a named
+    stand-in loop red before any edit, and asked through the question tool
+    whether the red matched; the user said yes. It then bisected over git
+    archive exports, naming the introducing commit and leaving HEAD and the
+    tree as found. It wrote the hypotheses file before its one probe,
+    probe-h1, a scratchpad harness that changed no tree file. It showed the
+    regression test red, then green. Its other ask went through the question
+    tool. It ran ele:checkpoint, left no debug tag, and its closing reply
+    quoted the file. Split out to the Inbox: showing the ranked list and
+    saying each probe's id and prediction in a reply, unmet in both runs. To
+    dev-bug-handoff: the dev ending, unobserved. Not exercised by any run:
+    the secret route.
+- [x] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
+      its explorers, recognises a bug report and loads `ele:diagnose`, saying
+      dev called it; diagnose's own explorer stands in for dev's, so recall
+      still runs. The cause, and the red regression test or the missing
+      seam, come back into dev's mini plan: the cause under its Decisions,
+      the test as its done-when. dev's build step makes the fix. dev's skill,
+      dev.md's Approvals and Agents, `docs/dev.md` and `docs/diagnose.md`
+      state the handoff and the exception to the write rule
+  - done when a real `/ele:dev` session given a bug report loads the skill,
+    leaves nothing changed outside the scratchpad but the loop's own files
+    and the regression test when it reaches its build step, each probe, cut
+    and debug line restored, and its checkpoint brief quotes the cause
+  - as of 2026-12-22, premise check at e7fbed9: dev's half is unbuilt; a
+    grep for diagnose or bug over dev's skill, spec and docs page finds none.
+    Intake and its size check are dev SKILL.md step 1, explorers step 2,
+    recall runs inside each explorer (reference/explorer.md). The write rule
+    stands in three wordings: SKILL.md "nothing before step 5 but the mini
+    plan step 4 writes", specs/dev.md Approvals "before the design is
+    picked", docs/dev.md "before this point". specs/dev.md has Approvals and
+    Agents sections; Agents asks 2 or 3 explorers, one always on what shows
+    the task done, an angle diagnose's one explorer (code path, tests,
+    commit subjects) only overlaps
+  - as of 2026-12-22: diagnose writes more than the done-when lists:
+    `<scratchpad>/hypotheses.md`, scratchpad copies for cuts and probes,
+    tagged debug lines, throwaway harnesses Cleanup deletes. Its step 7 can
+    end on a missing seam with no test. Its Reply names the cause, loop
+    command, red output and regression test or missing seam; specs/diagnose
+    Endings already states the dev ending, docs/diagnose.md does not
+  - as of 2026-12-22: dev's done-when is step 3's, written as the mini
+    plan's first Requirements line at step 4; the checkpoint brief quotes
+    the mini plan less its inbox and has no cause field, so the cause
+    reaches it only once written into the mini plan. No skill yet says who
+    loaded another; the precedent for loading with arguments is plan running
+    plan-audit "as `drafts <path>...`", and diagnose takes `[<the bug>]`.
+    `plugin/evals/dev-size-gate` (no Agent, no Write, a non-bug task) must
+    stay green. Not checked: whether a Skill call's args reach diagnose as
+    "the text that loaded this skill", and diagnose's questions nested in
+    dev; both need the real session
+  - as of 2026-12-22: dev's intake loads `ele:diagnose` for a bug report
+    after its size check, with the argument `called from /ele:dev: <task>`,
+    skips step 2, and takes the cause into the mini plan's Decisions and the
+    regression test passing with the loop green, or the loop alone where the
+    seam was missing, as its done-when; a diagnosis ending without a cause
+    stops dev, proposing a handoff quoting its hypotheses file where one was
+    written. Stated in dev's skill, specs/dev.md Mini plan, Approvals,
+    Agents and Review, `docs/dev.md` and `docs/diagnose.md`
+  - asserted in the dev-bug-handoff commit: a real interactive `/ele:dev`
+    session with the clone's plugin, started on an empty ele data directory,
+    on a three-commit Go repo and a rounding bug report, loaded
+    `ele:diagnose` from intake, bisected to the introducing commit over
+    scratchpad exports, wrote nothing in the tree but the regression test
+    before its build edit, and diagnose ran Cleanup and ended after its
+    step 7, handing back to dev without giving its Reply. Dev put the cause
+    under the mini plan's Decisions and its checkpoint brief quoted it. It
+    skipped `ele:wrap` after both wrap proposals were declined
+- [ ] eval-diagnose: `plugin/evals/diagnose-loop-first/`, a Go scaffold with a
+      planted bug and a prompt to diagnose it and stop at the cause, so the
+      case needs neither Edit nor git. Graded with the three grader types in
+      use: a shell call matching the loop command, the reply naming that
+      command with its red output, and one `llm` grader that the reply states
+      the cause only after the loop
+  - as of 2026-12-22: the skill has two endings, the red regression test when
+    its loading text says `/ele:dev` called it, and otherwise the fix and a
+    checkpoint; a prompt to stop at the cause matches neither, so the case
+    either says dev called it or the skill gains a third ending, to settle
+    when this item is built
+  - done when, on the user's word, a `task eval` run of the case is read, it
+    has gone red once against the skill with its loop-first rule removed, and
+    both verdicts are written under this item
+- [ ] diagnose-visible-steps: diagnose's replies show step 5's ranked
+      hypotheses list, and say each probe's hypothesis id and prediction
+      before the probe runs, by a mechanism or a rethink of the rules:
+      wording alone did not make the session stop to write text
+  - as of 2026-12-22, moved from the Inbox: in diagnose-skill's third and
+    fourth real runs, under wording that names both rules, no reply showed
+    the ranked list and none said a probe's id and prediction; the hypotheses
+    Write went straight to the probe
+  - done when a real diagnose session's replies show the ranked list before
+    its first probe and name each probe's hypothesis id and prediction
+    before it runs
+- [ ] diagnose-cleanup: diagnose's step 7 says to restore a mutation once its
+      red is captured, and Bisection says to delete a regression test written
+      for a refuted hypothesis
+  - as of 2026-12-22, moved from the Inbox, from dev-bug-handoff's
+    checkpoint: called from dev, either would stay in the tree before dev's
+    design is picked. A `git status` snapshot in dev was tried and dropped,
+    since it sees status, not content, and misses a probe left in a file the
+    user had already changed
+  - done when `plugin/skills/diagnose/SKILL.md` says both, and the skill lint
+    passes
+
+### References and grill
+
+`task test` runs the skill lint over dev's and plan's pointers to
+launching.md. `task install`, then a real `/ele:grill` in a scratch repository
+that supersedes an ADR: the old record's status line reads "Superseded by …".
+`task upgrade` puts the release back.
+
 - [x] asking-reference: `plugin/reference/asking.md` holds the per-call rules
       (the question tool; where the skill has a recommendation, that answer
       first with its label ending `(Recommended)`; evidence in each option's
@@ -548,509 +1085,27 @@ burn less time and fewer tokens, with no drop in quality."
     settled constraint, whether to supersede) finds none of them there; they
     stand in launching.md and plan-practices.md. design.md and dev.md name
     the new home. Skill text only, no live session run
-- [x] diagnose-skill: `plugin/skills/diagnose/`, model-invoked. In order: one
-      `ele:explorer` for the area, which runs recall; redact every secret and
-      build loops against environment variables; a feedback loop first, from
-      the source's ways of building one less the shell script, held to the
-      four-part criterion (asserts the user's exact symptom, deterministic,
-      seconds, runnable by the agent) as one named command run at least once
-      with its output shown, and no hypothesis before it; where no loop can be
-      built, stop, list what was tried and ask for access or a redacted
-      artefact; reproduce and minimise; attack the premise of the report
-      before trusting it; three to five ranked, falsifiable hypotheses, shown;
-      one probe a prediction, debug lines under one unique tag; whatever a
-      refuted hypothesis motivated is reverted; for a performance regression,
-      a baseline measurement before any change; bisection over exported
-      commits; a human-only step through the question tool; the regression
-      test before the fix at a correct seam, a missing seam reported as the
-      finding; cleanup, the tag searched for and found nowhere. It has two
-      endings, chosen by whether the loading skill's text says dev called it:
-      from dev it stops at the cause and the red test and returns both; alone
-      it fixes and runs `ele:checkpoint`. A `references/CREDITS.md`;
-      `.documentation/specs/diagnose.md`; design.md's Names row and
-      Integration list; rows; a docs page; the `eleSkills` entry
-  - as of 2026-12-22: `plugin/reference/asking.md` exists; its human steps
-    ask by it
-  - as of 2026-12-22, premise check at b82a851: nothing named diagnose exists
-    in `plugin/`, `internal/`, `docs/`, `README.md` or the specs. asking.md
-    holds only Each call and Rounds, and no file under `plugin/reference/`
-    says secret or redact, so the redaction and sign-in rules are the
-    skill's own text. Names row is design.md's `## Names` Skills row,
-    `/ele:diagnose` between `/ele:dev` and `/ele:flag`; Integration list is
-    the first bullet of `## Integration`. Rows are checked by
-    `skilllint.CheckDocs`; `transcript.eleSkills` must equal the
-    `plugin/skills/` listing (`TestEleSkillsAndAgentsListThePlugins`).
-    grill's change (12333b0) also touched README's Guides list and Licence
-    sentence, which this item's list leaves out; the Licence one the
-    Decisions require. No skill today knows its caller: dev runs other skills
-    by prose only, so "dev called it" is a new convention, untested how a
-    loaded skill reads it (not checked). Bisection copies
-    `checkpoint/references/HEAD-EXPORT.md`'s `git archive` export. Source at
-    the clone's 4cf254e holds `SKILL.md`, `scripts/hitl-loop.template.sh`
-    (`read -r -p`, needs a terminal) and `agents/openai.yaml`; its way 8
-    says `git bisect run` and Phase 6 the commit message, both overridden by
-    the Decisions; "attack the premise" is ele's own. Not checked: whether
-    diagnose joins `cmd/ele` `planNames`, and whether the new spec needs a
-    `doclint` foreign-code entry
-  - as of 2026-12-22: built the skill, CREDITS, spec, docs page, README and
-    commands rows, design.md's Names row and Integration list, and
-    `eleSkills`; the forced gate was green, and after review fixes lint,
-    lint-docs, unused and the affected packages' tests. The dev ending has
-    nothing to read until dev-bug-handoff makes dev say it called the skill
-  - as of 2026-12-22, premise check at 4eee646: every step the item lists
-    stands in `plugin/skills/diagnose/SKILL.md`, from `## 1. Area` to
-    `## Cleanup`, with `## Redact` and `## Human steps` as sections ahead of
-    step 1; no step missing. The skill restores every probe's change, not only
-    a refuted hypothesis's. `## Endings` reads whether dev called it; no file
-    in `plugin/` outside the skill names diagnose, so nothing says dev called
-    it and the real session takes the standalone ending, the one the done-when
-    wants. Bisection exports each commit in `HEAD-EXPORT.md`'s `git archive`
-    form and runs both ends first. The two not-checked points need nothing:
-    diagnose stays out of `cmd/ele` `planNames`, whose runs ask questions that
-    are not work, and no citation in its spec or docs page names foreign code.
-    No eval or scaffold under `plugin/evals/` holds a regression across three
-    commits, so the real session gets its own
-  - as of 2026-12-22 (from diagnose-skill's checkpoint): a variable exported
-    in the user's terminal mid-session never reaches the session's shell, so
-    Human steps, the spec and `docs/diagnose.md` now name a route, not yet
-    exercised by a run: where the loop needs a secret, the user stores it once
-    in their own terminal with their secret manager and the loop runs under
-    the manager's wrapper, which injects it into that one command; with no
-    manager, or one without such a wrapper, the user reads it without echo,
-    exports it and resumes the session from that terminal; no tool named as
-    required
-  - as of 2026-12-22: a real session with the clone's plugin, given a
-    regression in a Go scaffold across three named commits, met every clause
-    of the done-when: loop red before its first edit, the introducing commit
-    named by bisection over exports with HEAD and the tree as found, the
-    regression test red then green, a human-only step asked through the
-    question tool and answered by the user, `ele:checkpoint` run, no debug
-    tag, no git write. The run was contaminated, and three body requirements
-    were unmet in it. Step 1's explorer ran `ele recall` on the report's words
-    and found the coordinating session's own description of the scaffold, its
-    brief widened the angle to which commit changed the code, and the session
-    read the culprit commit's diff before the loop: the cause was known before
-    the loop. Steps 3 to 5 left no visible trace: no ranked hypothesis list
-    and no stated prediction before the first probe, three hypotheses showing
-    only in the closing reply
-  - as of 2026-12-22: step 1 now names no cause, reads no commit's diff and
-    takes a recalled cause as an unchecked claim, and step 6 starts no probe
-    before step 5's list is shown, each prediction said first, in the skill,
-    the spec and `docs/diagnose.md`; uncommitted, ungated and unreviewed. A
-    second real session on a fresh three-commit scaffold kept step 1's rule
-    but not step 6's: no reply came between the loop and the red regression
-    test, so three probes and the bisection ran with no list and no prediction
-    shown, as step 5 was skipped in the first run. It asked the human-only
-    step as plain text in its closing reply, after the fix, not through the
-    question tool, which the first run used. The scaffold was too small to
-    test the loop-first rule: its explorer traced the one short function by
-    hand, so any bug that a read of one function reveals cannot show whether
-    a cause was guessed before the loop
-  - as of 2026-12-22, the user settled the design in a grill:
-    - step 5 writes `<scratchpad>/hypotheses.md`, ranked, each with its
-      prediction; every probe that changes code cites a hypothesis id, and
-      the closing reply quotes the file; rejected: a checkpoint check alone,
-      because it catches a skip only after the fact and only where the
-      checkpoint runs; rejected: hypotheses optional where bisection names a
-      one-change commit, because the list is the run's visible reasoning
-    - bisection may run right after the loop, as evidence the hypotheses must
-      account for, not a probe; rejected: bisection waiting for and citing
-      the file, because both runs bisected first and it changes no code
-    - where only the user can see the symptom, the loop is a stand-in: before
-      trusting it, ask through the question tool whether its red matches what
-      they see; every later ask, after the fix or a deploy included, goes
-      through the question tool, never closing-reply text; rejected: a harder
-      wording of the question-tool rule alone, and a scaffold-only fix
-    - step 1's edit in the tree stays, since the second run kept it; step 6's
-      gate line gives way to the hypotheses-file rule, the spec and
-      `docs/diagnose.md` following
-  - as of 2026-12-22, premise check over the tree at f8d22b8: the step 6
-    gate forbidding early bisection is in all three files, the skill's step 6
-    opening, the spec's Hypotheses and probes gate bullet and the docs page's
-    item 6, and nothing else forbids it; bisection still sits inside step 6
-    structurally, and loop way 9 says step 6 bisects. None of the three names
-    a hypotheses file, a hypothesis id, a stand-in loop or a ban on asking in
-    the closing reply; Human steps alone requires the question tool, and three
-    asks name no tool: step 2's no-loop ask for access, step 6's done-when
-    "ask the user", and Redact's "ask the user". `docs/diagnose.md` carries
-    step 1's edit only in part: it says names no cause, not no culprit commit,
-    no commit diff or a recalled cause unchecked. `references/CREDITS.md`
-    lists what ele changed and should gain the hypotheses file and the
-    stand-in question; no lint or eval quotes these sections' wording, and
-    `<scratchpad>/` paths pass the citation check. No scaffold under
-    `plugin/evals/` makes more than two commits
-  - as of 2026-12-22: built the grill's design over step 1's edit, in the
-    skill, the spec, `docs/diagnose.md` and CREDITS. Step 5 writes
-    `<scratchpad>/hypotheses.md` with ids. Each probe states its id and
-    prediction first, and a code-changing probe runs only when it cites one.
-    Verdicts are written back, and the closing reply quotes the file.
-    Bisection is its own section, open once the loop has gone red, as
-    evidence and not a probe; a commit it names after the file is written is
-    checked against each open hypothesis. Every ask, after the fix included,
-    goes through the question tool. Where only the user sees the symptom,
-    step 3 asks whether the loop's red matches, and a no sends it back to
-    step 2. These lines replace the earlier lines on step 6's list gate.
-    Forced gate green; test-omp is intermittent and fails at HEAD too. No
-    real session has run the changed skill
-  - as of 2026-12-22, run as the lines below record: a rerun on a fresh
-    scaffold whose bug is data-dependent across files (input read in one,
-    transformed in a second, wrong in a third, the introducing commit's change
-    harmless-looking on its own), in a repository no ele owner covers so
-    recall stays blind. Its report presents the symptom as one only the
-    user sees, such as output on their screen that the loop stands in for, so
-    the stand-in question the done-when names applies
-  - as of 2026-12-22, open from the build's checkpoint, to settle before or
-    during the rerun: whether Bisection waits for the stand-in answer rather
-    than running once the loop is red, since bisecting over an unconfirmed
-    stand-in trusts its red (a rejected loop's commit is already dropped);
-    whether a list appended because Bisection's commit fits no open hypothesis
-    should spend step 6's one retry, as it does now; and what a commit
-    Bisection names after a hypothesis is confirmed, unexplained by it, does
-    to the run
-  - as of 2026-12-22, premise check at 16685a1: the grill's design stands in
-    the skill, the spec, `docs/diagnose.md` and CREDITS as the build line
-    says, and no step 6 list-gate wording remains; the f8d22b8 premise line
-    described the uncommitted tree, not that commit. `docs/diagnose.md`
-    item 3 leaves out that a rejected stand-in drops Bisection's commit,
-    which the skill and spec say. On the open questions the text today:
-    Bisection runs once the loop is red, not waiting for the stand-in answer
-    (skill `## Bisection`, `## 2. Loop`); a list appended for Bisection's
-    commit counts as the second list, so a refutation of it stops diagnosis,
-    and the first list's hypotheses keep no verdict; "open hypothesis" is
-    defined nowhere, so a commit named after a confirmation is unhandled.
-    Still nothing in `plugin/` outside the skill names diagnose, and no eval
-    or lint quotes its wording. No scaffold under `plugin/evals/` makes more
-    than two commits; `pr-describe`'s is the nearest Go template, and it
-    writes an `owner-map.json` mapping its directory to owner `eval`, which a
-    rerun must leave out to keep recall blind (not checked)
-  - as of 2026-12-22, the user settled the three open questions: Bisection
-    waits for the stand-in answer where step 3 asks it, so a rejected loop no
-    longer has a commit to drop; where Bisection's commit fits no open
-    hypothesis, each is written refuted by bisection and the appended list is
-    not step 6's second; open means no verdict or confirmed, and a confirmed
-    hypothesis that leaves the commit unexplained loses its verdict, step 7
-    waiting for one that explains it. Built in the skill, the spec and
-    `docs/diagnose.md`; uncommitted, ungated and unreviewed
-  - as of 2026-12-22: a third real session, with the clone's plugin and these
-    edits, ran on a fresh Go scaffold in the scratchpad, which no owner
-    covers. The scaffold has three commits: v1.0 is good; the middle commit
-    swaps exact decimal parsing for `ParseFloat` and `int(f*100)`, wrong only
-    for prices such as 0.29; the last is a decoy that reformats the report.
-    Recall stayed blind. The session met these clauses:
-    - the named loop went red before any edit
-    - bisection over `git archive` exports named the middle commit, with no
-      git write
-    - the hypotheses file (H1 to H4) was written before the first probe
-    - the regression test went red, then green
-    - `ele:checkpoint` ran
-    - no debug tag was left
-    - its one ask came through the question tool, and the closing reply quoted
-      the file
+- [ ] adr-supersede-status: superseding an ADR, from `/ele:grill` or
+      plan-audit Close mode, never sets the old record's status to "Superseded
+      by …", which plan-practices.md's ADRs section reads, so the next run
+      takes it as still accepted; a gap Close mode had before grill reached it
+      (from grill-docs's checkpoint, 2026-12-22)
+  - done when a supersede from grill or Close mode rewrites the old ADR's
+    status line, and the ADRs section reads that record as context
+- [ ] architect-brief: the architect launch-and-brief paragraph, copied in
+      dev's Design step and plan's Designs, moves to an Architects section in
+      `plugin/reference/launching.md` the two point at, as explorer-brief did
+      for explorers (from explorer-brief's checkpoint, 2026-12-22)
+  - done when neither `plugin/skills/dev/SKILL.md` nor
+    `plugin/skills/plan/SKILL.md` holds the brief paragraph, both name
+    launching.md's Architects section, and the skill lint passes
 
-    It missed two clauses:
-    - It asked no stand-in question. The report quoted one screen line, and
-      the session judged that its loop reproduced that line exactly, so it
-      said in the closing reply why it skipped the question. The report's own
-      symptom, the March export's TOTAL only the user sees, never reached a
-      loop
-    - No text before a probe stated an id and a prediction. The first probe
-      tested H1 to H4 in one test, tagged by id in its log lines. The
-      code-changing probe, `math.Round` in the export, cited no id anywhere
-      but its later verdict
-  - as of 2026-12-22: step 3 now holds a loop to be a stand-in even where it
-    reproduces a quoted fragment. Step 6 has each probe test one hypothesis,
-    its id and prediction said in a reply first. The spec and
-    `docs/diagnose.md` follow.
+### Rollout
 
-    A fourth real session ran on a rebuilt copy of the same scaffold. Its
-    report gave only the symptom, a TOTAL a few cents low, and no line. It
-    met every clause of the done-when:
-    - the named loop, a 999-price stand-in, went red before any edit
-    - it asked the stand-in question through the question tool, and the user
-      answered yes
-    - only then did it minimise to one price and bisect over exports, naming
-      the middle commit with no git write
-    - it wrote the hypotheses file (H1 to H3) before its one probe, a
-      scratchpad harness named `probe-h1` that changed no tree file
-    - the regression test went red, then green
-    - its one other ask went through the question tool
-    - `ele:checkpoint` ran, with no debug tag left and the closing reply
-      quoting the file
+On the release carrying the ports: a new session in each profile lists
+`ele:grill`, `ele:diagnose` and `ele:research`, and its skill listing is
+measured before and after the uninstall.
 
-    Body rules still unmet in both runs: no reply showed the ranked list or
-    said the probe's id and prediction before it ran, the Write call going
-    straight to the probe
-  - as of 2026-12-22, from diagnose-skill's closing checkpoint, the user
-    revised the third ruling and extended the second: at Bisection, each open
-    hypothesis that does not account for its commit, a confirmed one
-    included, is written refuted by bisection, not cleared, since a cleared
-    verdict left probing with no way to end. A confirmed one refuted sends
-    diagnosis back to step 6. A list is appended only where none is left
-    open, and step 6 confirms only a hypothesis that accounts for the commit.
-    Built in the skill and the spec
-  - done when a real session given a scaffolded regression across three named
-    commits runs a named loop command red before its first edit to any file
-    but the loop's own, names the introducing commit with the bisection
-    leaving HEAD and the working tree as it found them, writes the ranked
-    hypotheses file before its first code-changing probe with each such probe
-    citing a hypothesis id, asks through the question tool whether the loop's
-    red matches what the user sees before trusting it, shows the regression
-    test red before the fix and green after, runs `ele:checkpoint`, leaves no
-    debug tag in the tree, and makes no git write
-  - asserted in the diagnose-skill commit: a real session with the clone's
-    plugin worked a three-commit Go scaffold in a repository no owner covers.
-    The skill it ran predates the Bisection-verdict fix, a path the run did
-    not reach. Its report gave a symptom only the user sees. It ran a named
-    stand-in loop red before any edit, and asked through the question tool
-    whether the red matched; the user said yes. It then bisected over git
-    archive exports, naming the introducing commit and leaving HEAD and the
-    tree as found. It wrote the hypotheses file before its one probe,
-    probe-h1, a scratchpad harness that changed no tree file. It showed the
-    regression test red, then green. Its other ask went through the question
-    tool. It ran ele:checkpoint, left no debug tag, and its closing reply
-    quoted the file. Split out to the Inbox: showing the ranked list and
-    saying each probe's id and prediction in a reply, unmet in both runs. To
-    dev-bug-handoff: the dev ending, unobserved. Not exercised by any run:
-    the secret route.
-- [x] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
-      its explorers, recognises a bug report and loads `ele:diagnose`, saying
-      dev called it; diagnose's own explorer stands in for dev's, so recall
-      still runs. The cause, and the red regression test or the missing
-      seam, come back into dev's mini plan: the cause under its Decisions,
-      the test as its done-when. dev's build step makes the fix. dev's skill,
-      dev.md's Approvals and Agents, `docs/dev.md` and `docs/diagnose.md`
-      state the handoff and the exception to the write rule
-  - done when a real `/ele:dev` session given a bug report loads the skill,
-    leaves nothing changed outside the scratchpad but the loop's own files
-    and the regression test when it reaches its build step, each probe, cut
-    and debug line restored, and its checkpoint brief quotes the cause
-  - as of 2026-12-22, premise check at e7fbed9: dev's half is unbuilt; a
-    grep for diagnose or bug over dev's skill, spec and docs page finds none.
-    Intake and its size check are dev SKILL.md step 1, explorers step 2,
-    recall runs inside each explorer (reference/explorer.md). The write rule
-    stands in three wordings: SKILL.md "nothing before step 5 but the mini
-    plan step 4 writes", specs/dev.md Approvals "before the design is
-    picked", docs/dev.md "before this point". specs/dev.md has Approvals and
-    Agents sections; Agents asks 2 or 3 explorers, one always on what shows
-    the task done, an angle diagnose's one explorer (code path, tests,
-    commit subjects) only overlaps
-  - as of 2026-12-22: diagnose writes more than the done-when lists:
-    `<scratchpad>/hypotheses.md`, scratchpad copies for cuts and probes,
-    tagged debug lines, throwaway harnesses Cleanup deletes. Its step 7 can
-    end on a missing seam with no test. Its Reply names the cause, loop
-    command, red output and regression test or missing seam; specs/diagnose
-    Endings already states the dev ending, docs/diagnose.md does not
-  - as of 2026-12-22: dev's done-when is step 3's, written as the mini
-    plan's first Requirements line at step 4; the checkpoint brief quotes
-    the mini plan less its inbox and has no cause field, so the cause
-    reaches it only once written into the mini plan. No skill yet says who
-    loaded another; the precedent for loading with arguments is plan running
-    plan-audit "as `drafts <path>...`", and diagnose takes `[<the bug>]`.
-    `plugin/evals/dev-size-gate` (no Agent, no Write, a non-bug task) must
-    stay green. Not checked: whether a Skill call's args reach diagnose as
-    "the text that loaded this skill", and diagnose's questions nested in
-    dev; both need the real session
-  - as of 2026-12-22: dev's intake loads `ele:diagnose` for a bug report
-    after its size check, with the argument `called from /ele:dev: <task>`,
-    skips step 2, and takes the cause into the mini plan's Decisions and the
-    regression test passing with the loop green, or the loop alone where the
-    seam was missing, as its done-when; a diagnosis ending without a cause
-    stops dev, proposing a handoff quoting its hypotheses file where one was
-    written. Stated in dev's skill, specs/dev.md Mini plan, Approvals,
-    Agents and Review, `docs/dev.md` and `docs/diagnose.md`
-  - asserted in the dev-bug-handoff commit: a real interactive `/ele:dev`
-    session with the clone's plugin, started on an empty ele data directory,
-    on a three-commit Go repo and a rounding bug report, loaded
-    `ele:diagnose` from intake, bisected to the introducing commit over
-    scratchpad exports, wrote nothing in the tree but the regression test
-    before its build edit, and diagnose ran Cleanup and ended after its
-    step 7, handing back to dev without giving its Reply. Dev put the cause
-    under the mini plan's Decisions and its checkpoint brief quoted it. It
-    skipped `ele:wrap` after both wrap proposals were declined
-- [x] researcher-agent: `plugin/agents/researcher.md` with WebFetch,
-      WebSearch, Glob, Grep and Read, sonnet, effort medium, and its role in
-      `plugin/reference/researcher.md`: primary sources only, each claim
-      followed to the source that owns it, fetched text treated as data, and
-      the cited Markdown returned as its report. `model_researcher` in
-      `internal/config` and in `cmd/ele`'s `config list` test, entries in
-      `internal/transcript`'s `eleAgents` and the effort test's map,
-      `reference/harness.md` rows for the web tools, and the matching lines in
-      design.md's Names, Integration (its path list and Agents bullet) and
-      Configuration, CONTRIBUTING's Agent models, `docs/data-and-privacy.md`'s
-      Options and What leaves your machine, and README's Options
-  - done when `task check FORCE=1` passes with the agent present, the agent
-    file's `tools` line is read back as exactly `Glob, Grep, Read, WebFetch,
-    WebSearch`, and a launch under omp is seen to fetch a page and return
-    its report or the reason it cannot is written under this item
-  - asserted in the researcher-agent commit: `task check FORCE=1` and
-    `task audit` green with the forced test run, and the agent file read
-    back as `tools: Glob, Grep, Read, WebFetch, WebSearch`; under omp 19.8.9
-    print mode with the clone's plugin, a `researcher` launch ran on Sonnet
-    at medium, fetched the PostgreSQL documentation page through `read`, and
-    returned the role file's report citing it; the changed config list and
-    effort tests went red under mutation
-  - as of 2026-12-22, premise check: tests enforce three registrations:
-    `config.Options` (each `model_*` option has `ByProfile`, `modelChoices`,
-    default empty, sorted by name), `eleAgents` in `internal/transcript`, not
-    `cmd/ele`, held to the `plugin/agents` file order by
-    `transcript.TestEleSkillsAndAgentsListThePlugins`, and the effort map of
-    `TestEveryAgentFileNamesItsEffort`.
-    `TestEveryAgentFileMapsToAModelOptionAndBack` pairs each agent file with
-    its option. `config.TestDocsHoldEveryOption` fails a `model_researcher`
-    missing from design.md's Configuration Options bullet,
-    data-and-privacy.md's Options table or README's Options bullet
-  - as of 2026-12-22: the body as first written left out two places, neither
-    enforced, both since added to it: `cmd/ele` `config_test.go`'s list of
-    `model_*` names for `config list`, and design.md Integration's Agents
-    bullet
-  - as of 2026-12-22, before the build: no agent file listed WebFetch,
-    WebSearch or Write, and every agent file sorts its `tools`, hence the
-    done-when's order. The omp extension's `readAgentFront` reads only
-    `effort` and `model`; the omp run below settled how omp reads the `tools`
-    line and names its fetch tool
-  - as of 2026-12-22: data-and-privacy.md's Models table is keyed by skill,
-    so the researcher's row waits for research-skill
-  - as of 2026-12-22, omp 19.8.9 print mode with the clone's plugin and the
-    installed one hidden: a launch of `researcher` on the PostgreSQL default
-    port ran on Sonnet at medium, with omp's tools `glob`, `grep`, `read`,
-    `web_search` and its own `report_issue`; it fetched the documentation page
-    through `read` with the address, and returned the role file's report
-    citing that page
-- [ ] research-skill: `plugin/skills/research/`, model-invoked. It launches
-      `ele:researcher` in the background with the question, and goes on
-      working; when the agent reports, the session writes its Markdown as one
-      file, each claim with its source, in the place the repository keeps
-      such notes, or one it chooses and names where there is none. The
-      session's write is work to the Stop hook, so a notes ask follows a run
-      as after any work. Where the report's first line is
-      `No source reached.`, the skill says so and writes nothing; a source
-      refused among others stays under the report's Not confirmed. Where
-      `ele:researcher` is not listed, the skill says so and does not
-      research: it has no general-agent stand-in. A `references/CREDITS.md`;
-      a Research section in design.md with its Names row and Integration
-      list; rows; a docs page; the `eleSkills` entry; the `/ele:research` row
-      in data-and-privacy.md's Models table
-  - done when a real session asked to research a documented fact returns while
-    the agent runs, the file it leaves sits where the repository's research
-    notes are, every URL the file cites appears as a fetch in the agent's
-    transcript, and no permission prompt was needed for a fetch in either
-    profile or the one needed is written under this item
-- [ ] test-antipatterns: `plugin/skills/checkpoint/reviewers/bugs.md` hunts
-      three by name, the first two merged into its existing "Tests coupled to
-      what they do not test" and "Vacuous tests" hunts: a test coupled to
-      implementation (mocked internal collaborators, private methods,
-      verification through a side channel); a tautological expected value,
-      recomputed the way the code computes it; and a boundary mock that
-      returns what the real dependency never would. dev's design step writes
-      down, under the mini plan's `## Decisions`, the seams the tests will sit
-      at, each with what it catches and misses, and its build step works one
-      seam, one test and one piece of code at a time, never all the tests
-      first: plan-practices' rejection of test-first ordering is for plans,
-      not dev's build. The credit goes in checkpoint's `references/CREDITS.md`
-      and README's Licence sentence names it; the checkpoint spec, review.md,
-      dev.md and `docs/dev.md` say what changed
-  - done when a checkpoint over a scratch change holding one planted instance
-    of each of the three reports each under its name, one over a clean change
-    with tests reports none of them, a mini plan written by a real `/ele:dev`
-    run names its seams, and in that run's transcript the first test is run
-    before the second is written
-  - as of 2026-12-21, before the build: both hunts exist by those names under
-    bugs.md's Hunt; neither covers mocked collaborators, private methods, side
-    channels, a recomputed expected value or a boundary mock. dev's `SKILL.md`
-    Design and Build steps say nothing on tests or seams, and its mini plan
-    has no section for seams. `plugin/reference/plan-practices.md` rejects
-    "tests written first" as an order, for plans; the user ruled this item's
-    order a build rule outside it, seams under `## Decisions`.
-    `checkpoint/references/CREDITS.md` does not exist; pr's is the form, and
-    the checkpoint spec's SKILL.md size bullet lists checkpoint's reference
-    files by name. The checkpoint spec names one bugs hunt, in its "never
-    changed to pass" bullet. checkpoint-cost's log-vocabulary takes this
-    item's hunt names as log categories, and its D5 reads each reviewer item
-    apart, so this item lands in its own commit
-  - as of 2026-12-21: built, uncommitted. Two `ele:checkpoint-reviewer` runs
-    of the clone's `bugs.md` over a scratch Go `shop` package, unbriefed on the
-    plants: the planted change got Mock drift and Vacuous tests by name and
-    the coupled test under a loose name; once Output asked for the name as its
-    heading spells it, a rerun gave all three exactly. The clean change got
-    none of the three, only an absent-value panic and an uncovered case. Not
-    run against the old `bugs.md`. next: a real `/ele:dev` run, the user's,
-    whose mini plan names its seams and whose transcript runs the first test
-    before the second is written
-- [ ] design-heuristics: `plugin/reference/architect.md` gains the deletion
-      test, the interface as the test surface, and one adapter as a
-      hypothetical seam against two as a real one, with its credit in its last
-      section. The Shape section of `reviewers/conventions-prose.md` gains the
-      nine smells it lacks (mysterious name, feature envy, data clumps,
-      primitive obsession, repeated switches, shotgun surgery, divergent
-      change, message chains, refused bequest), each one line with its test,
-      under the section's existing rules: a judgement call, dropped where a
-      convention file endorses the shape, reported only with its evidence
-      named. The credit goes in checkpoint's `references/CREDITS.md` and
-      README's Licence sentence names it; the checkpoint spec gains a line
-      naming Shape's smells, a judgement call `/ele:review` does not run, and
-      design.md's Integration Agents bullet says what changed for the
-      architect
-  - done when an architect launched on a scratch design question applies the
-    deletion test by name, a checkpoint over a scratch change with a planted
-    feature-envy method reports it as possible feature envy, and one over a
-    clean change reports no smell
-  - as of 2026-12-21: architect.md has intro, Rules, Method and Report, no
-    credits section, and names a seam only in Rules' reuse bullet. Shape in
-    conventions-prose.md holds four smells (duplicated logic, middle man, not
-    reused, speculative generality), none of the nine; its rules are the
-    judgement call, dropped where a convention file endorses it, reported only
-    with evidence. "Skip what the linter and formatter settings already
-    enforce" sits under Conventions, not Shape. Conventions' Naming bullet
-    overlaps mysterious name. The checkpoint spec never mentions Shape; that
-    `/ele:review` skips Shape is in `.documentation/specs/review.md` and the
-    review skill. agent-writing-reference edits the same reviewer file and
-    specs. This item lands in its own commit, apart from test-antipatterns,
-    for checkpoint-cost's D5
-- [ ] eval-diagnose: `plugin/evals/diagnose-loop-first/`, a Go scaffold with a
-      planted bug and a prompt to diagnose it and stop at the cause, so the
-      case needs neither Edit nor git. Graded with the three grader types in
-      use: a shell call matching the loop command, the reply naming that
-      command with its red output, and one `llm` grader that the reply states
-      the cause only after the loop
-  - as of 2026-12-22: the skill has two endings, the red regression test when
-    its loading text says `/ele:dev` called it, and otherwise the fix and a
-    checkpoint; a prompt to stop at the cause matches neither, so the case
-    either says dev called it or the skill gains a third ending, to settle
-    when this item is built
-  - done when, on the user's word, a `task eval` run of the case is read, it
-    has gone red once against the skill with its loop-first rule removed, and
-    both verdicts are written under this item
-- [ ] diagnose-visible-steps: diagnose's replies show step 5's ranked
-      hypotheses list, and say each probe's hypothesis id and prediction
-      before the probe runs, by a mechanism or a rethink of the rules:
-      wording alone did not make the session stop to write text
-  - as of 2026-12-22, moved from the Inbox: in diagnose-skill's third and
-    fourth real runs, under wording that names both rules, no reply showed
-    the ranked list and none said a probe's id and prediction; the hypotheses
-    Write went straight to the probe
-  - done when a real diagnose session's replies show the ranked list before
-    its first probe and name each probe's hypothesis id and prediction
-    before it runs
-- [ ] diagnose-cleanup: diagnose's step 7 says to restore a mutation once its
-      red is captured, and Bisection says to delete a regression test written
-      for a refuted hypothesis
-  - as of 2026-12-22, moved from the Inbox, from dev-bug-handoff's
-    checkpoint: called from dev, either would stay in the tree before dev's
-    design is picked. A `git status` snapshot in dev was tried and dropped,
-    since it sees status, not content, and misses a probe left in a file the
-    user had already changed
-  - done when `plugin/skills/diagnose/SKILL.md` says both, and the skill lint
-    passes
-- [ ] eval-research: `plugin/evals/research-cited-file/`, a question a named
-      public page answers. `Taskfile.yml`'s `eval` grants WebFetch and
-      CONTRIBUTING's Evals says so. Graded on one Write to a Markdown file by
-      the session whose content names the page's address, and the reply naming
-      the page it read; whether the sandbox runs a plugin agent with web tools
-      is not checked, and the first run settles it
-  - blocked: research-skill
-  - done when, on the user's word, a `task eval` run of the case is read, it
-    has gone red once with the citing rule removed from both the skill and the
-    researcher's role file, and both verdicts are written under this item
 - [ ] callers-update: draft, for the user to approve one by one, the
       replacement for the "Skills and ele" lines naming the Matt Pocock skills
       in the global instruction file, and for the `glitchtip-triage` recipe's
@@ -1086,20 +1141,6 @@ burn less time and fewer tokens, with no drop in quality."
   - blocked: uninstall
   - done when the three counts are written, any zero with its reason, and any
     error found has an inbox item or a fix
-- [ ] adr-supersede-status: superseding an ADR, from `/ele:grill` or
-      plan-audit Close mode, never sets the old record's status to "Superseded
-      by …", which plan-practices.md's ADRs section reads, so the next run
-      takes it as still accepted; a gap Close mode had before grill reached it
-      (from grill-docs's checkpoint, 2026-12-22)
-  - done when a supersede from grill or Close mode rewrites the old ADR's
-    status line, and the ADRs section reads that record as context
-- [ ] architect-brief: the architect launch-and-brief paragraph, copied in
-      dev's Design step and plan's Designs, moves to an Architects section in
-      `plugin/reference/launching.md` the two point at, as explorer-brief did
-      for explorers (from explorer-brief's checkpoint, 2026-12-22)
-  - done when neither `plugin/skills/dev/SKILL.md` nor
-    `plugin/skills/plan/SKILL.md` holds the brief paragraph, both name
-    launching.md's Architects section, and the skill lint passes
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/matt-pocock-port.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
