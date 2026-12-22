@@ -276,7 +276,7 @@ burn less time and fewer tokens, with no drop in quality."
     recommendation case among them, pass lint, lint-docs, unused and the
     packages reading the docs and skills, forced; the evals were not rerun
     over them
-- [ ] agent-writing-reference: `plugin/reference/writing-for-agents.md` in
+- [x] agent-writing-reference: `plugin/reference/writing-for-agents.md` in
       ele's words: context pointers, the two loads, the ladder from in-file
       step to disclosed reference, a completion criterion for every step,
       leading words, stating the positive, one source of truth, and the hunt
@@ -332,13 +332,21 @@ burn less time and fewer tokens, with no drop in quality."
     README's Licence points at its credit. The full gate exited 0, forced;
     the checkpoint's reviewers' findings were fixed and re-reviewed, and the
     re-gate exited 0
-  - next: with a plugin carrying this change (`claude --plugin-dir
-    <clone>/plugin` after `task install`, or a release), run a live
-    `/ele:recipe` draft whose transcript shows a Read of the file before the
-    Write or Skip question; a checkpoint over a skill change whose Conventions
-    section opens by naming the file; and one over a change with no skill,
-    agent file, slash command, reference file a skill points at, `CLAUDE.md`
-    or `AGENTS.md`, whose reviewer transcript has no Read of it
+  - as of 2026-12-22: premise check at c0ce526 held each claim above;
+    c0ce526 changes no Go code and is the profile's installed ele plugin, so a
+    plain fresh session runs it with no `task install` or `--plugin-dir`.
+    Reviewer Reads show in the session's `subagents/agent-<id>.jsonl` as
+    `Read` with its `file_path`, the agent type in the `.meta.json` beside it.
+    A recipe run reaches Draft's read only past Find's stops, `recipe_dir`'s
+    and the name-clash check; the skill-change run must not hold
+    `writing-for-agents.md` itself, or a Read of it is ambiguous
+  - asserted in the agent-writing-reference commit: in fresh interactive
+    sessions on the installed plugin at c0ce526, a `/ele:recipe` run read
+    `reference/writing-for-agents.md` before the Write-or-Skip question
+    showing its draft; a small-mode checkpoint over a skill-file change had
+    its reviewer read the file, list it among files read and open Conventions
+    by naming it; one over a notes-only change had its reviewer read
+    conventions-prose.md but not the file. Full mode was not run
 - [ ] grill-skill: `plugin/skills/grill/`, model-invoked. It maps the design
       as a tree of decisions, launches at most 3 `ele:explorer` agents for
       facts before the first round, asks each round's frontier by
@@ -542,9 +550,8 @@ burn less time and fewer tokens, with no drop in quality."
       call to the diagnosis skill; apply each on approval. Search both
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
-  - blocked: grill-docs, dev-bug-handoff, research-skill,
-    agent-writing-reference, test-antipatterns, design-heuristics; the callers
-    are rewritten once the ports exist
+  - blocked: grill-docs, dev-bug-handoff, research-skill, test-antipatterns,
+    design-heuristics; the callers are rewritten once the ports exist
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
     already have
