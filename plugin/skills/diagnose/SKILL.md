@@ -22,7 +22,7 @@ Every command, output and captured artefact shown has each secret written as `<R
 
 ## Human steps
 
-A step only a human can perform, such as a click in a running app or reading a device's screen, is asked through the question tool, by `reference/asking.md` in the plugin root, one step a question: what to do, and what to report, as options where the outcomes are known. Signing in stays the user's own step, and a secret is never typed into an answer: the user sets it in their own environment for the loop to read.
+A step only a human can perform, such as a click in a running app or reading a device's screen, is asked through the question tool, by `reference/asking.md` in the plugin root, one step a question: what to do, and what to report, as options where the outcomes are known. Signing in stays the user's own step, and a secret is never typed into an answer or a `!` command, both of which land in the transcript. A variable the user exports in their terminal mid-session never reaches this session's shell, so where the loop needs a secret, ask which secret manager they use: they store the secret once in their own terminal, and the loop command runs under that manager's wrapper, which injects the secret into that one command only. With no manager, or one without such a wrapper, they read it without echo in a terminal, `read -rs NAME && export NAME`, so it stays out of their shell history, and resume this session from there. The wrapped command reads the secret from its own environment, as a script or under `sh -c '…'` in single quotes; unquoted or in double quotes, this shell expands `$NAME` empty before the wrapper runs.
 
 ## 1. Area
 

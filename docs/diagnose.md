@@ -42,7 +42,13 @@ something broken or slow. You can also type it.
 
 At any step it asks you for what only you can do, such as a click in a
 running app, one step a question. Signing in stays yours: never type a secret
-into an answer.
+into an answer or a `!` command. A variable you export in your terminal
+mid-session never reaches the session's shell, so where the loop needs a
+secret it asks which secret manager you use: you store the secret once in your
+own terminal, and the loop runs under the manager's wrapper, which injects it
+into that one command. With no manager, or one without such a wrapper, read it
+without echo in a terminal, `read -rs NAME && export NAME`, so it stays out of
+your shell history, and resume the session from there.
 
 Its last reply lists each hypothesis with its verdict, the cause, the loop
 command and the test. It makes no git write and writes no commit message.

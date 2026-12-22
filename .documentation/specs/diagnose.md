@@ -42,8 +42,18 @@ what every later step, bisection, hypotheses and probes, consumes.
   bisect commands, which stops the session until they are run
 - A step only a human can perform is asked through the question tool, one
   step a question. Signing in stays the user's and no secret is typed into an
-  answer. Not doing: the source's shell script, which needs an interactive
-  terminal
+  answer or a `!` command. As of 2026-12-22 both land in the transcript, and a
+  variable exported in the user's terminal mid-session never reaches the
+  session's shell. So where the loop needs a secret, the skill asks which
+  secret manager the user keeps it in: the user stores it once in their own
+  terminal, and the loop runs under the manager's wrapper, which injects it
+  into that one command. With no manager, or one without such a wrapper, the
+  user reads it without echo in a terminal, `read -rs NAME && export NAME`, so
+  it stays out of their shell history, and resumes the session from there. The
+  wrapped command reads the secret from its own environment, as a script or
+  under `sh -c '…'` in single quotes; unquoted or in double quotes, the
+  session's shell expands `$NAME` empty before the wrapper runs. Not doing:
+  the source's shell script, which needs an interactive terminal
 
 ## Endings
 

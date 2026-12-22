@@ -592,8 +592,47 @@ burn less time and fewer tokens, with no drop in quality."
     `eleSkills`; the forced gate was green, and after review fixes lint,
     lint-docs, unused and the affected packages' tests. The dev ending has
     nothing to read until dev-bug-handoff makes dev say it called the skill
-  - next: the done-when's real session, over a scaffolded regression across
-    three named commits
+  - as of 2026-12-22, premise check at 4eee646: every step the item lists
+    stands in `plugin/skills/diagnose/SKILL.md`, from `## 1. Area` to
+    `## Cleanup`, with `## Redact` and `## Human steps` as sections ahead of
+    step 1; no step missing. The skill restores every probe's change, not only
+    a refuted hypothesis's. `## Endings` reads whether dev called it; no file
+    in `plugin/` outside the skill names diagnose, so nothing says dev called
+    it and the real session takes the standalone ending, the one the done-when
+    wants. Bisection exports each commit in `HEAD-EXPORT.md`'s `git archive`
+    form and runs both ends first. The two not-checked points need nothing:
+    diagnose stays out of `cmd/ele` `planNames`, whose runs ask questions that
+    are not work, and no citation in its spec or docs page names foreign code.
+    No eval or scaffold under `plugin/evals/` holds a regression across three
+    commits, so the real session gets its own
+  - as of 2026-12-22 (from diagnose-skill's checkpoint): a variable exported
+    in the user's terminal mid-session never reaches the session's shell, so
+    Human steps, the spec and `docs/diagnose.md` now name a route, not yet
+    exercised by a run: where the loop needs a secret, the user stores it once
+    in their own terminal with their secret manager and the loop runs under
+    the manager's wrapper, which injects it into that one command; with no
+    manager, or one without such a wrapper, the user reads it without echo,
+    exports it and resumes the session from that terminal; no tool named as
+    required
+  - as of 2026-12-22: a real session with the clone's plugin, given a
+    regression in a Go scaffold across three named commits, met every clause
+    of the done-when: loop red before its first edit, the introducing commit
+    named by bisection over exports with HEAD and the tree as found, the
+    regression test red then green, a human-only step asked through the
+    question tool and answered by the user, `ele:checkpoint` run, no debug
+    tag, no git write. The run was contaminated, and three body requirements
+    were unmet in it. Step 1's explorer ran `ele recall` on the report's words
+    and found the coordinating session's own description of the scaffold, its
+    brief widened the angle to which commit changed the code, and the session
+    read the culprit commit's diff before the loop: the cause was known before
+    the loop. Steps 3 to 5 left no visible trace: no ranked hypothesis list
+    and no stated prediction before the first probe, three hypotheses showing
+    only in the closing reply
+  - next: make step 6 begin only once step 5's list is shown, bisection
+    included, each probe stating its prediction first; keep step 1 from
+    reading a commit's diff or naming a culprit; then rerun on a fresh
+    scaffold with a different bug, described in no session or file recall can
+    reach, so this record must not describe it either
   - done when a real session given a scaffolded regression across three named
     commits runs a named loop command red before its first edit to any file
     but the loop's own, names the introducing commit with the bisection
@@ -794,12 +833,6 @@ burn less time and fewer tokens, with no drop in quality."
       .documentation/plans/matt-pocock-port.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-22, from diagnose-skill's checkpoint: diagnose's Human steps has
-  the user set a secret in their own environment for the loop to read, but a
-  variable exported in the user's terminal mid-session never reaches the
-  session's shell; name a route that works, such as a wrapper that injects it
-  into one command, before the item's real-session run
 
 ## Out of scope
 
