@@ -33,12 +33,12 @@ tools, since another plugin's names change between versions.
 
 - Once the design is settled, dev writes what was agreed to a mini plan in the
   session scratchpad: `## Ask`, the task in the user's words; `## Requirements`,
-  numbered, the done-when and each answer the user gave; `## Decisions`, the
-  design, the seams its tests sit at, and each design turned down with its
-  reason; and `## Inbox`, follow-ups found while building or reviewing. The
-  checkpoint's comparison of what was built against what was asked needs every
-  answer, and the conversation alone loses them to compaction; a session that
-  compacted re-reads the file
+  numbered, the done-when and each answer the user gave; `## Decisions`, for a
+  bug the cause diagnosis confirmed, then the design, the seams its tests sit
+  at, and each design turned down with its reason; and `## Inbox`, follow-ups
+  found while building or reviewing. The checkpoint's comparison of what was
+  built against what was asked needs every answer, and the conversation alone
+  loses them to compaction; a session that compacted re-reads the file
 - The scratchpad, not the repository: a file there is nothing to commit, close
   or delete, and is never on the checkpoint's change list. Not doing: a file in
   the repository, deleted at wrap or kept, since one is a plan to close and the
@@ -72,8 +72,25 @@ tools, since another plugin's names change between versions.
   question rounds, and the design where there is a real choice. After the last,
   the build runs unasked
 - Nothing is edited or written before the design is picked, but the mini plan
-  in the scratchpad: what is built before then is the design chosen for the
-  user
+  in the scratchpad and, for a bug, what `ele:diagnose` writes: what is built
+  before then is the design chosen for the user. Diagnosis is the exception
+  because its loop and red regression test are evidence, not design.
+  Diagnosis's own steps restore its probes and cuts from scratchpad copies and
+  its cleanup removes its debug lines, so the fix is never among what it
+  leaves. Not doing: a tree check of dev's own after diagnosis, since
+  restoring what diagnosis touched is diagnosis's rule, kept in one place; a
+  gap in it is fixed there
+- A task reporting a bug is diagnosed at intake, after the size check, by
+  loading `ele:diagnose` with an argument saying `/ele:dev` called it, so
+  diagnosis ends at the cause and the red regression test or missing seam
+  and hands both back: a fix needing a design choice then gets dev's questions
+  and architects. The done-when becomes the test passing, where there is one,
+  and the loop green; the cause goes in the mini plan's Decisions, which the
+  checkpoint's brief quotes. A premise answer that makes the report behaviour
+  to add sends dev on to its explorers as for any task; one that makes it no
+  bug stops dev, and one that makes it two bugs stops it as a size stop. Not
+  doing: diagnosing after the questions, since the questions and the design
+  rest on the cause
 - A real choice is two or more designs that each meet the done-when and differ
   in what the change costs or leaves behind: its files, its interfaces, its
   behaviour beyond the done-when. With none, dev states the one design and goes
@@ -109,6 +126,9 @@ tools, since another plugin's names change between versions.
   any code: a session that reads the code itself launches no explorer, and so
   runs no recall. Each is briefed by `plugin/reference/launching.md`'s
   Explorers section, plus the task in the user's words
+- For a diagnosed bug, diagnosis's one explorer stands in for these, so recall
+  still runs: launched after diagnosis, dev's would re-read what its loop and
+  probes already settled
 - 2 `ele:architect` agents only where the design is a real choice, each under a
   constraint pulling it its own way, briefed as `/ele:plan`'s Designs briefs
   them. None otherwise, since each costs an opus run
@@ -138,6 +158,11 @@ tools, since another plugin's names change between versions.
   the chosen design and saying the answers are to be confirmed again: the
   session after `/clear` has its own scratchpad, and a handoff names no path
   in one. A size stop proposes none, as Size says
+- A diagnosis ending without a confirmed cause, with no loop or a second
+  hypotheses list refuted, stops dev the same way. Its handoff quotes the
+  task, the loop command if any, the hypotheses file whole where one was
+  written, and what was tried, in place of a done-when and design that do not
+  yet exist
 
 ## In the plugin
 

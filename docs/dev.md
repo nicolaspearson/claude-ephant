@@ -18,7 +18,12 @@ way. It writes no handoff then, since `/ele:plan new` explores for itself.
 
 ## A run
 
-1. **Restates** the task, and stops if it needs a plan
+1. **Restates** the task, and stops if it needs a plan. A bug report goes to
+   [`/ele:diagnose`](diagnose.md#called-from-dev) first, which finds the cause
+   from a command that goes red on it, writes a regression test that fails or
+   reports that no seam can hold one, and hands back the cause with the test
+   or the missing seam; dev then skips step 2. A diagnosis that finds no
+   cause stops dev, offering a handoff with what it tried
 2. **Explores** the code with two or three explorer agents in parallel, each
    on its own angle, such as the code the task changes and the tests and pages
    that cover it. Each runs `ele recall` too, so earlier sessions on the area
@@ -28,12 +33,16 @@ way. It writes no handoff then, since `/ele:plan new` explores for itself.
    command's output, a test passing or a real-session run. The first option of
    each question is the recommended one, and every option says what in the code
    or in earlier sessions backs it. What you answer from is inside the
-   question. It asks you for decisions, never for facts it can find
+   question. It asks you for decisions, never for facts it can find. For a
+   bug, the done-when it proposes is diagnosis's regression test passing,
+   where there is one, and its loop going green
 4. **Weighs designs** where there is a real choice: two architect agents each
    design under a different constraint, such as the smallest change against
    the shape easiest to extend, and you pick one. With no real choice it states
    the one design and goes on. It then writes a mini plan of what you agreed,
-   below. Nothing else is written before this point
+   below. Nothing is built before this point: for a bug, diagnosis leaves its
+   loop and its regression test, its probes, cuts and debug lines undone,
+   never the fix
 5. **Builds** the design you picked, without asking again, one seam at a time:
    a test and the code it needs, run before the next test is written, never
    all the tests first. It runs what the done-when names, or tells you what to
@@ -58,9 +67,9 @@ nothing is left to commit or delete. It has a plan's sections:
 
 - `## Ask`: the task in your words
 - `## Requirements`: numbered, the done-when first, then each answer you gave
-- `## Decisions`: the design and its files, the seams its tests sit at, each
-  with what a test there catches and misses, and each design you turned down
-  with why
+- `## Decisions`: for a bug, the cause diagnosis found; the design and its
+  files, the seams its tests sit at, each with what a test there catches and
+  misses, and each design you turned down with why
 - `## Inbox`: follow-ups found while building or reviewing, dated with where
   they came from
 

@@ -810,13 +810,52 @@ burn less time and fewer tokens, with no drop in quality."
 - [ ] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
       its explorers, recognises a bug report and loads `ele:diagnose`, saying
       dev called it; diagnose's own explorer stands in for dev's, so recall
-      still runs. The cause and the failing test come back into dev's
-      done-when, and dev's build step makes the fix. dev's skill, dev.md's
-      Approvals and Agents, and `docs/dev.md` state the handoff and the
-      exception to the write rule
+      still runs. The cause, and the red regression test or the missing
+      seam, come back into dev's mini plan: the cause under its Decisions,
+      the test as its done-when. dev's build step makes the fix. dev's skill,
+      dev.md's Approvals and Agents, `docs/dev.md` and `docs/diagnose.md`
+      state the handoff and the exception to the write rule
   - done when a real `/ele:dev` session given a bug report loads the skill,
-    writes nothing but the mini plan, the loop, the probes and the regression
-    test before its build step, and its checkpoint brief quotes the cause
+    leaves nothing changed outside the scratchpad but the loop's own files
+    and the regression test when it reaches its build step, each probe, cut
+    and debug line restored, and its checkpoint brief quotes the cause
+  - as of 2026-12-22, premise check at e7fbed9: dev's half is unbuilt; a
+    grep for diagnose or bug over dev's skill, spec and docs page finds none.
+    Intake and its size check are dev SKILL.md step 1, explorers step 2,
+    recall runs inside each explorer (reference/explorer.md). The write rule
+    stands in three wordings: SKILL.md "nothing before step 5 but the mini
+    plan step 4 writes", specs/dev.md Approvals "before the design is
+    picked", docs/dev.md "before this point". specs/dev.md has Approvals and
+    Agents sections; Agents asks 2 or 3 explorers, one always on what shows
+    the task done, an angle diagnose's one explorer (code path, tests,
+    commit subjects) only overlaps
+  - as of 2026-12-22: diagnose writes more than the done-when lists:
+    `<scratchpad>/hypotheses.md`, scratchpad copies for cuts and probes,
+    tagged debug lines, throwaway harnesses Cleanup deletes. Its step 7 can
+    end on a missing seam with no test. Its Reply names the cause, loop
+    command, red output and regression test or missing seam; specs/diagnose
+    Endings already states the dev ending, docs/diagnose.md does not
+  - as of 2026-12-22: dev's done-when is step 3's, written as the mini
+    plan's first Requirements line at step 4; the checkpoint brief quotes
+    the mini plan less its inbox and has no cause field, so the cause
+    reaches it only once written into the mini plan. No skill yet says who
+    loaded another; the precedent for loading with arguments is plan running
+    plan-audit "as `drafts <path>...`", and diagnose takes `[<the bug>]`.
+    `plugin/evals/dev-size-gate` (no Agent, no Write, a non-bug task) must
+    stay green. Not checked: whether a Skill call's args reach diagnose as
+    "the text that loaded this skill", and diagnose's questions nested in
+    dev; both need the real session
+  - as of 2026-12-22: dev's intake loads `ele:diagnose` for a bug report
+    after its size check, with the argument `called from /ele:dev: <task>`,
+    skips step 2, and takes the cause into the mini plan's Decisions and the
+    regression test passing with the loop green, or the loop alone where the
+    seam was missing, as its done-when; a diagnosis ending without a cause
+    stops dev, proposing a handoff quoting its hypotheses file where one was
+    written. Stated in dev's skill, specs/dev.md Mini plan, Approvals,
+    Agents and Review, `docs/dev.md` and `docs/diagnose.md`
+  - next: the real `/ele:dev` session the done-when names, the user's to
+    run, with the clone's plugin and a bug report whose cause no note or
+    session describes
 - [ ] researcher-agent: `plugin/agents/researcher.md` with WebFetch,
       WebSearch, Glob, Grep and Read, sonnet, effort medium, and its role in
       `plugin/reference/researcher.md`: primary sources only, each claim
@@ -933,6 +972,17 @@ burn less time and fewer tokens, with no drop in quality."
   - done when, on the user's word, a `task eval` run of the case is read, it
     has gone red once against the skill with its loop-first rule removed, and
     both verdicts are written under this item
+- [ ] diagnose-visible-steps: diagnose's replies show step 5's ranked
+      hypotheses list, and say each probe's hypothesis id and prediction
+      before the probe runs, by a mechanism or a rethink of the rules:
+      wording alone did not make the session stop to write text
+  - as of 2026-12-22, moved from the Inbox: in diagnose-skill's third and
+    fourth real runs, under wording that names both rules, no reply showed
+    the ranked list and none said a probe's id and prediction; the hypotheses
+    Write went straight to the probe
+  - done when a real diagnose session's replies show the ranked list before
+    its first probe and name each probe's hypothesis id and prediction
+    before it runs
 - [ ] eval-research: `plugin/evals/research-cited-file/`, a question a named
       public page answers. `Taskfile.yml`'s `eval` grants WebFetch and
       CONTRIBUTING's Evals says so. Graded on one Write to a Markdown file by
@@ -999,12 +1049,13 @@ burn less time and fewer tokens, with no drop in quality."
 
 ## Inbox
 
-- 2026-12-22, from diagnose-skill's third and fourth real runs: two of
-  diagnose's body rules went unmet in both runs, under wording that names
-  them. No reply showed step 5's ranked list, and none said a probe's id and
-  prediction before it ran; the hypotheses Write went straight to the probe.
-  Wording alone does not make the session stop to write text, so the rules
-  need a mechanism or a rethink
+- 2026-12-22, from dev-bug-handoff's checkpoint: diagnose's step 7 diffs
+  a red forced by mutating code or a fixture against a pristine copy but
+  never says to restore the mutation, and Bisection sets aside a regression
+  test written for a refuted hypothesis without saying to delete it. Called
+  from dev, either would stay in the tree before dev's design is picked. A
+  `git status` snapshot in dev was tried and dropped: it sees status, not
+  content, so it misses a probe left in a file the user had already changed
 
 ## Out of scope
 

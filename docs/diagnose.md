@@ -70,6 +70,16 @@ and names the cause, the loop command and the test. It makes no git write and
 writes no commit message. Secrets in anything it shows are written
 `<REDACTED>`.
 
+## Called from dev
+
+When [`/ele:dev`](dev.md) hands it a bug report, diagnosis stops after step
+7: it cleans up, keeps the loop and the regression test, and hands back the
+cause and the red test, or the missing seam. Its probes, cuts and debug lines
+are undone by then, and neither the loop nor the test is the fix. Dev then
+agrees the done-when with you, asks what the fix leaves open, weighs designs
+where there is a real choice, and makes the fix itself, so a fix with more
+than one shape gets your pick.
+
 ## Credits
 
 Adapted from the `diagnosing-bugs` skill of Matt Pocock's
