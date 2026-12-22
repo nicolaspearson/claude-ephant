@@ -119,7 +119,8 @@ IEEE 1028's anomaly classes are paywalled and not used here.
 - **Questions in rounds over the frontier**, numbered, each with a
   recommended answer that yes accepts; facts are the agent's, decisions the
   user's; done when the frontier is empty and the user confirms (grilling).
-  Already: `reference/asking.md`'s Rounds
+  Already: `reference/asking.md`, and the plan skill's Asking in rounds for
+  when the rounds end
 - **A question budget**: at most 3 `[NEEDS CLARIFICATION]` markers in
   `/specify`, ranked scope over security over experience over technical, and
   5 questions in `/clarify`, one at a time (spec-kit). Rejected: a cap turns

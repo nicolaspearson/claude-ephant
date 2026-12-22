@@ -245,7 +245,7 @@ left, and its counts are in that question, asked before any finding.
 ## 9. Findings
 
 The findings in severity order, one question each, its body verbatim in it, as
-many to a call as Asking allows:
+many to a call as `reference/asking.md` allows:
 
 - **Add**, MR runs only, and not on GitHub once this run's pending review is
   sent: hold the body for a draft at its line
@@ -270,12 +270,13 @@ its finding:
 - Learn more: the trace in the question's text, options **Next** and **Stop
   here**. Its finding is then asked again
 
-Every call fills, up to Asking's limit, in this order: answers to show, in the
-order answered, then Learn more findings asked again, then findings not yet
-asked; what does not fit goes in the next call, in the same order. Every answer
-in a returning call is acted on before anything else: Add held, Skip dropped,
-an answer to show queued. **Stop here** goes to step 11 once the queued answers
-are shown, the findings not yet answered left `unanswered`.
+Every call fills, up to `reference/asking.md`'s limit, in this order: answers
+to show, in the order answered, then Learn more findings asked again, then
+findings not yet asked; what does not fit goes in the next call, in the same
+order. Every answer in a returning call is acted on before anything else: Add
+held, Skip dropped, an answer to show queued. **Stop here** goes to step 11
+once the queued answers are shown, the findings not yet answered left
+`unanswered`.
 
 Raw Markdown, every time, a follow-up's body included:
 
@@ -308,14 +309,15 @@ with `file:line`, its severity and why it was set aside, and every lead, with
 its `file:line` where it has one and the reviewer that raised it. Options:
 **None**, **All minor**, **All leads**, or numbers under Other. Nothing on the
 list: skip to step 11. When the call showing step 9's last answers asks no
-finding again and has room under Asking's limit, this question goes last in
-it, saving the user a click. A lead taken further is classified as step 6
-classifies, then verified; a minor finding is verified. One that holds is
-drafted at its severity, or as a question where it can only be asked. The next
-call opens with a question holding step 8's table for the items that hold and
-each refuted one with why, options **Next** and **Stop here**, to step 11, then
-asks each that holds as step 9 asks, Add included on an MR run. Then ask again
-with the list less what was taken, until the answer is None or nothing is left.
+finding again and has room under `reference/asking.md`'s limit, this question
+goes last in it, saving the user a click. A lead taken further is classified
+as step 6 classifies, then verified; a minor finding is verified. One that
+holds is drafted at its severity, or as a question where it can only be asked.
+The next call opens with a question holding step 8's table for the items that
+hold and each refuted one with why, options **Next** and **Stop here**, to
+step 11, then asks each that holds as step 9 asks, Add included on an MR run.
+Then ask again with the list less what was taken, until the answer is None or
+nothing is left.
 
 Done when the answer is None or the list is empty, every item taken further was
 shown refuted or in a table, and each shown is answered as step 9's done-when

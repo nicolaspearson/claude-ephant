@@ -242,6 +242,8 @@ repository and fits the start block to the limit in every project.
     the reply propose the link for a recipe recorded for its project and none
     for another project's, the question itself checked in a real session
     since AskUserQuestion does not load in the eval sandbox
+  - as of 2026-12-22: the asking rules live in `plugin/reference/asking.md`;
+    the new SCOPE.md asks by that file and does not restate the cap
   - blocked: skill-link-probe
 - [ ] recipe-migrate: every recipe tied to one repository is linked only there
   - done when `/ele:recipe scope` has run in each repository that owns a

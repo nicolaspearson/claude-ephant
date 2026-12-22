@@ -27,8 +27,8 @@ way. It writes no handoff then, since `/ele:plan new` explores for itself.
    The done-when says what will be observable once the task is done, such as a
    command's output, a test passing or a real-session run. The first option of
    each question is the recommended one, and every option says what in the code
-   or in earlier sessions backs it. It asks you for decisions, never for facts
-   it can find
+   or in earlier sessions backs it. What you answer from is inside the
+   question. It asks you for decisions, never for facts it can find
 4. **Weighs designs** where there is a real choice: two architect agents each
    design under a different constraint, such as the smallest change against
    the shape easiest to extend, and you pick one. With no real choice it states

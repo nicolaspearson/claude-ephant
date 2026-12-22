@@ -8,13 +8,12 @@ only what is its own: its options, its order, when it asks.
 - Every question to the user goes through the question tool
 - Where the skill has a recommendation, it is the question's first option, its
   label ending `(Recommended)`, so accepting it takes one choice, not typed
-  words. A recommendation in the question text alone leaves the options
-  unranked. One the evidence does not settle says so, and says what would
-  settle it. A question with no recommendation keeps its options as the skill
-  lists them, none marked
-- Where an option rests on evidence, its description gives it: a file and
-  identifier an explorer cited, what a recall found, a constraint in the
-  convention files
+  words, and each option's description gives the evidence for that option: a
+  file and identifier an explorer cited, what a recall found, a constraint in
+  the convention files. A recommendation in the question text alone leaves the
+  options unranked. One the evidence does not settle says so, and says what
+  would settle it. A question with no recommendation keeps its options as the
+  skill lists them, none marked
 - A call holds at most four questions, AskUserQuestion's limit, which ele
   keeps under omp; a skill asks in as many calls as it takes, in the same
   turn, so no question is dropped

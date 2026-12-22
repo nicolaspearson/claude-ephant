@@ -199,7 +199,7 @@ burn less time and fewer tokens, with no drop in quality."
 
 ## Actions
 
-- [ ] asking-reference: `plugin/reference/asking.md` holds the per-call rules
+- [x] asking-reference: `plugin/reference/asking.md` holds the per-call rules
       (the question tool; where the skill has a recommendation, that answer
       first with its label ending `(Recommended)`; evidence in each option's
       description; at most four questions a call and as many calls as it
@@ -263,9 +263,19 @@ burn less time and fewer tokens, with no drop in quality."
     from goes in a question's text, since AskUserQuestion refused an option's
     `preview` on 2026-12-17 and again on 2026-12-22. plan's Designs and
     Pickup step 4 and spec's check step follow.
-  - next: run the eval cases `wrap-asks`, `remember-many`, `recipe-asks` and
-    `plan-audit-candidates` on the user's word, then the tick and the rex-mode
-    and recipe-scope lines
+  - asserted in the asking-reference commit, with the work in 3f334bf:
+    `plugin/reference/asking.md` holds the per-call and rounds rules; the
+    twelve files name it and keep only their own rules; a search of
+    `plugin/skills/` finds the four-a-call cap in no skill file; a question
+    with no recommendation keeps its options unmarked. At 3f334bf, `task
+    check FORCE=1` and `task audit` pass, the full gate forced, and the eval
+    cases `wrap-asks` (3 runs), `remember-many`, `recipe-asks` and
+    `plan-audit-candidates` (3 runs) scored 1.00 against `./plugin`, none of
+    them asserting the cap, option order or question placement. The
+    checkpoint's fixes after it, asking.md's evidence rule tied to the
+    recommendation case among them, pass lint, lint-docs, unused and the
+    packages reading the docs and skills, forced; the evals were not rerun
+    over them
 - [ ] agent-writing-reference: `plugin/reference/writing-for-agents.md` in
       ele's words: context pointers, the two loads, the ladder from in-file
       step to disclosed reference, a completion criterion for every step,
@@ -298,7 +308,8 @@ burn less time and fewer tokens, with no drop in quality."
       with its Names row and Integration list; dev.md's reason for a
       typed-only flow gains its exception; rows in `docs/commands.md` and
       `README.md`; a docs page; the `eleSkills` entry
-  - blocked: asking-reference; the skill points at the file
+  - as of 2026-12-22: `plugin/reference/asking.md` exists; the skill points
+    at it
   - done when a real session grilling a two-level design asks each round
     through the question tool, the second level only after the first is
     answered, and writes one decision note per outcome; a test of a Stop
@@ -336,7 +347,8 @@ burn less time and fewer tokens, with no drop in quality."
       it fixes and runs `ele:checkpoint`. A `references/CREDITS.md`;
       `.documentation/specs/diagnose.md`; design.md's Names row and
       Integration list; rows; a docs page; the `eleSkills` entry
-  - blocked: asking-reference; its human steps ask by the file
+  - as of 2026-12-22: `plugin/reference/asking.md` exists; its human steps
+    ask by it
   - done when a real session given a scaffolded regression across three named
     commits runs a named loop command red before its first edit to any file
     but the loop's own, names the introducing commit with the bisection
