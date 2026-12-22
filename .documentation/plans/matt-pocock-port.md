@@ -694,6 +694,14 @@ burn less time and fewer tokens, with no drop in quality."
     symptom as one only the user sees, such as output on their screen that
     the loop stands in for, so the stand-in question the done-when names
     applies
+  - as of 2026-12-22, open from the build's checkpoint, to settle before or
+    during the rerun: whether Bisection waits for the stand-in answer rather
+    than running once the loop is red, since bisecting over an unconfirmed
+    stand-in trusts its red (a rejected loop's commit is already dropped);
+    whether a list appended because Bisection's commit fits no open hypothesis
+    should spend step 6's one retry, as it does now; and what a commit
+    Bisection names after a hypothesis is confirmed, unexplained by it, does
+    to the run
   - done when a real session given a scaffolded regression across three named
     commits runs a named loop command red before its first edit to any file
     but the loop's own, names the introducing commit with the bisection
