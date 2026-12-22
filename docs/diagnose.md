@@ -26,20 +26,24 @@ something broken or slow. You can also type it.
    tried and asks you for access or a redacted log. For a bug between two
    known commits, from here on it can run the loop over copies of each commit
    in the scratchpad, never moving your checkout, and the commit it finds is
-   evidence the hypotheses must explain
-3. **Reproduces and minimises.** Where only you can see the symptom, on your
-   device or in production, it asks you whether the loop's red output matches
-   what you see before trusting it, and builds another loop if not. It cuts
-   the scenario down until every part left is needed for the failure
+   evidence the hypotheses must explain: a hypothesis, even a confirmed one,
+   that does not explain it is set aside for one that does. Where the loop
+   stands in for a symptom only you see, this waits for your answer in step 3
+3. **Reproduces and minimises.** Where only you can see the symptom, such as
+   on your device, in your browser, in production or in data you cannot
+   share, it asks you whether the loop's red output matches what you see
+   before trusting it, even when it reproduces a line you quoted, and builds
+   another loop if not. It cuts the scenario down until every part left is
+   needed for the failure
 4. **Checks the report.** It asks whether what the loop catches is wrong by
    the code's contract or only unexpected, and asks you where the report looks
    wrong
 5. **Ranks hypotheses.** Three to five, each with an id and a prediction that
    would prove it wrong, written to a `hypotheses.md` in the session's
    scratchpad. It shows the list and carries on; reply to re-rank it
-6. **Probes.** Only once the file exists, each probe naming the hypothesis id
-   it tests and its prediction before it runs, and its verdict written back to
-   the file. One prediction a probe, debug lines under one tag, and each
+6. **Probes.** Only once the file exists, each probe testing one hypothesis
+   and naming its id and prediction before it runs, and its verdict written
+   back to the file. One prediction a probe, debug lines under one tag, and each
    probe's change undone once its prediction is read. A slow path is measured
    against a baseline taken before minimising
 7. **Writes the regression test** at a seam that runs the bug as its caller

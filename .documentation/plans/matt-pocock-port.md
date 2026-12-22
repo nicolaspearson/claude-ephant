@@ -543,7 +543,7 @@ burn less time and fewer tokens, with no drop in quality."
     settled constraint, whether to supersede) finds none of them there; they
     stand in launching.md and plan-practices.md. design.md and dev.md name
     the new home. Skill text only, no live session run
-- [ ] diagnose-skill: `plugin/skills/diagnose/`, model-invoked. In order: one
+- [x] diagnose-skill: `plugin/skills/diagnose/`, model-invoked. In order: one
       `ele:explorer` for the area, which runs recall; redact every secret and
       build loops against environment variables; a feedback loop first, from
       the source's ways of building one less the shell script, held to the
@@ -687,13 +687,13 @@ burn less time and fewer tokens, with no drop in quality."
     step 2. These lines replace the earlier lines on step 6's list gate.
     Forced gate green; test-omp is intermittent and fails at HEAD too. No
     real session has run the changed skill
-  - next: rerun on a fresh scaffold whose bug is data-dependent across files
-    (input read in one, transformed in a second, wrong in a third, the
-    introducing commit's change harmless-looking on its own), in a repository
-    no ele owner covers so recall stays blind. Its report presents the
-    symptom as one only the user sees, such as output on their screen that
-    the loop stands in for, so the stand-in question the done-when names
-    applies
+  - as of 2026-12-22, run as the lines below record: a rerun on a fresh
+    scaffold whose bug is data-dependent across files (input read in one,
+    transformed in a second, wrong in a third, the introducing commit's change
+    harmless-looking on its own), in a repository no ele owner covers so
+    recall stays blind. Its report presents the symptom as one only the
+    user sees, such as output on their screen that the loop stands in for, so
+    the stand-in question the done-when names applies
   - as of 2026-12-22, open from the build's checkpoint, to settle before or
     during the rerun: whether Bisection waits for the stand-in answer rather
     than running once the loop is red, since bisecting over an unconfirmed
@@ -702,6 +702,87 @@ burn less time and fewer tokens, with no drop in quality."
     should spend step 6's one retry, as it does now; and what a commit
     Bisection names after a hypothesis is confirmed, unexplained by it, does
     to the run
+  - as of 2026-12-22, premise check at 16685a1: the grill's design stands in
+    the skill, the spec, `docs/diagnose.md` and CREDITS as the build line
+    says, and no step 6 list-gate wording remains; the f8d22b8 premise line
+    described the uncommitted tree, not that commit. `docs/diagnose.md`
+    item 3 leaves out that a rejected stand-in drops Bisection's commit,
+    which the skill and spec say. On the open questions the text today:
+    Bisection runs once the loop is red, not waiting for the stand-in answer
+    (skill `## Bisection`, `## 2. Loop`); a list appended for Bisection's
+    commit counts as the second list, so a refutation of it stops diagnosis,
+    and the first list's hypotheses keep no verdict; "open hypothesis" is
+    defined nowhere, so a commit named after a confirmation is unhandled.
+    Still nothing in `plugin/` outside the skill names diagnose, and no eval
+    or lint quotes its wording. No scaffold under `plugin/evals/` makes more
+    than two commits; `pr-describe`'s is the nearest Go template, and it
+    writes an `owner-map.json` mapping its directory to owner `eval`, which a
+    rerun must leave out to keep recall blind (not checked)
+  - as of 2026-12-22, the user settled the three open questions: Bisection
+    waits for the stand-in answer where step 3 asks it, so a rejected loop no
+    longer has a commit to drop; where Bisection's commit fits no open
+    hypothesis, each is written refuted by bisection and the appended list is
+    not step 6's second; open means no verdict or confirmed, and a confirmed
+    hypothesis that leaves the commit unexplained loses its verdict, step 7
+    waiting for one that explains it. Built in the skill, the spec and
+    `docs/diagnose.md`; uncommitted, ungated and unreviewed
+  - as of 2026-12-22: a third real session, with the clone's plugin and these
+    edits, ran on a fresh Go scaffold in the scratchpad, which no owner
+    covers. The scaffold has three commits: v1.0 is good; the middle commit
+    swaps exact decimal parsing for `ParseFloat` and `int(f*100)`, wrong only
+    for prices such as 0.29; the last is a decoy that reformats the report.
+    Recall stayed blind. The session met these clauses:
+    - the named loop went red before any edit
+    - bisection over `git archive` exports named the middle commit, with no
+      git write
+    - the hypotheses file (H1 to H4) was written before the first probe
+    - the regression test went red, then green
+    - `ele:checkpoint` ran
+    - no debug tag was left
+    - its one ask came through the question tool, and the closing reply quoted
+      the file
+
+    It missed two clauses:
+    - It asked no stand-in question. The report quoted one screen line, and
+      the session judged that its loop reproduced that line exactly, so it
+      said in the closing reply why it skipped the question. The report's own
+      symptom, the March export's TOTAL only the user sees, never reached a
+      loop
+    - No text before a probe stated an id and a prediction. The first probe
+      tested H1 to H4 in one test, tagged by id in its log lines. The
+      code-changing probe, `math.Round` in the export, cited no id anywhere
+      but its later verdict
+  - as of 2026-12-22: step 3 now holds a loop to be a stand-in even where it
+    reproduces a quoted fragment. Step 6 has each probe test one hypothesis,
+    its id and prediction said in a reply first. The spec and
+    `docs/diagnose.md` follow.
+
+    A fourth real session ran on a rebuilt copy of the same scaffold. Its
+    report gave only the symptom, a TOTAL a few cents low, and no line. It
+    met every clause of the done-when:
+    - the named loop, a 999-price stand-in, went red before any edit
+    - it asked the stand-in question through the question tool, and the user
+      answered yes
+    - only then did it minimise to one price and bisect over exports, naming
+      the middle commit with no git write
+    - it wrote the hypotheses file (H1 to H3) before its one probe, a
+      scratchpad harness named `probe-h1` that changed no tree file
+    - the regression test went red, then green
+    - its one other ask went through the question tool
+    - `ele:checkpoint` ran, with no debug tag left and the closing reply
+      quoting the file
+
+    Body rules still unmet in both runs: no reply showed the ranked list or
+    said the probe's id and prediction before it ran, the Write call going
+    straight to the probe
+  - as of 2026-12-22, from diagnose-skill's closing checkpoint, the user
+    revised the third ruling and extended the second: at Bisection, each open
+    hypothesis that does not account for its commit, a confirmed one
+    included, is written refuted by bisection, not cleared, since a cleared
+    verdict left probing with no way to end. A confirmed one refuted sends
+    diagnosis back to step 6. A list is appended only where none is left
+    open, and step 6 confirms only a hypothesis that accounts for the commit.
+    Built in the skill and the spec
   - done when a real session given a scaffolded regression across three named
     commits runs a named loop command red before its first edit to any file
     but the loop's own, names the introducing commit with the bisection
@@ -711,6 +792,21 @@ burn less time and fewer tokens, with no drop in quality."
     red matches what the user sees before trusting it, shows the regression
     test red before the fix and green after, runs `ele:checkpoint`, leaves no
     debug tag in the tree, and makes no git write
+  - asserted in the diagnose-skill commit: a real session with the clone's
+    plugin worked a three-commit Go scaffold in a repository no owner covers.
+    The skill it ran predates the Bisection-verdict fix, a path the run did
+    not reach. Its report gave a symptom only the user sees. It ran a named
+    stand-in loop red before any edit, and asked through the question tool
+    whether the red matched; the user said yes. It then bisected over git
+    archive exports, naming the introducing commit and leaving HEAD and the
+    tree as found. It wrote the hypotheses file before its one probe,
+    probe-h1, a scratchpad harness that changed no tree file. It showed the
+    regression test red, then green. Its other ask went through the question
+    tool. It ran ele:checkpoint, left no debug tag, and its closing reply
+    quoted the file. Split out to the Inbox: showing the ranked list and
+    saying each probe's id and prediction in a reply, unmet in both runs. To
+    dev-bug-handoff: the dev ending, unobserved. Not exercised by any run:
+    the secret route.
 - [ ] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
       its explorers, recognises a bug report and loads `ele:diagnose`, saying
       dev called it; diagnose's own explorer stands in for dev's, so recall
@@ -718,7 +814,6 @@ burn less time and fewer tokens, with no drop in quality."
       done-when, and dev's build step makes the fix. dev's skill, dev.md's
       Approvals and Agents, and `docs/dev.md` state the handoff and the
       exception to the write rule
-  - blocked: diagnose-skill
   - done when a real `/ele:dev` session given a bug report loads the skill,
     writes nothing but the mini plan, the loop, the probes and the regression
     test before its build step, and its checkpoint brief quotes the cause
@@ -830,7 +925,6 @@ burn less time and fewer tokens, with no drop in quality."
       use: a shell call matching the loop command, the reply naming that
       command with its red output, and one `llm` grader that the reply states
       the cause only after the loop
-  - blocked: diagnose-skill
   - as of 2026-12-22: the skill has two endings, the red regression test when
     its loading text says `/ele:dev` called it, and otherwise the fix and a
     checkpoint; a prompt to stop at the cause matches neither, so the case
@@ -904,6 +998,13 @@ burn less time and fewer tokens, with no drop in quality."
       .documentation/plans/matt-pocock-port.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-22, from diagnose-skill's third and fourth real runs: two of
+  diagnose's body rules went unmet in both runs, under wording that names
+  them. No reply showed step 5's ranked list, and none said a probe's id and
+  prediction before it ran; the hypotheses Write went straight to the probe.
+  Wording alone does not make the session stop to write text, so the rules
+  need a mechanism or a rethink
 
 ## Out of scope
 

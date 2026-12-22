@@ -20,12 +20,15 @@ what every later step, bisection, hypotheses and probes, consumes.
   before it exists
 - Where no loop can be built, diagnosis stops, lists what was tried and asks
   for access or a redacted artefact. Not doing: hypotheses without a loop
-- Where only the user can see the symptom, the loop is a stand-in for it, and
+- Where the symptom as reported shows only where the user can see it, such
+  as on their device, in their browser, in production or in data they cannot
+  share, the loop is a stand-in for it, even where it reproduces a fragment
+  they quoted, since a fragment matching is not their symptom matching;
   before its red is trusted the user is asked whether the red output matches
-  what they see; a no sends diagnosis back to building the loop and drops a
-  commit bisection named with the rejected one. Not doing: only a harder
-  wording of the question-tool rule, since a stated rule does not stop a
-  session trusting a loop it cannot check against the user's symptom
+  what they see; a no sends diagnosis back to building the loop. Not doing:
+  only a harder wording of the question-tool rule, since a stated rule does
+  not stop a session trusting a loop it cannot check against the user's
+  symptom
 - Reproducing and minimising come before the premise attack, so the premise
   is weighed against a red the session has seen: is what the loop catches
   wrong by the code's contract, or only unexpected
@@ -41,22 +44,41 @@ what every later step, bisection, hypotheses and probes, consumes.
   names a one-change commit, since a run that skips the list leaves no
   reasoning to read
 - No probe starts before the file exists. Each probe says its hypothesis id
-  and prediction before it runs, a probe that changes code runs only citing
-  an id, and each verdict is written against its id. The closing reply quotes
-  the file, since text printed before a call may not reach the user. Not
-  doing: a checkpoint check for the file alone, which catches a skip only
-  after the fact and only where the checkpoint runs
-- A probe tests one prediction. Debug lines carry one tag for the run, so the
-  cleanup is a search that finds nothing. Every probe's change, confirmed or
-  refuted, is restored from a scratchpad copy once its prediction is read, so
-  the regression test runs red against the code as the bug left it
+  and prediction in a reply before it runs, a probe that changes code runs
+  only citing an id, and each verdict is written against its id. The closing
+  reply quotes the file, since text printed before a call may not reach the
+  user. Not doing: a checkpoint check for the file alone, which catches a
+  skip only after the fact and only where the checkpoint runs
+- A probe tests one hypothesis's prediction, one checking several being
+  several probes. Debug lines carry one tag for the run, so the cleanup is a
+  search that finds nothing. Every probe's change, confirmed or refuted, is
+  restored from a scratchpad copy once its prediction is read, so the
+  regression test runs red against the code as the bug left it
 - A performance regression takes its baseline before minimising cuts anything
 - Bisection may run any time once the loop has gone red, before the hypotheses
-  or after. It is evidence they must account for, not a probe: it changes no
-  code, so it cites no id. Run after the file is written, the commit goes into
-  it and each open hypothesis is checked against it, a new list appended where
-  none accounts for it. Not doing: holding bisection until the file exists,
-  since it changes nothing a hypothesis guards
+  or after, and, where the loop is a stand-in, only once the user has said its
+  red matches: a commit named over an unconfirmed stand-in answers for a
+  symptom that may not be theirs. Not doing: bisecting over the unconfirmed
+  stand-in and dropping its commit on a no, which spends the run on a loop
+  the user may reject
+- Bisection is evidence the hypotheses must account for, not a probe: it
+  changes no code, so it cites no id. Run after the file is written, the
+  commit goes into it and each open hypothesis, untested or confirmed, is
+  checked against it. Each that does not account for it, a confirmed one
+  included, is written refuted by bisection: a cause that leaves the culprit
+  commit unexplained is not the cause, and probes go on with the rest. Where
+  none is left open, a new list is appended. A confirmed hypothesis ends
+  probing only where it accounts for the commit, so one refuted sends
+  diagnosis back to probing. Only a list that probes refuted whole counts
+  toward the second list that stops diagnosis; a list bisection refuted never
+  does. Not doing: holding bisection until the file exists, since it changes
+  nothing a hypothesis guards; noting a late commit beside a confirmation and
+  going on, which fixes a cause the evidence contradicts; clearing a confirmed
+  hypothesis's verdict, which leaves it open, untested in the closing reply
+  though a probe confirmed it, and can leave probing with no way to end;
+  refuting only when none accounts for the commit, which leaves a misfit open
+  for a probe to confirm; counting a list bisection refuted toward the retry,
+  which stops a run that no probe has failed
 - Bisection runs the loop over named commits exported to the scratchpad by
   `git archive`, as checkpoint's HEAD export does, the loop's own files copied
   into each export, so git stays read-only for the session. Both ends are run
