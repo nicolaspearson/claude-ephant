@@ -15,6 +15,8 @@ column is as of 2026-12-08, omp 19.4.9.
 | the read tool | Read | `read` |
 | the search tools | Grep and Glob | `grep` and `glob` |
 | the shell tool | Bash | `bash` |
+| the web fetch tool | WebFetch | `read` with the page's address, as of 2026-12-22, omp 19.8.9 |
+| the web search tool | WebSearch | `web_search` |
 | the session scratchpad | the scratchpad directory Claude Code names | `"${TMPDIR:-/tmp}/ele-$PI_SESSION_ID"`, made with `mkdir -p` first |
 | the session id | `CLAUDE_CODE_SESSION_ID` | `PI_SESSION_ID` |
 | the agent folder | `${CLAUDE_CONFIG_DIR:-~/.claude}` | `~/${PI_CONFIG_DIR:-.omp}/agent`, or `~/${PI_CONFIG_DIR:-.omp}/profiles/<name>/agent` under the profile `OMP_PROFILE` names |

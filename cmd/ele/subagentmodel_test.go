@@ -38,6 +38,7 @@ func TestEveryAgentFileNamesItsEffort(t *testing.T) {
 		"explorer":            "medium",
 		"plan-reviewer":       "high",
 		"report-reviewer":     "medium",
+		"researcher":          "medium",
 		"review-reader":       "medium",
 		"session-reviewer":    "high",
 	}

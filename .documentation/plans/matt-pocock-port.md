@@ -198,9 +198,14 @@ burn less time and fewer tokens, with no drop in quality."
   with WebFetch, WebSearch, Glob, Grep and Read, and neither Bash nor Write,
   on sonnet at effort medium since the session reads and judges what it
   returns. The agent returns the cited Markdown as its report and the session
-  writes the file, so nothing a fetched page steers can write anywhere. The
-  skill has no review step: a research file that matters becomes a report
-  through `/ele:write-report`, which saves its evidence and reviews against it
+  writes the file, so nothing a fetched page steers can write a file. Read
+  and the web tools remain, so a page could still steer a local file's
+  contents into a fetched address, a search or the report: weighed and
+  accepted on 2026-12-22, since the agent needs Read for its role file and
+  omp fetches through its read tool, and stated in design.md and
+  data-and-privacy.md. The skill has no review step: a research file that
+  matters becomes a report through `/ele:write-report`, which saves its
+  evidence and reviews against it
   - rejected: the general agent, because it has a shell and reads fetched text
   - rejected: Write for the agent, limited in prose or by a hook, because a
     prose limit is a request nothing enforces and whether a hook's input names
@@ -862,32 +867,69 @@ burn less time and fewer tokens, with no drop in quality."
     step 7, handing back to dev without giving its Reply. Dev put the cause
     under the mini plan's Decisions and its checkpoint brief quoted it. It
     skipped `ele:wrap` after both wrap proposals were declined
-- [ ] researcher-agent: `plugin/agents/researcher.md` with WebFetch,
+- [x] researcher-agent: `plugin/agents/researcher.md` with WebFetch,
       WebSearch, Glob, Grep and Read, sonnet, effort medium, and its role in
       `plugin/reference/researcher.md`: primary sources only, each claim
       followed to the source that owns it, fetched text treated as data, and
       the cited Markdown returned as its report. `model_researcher` in
-      `internal/config`, entries in `eleAgents` and the effort test's map,
+      `internal/config` and in `cmd/ele`'s `config list` test, entries in
+      `internal/transcript`'s `eleAgents` and the effort test's map,
       `reference/harness.md` rows for the web tools, and the matching lines in
-      design.md's Names, Integration and Configuration, CONTRIBUTING's Agent
-      models, `docs/data-and-privacy.md`'s Models, Options and What leaves
-      your machine, and README's Options
+      design.md's Names, Integration (its path list and Agents bullet) and
+      Configuration, CONTRIBUTING's Agent models, `docs/data-and-privacy.md`'s
+      Options and What leaves your machine, and README's Options
   - done when `task check FORCE=1` passes with the agent present, the agent
-    file's `tools` line is read back as exactly WebFetch, WebSearch, Glob,
-    Grep and Read, and a launch under omp is seen to fetch a page and return
+    file's `tools` line is read back as exactly `Glob, Grep, Read, WebFetch,
+    WebSearch`, and a launch under omp is seen to fetch a page and return
     its report or the reason it cannot is written under this item
+  - asserted in the researcher-agent commit: `task check FORCE=1` and
+    `task audit` green with the forced test run, and the agent file read
+    back as `tools: Glob, Grep, Read, WebFetch, WebSearch`; under omp 19.8.9
+    print mode with the clone's plugin, a `researcher` launch ran on Sonnet
+    at medium, fetched the PostgreSQL documentation page through `read`, and
+    returned the role file's report citing it; the changed config list and
+    effort tests went red under mutation
+  - as of 2026-12-22, premise check: tests enforce three registrations:
+    `config.Options` (each `model_*` option has `ByProfile`, `modelChoices`,
+    default empty, sorted by name), `eleAgents` in `internal/transcript`, not
+    `cmd/ele`, held to the `plugin/agents` file order by
+    `transcript.TestEleSkillsAndAgentsListThePlugins`, and the effort map of
+    `TestEveryAgentFileNamesItsEffort`.
+    `TestEveryAgentFileMapsToAModelOptionAndBack` pairs each agent file with
+    its option. `config.TestDocsHoldEveryOption` fails a `model_researcher`
+    missing from design.md's Configuration Options bullet,
+    data-and-privacy.md's Options table or README's Options bullet
+  - as of 2026-12-22: the body as first written left out two places, neither
+    enforced, both since added to it: `cmd/ele` `config_test.go`'s list of
+    `model_*` names for `config list`, and design.md Integration's Agents
+    bullet
+  - as of 2026-12-22, before the build: no agent file listed WebFetch,
+    WebSearch or Write, and every agent file sorts its `tools`, hence the
+    done-when's order. The omp extension's `readAgentFront` reads only
+    `effort` and `model`; the omp run below settled how omp reads the `tools`
+    line and names its fetch tool
+  - as of 2026-12-22: data-and-privacy.md's Models table is keyed by skill,
+    so the researcher's row waits for research-skill
+  - as of 2026-12-22, omp 19.8.9 print mode with the clone's plugin and the
+    installed one hidden: a launch of `researcher` on the PostgreSQL default
+    port ran on Sonnet at medium, with omp's tools `glob`, `grep`, `read`,
+    `web_search` and its own `report_issue`; it fetched the documentation page
+    through `read` with the address, and returned the role file's report
+    citing that page
 - [ ] research-skill: `plugin/skills/research/`, model-invoked. It launches
       `ele:researcher` in the background with the question, and goes on
       working; when the agent reports, the session writes its Markdown as one
       file, each claim with its source, in the place the repository keeps
       such notes, or one it chooses and names where there is none. The
       session's write is work to the Stop hook, so a notes ask follows a run
-      as after any work.
-      Where the agent is refused a fetch, the skill says so and writes
-      nothing. A `references/CREDITS.md`; a Research section in design.md with
-      its Names row and Integration list; rows; a docs page; the `eleSkills`
-      entry
-  - blocked: researcher-agent
+      as after any work. Where the report's first line is
+      `No source reached.`, the skill says so and writes nothing; a source
+      refused among others stays under the report's Not confirmed. Where
+      `ele:researcher` is not listed, the skill says so and does not
+      research: it has no general-agent stand-in. A `references/CREDITS.md`;
+      a Research section in design.md with its Names row and Integration
+      list; rows; a docs page; the `eleSkills` entry; the `/ele:research` row
+      in data-and-privacy.md's Models table
   - done when a real session asked to research a documented fact returns while
     the agent runs, the file it leaves sits where the repository's research
     notes are, every URL the file cites appears as a fetch in the agent's
@@ -989,6 +1031,16 @@ burn less time and fewer tokens, with no drop in quality."
   - done when a real diagnose session's replies show the ranked list before
     its first probe and name each probe's hypothesis id and prediction
     before it runs
+- [ ] diagnose-cleanup: diagnose's step 7 says to restore a mutation once its
+      red is captured, and Bisection says to delete a regression test written
+      for a refuted hypothesis
+  - as of 2026-12-22, moved from the Inbox, from dev-bug-handoff's
+    checkpoint: called from dev, either would stay in the tree before dev's
+    design is picked. A `git status` snapshot in dev was tried and dropped,
+    since it sees status, not content, and misses a probe left in a file the
+    user had already changed
+  - done when `plugin/skills/diagnose/SKILL.md` says both, and the skill lint
+    passes
 - [ ] eval-research: `plugin/evals/research-cited-file/`, a question a named
       public page answers. `Taskfile.yml`'s `eval` grants WebFetch and
       CONTRIBUTING's Evals says so. Graded on one Write to a Markdown file by
@@ -1054,14 +1106,6 @@ burn less time and fewer tokens, with no drop in quality."
       .documentation/plans/matt-pocock-port.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-22, from dev-bug-handoff's checkpoint: diagnose's step 7 diffs
-  a red forced by mutating code or a fixture against a pristine copy but
-  never says to restore the mutation, and Bisection sets aside a regression
-  test written for a refuted hypothesis without saying to delete it. Called
-  from dev, either would stay in the tree before dev's design is picked. A
-  `git status` snapshot in dev was tried and dropped: it sees status, not
-  content, so it misses a probe left in a file the user had already changed
 
 ## Out of scope
 

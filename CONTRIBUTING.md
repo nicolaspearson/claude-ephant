@@ -268,22 +268,23 @@ through the PreToolUse hook `ele subagent-model`; for `review-reader`, on a
 launch naming one, as `/ele:review`'s Conventions and Spec reviewers do. A
 new agent joins with its option in `Options` in `internal/config`, varying by
 profile, a choice of the model aliases, default empty, and with the option
-named in its row under [Models](docs/data-and-privacy.md#models); a test in
-`cmd/ele` fails an agent file with no option and an option with no agent file.
+named in the row of each skill that launches it under
+[Models](docs/data-and-privacy.md#models); a test in `cmd/ele` fails an agent
+file with no option and an option with no agent file.
 
 Each agent also names its `effort:`, with no option: `high` where the session
 acts on its output as a gate (the architect's design built, the plan
 reviewer's plan approved, the checkpoint and session reviewers' change called
 done); `medium` where the session reads the output in full and judges it
-itself (an explorer's findings, a report reviewer's, another author's change
-reviewed).
-Name it even at `medium`: as of
+itself (an explorer's findings, a report reviewer's, a researcher's cited
+sources, another author's change reviewed). Name it even at `medium`: as of
 2026-12-08 a subagent on a model other than the session's does not take the
 session's level, so such an agent with none runs at a level ele does not
 choose. A test in `cmd/ele` holds each agent's level and fails a file that
-names another or none. A `general-purpose` launch has no agent file, so
-where ele's agents are not listed each skill passes on launch the effort of
-the agent its stand-in replaces.
+names another or none. A `general-purpose` launch has no agent file, so where
+ele's agents are not listed each skill passes on launch the effort of the
+agent its stand-in replaces. The researcher has no stand-in: the general agent
+has a shell and would read fetched text.
 
 Changing a model or an effort is a change to cost and to what the agent
 catches. Change the `model:` or `effort:` line or the skill's reviewer table,

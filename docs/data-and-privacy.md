@@ -7,7 +7,7 @@ ele's own logs stay in one [data directory](#storage) on your machine, the
 archive and index readable only by you, and ele uploads, syncs or sends none of
 it to its maintainers or anyone else.
 
-Three things do cross the network, each one you already use:
+Four things do cross the network, each one you already use:
 
 - **Your Claude Code session.** A skill runs inside the session you have open,
   so what it reads into that session, such as a recall result, a note, a diff
@@ -16,6 +16,13 @@ Three things do cross the network, each one you already use:
 - **Your tracker, through `gh` or `glab`.** The binary's ticket commands only
   read tickets; the `/ele:review` skill sends the comments you pick as drafts
   only you see, once you approve, and you publish them on the forge
+- **The web pages ele reads.** The `ele:researcher` agent searches and
+  fetches through your session's web tools, and `/ele:write-report` downloads
+  each page it cites with `curl`, so search terms and addresses reach the
+  search provider and those sites. The researcher can also read your files,
+  so a page written to steer it could have a file's contents sent out in an
+  address or search; its rules treat every page as data, which nothing in ele
+  enforces. It runs when a skill launches it, or when you ask your session to
 - **What you share yourself.** A report from
   [Improving ele](improving-ele.md) leaves your machine only if you attach it
   to an issue
@@ -368,6 +375,7 @@ omp 19.4.9. `ele config list` names the profile it reports on: pass
 | `model_explorer` | empty | The model `ele:explorer` runs on, set per profile; empty for its agent file's, `sonnet` |
 | `model_plan_reviewer` | empty | The model `ele:plan-reviewer` runs on, set per profile; empty for its agent file's, `opus` |
 | `model_report_reviewer` | empty | The model `ele:report-reviewer` runs on, set per profile; empty for its agent file's, `sonnet` |
+| `model_researcher` | empty | The model `ele:researcher` runs on, set per profile; empty for its agent file's, `sonnet` |
 | `model_review_reader` | empty | The model `/ele:review`'s Conventions and Spec reviewers run on, set per profile; empty for `sonnet`. Its Bugs reviewer follows your session's model |
 | `model_session_reviewer` | empty | The model `ele:session-reviewer`, `/ele:checkpoint`'s Bugs and small-mode reviewer, runs on, set per profile; empty for your session's |
 | `notes_ask`        | `true`  | Off, the Stop hook never asks for notes; `/ele:remember` and `/ele:wrap` still propose them |
