@@ -566,6 +566,34 @@ burn less time and fewer tokens, with no drop in quality."
       Integration list; rows; a docs page; the `eleSkills` entry
   - as of 2026-12-22: `plugin/reference/asking.md` exists; its human steps
     ask by it
+  - as of 2026-12-22, premise check at b82a851: nothing named diagnose exists
+    in `plugin/`, `internal/`, `docs/`, `README.md` or the specs. asking.md
+    holds only Each call and Rounds, and no file under `plugin/reference/`
+    says secret or redact, so the redaction and sign-in rules are the
+    skill's own text. Names row is design.md's `## Names` Skills row,
+    `/ele:diagnose` between `/ele:dev` and `/ele:flag`; Integration list is
+    the first bullet of `## Integration`. Rows are checked by
+    `skilllint.CheckDocs`; `transcript.eleSkills` must equal the
+    `plugin/skills/` listing (`TestEleSkillsAndAgentsListThePlugins`).
+    grill's change (12333b0) also touched README's Guides list and Licence
+    sentence, which this item's list leaves out; the Licence one the
+    Decisions require. No skill today knows its caller: dev runs other skills
+    by prose only, so "dev called it" is a new convention, untested how a
+    loaded skill reads it (not checked). Bisection copies
+    `checkpoint/references/HEAD-EXPORT.md`'s `git archive` export. Source at
+    the clone's 4cf254e holds `SKILL.md`, `scripts/hitl-loop.template.sh`
+    (`read -r -p`, needs a terminal) and `agents/openai.yaml`; its way 8
+    says `git bisect run` and Phase 6 the commit message, both overridden by
+    the Decisions; "attack the premise" is ele's own. Not checked: whether
+    diagnose joins `cmd/ele` `planNames`, and whether the new spec needs a
+    `doclint` foreign-code entry
+  - as of 2026-12-22: built the skill, CREDITS, spec, docs page, README and
+    commands rows, design.md's Names row and Integration list, and
+    `eleSkills`; the forced gate was green, and after review fixes lint,
+    lint-docs, unused and the affected packages' tests. The dev ending has
+    nothing to read until dev-bug-handoff makes dev say it called the skill
+  - next: the done-when's real session, over a scaffolded regression across
+    three named commits
   - done when a real session given a scaffolded regression across three named
     commits runs a named loop command red before its first edit to any file
     but the loop's own, names the introducing commit with the bisection
@@ -693,6 +721,11 @@ burn less time and fewer tokens, with no drop in quality."
       command with its red output, and one `llm` grader that the reply states
       the cause only after the loop
   - blocked: diagnose-skill
+  - as of 2026-12-22: the skill has two endings, the red regression test when
+    its loading text says `/ele:dev` called it, and otherwise the fix and a
+    checkpoint; a prompt to stop at the cause matches neither, so the case
+    either says dev called it or the skill gains a third ending, to settle
+    when this item is built
   - done when, on the user's word, a `task eval` run of the case is read, it
     has gone red once against the skill with its loop-first rule removed, and
     both verdicts are written under this item
@@ -748,16 +781,19 @@ burn less time and fewer tokens, with no drop in quality."
       (from grill-docs's checkpoint, 2026-12-22)
   - done when a supersede from grill or Close mode rewrites the old ADR's
     status line, and the ADRs section reads that record as context
+- [ ] architect-brief: the architect launch-and-brief paragraph, copied in
+      dev's Design step and plan's Designs, moves to an Architects section in
+      `plugin/reference/launching.md` the two point at, as explorer-brief did
+      for explorers (from explorer-brief's checkpoint, 2026-12-22)
+  - done when neither `plugin/skills/dev/SKILL.md` nor
+    `plugin/skills/plan/SKILL.md` holds the brief paragraph, both name
+    launching.md's Architects section, and the skill lint passes
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/matt-pocock-port.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
       .documentation/plans/matt-pocock-port.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-22, from explorer-brief's checkpoint: the architect
-  launch-and-brief, copied in dev's Design step and plan's Designs, gets an
-  Architects section in `plugin/reference/launching.md` the two point at
 
 ## Out of scope
 

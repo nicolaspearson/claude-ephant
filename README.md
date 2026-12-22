@@ -115,6 +115,7 @@ omp:
 | Skill              | What it does                                                                     | Guide                                          |
 | ------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `/ele:dev`         | Take a task too small for a plan from an agreed done-when to a checkpoint        | [Dev](docs/dev.md)                             |
+| `/ele:diagnose`    | Find a bug's cause from a loop that goes red on it, pinned by a failing regression test | [Diagnose](docs/diagnose.md)               |
 | `/ele:grill`       | Settle a plan or design in rounds of questions, each outcome kept as a note, with ADR and glossary drafts where kept | [Grill](docs/grill.md)                         |
 | `/ele:plan`        | Work a plan one item, or one group's batch, a session, or write a new one        | [Plans](docs/plans.md)                         |
 | `/ele:plan-audit`  | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
@@ -248,6 +249,8 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 - [Super-agent](docs/super-agent.md): a spec's plans run in Rex tabs, one an
   item, with every question, commit and push decision in one session
 - [Dev](docs/dev.md): one task from done-when to checkpoint
+- [Diagnose](docs/diagnose.md): a bug's cause found from a loop that goes red
+  on it
 - [Grill](docs/grill.md): a plan or design settled in rounds of questions
   before it is built
 - [Recipes](docs/recipes.md): procedures kept as your own skills
@@ -375,3 +378,5 @@ in the last section of
 [plugin/reference/writing-for-agents.md](plugin/reference/writing-for-agents.md).
 The `/ele:grill` skill is adapted from the same source; its notice is in
 [plugin/skills/grill/references/CREDITS.md](plugin/skills/grill/references/CREDITS.md).
+The `/ele:diagnose` skill is adapted from the same source; its notice is in
+[plugin/skills/diagnose/references/CREDITS.md](plugin/skills/diagnose/references/CREDITS.md).
