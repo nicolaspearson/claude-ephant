@@ -84,9 +84,9 @@ tools, since another plugin's names change between versions.
   is theirs to find
 - The done-when names the outcome, never the mechanism, so it holds whichever
   design is picked
-- Questions run in rounds as `/ele:plan`'s do: each round asks every question
-  whose prerequisites are settled; facts are the explorers' to find, so the
-  user is asked for decisions only
+- Questions run in rounds as `plugin/reference/asking.md`'s Rounds says, with
+  one narrowing: facts are the explorers' to find, so the user is asked for
+  decisions only, never for a fact
 - A question whose answers are alternative designs is never asked in the
   rounds: it goes to the design step, where the architects design each side.
   Answered in a round, it leaves the design step nothing to weigh and the
@@ -97,6 +97,8 @@ tools, since another plugin's names change between versions.
   recommendation in the question text alone leaves the options unranked, and
   one resting on the task's wording alone gives the user nothing to weigh. A
   question the findings cannot ground gets another explorer first
+- Every question follows `plugin/reference/asking.md`, so dev also holds the
+  file's four-a-call cap and puts what the user answers from inside the call
 - The design step always says whether there is a real choice and names the
   design, so the mini plan has a design to record and a session cannot pass
   from the answers to its first edit with neither

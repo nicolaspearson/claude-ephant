@@ -49,14 +49,14 @@ order:
    `--short` where the item stops short of done. The notes ask is not
    answered in a tab: the keep lines are the tab's notes, and the
    coordinator proposes them to the user.
-2. Ask one question through the question tool. Its text starts
-   `Commit <item>:`, `<item>` being the item's name alone, the word after
-   `item` in `ele run tab`'s line, with no plan path: `Commit proxy-client:`,
-   and for an `align-<n>` tab `Commit align-<n>:`. It holds the tick line
-   with its asserted line, or the progress line, the subject and the paths,
-   and, for a tick that rests on the user, what it rests on, and any reword
-   it needs accepted, old beside new, as §7 says. Its options are
-   `Commit (Recommended)` and `Hold`.
+2. Ask one question, as `reference/asking.md` in the plugin root says. Its
+   text starts `Commit <item>:`, `<item>` being the item's name alone, the
+   word after `item` in `ele run tab`'s line, with no plan path:
+   `Commit proxy-client:`, and for an `align-<n>` tab `Commit align-<n>:`. It
+   holds the tick line with its asserted line, or the progress line, the
+   subject and the paths, and, for a tick that rests on the user, what it
+   rests on, and any reword it needs accepted, old beside new, as §7 says.
+   Its options are `Commit (Recommended)` and `Hold`.
 3. The call comes back refused, its reason starting
    `ele run: sent to the coordinator as`, under Claude Code's
    `PreToolUse:AskUserQuestion hook error:` label.

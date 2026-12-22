@@ -44,10 +44,8 @@ an existing directory rather than reuse its evidence. Then
 holds the core, the evidence and the renders, for the reviewer, which sees no
 conversation and runs no command.
 
-Everything shown to the user before the closing reply goes **inside a
-question-tool call**. As of
-2026-10-26, text meant to print before a further call in the same turn does not
-reliably reach the user, while a call's text does.
+Everything shown to the user before the closing reply goes inside a question,
+asked as `reference/asking.md` in the plugin root says.
 
 ## 1. Scope
 

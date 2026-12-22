@@ -38,16 +38,18 @@ burn less time and fewer tokens, with no drop in quality."
   the skills are used and ruled on each; this plan takes grilling,
   diagnosing-bugs, research, writing-for-agents, tdd and codebase-design, with
   code-review's smell list. Its usage counts are not re-checked here
-- As of 2026-12-16: the asking rules are stated under `plugin/skills/` in plan
-  (Asking, Asking in rounds), dev, wrap, remember, super-agent, review,
-  write-report, pr, plan-audit's candidates reference and checkpoint's run-tab
-  reference, and are complete only in plan's two sections; spec points at
-  plan's. recipe, setup and flag ask through the tool and state no rule.
-  Outside the skills, the four-a-call cap is also stated in the Stop hook's
-  remember reason (`cmd/ele`, `rememberReason`), in design.md's Plans and in
-  stop-check.md; super-agent.md and design.md say `/ele:spec` follows plan's
-  Asking by pointer; design.md's Notes, review.md's Walk-through and a literal
-  in `cmd/ele`'s Stop hook test state the cap too. Only plan, spec, dev,
+- As of 2026-12-22, before asking-reference: the asking rules are stated
+  under `plugin/skills/` in plan (Asking, Asking in rounds), dev, wrap,
+  remember, super-agent, review, write-report, pr, plan-audit's candidates
+  reference, checkpoint's run-tab reference and checkpoint's plan-item
+  reference, and are complete only in plan's Asking, Asking in rounds and
+  Pickup step 1 together; spec points at plan's. recipe, setup and flag ask
+  through the tool and state no rule. Outside the skills, the four-a-call
+  cap is also stated in the Stop hook's remember reason (`cmd/ele`,
+  `rememberReason`), in design.md's Plans and in stop-check.md;
+  super-agent.md and design.md say `/ele:spec` follows plan's Asking by
+  pointer; design.md's Notes, review.md's Walk-through and a literal in
+  `cmd/ele`'s Stop hook test state the cap too. Only plan, spec, dev,
   super-agent, wrap's Grill step and the two references rank a recommended
   option; the Write or Skip questions have none. dev states neither the cap
   nor the rule that what the user answers from goes inside the call
@@ -77,7 +79,7 @@ burn less time and fewer tokens, with no drop in quality."
   lint check only their links. design.md's Names table and the first bullet of
   its Integration list every skill and agent by name, linted by nothing. The
   omp extension finds skills and agents by reading their directories
-- As of 2026-12-16: `plugin/skills/checkpoint/SKILL.md` is 499 lines, one
+- As of 2026-12-22: `plugin/skills/checkpoint/SKILL.md` is 484 lines, 16
   under the lint's limit
 - As of 2026-12-16: `plugin/skills/pr/references/CREDITS.md`, the pr spec's
   Attribution section, `docs/pr.md`'s Credits and README's Licence sentence
@@ -206,26 +208,64 @@ burn less time and fewer tokens, with no drop in quality."
       (the frontier, numbered; facts are the session's to find and decisions
       the user's; a question asked before what it hangs on is asked again).
       plan, spec, dev, wrap, remember, super-agent, review, write-report, pr,
-      plan-audit's candidates reference and checkpoint's run-tab reference
-      point at it and keep only what is theirs: wrap's and remember's Write or
-      Skip options and "so no note is dropped", dev's rule against asking
-      alternative designs, super-agent's relay rule, the run tab's one commit
-      question. design.md's Plans and Skills bullets and its Integration file
-      list, and super-agent.md's and design.md's pointers to plan's Asking,
-      follow the move. The Stop hook's remember reason keeps the cap inline, a
-      deliberate copy since its text is injected whole and must go on naming
-      `ele:remember`; a spec describing one skill's own asking keeps its
-      sentence; dev.md says dev now holds the cap and the inside-the-call
-      rule. On this item's tick, with the user's approval, each `blocked:`
-      line this plan put under rex-mode's three rex-ask items is replaced by a
-      dated line naming the file, and recipe-scope's recipe-scope-skill takes
-      the same line, since its new reference would restate the cap
+      plan-audit's candidates reference and checkpoint's run-tab and plan-item
+      references point at it and keep only what is theirs: wrap's and
+      remember's Write or Skip options, remember's "so no note is dropped",
+      dev's rule against asking alternative designs, super-agent's relay
+      rule, the run tab's one commit question. plan's Pickup step 1 drops its
+      four-options sentence for the file. design.md's Plans and Skills bullets
+      and its Integration file list, super-agent.md's and design.md's
+      pointers to plan's Asking, and plan-practices.md's pointer to plan's
+      Asking in rounds follow the move. The Stop hook's remember reason keeps
+      the cap inline, a deliberate copy since its text is injected whole and
+      must go on naming `ele:remember`; a spec describing one skill's own
+      asking keeps its sentence; dev.md says dev now holds the cap and the
+      inside-the-call rule. On this item's tick, with the user's approval,
+      each `blocked:` line this plan put under rex-mode's three rex-ask items
+      is replaced by a dated line naming the file, and recipe-scope's
+      recipe-scope-skill takes the same line, since its new reference would
+      restate the cap
   - done when a search of `plugin/skills/` for the four-a-call rule finds it
-    stated in no skill file, each of the eleven files names
+    stated in no skill file, each of the twelve files names
     `reference/asking.md`, a question with no recommendation keeps its options
     as they are, `task check FORCE=1` passes, and, on the user's word, the
     eval cases `wrap-asks`, `remember-many`, `recipe-asks` and
     `plan-audit-candidates` are run and their verdicts written under this item
+  - as of 2026-12-22, before the build: `plugin/reference/asking.md` is
+    absent. A twelfth skill file states the cap: the opening paragraph of
+    `plugin/skills/checkpoint/references/PLAN.md`; the done-when's search
+    fails unless it moves too. "so no note is dropped" is remember's
+    (`## Propose`), with a near copy in CANDIDATES.md's `## Ask`; wrap holds
+    no such phrase. The four-options rule sits in plan's `## Pickup` step 1,
+    not its `## Asking`. design.md's `/ele:spec` bullet under `## Plans`
+    points at "this skill's rounds, grounding, designs and review loop", not
+    at Asking by name; super-agent.md's `## In the plugin` and spec's
+    `## Following the plan skill` name plan's Asking and Asking in rounds.
+    `plugin/reference/plan-practices.md` points at "the plan skill's Asking in
+    rounds" and goes stale with the move. stop-check.md's `## Outputs` gives
+    the remember reason's copy of the cap a different reason: a session can
+    act on the reason without loading the skill. `cmd/ele`
+    `TestRunStopCheckAsksForNotesOncePerStretch` holds the reason as a
+    literal. RUN-TAB.md's `## A refused commit` asks Retry or Hold with
+    neither recommended: the done-when's no-recommendation case.
+    recipe-scope-skill's done-when asks "up to four a call", and it has no
+    line naming an asking file. The four eval cases exist; none asserts the
+    cap, option order or question placement. `internal/skilllint` `skillPath`
+    does not check a `reference/` span; `internal/doclint` checks a
+    `plugin/reference/asking.md` span in `docs/` or the specs, so a spec
+    citing it lands with the file. Not checked: whether `task check FORCE=1`
+    passes today
+  - as of 2026-12-22: built, uncommitted. `plugin/reference/asking.md` holds
+    the per-call and rounds rules. The twelve files point at it and keep only
+    their own rules. A search of `plugin/skills/` for the four-a-call rule
+    finds it in no skill file. `task check FORCE=1` and `task audit` pass. The
+    checkpoint moved `preview` out of the asking rules: what the user answers
+    from goes in a question's text, since AskUserQuestion refused an option's
+    `preview` on 2026-12-17 and again on 2026-12-22. plan's Designs and
+    Pickup step 4 and spec's check step follow.
+  - next: run the eval cases `wrap-asks`, `remember-many`, `recipe-asks` and
+    `plan-audit-candidates` on the user's word, then the tick and the rex-mode
+    and recipe-scope lines
 - [ ] agent-writing-reference: `plugin/reference/writing-for-agents.md` in
       ele's words: context pointers, the two loads, the ladder from in-file
       step to disclosed reference, a completion criterion for every step,

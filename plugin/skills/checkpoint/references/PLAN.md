@@ -5,7 +5,7 @@ are `checkpoint/SKILL.md`'s. A pickup's batch holds several, each judged here
 on its own: one item's tick never rests on another's work, and an acceptance or
 ruling the user gave counts only for the item and the question it answered.
 Each item's tick or progress line is a question of its own, a batch's asked
-together, in as many calls as the question tool's four-question limit needs.
+together, as `reference/asking.md` in the plugin root says.
 
 An item already ticked, by an earlier change or by hand: propose no line. Where
 this change holds the tick, it is a held tick: §8 re-reviews it, even with

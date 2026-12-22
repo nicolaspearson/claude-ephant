@@ -31,13 +31,10 @@ pending review the user holds on GitHub.
 
 ## Asking
 
-From step 8 on, everything shown to the user goes **inside a question-tool
-call**, in a question's text, never as text between
-calls. As of 2026-10-26, text meant to print before a further call in the same
-turn does not reliably reach the user, while a call's text does and stays in the
-scrollback once answered. Each such question's options name the next step, so
-the user clicks on rather than types. A call holds at most four questions. Only
-step 9's Print it and the run's last reply, after step 13's log, are plain text.
+From step 8 on, every question follows `reference/asking.md` in the plugin
+root, and everything shown to the user goes inside one. Each such question's
+options name the next step, so the user clicks on rather than types. Only step
+9's Print it and the run's last reply, after step 13's log, are plain text.
 
 ## 1. Target
 

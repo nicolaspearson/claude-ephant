@@ -115,15 +115,14 @@ refuses that start on anything but a dated reminder.
 
 ## Ask
 
-Ask with the question tool, one question per candidate, split part or merged
-group, four a call and as many calls as it takes in the same turn, so none is
-dropped, whatever `auto_note_writes` says. Each `question` holds its id or ids,
-since date, snooze count, words and your recommendation with its reason;
-`header` `candidate`; options `Promote`, `Snooze` and `Drop`, the recommended
-one first and marked so, with no `Snooze` at 3 snoozes. An `Other` naming
-another plan, date or reason is written as given; any other `Other` is asked
-again before anything is written for that candidate. Write each answer as the
-disposition above says.
+Ask as `reference/asking.md` in the plugin root says, one question per
+candidate, split part or merged group, whatever `auto_note_writes` says. Each
+`question` holds its id or ids, since date, snooze count, words and your
+recommendation with its reason; `header` `candidate`; options `Promote`,
+`Snooze` and `Drop`, the recommended one first, with no `Snooze` at 3
+snoozes. An `Other` naming another plan, date or reason is written as given;
+any other `Other` is asked again before anything is written for that
+candidate. Write each answer as the disposition above says.
 
 Done when every due candidate has its answer written, or its `/ele:plan new`
 named.

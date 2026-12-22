@@ -36,10 +36,8 @@ written out in each later command, since a shell call may keep no variable
 for the next: carry values in files. `mkdir` without `-p` fails on an existing directory
 rather than reuse its evidence. Then `mkdir <scratch>/evidence`.
 
-Everything shown to the user before the closing reply goes **inside a
-question-tool call**. As of
-2026-10-26, text meant to print before a further call in the same turn does not
-reliably reach the user, while a call's text does.
+Everything shown to the user before the closing reply goes inside a question,
+asked as `reference/asking.md` in the plugin root says.
 
 ## 1. Scope
 

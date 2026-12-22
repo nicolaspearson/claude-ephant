@@ -25,9 +25,9 @@ The format is `references/template.md`:
 
 ## Following the plan skill
 
-Asking, Asking in rounds, Grounding, Designs and the Review loop are `plan/SKILL.md`'s, in the skills directory holding this skill's base directory. Read those sections there and follow them. In `new`, the spec stands where they say a plan or a draft, and `new` here where they say `new` or `convert`; `plans` runs `convert` there, with the differences its step 2 lists; `adopt` asks as Asking and Asking in rounds say, and grounds nothing, since it reads plans already written. Explorers and architects are briefed there as for a plan, an explorer's angle being a repository the programme touches, its checkout a sibling of this one or asked of the user: at most 3 explorers before a round, as Grounding says, the repositories left over explored before a later round.
+Every question this skill asks follows `reference/asking.md` in the plugin root. Asking in rounds, Grounding, Designs and the Review loop are `plan/SKILL.md`'s, in the skills directory holding this skill's base directory. Read those sections there and follow them. In `new`, the spec stands where they say a plan or a draft, and `new` here where they say `new` or `convert`; `plans` runs `convert` there, with the differences its step 2 lists; `adopt` asks in rounds as `reference/asking.md` says, and grounds nothing, since it reads plans already written. Explorers and architects are briefed there as for a plan, an explorer's angle being a repository the programme touches, its checkout a sibling of this one or asked of the user: at most 3 explorers before a round, as Grounding says, the repositories left over explored before a later round.
 
-Asking's rule holds for a question about what the user wants included too: each carries its recommended answer as its first option, and none is asked open. A question the user leaves unanswered goes into `## Open questions` with a `blocks:` line naming each id its answer could change.
+A question about what the user wants included carries its recommended answer first too, and none is asked open. A question the user leaves unanswered goes into `## Open questions` with a `blocks:` line naming each id its answer could change.
 
 In `new`, and only there, the Review loop differs in three steps:
 
@@ -70,7 +70,7 @@ With no argument.
 
 1. Run `ele spec check <spec>` and `ele spec check --run <spec>`; with no path, both without one, which checks every `kind: spec` file under `.documentation/specs/` of the checkout. Done when both outputs are in hand
 2. Report each spec's verdict at both levels as printed, then each problem with its line and a proposed fix. A question that blocks takes the user's answer or ruling, as `new` step 3 says, never your edit; a plan not started takes its `ele plan start` command. Done when both levels are reported and every problem has a proposed fix
-3. Where a fix is an edit to the spec or to a plan, ask which to apply, the old text beside the new in the question's text or an option's `preview`; edit on approval, then run both commands again. Done when both are reported after the last edit, or the user has declined
+3. Where a fix is an edit to the spec or to a plan, ask which to apply, the old text beside the new in the question's text; edit on approval, then run both commands again. Done when both are reported after the last edit, or the user has declined
 
 ## adopt <plan>
 
