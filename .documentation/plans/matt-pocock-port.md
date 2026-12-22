@@ -347,7 +347,7 @@ burn less time and fewer tokens, with no drop in quality."
     its reviewer read the file, list it among files read and open Conventions
     by naming it; one over a notes-only change had its reviewer read
     conventions-prose.md but not the file. Full mode was not run
-- [ ] grill-skill: `plugin/skills/grill/`, model-invoked. It maps the design
+- [x] grill-skill: `plugin/skills/grill/`, model-invoked. It maps the design
       as a tree of decisions, launches at most 3 `ele:explorer` agents for
       facts before the first round, asks each round's frontier by
       `reference/asking.md`, and ends when the frontier is empty and the user
@@ -393,9 +393,16 @@ burn less time and fewer tokens, with no drop in quality."
     as wrap's open questions are, by wrap's Ask step less `Grill`; a round
     answered by a typed message ends the run's notes-ask exemption, accepted
     and documented
-  - next: the done-when's real session grilling a two-level design on this
-    clone's plugin: rounds through the question tool, level two only after
-    level one is answered, one decision note per outcome
+  - asserted in the grill-skill commit: in a fresh interactive Claude Code
+    2.1.352 session on this clone's plugin at 12333b0, asked in plain words to
+    grill a two-level design, the skill was model-invoked; each of its four
+    rounds and the Confirm was a question-tool call, the design's second level
+    was asked only after round 1's answer returned, and the 9 confirmed
+    outcomes became 9 decision notes, one per outcome; the Stop-hook test went
+    red under three mutations. Four of the five grill pickers came back with
+    the recommended option and no key sent, cause not checked, so a person's
+    confirmation is not shown; the explorer launch and the open-decision Keep
+    path ran in no live session
   - done when a real session grilling a two-level design asks each round
     through the question tool, the second level only after the first is
     answered, and writes one decision note per outcome; a test of a Stop
@@ -407,7 +414,6 @@ burn less time and fewer tokens, with no drop in quality."
       plan's Decision, and each settled term as a glossary line, and writes
       each on approval. With neither present it says so and keeps notes only.
       design.md's Grill section and the grill docs page describe the mode
-  - blocked: grill-skill
   - done when a run in a scratch repository holding `docs/adr` and
     `GLOSSARY.md` proposes an ADR draft for an architectural outcome, none for
     a minor one, and a glossary line for a settled term; and a run in one

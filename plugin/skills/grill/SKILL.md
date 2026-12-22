@@ -28,7 +28,7 @@ Done when the frontier holds nothing but decisions waiting on a measurement or a
 
 ## 3. Confirm
 
-Ask one question whose text holds the whole: each settled decision with its reason, and each left open with what it waits on. Options: `Confirm` (Recommended) and `Reopen`. On `Reopen`, ask which, multi-select, the settled decisions as options. Go back to step 2 with each named decision open again.
+Ask one question whose text holds the whole: each settled decision with its reason, and each left open with what it waits on. Options: `Confirm` (Recommended) and `Reopen`. On `Reopen`, ask which, multi-select, the settled decisions as options, as `reference/asking.md` says. Go back to step 2 with each named decision open again.
 
 Done when the user confirms.
 

@@ -28,10 +28,10 @@ can also type it. With no argument it grills what the conversation is about.
    shows every decision with its reason, and any that wait on a measurement or
    a person. Choose `Reopen`, then which decisions, to go back over them.
    Nothing is changed or written before you confirm
-4. **Keeps the outcome.** Each decision becomes a `decision` note with its
-   reason, by `/ele:remember`. With `auto_note_writes` on they are written
-   without asking, and the report gives each note's id. Each one left open is
-   asked: keep it as a `question` note, make it a plan candidate, or skip it
+4. **Keeps the outcome.** Each decision is proposed as a `decision` note with
+   its reason, by `/ele:remember`, and the report gives each note's id. With
+   `auto_note_writes` on they are written without asking. Each one left open
+   is asked: keep it as a `question` note, make it a plan candidate, or skip it
 
 A round's questions raise no [notes ask](notes-and-recall.md) of their own
 until your next typed message. Answer in the picker: a typed reply is a new
