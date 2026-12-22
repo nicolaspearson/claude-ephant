@@ -628,18 +628,81 @@ burn less time and fewer tokens, with no drop in quality."
     the loop. Steps 3 to 5 left no visible trace: no ranked hypothesis list
     and no stated prediction before the first probe, three hypotheses showing
     only in the closing reply
-  - next: make step 6 begin only once step 5's list is shown, bisection
-    included, each probe stating its prediction first; keep step 1 from
-    reading a commit's diff or naming a culprit; then rerun on a fresh
-    scaffold with a different bug, described in no session or file recall can
-    reach, so this record must not describe it either
+  - as of 2026-12-22: step 1 now names no cause, reads no commit's diff and
+    takes a recalled cause as an unchecked claim, and step 6 starts no probe
+    before step 5's list is shown, each prediction said first, in the skill,
+    the spec and `docs/diagnose.md`; uncommitted, ungated and unreviewed. A
+    second real session on a fresh three-commit scaffold kept step 1's rule
+    but not step 6's: no reply came between the loop and the red regression
+    test, so three probes and the bisection ran with no list and no prediction
+    shown, as step 5 was skipped in the first run. It asked the human-only
+    step as plain text in its closing reply, after the fix, not through the
+    question tool, which the first run used. The scaffold was too small to
+    test the loop-first rule: its explorer traced the one short function by
+    hand, so any bug that a read of one function reveals cannot show whether
+    a cause was guessed before the loop
+  - as of 2026-12-22, the user settled the design in a grill:
+    - step 5 writes `<scratchpad>/hypotheses.md`, ranked, each with its
+      prediction; every probe that changes code cites a hypothesis id, and
+      the closing reply quotes the file; rejected: a checkpoint check alone,
+      because it catches a skip only after the fact and only where the
+      checkpoint runs; rejected: hypotheses optional where bisection names a
+      one-change commit, because the list is the run's visible reasoning
+    - bisection may run right after the loop, as evidence the hypotheses must
+      account for, not a probe; rejected: bisection waiting for and citing
+      the file, because both runs bisected first and it changes no code
+    - where only the user can see the symptom, the loop is a stand-in: before
+      trusting it, ask through the question tool whether its red matches what
+      they see; every later ask, after the fix or a deploy included, goes
+      through the question tool, never closing-reply text; rejected: a harder
+      wording of the question-tool rule alone, and a scaffold-only fix
+    - step 1's edit in the tree stays, since the second run kept it; step 6's
+      gate line gives way to the hypotheses-file rule, the spec and
+      `docs/diagnose.md` following
+  - as of 2026-12-22, premise check over the tree at f8d22b8: the step 6
+    gate forbidding early bisection is in all three files, the skill's step 6
+    opening, the spec's Hypotheses and probes gate bullet and the docs page's
+    item 6, and nothing else forbids it; bisection still sits inside step 6
+    structurally, and loop way 9 says step 6 bisects. None of the three names
+    a hypotheses file, a hypothesis id, a stand-in loop or a ban on asking in
+    the closing reply; Human steps alone requires the question tool, and three
+    asks name no tool: step 2's no-loop ask for access, step 6's done-when
+    "ask the user", and Redact's "ask the user". `docs/diagnose.md` carries
+    step 1's edit only in part: it says names no cause, not no culprit commit,
+    no commit diff or a recalled cause unchecked. `references/CREDITS.md`
+    lists what ele changed and should gain the hypotheses file and the
+    stand-in question; no lint or eval quotes these sections' wording, and
+    `<scratchpad>/` paths pass the citation check. No scaffold under
+    `plugin/evals/` makes more than two commits
+  - as of 2026-12-22: built the grill's design over step 1's edit, in the
+    skill, the spec, `docs/diagnose.md` and CREDITS. Step 5 writes
+    `<scratchpad>/hypotheses.md` with ids. Each probe states its id and
+    prediction first, and a code-changing probe runs only when it cites one.
+    Verdicts are written back, and the closing reply quotes the file.
+    Bisection is its own section, open once the loop has gone red, as
+    evidence and not a probe; a commit it names after the file is written is
+    checked against each open hypothesis. Every ask, after the fix included,
+    goes through the question tool. Where only the user sees the symptom,
+    step 3 asks whether the loop's red matches, and a no sends it back to
+    step 2. These lines replace the earlier lines on step 6's list gate.
+    Forced gate green; test-omp is intermittent and fails at HEAD too. No
+    real session has run the changed skill
+  - next: rerun on a fresh scaffold whose bug is data-dependent across files
+    (input read in one, transformed in a second, wrong in a third, the
+    introducing commit's change harmless-looking on its own), in a repository
+    no ele owner covers so recall stays blind. Its report presents the
+    symptom as one only the user sees, such as output on their screen that
+    the loop stands in for, so the stand-in question the done-when names
+    applies
   - done when a real session given a scaffolded regression across three named
     commits runs a named loop command red before its first edit to any file
     but the loop's own, names the introducing commit with the bisection
-    leaving HEAD and the working tree as it found them, shows the regression
-    test red before the fix and green after, asks a planted human-only step
-    through the question tool, runs `ele:checkpoint`, leaves no debug tag in
-    the tree, and makes no git write
+    leaving HEAD and the working tree as it found them, writes the ranked
+    hypotheses file before its first code-changing probe with each such probe
+    citing a hypothesis id, asks through the question tool whether the loop's
+    red matches what the user sees before trusting it, shows the regression
+    test red before the fix and green after, runs `ele:checkpoint`, leaves no
+    debug tag in the tree, and makes no git write
 - [ ] dev-bug-handoff: `/ele:dev`'s intake, after its size check and before
       its explorers, recognises a bug report and loads `ele:diagnose`, saying
       dev called it; diagnose's own explorer stands in for dev's, so recall

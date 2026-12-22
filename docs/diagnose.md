@@ -15,24 +15,33 @@ something broken or slow. You can also type it.
 ## A run
 
 1. **Maps the area.** One explorer reads the code path, the tests that reach
-   it and when it last worked, and searches earlier sessions
+   it and the commits that touched it, and searches earlier sessions. It names
+   no cause and no culprit commit yet, and reads no commit's diff: that waits
+   for the loop, bisection and the hypotheses. A cause an earlier session
+   suggested comes back as a claim to test
 2. **Builds a loop.** A failing test, an HTTP call, a CLI run on a fixture,
    a replayed trace or another of ten ways, tightened until it asserts your
    symptom, gives the same verdict every run and takes seconds. You see the
    command and its red output. Where none can be built it stops, says what it
-   tried and asks you for access or a redacted log
-3. **Reproduces and minimises.** It cuts the scenario down until every part
-   left is needed for the failure
+   tried and asks you for access or a redacted log. For a bug between two
+   known commits, from here on it can run the loop over copies of each commit
+   in the scratchpad, never moving your checkout, and the commit it finds is
+   evidence the hypotheses must explain
+3. **Reproduces and minimises.** Where only you can see the symptom, on your
+   device or in production, it asks you whether the loop's red output matches
+   what you see before trusting it, and builds another loop if not. It cuts
+   the scenario down until every part left is needed for the failure
 4. **Checks the report.** It asks whether what the loop catches is wrong by
    the code's contract or only unexpected, and asks you where the report looks
    wrong
-5. **Ranks hypotheses.** Three to five, each with a prediction that would
-   prove it wrong. It shows the list and carries on; reply to re-rank it
-6. **Probes.** One prediction a probe, debug lines under one tag, and each
+5. **Ranks hypotheses.** Three to five, each with an id and a prediction that
+   would prove it wrong, written to a `hypotheses.md` in the session's
+   scratchpad. It shows the list and carries on; reply to re-rank it
+6. **Probes.** Only once the file exists, each probe naming the hypothesis id
+   it tests and its prediction before it runs, and its verdict written back to
+   the file. One prediction a probe, debug lines under one tag, and each
    probe's change undone once its prediction is read. A slow path is measured
-   against a baseline taken before minimising. For a bug between two known
-   commits it runs the loop over copies of each commit in the scratchpad,
-   never moving your checkout
+   against a baseline taken before minimising
 7. **Writes the regression test** at a seam that runs the bug as its caller
    does, and shows it red. Where no such seam exists, that is reported as the
    finding
@@ -40,19 +49,22 @@ something broken or slow. You can also type it.
    green, and checks the debug tag is gone from the tree, then runs a
    [checkpoint](checkpoint-and-ticket-audit.md#checkpoint)
 
-At any step it asks you for what only you can do, such as a click in a
-running app, one step a question. Signing in stays yours: never type a secret
-into an answer or a `!` command. A variable you export in your terminal
-mid-session never reaches the session's shell, so where the loop needs a
-secret it asks which secret manager you use: you store the secret once in your
-own terminal, and the loop runs under the manager's wrapper, which injects it
-into that one command. With no manager, or one without such a wrapper, read it
-without echo in a terminal, `read -rs NAME && export NAME`, so it stays out of
-your shell history, and resume the session from there.
+Every question it has for you comes as a question prompt with options in the
+session, never as text in a reply, a check after the fix or a deploy
+included. At any step it asks you for what only you can do, such as a click
+in a running app, one step a question. Signing in stays yours: never type a
+secret into an answer or a `!` command. A variable you export in your
+terminal mid-session never reaches the session's shell, so where the loop
+needs a secret it asks which secret manager you use: you store the secret
+once in your own terminal, and the loop runs under the manager's wrapper,
+which injects it into that one command. With no manager, or one without such
+a wrapper, read it without echo in a terminal, `read -rs NAME && export NAME`,
+so it stays out of your shell history, and resume the session from there.
 
-Its last reply lists each hypothesis with its verdict, the cause, the loop
-command and the test. It makes no git write and writes no commit message.
-Secrets in anything it shows are written `<REDACTED>`.
+Its last reply quotes the hypotheses file, each hypothesis with its verdict,
+and names the cause, the loop command and the test. It makes no git write and
+writes no commit message. Secrets in anything it shows are written
+`<REDACTED>`.
 
 ## Credits
 

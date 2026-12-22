@@ -14,9 +14,10 @@ human-only step through the question tool instead; bisects over commits
 exported to the scratchpad in place of `git bisect run`, so git stays
 read-only; drops the ask for temporary production instrumentation where no
 loop can be built; and writes no commit or pull request text, which the
-checkpoint owns. The explorer, the premise attack, the restore of every
-probe's change, the two endings, the closing reply's
-verdicts and the checkpoint are ele's own.
+checkpoint owns. The explorer, the premise attack, the stand-in check of a
+loop against what only the user sees, the hypotheses file each code-changing
+probe cites, the restore of every probe's change, the two endings, the closing
+reply quoting the file and the checkpoint are ele's own.
 
 mattpocock-skills is released under this licence:
 
