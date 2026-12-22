@@ -14,9 +14,9 @@ Tool and path names follow `reference/harness.md` in the plugin root.
 
 Restate what is being grilled in a line or two, from the argument or the conversation; with neither, ask for it. Map it as a tree of decisions, each branching into the decisions that hang off it.
 
-Where a decision needs a fact from the code, the data or the tools, launch at most 3 `ele:explorer` agents in one message, one per angle, before the first round. Read no code yourself first, since a session that reads it launches no explorer, and so runs no recall. Brief each by absolute path: `reference/explorer.md` in the plugin root, the directory holding `skills/`, the file to follow; the user's global instructions and the repository's `CLAUDE.md` or `AGENTS.md`, the convention files; and give it its question and angle. Where `ele:explorer` is not listed, launch the general agent with the same brief, passing `effort: medium`. Ask nothing while they run: a question asked before the facts are in may change, or come back in an extra batch.
+Where a decision needs a fact from the code, the data or the tools, launch at most 3 `ele:explorer` agents before the first round, by the Explorers section of `reference/launching.md` in the plugin root. Ask nothing while they run: a question asked before the facts are in may change, or come back in an extra batch.
 
-Find the repository's ADRs by the ADRs section of `reference/plan-practices.md` in the plugin root, and `GLOSSARY.md` at the repository root, and read the glossary and each accepted ADR, as that section counts one. An accepted ADR is a settled constraint: a decision it answers is not asked, and one it rules out is asked in a round as whether to supersede it.
+Find the repository's ADRs by the ADRs section of `reference/plan-practices.md` in the plugin root, and `GLOSSARY.md` at the repository root, and read the glossary and each accepted ADR, as that section counts one, and hold each round to them by its Held to rule.
 
 Done when the tree is mapped, every explorer has reported, and the glossary and each accepted ADR are read, or known absent.
 

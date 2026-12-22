@@ -9,9 +9,9 @@ from their primary sources as of 2026-10-29, each with ele's verdict:
 - **Rejected**: with the reason
 - **Already**: naming where ele does it today
 
-Written for the plan reviewer, `/ele:plan new` and the closing fold to read,
-with ele's [severity scale](#severity) for a draft's findings and its [rule for
-finding ADRs](#adrs).
+Written for the plan reviewer, `/ele:plan new`, `/ele:grill` and the closing
+fold to read, with ele's [severity scale](#severity) for a draft's findings
+and its [rule for finding ADRs](#adrs).
 It covers the practices that bear on how a plan is written, reviewed and
 closed and how a decision is recorded. Left out: each tool's mechanics, such as
 its CLI flags, length bounds, file names, placeholders and editor keys, and
@@ -282,7 +282,8 @@ level as any finding does.
 
 ## ADRs
 
-How a draft finds the ADRs it is held to, and how an ADR is numbered:
+How a draft, a grill or a closing fold finds the ADRs it is held to, what
+holding to one means, and how an ADR is numbered:
 
 - **Where**: `docs/adr`, `.documentation/adr` or MADR's `docs/decisions` under
   the repository root, or the directory the repository's `CLAUDE.md` names,
@@ -297,10 +298,14 @@ How a draft finds the ADRs it is held to, and how an ADR is numbered:
   any case, starts with `accepted`, `partially accepted`, `proposed`,
   `rejected`, `deprecated` or `superseded`, "Superseded by …" being
   superseded and "Proposed — deferred …" proposed
-- **Accepted**: only an accepted ADR binds a draft; one with no status line at
-  all counts as accepted, since such a record is written once decided. A
-  partially accepted one binds for the part its status says is in force. Any
-  other status is context only
+- **Accepted**: only an accepted ADR binds a draft, a round or a Decision;
+  one with no status line at all counts as accepted, since such a record is
+  written once decided. A partially accepted one binds for the part its status
+  says is in force. Any other status is context only
+- **Held to**: an accepted ADR is a settled constraint. A question it answers
+  is not asked; anything it rules out, a wish, a grill decision or a plan
+  Decision, is said to be ruled out, and whether to supersede the ADR is a
+  question of its own
 - **Series**: `NNNN-slug.md`, `NNN-slug.md`, or `ADR_<TOPIC>_NNN_<SLUG>.md`
   numbered per topic. The next number is the highest in the series plus one,
   at the series' width; per topic, the highest in that topic, a new topic
@@ -418,9 +423,9 @@ How a draft finds the ADRs it is held to, and how an ADR is numbered:
   (Nygard, MADR). Adopted in plan-audit's Close mode: the next number in the
   repository's series; superseding is its own question
 - **Status values** proposed, accepted, deprecated, superseded, and MADR's
-  rejected (Nygard, MADR). Adopted in [ADRs](#adrs) below, which
-  `plan/reviewers/plan.md`'s Read and the plan skill's Grounding apply: only
-  an accepted ADR binds a draft
+  rejected (Nygard, MADR). Adopted in [ADRs](#adrs) above, which
+  `plan/reviewers/plan.md`'s Read, the plan skill's Grounding, `/ele:grill`'s
+  Map and plan-audit's Close mode apply: only an accepted ADR binds
 - **A minimal record: context, the decision and why, in a few sentences**
   (MADR's minimal template; domain-modeling's 1-3 sentences). Adopted in
   plan-audit's Close mode where the repository's format is that short;

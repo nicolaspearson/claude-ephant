@@ -107,8 +107,8 @@ tools, since another plugin's names change between versions.
 
 - 2 or 3 `ele:explorer` agents, one per angle, in one message, before dev reads
   any code: a session that reads the code itself launches no explorer, and so
-  runs no recall. Each is briefed as `/ele:plan`'s Grounding briefs one, plus
-  the task in the user's words
+  runs no recall. Each is briefed by `plugin/reference/launching.md`'s
+  Explorers section, plus the task in the user's words
 - 2 `ele:architect` agents only where the design is a real choice, each under a
   constraint pulling it its own way, briefed as `/ele:plan`'s Designs briefs
   them. None otherwise, since each costs an opus run

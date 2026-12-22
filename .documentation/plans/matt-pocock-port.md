@@ -490,18 +490,59 @@ burn less time and fewer tokens, with no drop in quality."
     notes only, and the description reverted to HEAD's, under which
     grill-skill's tick showed model invocation. The forced full gate was green
     before the fixes; a regate of the checks they touched was green after
-- [ ] explorer-brief: the explorer launch-and-brief paragraph, copied with
+- [x] explorer-brief: the explorer launch-and-brief paragraph, copied with
       small drifts in dev's Explore step, plan's Grounding and grill's Map,
-      gets one home the three skills point at, as design.md's one-file rule
-      for shared skill rules says. Not `plugin/reference/explorer.md` as is,
-      since every explorer reads that file (from grill-skill's checkpoint,
-      2026-12-22). The accepted-ADR-as-constraint rule, stated in plan's
-      Grounding and grill's Map and already worded apart, moves to the ADRs
-      section of `plugin/reference/plan-practices.md` the same way (from
-      grill-docs's checkpoint, 2026-12-22)
-  - done when dev, plan and grill each point at one shared paragraph, plan
-    and grill at the ADRs section for the accepted-ADR rule, and a grep finds
-    no copy of either in the three
+      and in part in ticket-audit's brief, gets one home the four skills
+      point at, as design.md's one-file rule for shared skill rules says.
+      Not `plugin/reference/explorer.md` as is, since every explorer reads
+      that file (from grill-skill's checkpoint, 2026-12-22). The
+      accepted-ADR-as-constraint rule, stated in plan's Grounding and grill's
+      Map and already worded apart, moves to the ADRs section of
+      `plugin/reference/plan-practices.md` the same way (from grill-docs's
+      checkpoint, 2026-12-22)
+  - done when dev, plan, grill and ticket-audit each point at one shared
+    paragraph, plan, grill and plan-audit's Close mode at the ADRs section for
+    the accepted-ADR rule, and a grep finds no copy of either in them
+  - as of 2026-12-22, the user chose the home: a new launcher-facing
+    `plugin/reference/launching.md` with an Explorers section holding the
+    brief, joining design.md's one-file list; each skill keeps its own
+    when-to-launch and closing sentence
+  - as of 2026-12-22, premise check at 1b200b3: the three copies stand in
+    dev's `## 2. Explore`, plan's `## Grounding` and grill's `## 1. Map`,
+    drifting on how many explorers (dev "2 or 3", the others "at most 3"),
+    when (dev always, plan before each round resting on unfound facts, grill
+    only where a decision needs a fact), "the directory holding `skills/`"
+    (absent from plan's copy), the brief's content (dev adds the task in the
+    user's words and a done angle), the effort reason (absent from grill's)
+    and each copy's closing sentence, which stays its own. A fourth, partial
+    copy sits in ticket-audit's brief, which plan-audit reuses. Pointers into
+    the paragraph that must still resolve: plan's Premise check "as Grounding
+    does", plan's Designs and dev's step 4 "the convention files … names",
+    spec's "briefed there as for a plan" and "each ADR Grounding found", and
+    design.md's description of Grounding's brief
+  - as of 2026-12-22: `plugin/reference/explorer.md` is addressed to the
+    explorer and named only in explorer briefs, so a launch rule there reaches
+    no launcher. Launcher-facing reference files include `asking.md`,
+    `errors.md`, `harness.md`, `writing-for-agents.md`, and `plan-practices.md`
+    read by launchers and reviewers alike; a new home joins design.md's
+    Constraints list of one-file rules. No lint checks a prose "X section of
+    `reference/…`" pointer
+  - as of 2026-12-22: plan-practices.md's ADRs section's Accepted part says
+    only an accepted ADR binds a draft and another status is context; it does
+    not say an answered question is not asked nor that a ruled-out wish raises
+    superseding. Its wording is draft-only and its audience line leaves grill
+    out, so the move widens both. plan-audit's Close mode states the supersede
+    question a third way, not checked whether it should point there too
+  - asserted in the explorer-brief commit: dev's Explore step, plan's
+    Grounding and Premise check, grill's Map and ticket-audit's §2 brief each
+    point at the Explorers section of the new `plugin/reference/launching.md`;
+    plan's Grounding, grill's Map and plan-audit's Close mode point at the
+    Held to rule of plan-practices.md's ADRs section. A grep of dev, plan,
+    grill, ticket-audit and plan-audit for the brief's and the rule's phrases
+    (explorer.md in the plugin root, effort: medium, launches no explorer,
+    settled constraint, whether to supersede) finds none of them there; they
+    stand in launching.md and plan-practices.md. design.md and dev.md name
+    the new home. Skill text only, no live session run
 - [ ] diagnose-skill: `plugin/skills/diagnose/`, model-invoked. In order: one
       `ele:explorer` for the area, which runs recall; redact every secret and
       build loops against environment variables; a feedback loop first, from
@@ -700,6 +741,13 @@ burn less time and fewer tokens, with no drop in quality."
   - blocked: uninstall
   - done when the three counts are written, any zero with its reason, and any
     error found has an inbox item or a fix
+- [ ] adr-supersede-status: superseding an ADR, from `/ele:grill` or
+      plan-audit Close mode, never sets the old record's status to "Superseded
+      by …", which plan-practices.md's ADRs section reads, so the next run
+      takes it as still accepted; a gap Close mode had before grill reached it
+      (from grill-docs's checkpoint, 2026-12-22)
+  - done when a supersede from grill or Close mode rewrites the old ADR's
+    status line, and the ADRs section reads that record as context
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/matt-pocock-port.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
@@ -707,10 +755,9 @@ burn less time and fewer tokens, with no drop in quality."
 
 ## Inbox
 
-- 2026-12-22, from grill-docs's checkpoint: superseding an ADR, from
-  `/ele:grill` or plan-audit Close mode, never sets the old record's status to
-  "Superseded by …", which plan-practices.md's ADRs section reads, so the next
-  run takes it as still accepted; a gap Close mode had before grill reached it
+- 2026-12-22, from explorer-brief's checkpoint: the architect
+  launch-and-brief, copied in dev's Design step and plan's Designs, gets an
+  Architects section in `plugin/reference/launching.md` the two point at
 
 ## Out of scope
 

@@ -145,24 +145,22 @@ corpus is still the ticket's map, or the ticket alone where it has none, and the
 premises scope is that ticket and its blockers, closed ones included.
 
 §3 to §8 never run in this session: each method runs in an `ele:explorer`
-agent of its own, all launched in one message once the scope is approved.
-Where `ele:explorer` is not listed, launch the general agent with the same
-brief, passing `effort: medium`. A method run here fills the session with the
+agent of its own, or, where it is split by cluster below, in one per cluster,
+each method or cluster its angle. Launch them all once the scope is approved,
+by the Explorers section of `reference/launching.md` in the plugin root, the
+directory holding `skills/`. A method run here fills the session with the
 corpus and the code it opens, and every later step pays for them.
 
-Every subagent this audit launches gets the same brief, by absolute path where
-it is a file: `reference/explorer.md` in the plugin root, the directory
-holding `skills/`, the file to follow, and its In an audit section; this file,
-and the method it runs; the user's global instructions and the repository's
-`CLAUDE.md` or `AGENTS.md`, the convention files; the corpus directory, what
-§0 recalled, §1's earlier rulings with their labels, the user's rulings and
-answers so far, the repository list with which are ours and which clones are
-current, §1's frontier with the native blocking links and each `?` blocker's
-state it fetched, which the corpus does not hold and the subagent cannot
-fetch, and the scope the user approved (proposed below). It hands back
-questions instead of asking the user; put them to the user, then resume the
-same subagent with the answers rather than starting another. §9 and §10 stay
-here.
+Every subagent this audit launches gets that section's brief, plus: the In an
+audit section of `reference/explorer.md`; this file by absolute path, and the
+method it runs; the corpus directory, what §0 recalled, §1's earlier rulings
+with their labels, the user's rulings and answers so far, the repository list
+with which are ours and which clones are current, §1's frontier with the
+native blocking links and each `?` blocker's state it fetched, which the corpus
+does not hold and the subagent cannot fetch, and the scope the user approved
+(proposed below). It hands back questions instead of asking the user; put them
+to the user, then resume the same subagent with the answers rather than
+starting another. §9 and §10 stay here.
 
 Every method runs fresh on this corpus, earlier runs this session included. As
 of 2026-10-15 a corpus-wide hash never once let a method stand: every run,
