@@ -56,7 +56,7 @@ Done when every proposal but the handoff and each open question answered `Grill`
 
 ## 4. Grill
 
-No open question answered `Grill`: write the handoff as step 3 says, and go on. Otherwise, for each one so answered, once every other proposal is written: settle it with the user in rounds, as `reference/asking.md` says, each question with its recommended answer first. Settled, propose the outcome and its reason as a `decision` note, asked or written as step 3 says of a note. Not settled, because it waits on a measurement or a person, or the user stops: ask again with `Note`, `Candidate` and `Skip`, and write as step 3 says. Then write the handoff as step 3 says.
+No open question answered `Grill`: write the handoff as step 3 says, and go on. Otherwise, for each one so answered, once every other proposal is written: settle it with the user in rounds, as `reference/asking.md` says, each question with its recommended answer first. Settled, propose the outcome and its reason as a `decision` note, as `/ele:grill`'s Keep step proposes one, asked or written as step 3 says of a note. Not settled, because it waits on a measurement or a person, or the user stops: ask again with `Note`, `Candidate` and `Skip`, and write as step 3 says. Then write the handoff as step 3 says.
 
 Done when every open question answered `Grill` has a decision, a note, a plan candidate or a skip, and the handoff is written or skipped as step 3 says.
 

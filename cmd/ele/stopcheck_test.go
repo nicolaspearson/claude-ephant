@@ -755,6 +755,28 @@ func TestRunStopCheckKeepsASubagentsEditBeforeACheckpoint(t *testing.T) {
 	require.Equal(t, stopOutput{HookSpecificOutput: continueWith(rememberReason)}, output, "a delegated edit made before the checkpoint, read only once it began, is kept")
 }
 
+func TestRunStopCheckLeavesAModelInvokedGrillRunsRoundsOutOfNotes(t *testing.T) {
+	run := newStopCheckRun(t)
+	question := `{"type":"tool_use","name":"AskUserQuestion","input":{"questions":[{"header":"Store","question":"Q1: Which store?"}]}}`
+
+	run.respond(1000, `{"type":"tool_use","name":"Skill","input":{"skill":"ele:grill"}}`)
+	run.respond(1000, question)
+	run.respond(1000, stopCheckText)
+	raw, _ := run.stop(run.gateway, false)
+	require.Empty(t, raw, "a grill round asks for no notes")
+
+	run.write(`{"type":"user","sessionId":"` + run.session + `","origin":{"kind":"task-notification"},"promptSource":"system","message":{"content":"<task-notification>explorer done</task-notification>"}}`)
+	run.respond(1000, question)
+	run.respond(1000, stopCheckText)
+	raw, _ = run.stop(run.gateway, false)
+	require.Empty(t, raw, "a round asked after an explorer's wake, with no prompt between, asks for no notes")
+
+	run.prompt()
+	run.respond(1000, question)
+	_, output := run.stop(run.gateway, false)
+	require.Equal(t, continueWith(rememberReason), output.HookSpecificOutput, "after the next prompt, a question is work again")
+}
+
 func TestRunStopCheckLeavesAPlanRunsQuestionsOutOfNotes(t *testing.T) {
 	run := newStopCheckRun(t)
 	question := `{"type":"tool_use","name":"AskUserQuestion","input":{"questions":[{"header":"Plan","question":"Which plan?"}]}}`

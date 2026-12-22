@@ -21,7 +21,7 @@ const launchesLine = "ele-launches"
 // The plugin's skill directory and agent file names: omp 19.4.9 drops the plugin prefix as of 2026-12-08, so these names get theirs back.
 var (
 	eleAgents = []string{"architect", "checkpoint-reviewer", "explorer", "plan-reviewer", "report-reviewer", "review-reader", "session-reviewer"}
-	eleSkills = []string{"checkpoint", "dev", "flag", "handoff", "mine", "plan", "plan-audit", "pr", "recall", "recipe", "remember", "review", "setup", "spec", "super-agent", "ticket-audit", "wrap", "write-report"}
+	eleSkills = []string{"checkpoint", "dev", "flag", "grill", "handoff", "mine", "plan", "plan-audit", "pr", "recall", "recipe", "remember", "review", "setup", "spec", "super-agent", "ticket-audit", "wrap", "write-report"}
 )
 
 var (

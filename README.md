@@ -115,6 +115,7 @@ omp:
 | Skill              | What it does                                                                     | Guide                                          |
 | ------------------ | -------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `/ele:dev`         | Take a task too small for a plan from an agreed done-when to a checkpoint        | [Dev](docs/dev.md)                             |
+| `/ele:grill`       | Settle a plan or design in rounds of questions, each outcome kept as a note      | [Grill](docs/grill.md)                         |
 | `/ele:plan`        | Work a plan one item, or one group's batch, a session, or write a new one        | [Plans](docs/plans.md)                         |
 | `/ele:plan-audit`  | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
 | `/ele:recipe`      | Keep a procedure you will run again as a skill of your own, or audit your skills | [Recipes](docs/recipes.md)                     |
@@ -247,6 +248,8 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
 - [Super-agent](docs/super-agent.md): a spec's plans run in Rex tabs, one an
   item, with every question, commit and push decision in one session
 - [Dev](docs/dev.md): one task from done-when to checkpoint
+- [Grill](docs/grill.md): a plan or design settled in rounds of questions
+  before it is built
 - [Recipes](docs/recipes.md): procedures kept as your own skills
 - [Checkpoint and ticket-audit](docs/checkpoint-and-ticket-audit.md): review
   before done, and tickets checked against the code
@@ -370,3 +373,5 @@ test seams and slices are adapted from the same source; their notice is in
 The guide to writing for agents is adapted from the same source; its notice is
 in the last section of
 [plugin/reference/writing-for-agents.md](plugin/reference/writing-for-agents.md).
+The `/ele:grill` skill is adapted from the same source; its notice is in
+[plugin/skills/grill/references/CREDITS.md](plugin/skills/grill/references/CREDITS.md).

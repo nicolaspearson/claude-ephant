@@ -365,6 +365,37 @@ burn less time and fewer tokens, with no drop in quality."
       `README.md`; a docs page; the `eleSkills` entry
   - as of 2026-12-22: `plugin/reference/asking.md` exists; the skill points
     at it
+  - as of 2026-12-22, premise check at b1d2d1e: `plugin/skills/grill/`
+    absent; `planNames` holds `ele:plan`, `ele:spec`, `ele:super-agent`,
+    matched on a typed command or a Skill call (`internal/transcript`
+    `EventSkill`), only AskUserQuestion exempted, cleared at the next prompt
+    (`cmd/ele` `advance`). Every existing member is typed-only, so no test
+    drives the Skill-call path: grill's test drives a `Skill` tool_use with
+    `"skill":"ele:grill"`. Under omp the `ele:` prefix depends on the
+    `eleSkills` entry (`internal/transcript` `skillName`)
+  - as of 2026-12-22: asking.md's Rounds holds the frontier rule but not the
+    end rule (frontier empty and the user confirms the whole); grill states it
+  - as of 2026-12-22: wrap's Grill step already takes its rounds from
+    `reference/asking.md`; what remains there is naming the grill skill
+  - as of 2026-12-22: besides stop-check.md, the super-agent spec lists the
+    exempt runs and gains grill; `advance`'s doc comment names `planNames`;
+    `docs/plans.md` and `docs/specs.md` state only their own skill's exemption
+  - as of 2026-12-22: rex-ask-audits not landed; `planNames` holds neither
+    audit
+  - as of 2026-12-22: written: `plugin/skills/grill/` with its credit;
+    `ele:grill` in `planNames`, with a test that a Skill-started grill's
+    rounds raise no notes ask across a wake until the next prompt (red under
+    three mutations: grill dropped from the list, a wake read as a prompt, a
+    prompt not ending the run); stop-check.md, design.md's Grill section,
+    dev.md's exception, wrap's pointer, the docs rows and page, and the
+    `eleSkills` entry. The forced gate exited 0
+  - as of 2026-12-22: the user chose: a decision grill leaves open is asked
+    as wrap's open questions are, by wrap's Ask step less `Grill`; a round
+    answered by a typed message ends the run's notes-ask exemption, accepted
+    and documented
+  - next: the done-when's real session grilling a two-level design on this
+    clone's plugin: rounds through the question tool, level two only after
+    level one is answered, one decision note per outcome
   - done when a real session grilling a two-level design asks each round
     through the question tool, the second level only after the first is
     answered, and writes one decision note per outcome; a test of a Stop
@@ -585,6 +616,12 @@ burn less time and fewer tokens, with no drop in quality."
       .documentation/plans/matt-pocock-port.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-22, from grill-skill's checkpoint: the explorer launch-and-brief
+  paragraph is copied, with small drifts, in dev's Explore step, plan's
+  Grounding and grill's Map; give it one home the three skills point at, as
+  design.md's one-file rule for shared skill rules says. Not
+  `plugin/reference/explorer.md` as is, since every explorer reads that file
 
 ## Out of scope
 

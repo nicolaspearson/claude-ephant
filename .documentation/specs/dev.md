@@ -142,7 +142,9 @@ tools, since another plugin's names change between versions.
 ## In the plugin
 
 - `plugin/skills/dev/SKILL.md`, `disable-model-invocation: true`: a flow
-  launching several agents should not start itself, as `/ele:plan` does not
+  launching several agents should not start itself, as `/ele:plan` does not.
+  `/ele:grill` is the exception: asked to grill, the user has already chosen
+  the flow, and it acts on nothing before they confirm
 - The agents are `ele:explorer` and `ele:architect`, their roles in
   `plugin/reference/explorer.md` and `plugin/reference/architect.md`
 - `plugin/evals/dev-size-gate` hands dev a task spanning several sessions and
