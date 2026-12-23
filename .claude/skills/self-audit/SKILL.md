@@ -1,5 +1,5 @@
 ---
-description: Audit ele from its own records over a window, by default the last 7 days. It reads Stop-hook blocks with their replies, sorts the unchecked checkpoint-gate blocks into real and false by cause, and reads the notes-ask replay, the checkpoint log and the mining backlog's age, proposing what it finds as plan candidates in this repository. Use when asked to self-audit ele, to check how ele's hooks and checkpoints behaved lately, to re-measure the checkpoint gate's false blocks or why it blocked, or what in ele's own records is worth a plan.
+description: Audit ele from its own records over a window, by default the last 7 days. It reads Stop-hook blocks with their replies, sorts the unchecked checkpoint-gate blocks into real and false by cause, and reads the notes-ask replay, the checkpoint log, the user's flags and the mining backlog's age, proposing what it finds as plan candidates in this repository. Use when asked to self-audit ele, to check how ele's hooks and checkpoints behaved lately, to re-measure the checkpoint gate's false blocks or why it blocked, or what in ele's own records is worth a plan.
 name: self-audit
 ---
 
@@ -22,10 +22,11 @@ Make a scratch directory with `mktemp -d` and write each source's output and err
    - **Replay.** `ele stop-check --replay --since <first day> > <dir>/replay.jsonl 2> <dir>/replay.err`, a minute or two for a week
    - **Checkpoints.** `ele checkpoint stats --since <first day> > <dir>/stats.txt 2> <dir>/stats.err`
    - **Mining.** `ele mine --report --no-sync > <dir>/mining.txt 2> <dir>/mining.err`, about a minute. The report does not print the mining watermark, so the age is the oldest unjudged unit's: `ele mine --no-sync checkpoint-runs > <dir>/units-runs.jsonl 2> <dir>/units-runs.err` and the same for `review-cycles` into `units-cycles`. The listing shows only units past the watermark that are not held; its error output counts the units held until their session has been quiet an hour, and, when any unjudged unit sits at or before the watermark, prints `at or before the watermark <time>: <n>`, which then makes the age at least the watermark's, since those units sit at or before it and are older than any listed. An empty listing from a command that exited 0 is not a failure: nothing past the watermark is unjudged beyond the held units, so with no watermark line either, mining is current but for those. Listing units makes no model calls. Never run `/ele:mine`: it is typed only and costs model calls
+3. **Flags.** The user's own good or bad marks on session moments, which no other source holds. `ele flag list` reads one owner's project and takes no window, so once Blocks and Replay are in, for each distinct `owner` and `project` pair across `<dir>/blocks.jsonl` and `<dir>/replay.jsonl` that has an owner (a directory no owner covers holds no flags): `ele flag list --owner '<owner>' --project '<project>' > '<dir>/flags-<owner>-<project>.txt' 2> '<dir>/flags-<owner>-<project>.err'`. Keep the flags whose time, printed in UTC, is at or after the window's start in UTC. A project with no Stop in the window goes unread, and with Replay failed, so does one with no block; with no pair that has an owner, Flags is unread
 
 A source whose command exits non-zero, or whose output is empty (an empty mining listing aside, as above), is named in the report with its command and its error output, and the other sources are still read and reported.
 
-Done when each source has its output or its failure in the directory.
+Done when each source has its output or its failure in the directory, or Flags is unread with why.
 
 ## Gate blocks
 
@@ -78,6 +79,7 @@ Each figure is a count with its denominator, taken with `jq` or read from the te
 - **Blocks by version**: each kind's counts split by `.attributes.eleVersion`, so a change that shipped mid-window shows as a shift between builds
 - **Replay**: how many Stops; how many `asked`, the hook's recorded ask, and `asks`, the ask the hook as built would make now; the Stops where the two differ, both ways, with their project and timestamp, split by `stop`, since a `placed` Stop, inferred where the transcript records none, is approximate and a `recorded` one is not; and the counts of `whyNot` and of `trigger`
 - **Checkpoints**: the stats' first line (checkpoints and reviews since the first day), its Mode and Scope lines, and each source in Who found what with at least 5 verdicts and a refuted share of a third or more
+- **Flags**: how many good and how many bad in the window, by owner and project, each bad one quoted with its session and time; or that Flags went unread or read block projects only, with why
 - **Mining**: in each analysis, the age in days of the oldest unit listed, or at least the watermark's age where the error output printed one, or current where it listed nothing and printed none; the units listed, held and behind the watermark; and the report's headline figures
 
 Done when each source that returned output has its figures.
@@ -90,6 +92,7 @@ A finding is a pattern in ele's behaviour worth a plan, with figures as its evid
 - Notes asks followed by no note, by work kind: a large share of asks after `bash` or `question` work with no note following means the ask fires where nothing was worth keeping
 - Replay divergence: Stops where the hook as built decides differently from the recorded one, either a fix that landed since or a regression. The replayed build is `ele version`'s; the recorded Stop's build shows only where a block at that Stop carries `eleVersion`, so name it there and say it is unknown elsewhere
 - A checkpoint source refuted a third of the time or more: a reviewer or gate step producing noise
+- A bad flag on a moment where ele's hook, skill or command acted, one enough, since the user judged it worth marking: say what ele did there, read with `ele show <session> --at <time>`. A bad flag on the model's own work is set aside with that reason
 - Mining older than 30 days: reported with the note that `/ele:mine` would refresh it, never proposed, since it is the user's run to make, not work for a plan
 
 Each finding states the window, the ele version or versions it was seen on, its figures and the quotes it rests on.

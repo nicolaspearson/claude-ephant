@@ -215,6 +215,8 @@ default the last 7 days, it reads:
   from the recorded one
 - `ele checkpoint stats`, for a check or reviewer refuted a third of the time
   or more
+- `ele flag list` for each owner and project with a Stop in the window, a bad
+  flag on ele's own behaviour a finding
 - the mining backlog's age, which it reports but never refreshes: `/ele:mine`
   is yours to run
 
