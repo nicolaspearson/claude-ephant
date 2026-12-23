@@ -228,8 +228,8 @@ func TestFreezeKeepsNoCopiesForABranchReviewOrPastThePathCap(t *testing.T) {
 	require.NoDirExists(t, run+".copies", "a branch review covers commits, which no copy describes")
 	require.NoFileExists(t, fixes)
 
-	under := make([]string, 0, pathCap)
-	for index := range pathCap {
+	under := make([]string, 0, PathCap)
+	for index := range PathCap {
 		under = append(under, fmt.Sprintf("a/%03d.txt", index))
 		writeFile(t, root, under[index], "x\n")
 	}

@@ -21,14 +21,15 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/harness"
 )
 
+// PathCap bounds the dirty paths a State fingerprints; every path is hashed, so the cap bounds each fingerprint's hashing, the hook's included.
+const PathCap = 200
+
 const (
 	// Path lines hold a tab; this line never does.
 	cappedPrefix       = "capped "
 	defaultOpenMinutes = 120
 	deleted            = "-"
 	devNull            = "/dev/null"
-	// Every path is hashed, so the count bounds the hook's runtime.
-	pathCap = 200
 	// Far past the run window; a session idle this long loses its opt-outs.
 	staleAfter = 7 * 24 * time.Hour
 )
@@ -118,8 +119,8 @@ func DirtyPaths(ctx context.Context, root string) ([]string, int) {
 	if directory, err := datadir.Path(); err == nil {
 		paths = outside(paths, root, directory)
 	}
-	if len(paths) > pathCap {
-		return paths[:pathCap], len(paths) - pathCap
+	if len(paths) > PathCap {
+		return paths[:PathCap], len(paths) - PathCap
 	}
 	return paths, 0
 }

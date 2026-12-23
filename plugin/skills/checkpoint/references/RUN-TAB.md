@@ -137,16 +137,16 @@ with `git`. What the refusal names decides the next step, auto-pilot or not:
 
 - **Yours to clear.** The subject is no conventional commit; a path is
   outside the checkout or is a directory; the checkpoint's record does not
-  cover a path; the plan file is not among the paths, does not parse as it
-  stands, or ticks anything but the item; an `align-<n>` tab's plan file is
-  as last committed; git refused the commit on a hook the change can
-  satisfy, such as a formatter's or a linter's; or the item has not
-  reported. Fix what it names and run `ele run commit` again. Where a path's
-  bytes changed or the record does not cover it, first let §8 re-review the
-  change and finish §10 to §12, so the checkpoint's record covers it. Where
-  the item has not reported, run `ele run report` first; where it has, run
-  none in between: the user's yes counts from the tab's last report, so a
-  second report asks for a new one.
+  cover a path, the checkout within the path cap; the plan file is not among
+  the paths, does not parse as it stands, or ticks anything but the item; an
+  `align-<n>` tab's plan file is as last committed; git refused the commit
+  on a hook the change can satisfy, such as a formatter's or a linter's; or
+  the item has not reported. Fix what it names and run `ele run commit`
+  again. Where a path's bytes changed or the record does not cover it, first
+  let §8 re-review the change and finish §10 to §12, so the checkpoint's
+  record covers it. Where the item has not reported, run `ele run report`
+  first; where it has, run none in between: the user's yes counts from the
+  tab's last report, so a second report asks for a new one.
 - **No yes found.** The refusal ends `no picker answer in a coordinator's
   transcript says Commit to <item> since …`. Ask §9's question again, from
   its step 2, its text holding the refusal as printed after the subject and
@@ -154,13 +154,14 @@ with `git`. What the refusal names decides the next step, auto-pilot or not:
   only for a change that ticks nothing, a change naming a control path, a
   tab that asked its commit question, or once the user has switched the mode
   back.
-- **Anything else**, such as `run_commits` being off, a signing failure or a
-  plan file that does not parse as last committed, is the user's to settle.
-  Ask one question through the question tool: its text the refusal as
-  printed and what it waits on, its options `Retry` and `Hold`, neither
-  marked recommended, since only the user knows whether what it names is
-  settled. On `Retry`, run `ele run commit` again; on `Hold`, do as §9's
-  Hold says.
+- **Anything else**, such as `run_commits` being off, a signing failure, a
+  plan file that does not parse as last committed or a checkout past the
+  checkpoint's path cap, whose dirty files the tab cannot clear alone, is
+  the user's to settle. Ask one question through the question tool: its
+  text the refusal as printed and what it waits on, its options `Retry` and
+  `Hold`, neither marked recommended, since only the user knows whether what
+  it names is settled. On `Retry`, run `ele run commit` again; on `Hold`, do
+  as §9's Hold says.
 
 Done when the commit is made, §9's question is asked again, or a question
 naming the refusal is asked.

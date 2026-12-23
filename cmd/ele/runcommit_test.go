@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -342,6 +343,15 @@ func TestRunCommitRefuses(t *testing.T) {
 			name:   "another item's box ticked by a tab reported short of done",
 			plan:   ticked("list-orders"),
 			stderr: flips("list-orders"),
+		},
+		{
+			after: func(t *testing.T, root string, _ string) {
+				for index := range 200 {
+					writeTestFile(t, root, fmt.Sprintf("other/%03d.txt", index), "another session's\n")
+				}
+			},
+			name:   "another session's dirty paths past the checkpoint's path cap",
+			stderr: "ele: run commit: the checkout holds 204 dirty files, past the checkpoint's cap of 200, so its record covers none of them; bring the checkout to 200 dirty files or fewer, then run the checkpoint over the change and commit\n",
 		},
 		{name: "no box ticked", plan: strings.Replace(commitPlanOpen, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers\n", 1), stderr: flips("nothing")},
 		{

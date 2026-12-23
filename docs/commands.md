@@ -1043,7 +1043,11 @@ line: for a read-only tab, and then, in this order:
   `feat(checkout): add the endpoint`
 - for a path outside the tab's checkout, for a directory, and for a path
   whose bytes the checkpoint's record does not cover, so a change edited
-  after its review is not committed
+  after its review is not committed. Before any path's coverage is read, a
+  checkout holding more dirty files than the checkpoint's 200-path cap,
+  other sessions' included, is refused with the count and the cap, since a
+  checkpoint there covers nothing: bring it to 200 dirty files or fewer,
+  then run the checkpoint again
 - unless the tab's plan file is among the paths and, against the plan as
   last committed, ticks the tab's item and flips no other box. The commit of
   an `align-<n>` tab, whose item is in no plan, changes the plan and flips

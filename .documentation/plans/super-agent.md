@@ -3021,7 +3021,7 @@ auto-pilot that answers what the spec already settles.
     resume-profile checkpoint's density sweep, left out of that change)
   - done when each of the six is cut or carries such a fact, and a
     conventions-prose review passes cmd/ele/run.go
-- [ ] commit-cap: `ele run commit` in a checkout whose other sessions' dirty
+- [x] commit-cap: `ele run commit` in a checkout whose other sessions' dirty
       files pass the checkpoint path cap still commits the tab's own paths or
       refuses naming the cap
   - as of 2026-12-23: from the inbox (2026-12-23, from /ele:dev ele run
@@ -3031,6 +3031,23 @@ auto-pilot that answers what the spec already settles.
   - done when a test with another session's dirty files past the cap sees
     `ele run commit` commit the tab's own paths, or refuse with a message
     naming the cap, having gone red once
+  - as of 2026-12-23 (premise check, at 173b24b): holds. cmd/ele `commitRun`
+    takes `checkpoint.WriteState` over the whole checkout, whose
+    `dirtyPaths` has no session filter, and `checkpoint.Covered` returns
+    false on `Capped > 0` before reading the record, so every named path is
+    refused with the plain "does not cover" text, the cap unnamed; the cap
+    is `pathCap`, 200, unexported. No checkpoint step can cover a path in
+    a capped checkout: `Reviewed` is false there too and freeze keeps no
+    copies. `commitRun` reads neither `Tab.Left` nor `Tab.LeftRuled`; a
+    "left nothing" ruling only lets `tabGate.held` open the next tab. No
+    `run commit` test passes the cap; `TestRunCommitRefuses` and its
+    `commitTab` helper take a row whose untracked files pass it
+  - asserted in the commit-cap commit: `TestRunCommitRefuses`'s row
+    "another session's dirty paths past the checkpoint's path cap" runs `ele
+    run commit` in a tab checkout with 200 untracked files of another hand
+    past the checkpoint's recorded paths, and sees exit 1, no commit, nothing
+    staged and the refusal in the ledger, its stderr naming 204 dirty files
+    and the cap of 200; red with the cap check mutated out
 - [ ] status-left: `ele run status` shows a tab's `ele run left` ruling
   - as of 2026-12-23: from the inbox (2026-12-23, from /ele:dev ele run
     left); `Tab.Left` and `Tab.LeftRuled` are recorded, but neither the

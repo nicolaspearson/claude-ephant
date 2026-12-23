@@ -95,6 +95,9 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	if err != nil {
 		return refuse("%v", err)
 	}
+	if now.Capped > 0 {
+		return refuse("the checkout holds %d dirty files, past the checkpoint's cap of %d, so its record covers none of them; bring the checkout to %d dirty files or fewer, then run the checkpoint over the change and commit", len(now.Paths)+now.Capped, checkpoint.PathCap, checkpoint.PathCap)
+	}
 	uncovered := slices.DeleteFunc(slices.Clone(paths), func(named string) bool { return checkpoint.Covered(ctx, tab.Checkout, now, []string{named}) })
 	if len(uncovered) > 0 {
 		return refuse("the checkpoint's record does not cover %s as it stands; run the checkpoint over the change, then commit", strings.Join(uncovered, ", "))

@@ -176,7 +176,7 @@ func Freeze(ctx context.Context, options FreezeOptions) (string, error) {
 		return "", err
 	}
 	if state.Capped > 0 {
-		summary += fmt.Sprintf("; dirty paths past %d, unfingerprinted: %d, so `check` and the gate cover nothing here", pathCap, state.Capped)
+		summary += fmt.Sprintf("; dirty paths past %d, unfingerprinted: %d, so `check` and the gate cover nothing here", PathCap, state.Capped)
 	}
 	if err := openRun(ctx, root, options, starts); err != nil {
 		return "", err

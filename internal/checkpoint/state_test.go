@@ -441,11 +441,11 @@ func TestStateFileLivesUnderTheDataDirectory(t *testing.T) {
 
 func TestStatePastThePathCapCoversNothing(t *testing.T) {
 	root := project(t)
-	for index := range pathCap {
+	for index := range PathCap {
 		writeFile(t, root, fmt.Sprintf("a/%03d.txt", index), "x\n")
 	}
-	under := make([]string, 0, pathCap)
-	for index := range pathCap {
+	under := make([]string, 0, PathCap)
+	for index := range PathCap {
 		under = append(under, fmt.Sprintf("a/%03d.txt", index))
 	}
 	freeze(t, root, FreezeOptions{}, under...)

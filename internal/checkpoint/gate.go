@@ -78,7 +78,7 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 		edited, bashWork := turnEdits(turn, input.Root, input.IsWork)
 		moved = append(moved, slices.Collect(maps.Keys(edited))...)
 		if len(edited) == 0 && bashWork {
-			moved = append(moved, fmt.Sprintf("(Bash writes past the %d-path cap)", pathCap))
+			moved = append(moved, fmt.Sprintf("(Bash writes past the %d-path cap)", PathCap))
 		}
 		slices.Sort(moved)
 		moved = slices.Compact(moved)

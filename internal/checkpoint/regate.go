@@ -90,7 +90,7 @@ func PlanRegate(ctx context.Context, manifest Manifest, root string, scratchpad 
 	}
 	switch {
 	case now.Capped > 0 || planner.last.Capped > 0:
-		result.Full = append(result.Full, fmt.Sprintf("more than %d changed paths, past what a round's mark lists", pathCap))
+		result.Full = append(result.Full, fmt.Sprintf("more than %d changed paths, past what a round's mark lists", PathCap))
 	case now.Head != planner.last.Head:
 		result.Full = append(result.Full, "HEAD moved since the last round's mark")
 	}
