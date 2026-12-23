@@ -1593,8 +1593,14 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - next: when the last blocker ticks, write `after:` 14 days past the release
-    that carries it
+  - blocked: the release carrying log-vocabulary
+  - next: when the release carrying log-vocabulary ships, replace the
+    `blocked:` line with `after:` 14 days past its date
+  - as of 2026-12-23: log-vocabulary, the last blocker, ticked in afddb6b,
+    which no release carries: the installed ele is v1.9.0, released before
+    it and refusing its version-4 log records. The window has not opened, so
+    nothing was measured, and the item's claims about code were not
+    re-derived: that waits for the pickup after the window closes
   - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal
     owner since 2026-12-18, so sessions in the window may carry edit-check
     hints; it is named among the reasons outside this plan for what moved,
