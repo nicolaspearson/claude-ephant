@@ -1,0 +1,284 @@
+---
+kind: plan
+created: 2026-12-23
+spec: .documentation/specs/design.md
+---
+
+# Plan review asks
+
+## Why
+
+`/ele:plan new`'s review loop asks its `open` findings only after its last
+pass, and its stop rule runs pass 3 while any blocker or major is `open`. A
+finding only the user can answer, a requirement question or a design choice,
+stays `open` however many passes run, so every loop that raises one in pass 1
+pays for pass 3. Passes 2 and 3 also never review the answer, which lands
+after the loop. Asking an open blocker or major as soon as its pass ends lets
+the next pass review the answer and lets the loop stop at pass 2.
+`/ele:spec` runs the same loop, so it changes too.
+
+## Requirements
+
+1. An open blocker or major is asked in a round as soon as the pass that
+   raised it ends, so the next pass, where the cap allows one, reviews the
+   answer
+2. The loop no longer runs a pass only because a finding that only the user
+   can answer is still open
+3. /ele:spec's review loop (new and plans) behaves the same
+4. Evidence that the change saves passes without lowering review quality:
+   measured runs, with an eval guarding the ordering
+5. plan-audit does not re-raise a settled finding without new evidence
+
+## Context
+
+- As of 2026-12-23: `plugin/skills/plan/SKILL.md`'s Review loop asks the
+  `open` findings only after the last pass. Its paragraph starting "After pass
+  2, stop when no blocker or major is `open`" runs pass 3 while one is
+  `open`, and its Verdicts step makes every finding against a requirement
+  `open`. `convert` step 5's re-audit runs drafts mode "as the loop's Audit
+  step runs it"
+- As of 2026-12-23: `plugin/skills/spec/SKILL.md` takes Asking in rounds,
+  Grounding, Designs and the Review loop from `plan/SKILL.md` by pointer. In
+  `new` only Audit (`ele spec check`, with no plan-audit), Review
+  (`reviewers/spec.md`) and Revise differ. A finding against a requirement's
+  words, its done-when or a `blocks:` line is `open`. A question the user
+  leaves unanswered goes into `## Open questions` with a `blocks:` line, and
+  `new` step 3 stops while one blocks. `plans` runs `convert`'s loop
+  unchanged. The stop rule and the late ask therefore reach spec unchanged,
+  and a change to plan's loop reaches spec through the pointer
+- As of 2026-12-23: from pass 2, each reviewer gets the settled file. The rule
+  "raise one again only with evidence that pass did not have" appears in both
+  `plugin/skills/plan/reviewers/plan.md` and `plugin/skills/spec/reviewers/spec.md`.
+  The loop's Audit step gives plan-audit no settled file. plan-audit's drafts
+  mode takes only `drafts <path>...`, every path a draft, and runs its methods
+  in `ele:explorer` subagents whose brief carries no settled file.
+  `plugin/skills/plan-audit/references/DRAFTS.md` has no rule against
+  re-raising a finding
+- As of 2026-12-23: loops whose pass 1 left a blocker or major only the user
+  could answer, and that then ran pass 3:
+  - pr-skill plan, 2026-11-24: a requirement major; passes 2 and 3 raised only
+    minors
+  - omp-support plan, 2026-12-09: four majors (which handoff, eval runner,
+    todo return path, replay approach), `open` and unchanged through passes 2
+    and 3
+  - gate-sessions loop, 2026-12-10
+  - agent-baselines loop, 2026-12-19: one major `open` from pass 1 to pass 3,
+    with 11 answers asked after pass 3 and no pass reviewing them
+  - `ele events` also shows sessions with 3 or more plan-audit runs and
+    plan-reviewer launches, not all listed: 2026-12-07 (two in this
+    repository, one of them likely the dated-candidates plan's), 2026-12-08,
+    2026-12-09 (rex-live-check), 2026-12-10 (a second session), 2026-12-15
+    and 2026-12-16. Whether a user-only finding drove them is not checked
+  - In the agent-baselines loop, and by its session's account the
+    gate-sessions loop, the pass 2 and 3 audit briefs carried settled.md by
+    hand
+- As of 2026-12-23: the omp-support loop's passes 2 and 3 took about 22
+  minutes and about 115k subagent output tokens (not checked: one explorer's
+  sum from the transcript). In the gate-sessions loop, passes 2 and 3 each
+  caught a new major that the previous pass's fixes had introduced, and
+  rulings asked after the loop changed an item that a later checkpoint found
+  13 more findings in (not checked). A later pass does catch regressions, and
+  an answer no pass reviews is a gap
+- As of 2026-12-23: these loops' transcripts survive in the `~/.claude`
+  profile's `projects/` directory, each with a `subagents/` directory. This
+  plan was drafted under `~/.claude-m`, so the after runs may land in either
+  profile. The settled.md files under `mktemp -d` are gone. The raw
+  transcript carries more `Agent` tool_use ids than real launches, since a
+  launch refused and retried counts twice, so launches are counted from
+  `subagents/*.meta.json`'s `agentType`. In the 2026-11-24 loop and both
+  2026-12-10 loops, plan-audit ran most of its methods in the main thread or
+  in `general-purpose` agents; they now run in `ele:explorer` subagents
+- As of 2026-12-23: no `ele` command measures plan or spec review loops.
+  `ele mine` and `ele checkpoint stats` cover checkpoints only.
+  `ele events --kind agent --name ele:plan-reviewer` and
+  `ele events --kind skill --name ele:plan-audit` count passes per session:
+  3 plan-audit runs in each of the omp-support and agent-baselines sessions,
+  and 4 plan-reviewer events in each, one of them a refused and retried
+  launch with no `agentId`. `ele events` spans profiles. `ele events --kind
+  tokens --session <id>` gives tokens per call with a `subagent` flag and a
+  timestamp. `ele usage` splits tokens by skill and agent type but has no
+  `--session` flag
+- As of 2026-12-23: `plugin/evals/plan-new-review` runs `/ele:plan new
+  tally-flags` with AskUserQuestion unavailable, taking recommended answers
+  as confirmed. Its graders are all `tool_used` (plan-audit drafts and
+  plan-reviewer at least 2 each, an explorer, a Read of the ADR, a Write
+  without `url`, no `ele plan start`). None of them caps passes or reads
+  findings. Other evals use `llm` graders with `focus: trace`, for example
+  `plugin/evals/spec-plans-two-repos`. No spec-* eval grades the loop.
+  `task eval` with no argument runs the installed plugin; `task eval --
+  ./plugin` runs every case of the clone's, and `--case <name>` selects one
+  (as recorded in the matt-pocock-port plan; not checked). Its
+  `audit-skill-each-pass` grader matches plan-audit args starting `drafts`.
+  The case prompt drops anything the spec or an ADR rules out, and takes the
+  recommended answer to every question
+- As of 2026-12-23: the loop is restated in `docs/plans.md` (The review loop,
+  and the plan-audit drafts lines), in `.documentation/specs/design.md` (the
+  review loop's pass count, stop rule, settled findings and when `open`
+  findings are asked, and Drafts mode), and in
+  `plugin/reference/plan-practices.md` (Review: "2 to 3 passes, what is open
+  after the last going to the user", and stable finding ids).
+  `.documentation/specs/super-agent.md` says spec follows the loop by pointer
+- As of 2026-12-23: `.documentation/specs/stop-check.md` exempts questions in
+  a `/ele:plan` or `/ele:spec` run from the typed command to the next prompt,
+  so a mid-loop round needs no stop-check change
+- As of 2026-12-23, soft edges, none blocking:
+  - rex-mode/rex-ask-audits, open: may edit `plugin/reference/asking.md`'s
+    general rules, changes how plan-audit asks in
+    `plugin/skills/plan-audit/SKILL.md`, and its done-when names
+    `docs/plans.md` and design.md's Plans section, which loop-ask-rounds and
+    audit-settled also edit
+  - rex-mode/rex-ask-plan, ticked: set the loop's ask shape, with the table
+    and diffs inside the round's first question call
+  - rex-mode/rex-narrow-skills and rex-mode/rex-open, open: gate plan's tables
+    and diffs under `narrow_output` and route its diffs to a file. Their
+    wording covers the new per-pass rounds
+  - checkpoint-cost/cost-after, open: re-takes agent launch rates inside plan,
+    plan-audit and other runs, reported per day and per run. Whether fewer
+    passes move them is a guess, not checked. Its plan names no reason from
+    this plan. That file is another session's, so the edge is reported, not
+    written there
+
+## Decisions
+
+- Ask after passes 1 and 2. In each, Revise comes first, then
+  a round asking the pass's `open` blockers and majors with the findings
+  table and the diff, then the answers are applied, then the stop rule is
+  read. Each answered finding gets a new line in settled.md: `fixed` where
+  the answer changed the draft, `deliberate` where the user kept the text,
+  the ruling its reason. The stop rule and later passes read each finding's
+  latest line, and a finding re-raised without new evidence keeps its latest
+  verdict, the user's ruling included. A blocker or major the user leaves
+  unanswered gets a `deferred` line, which the stop rule does not count, and
+  is asked again in the end round; in `/ele:spec new` the user rules its
+  `blocks:` line in that round, as step 3 asks, and where it blocks `new`
+  stops at step 3 after the loop, as now. The next pass reviews the
+  answers. Minors, and whatever is
+  `open` after pass 3, are asked at the end as now. The stop rule becomes:
+  after pass 2, stop when no blocker or major is `open` and pass 2 neither
+  fixed one nor applied an answer that changed the draft to settle one. The
+  reason: a user-only finding no longer buys a pass, and an answer is
+  reviewed like a fix
+  - rejected: keep the late ask and stop after pass 2 with user-only findings
+    open, because no pass would review the answers, the gap the agent-baselines
+    and gate-sessions loops showed
+  - rejected: ask every `open` finding after each pass, minors too, because
+    it adds interruptions and a minor never holds the loop
+- The plan-audit Audit step gets the settled file from pass 2, `convert` step
+  5's re-audit included. Its subagents follow the rule the reviewers already
+  follow, so an `open` finding is not re-raised unchanged
+- Evidence: measured runs. The baseline is every loop since 2026-11-24 whose
+  pass 1 left a blocker or major only the user could answer. The after set is
+  the loops selected the same way once the change is released, each counted
+  only when its transcript shows the new loop: a round between passes 1 and
+  2, or plan-audit args carrying `settled`. `/ele:spec` loops, known by the
+  session's `/ele:spec` command and found by plan-reviewer launches since spec
+  new runs no plan-audit, are included in both sets and judged apart. The
+  plan-new-review eval gains a guard on the ordering. It runs with no
+  question tool, so it guards the order and does not measure quality
+- Criteria, per pass against the baseline. Quality holds when no run that
+  stops at pass 2 leaves an unreviewed blocker or major fix or answer, and
+  new blockers and majors per pass in passes 2 and later are no fewer than
+  the baseline's per pass. Passes are saved when mean passes per run fall
+  below the baseline's and at least half the after runs stop at pass 2.
+  audit-settled holds when re-raises per later pass fall below those of the
+  comparable baseline runs. The reason: a pass-3 fix is never reviewed under
+  either loop, and a run with fewer passes raises fewer findings per run, so
+  absolute or per-run criteria would fail a change that worked
+  - rejected: quality judged outside the loop, by the first checkpoint over
+    each started plan, because few baseline plans have had that checkpoint
+  - rejected: absolute criteria per run, because they propose reverting a
+    change that worked
+- This plan leaves `plugin/reference/asking.md` alone: the change is to when
+  the loop asks, not how a round asks
+
+## Actions
+
+- [ ] loop-baseline: measure the baseline loops Decisions names, found with
+      `ele events --kind agent --name ele:plan-reviewer` and
+      `ele events --kind skill --name ele:plan-audit`, each checked against
+      its transcript, `/ele:spec` loops in rows of their own. For each run and
+      pass, record: passes, new blockers
+      and majors, `open` blockers and majors carried, findings re-raised
+      unchanged, and subagent time and output tokens. Count launches from
+      `subagents/*.meta.json` or `ele events` entries with an `agentId`.
+      Name each run by its plan and date and each figure by the command or
+      read behind it, never by a transcript path or session id
+  - done when a dated table of the baseline runs sits under this item, with
+    lines saying which runs' audits ran in the main thread, so whose cost is
+    not comparable, and which handed settled.md to the audit by hand, so
+    whose re-raise counts are not comparable
+- [ ] loop-eval: in `plugin/evals/plan-new-review`, plant a requirement that
+      two items can read differently, so a reviewer of the draft raises a
+      requirement question, which Verdicts makes `open`, and step 1's rounds
+      and the case prompt's spec and ADR drop do not settle it. Add an `llm`
+      grader with `focus: trace` that passes when the trace shows that
+      finding raised in pass 1 as a blocker or major and asked, as text or a
+      question call since the case has no question tool, and answered before
+      pass 2's plan-audit runs; or raised as a minor and left to the end.
+      `task eval` runs only when the user asks
+  - done when `task eval -- ./plugin --case plan-new-review` shows the grader
+    red against the current loop on a run whose trace shows the finding
+    raised in pass 1 as an `open` blocker or major, the verdict recorded under
+    this item; or, after two runs that are green or raise it as a minor, the
+    plant is changed and seen red, or the user has ruled red-first dropped
+    and loop-ask-rounds' edge on this item removed
+- [ ] loop-ask-rounds: change the Review loop in `plugin/skills/plan/SKILL.md`
+      to ask after each pass, in the order and with the stop rule Decisions
+      gives, its Ids and Verdicts steps included, and say in
+      `plugin/skills/plan/reviewers/plan.md` and
+      `plugin/skills/spec/reviewers/spec.md` that the latest settled line
+      for an id wins. Check that `plugin/skills/spec/SKILL.md` still reads right:
+      spec new's Audit is `ele spec check`; an answer that changes a
+      requirement or a `blocks:` line is the user's edit; a deferred finding
+      takes its `blocks:` line from the user's ruling in the end round, and
+      one that blocks stops `new` at step 3 after the loop. Check `convert` steps 3 and 4, whose "loop's summary
+      and open questions" assume the late ask. Update `docs/plans.md`,
+      `.documentation/specs/design.md` and
+      `plugin/reference/plan-practices.md` in the same change
+  - blocked: loop-eval; its grader goes red first
+  - done when the Review loop asks a pass's `open` blockers and majors before
+    the stop rule and the next pass, and carries the new stop rule;
+    an answered finding's new settled.md line and a deferred one's are
+    written, and a deferred one does not hold the stop rule; spec/SKILL.md, the
+    `convert` steps and the three docs agree with it; loop-eval's grader is
+    green under `task eval -- ./plugin --case plan-new-review`; a live
+    `/ele:plan new`, a live `/ele:spec new` and a live `/ele:spec plans` in a
+    Rex window, each on a draft whose pass 1 raises an `open` major, show the
+    major asked before pass 2's Audit; and `task check FORCE=1` and `task audit` pass
+- [ ] audit-settled: give plan-audit's drafts mode a trailing
+      `settled <path>`, as `drafts <path>... settled <path>`, in
+      `plugin/skills/plan-audit/SKILL.md`'s argument hint, dispatch and Which
+      plans, so `drafts` stays first, as the eval's grader matches, and the
+      settled path is never read as a draft.
+      `plugin/skills/plan-audit/references/DRAFTS.md`'s opening reads only
+      the paths before `settled` as drafts, carries the file into each
+      subagent's brief, and points at the settled rule in
+      `plugin/skills/plan/reviewers/plan.md` rather than copying it. The
+      loop's Audit step passes `<base>/settled.md` from pass 2, and so does
+      `convert` step 5's re-audit
+  - blocked: loop-ask-rounds; both edit the Review loop and the same docs
+  - done when the Audit step and `convert` step 5 pass the settled file,
+    plan-audit's dispatch takes it with `drafts` first, DRAFTS.md's subagent
+    brief carries it with the pointer to the rule, `docs/plans.md`, `.documentation/specs/design.md` (review loop
+    and Drafts mode) and `plugin/reference/plan-practices.md` (stable ids)
+    agree, and `task check FORCE=1` and `task audit` pass
+- [ ] loop-measure: measure the after set Decisions names, exactly as
+      loop-baseline did, until 5 runs are in or 12 weeks past the release,
+      whichever is first
+  - blocked: loop-baseline, loop-ask-rounds, audit-settled; the method and
+    the change come first
+  - blocked: the release carrying loop-ask-rounds and audit-settled; the
+    after runs need the change installed
+  - next: once that release ships, delete the release `blocked:` line and add
+    `after:` four weeks past the release date
+  - done when an after table sits beside the baseline, with a verdict on
+    each criterion in Decisions: passes saved and quality for
+    loop-ask-rounds, re-raises for audit-settled. With
+    fewer than 3 after runs by the cutoff it reports no verdict and proposes
+    extending the cutoff. A failed criterion proposes, through the user,
+    reverting the item it points at
+- [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
+
+## Inbox
+
+## Out of scope
