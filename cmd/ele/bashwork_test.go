@@ -150,6 +150,7 @@ func TestCommandIsWork(t *testing.T) {
 		{command: "ele run digest", name: "an ele run digest"},
 		{command: "ele run done", name: "an ele run done"},
 		{command: "ele run hold c1 waits on the API", name: "an ele run hold"},
+		{command: "ele run left t1 -- endpoint.go", name: "an ele run left"},
 		{command: "ele run mode r manual", name: "an ele run mode"},
 		{command: "ele run next", name: "an ele run next"},
 		{command: "ele run note look at t2", name: "an ele run note"},

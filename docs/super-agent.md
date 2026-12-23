@@ -374,9 +374,8 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
 - **A tab that is gone.** Its window was closed or its session ended. The
   coordinator tells you what the ledger shows and asks whether to open its
   item again. Tell it to leave the item and it opens nothing for that plan
-  until you resume the run with `/ele:super-agent <spec>`. Where the tab
-  left changed files, no new tab opens in that repository until you have
-  settled them: commit or discard them yourself
+  until you resume the run with `/ele:super-agent <spec>`. Where changed
+  files are left, see **Changed files where a tab ended**, below
 - **A tab whose commit was refused.** The coordinator tells you why
   `ele run commit` refused. The tab fixes what it can and commits again,
   asks its commit question again where your yes is what is missing, or asks
@@ -393,6 +392,13 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
   work with the item left unticked. The
   coordinator tells you what is left and asks whether to close the tab and
   leave the item for now, or go on in it
+- **Changed files where a tab ended.** After a tab that is gone, committed
+  short of done, or reported and never committed, no new tab opens in that
+  repository while it has changed files the tab may have left. The
+  coordinator shows you the changed files and asks once which the tab left.
+  Say none, as for drafts another session is still writing there, and the
+  next tab opens with every file as it is, however that session goes on.
+  Name some, and it opens once you have committed or discarded those
 - **A finished tab whose window would not close.** The tab is recorded
   closed already; the coordinator gives you Rex's error and the window's
   name. Close the window yourself

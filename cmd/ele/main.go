@@ -103,6 +103,7 @@ const usage = `usage:
   ele run hook question < <pre-tool-use-hook.json>
   ele run hook start < <session-start-hook.json>
   ele run hook stop < <stop-hook.json>
+  ele run left [--run <id>] <tab> [<path>...]
   ele run mode <run> <auto-pilot|manual>
   ele run next [--run <id>]
   ele run note [--from <sender>] [--run <id>] <text>...

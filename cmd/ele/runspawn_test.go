@@ -329,6 +329,124 @@ func TestRunCloseRefusesATabWhoseOnlyCommitOutsideEleRunCommitCameBeforeItsRepor
 	require.Equal(t, "ele: t1 is not reported, committed and idle\n", stderr)
 }
 
+func TestRunLeftRecordsWhatTheUserRulesAnEndedTabLeft(t *testing.T) {
+	gateway, _, _ := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	spawnTab(t)
+	gone(t, "t1")
+	writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
+	writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+
+	stdout, stderr, code := runSplit(t, "run", "left", "t1", "--", "endpoint.go")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Recorded that t1 left endpoint.go in "+gateway+": no tab opens there while it is changed.\n", stdout)
+	require.Equal(t, []string{"endpoint.go"}, foldRun(t, directory).Tab("t1").Left)
+
+	writeFile(t, filepath.Join(gateway, "handlers", "order.go"), "package handlers\n")
+	stdout, stderr, code = runSplit(t, "run", "left", "t1", "--", "handlers/order.go")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Recorded that t1 left handlers/order.go in "+gateway+": no tab opens there while it is changed.\n", stdout,
+		"a file in a directory git does not track yet is changed, though git status folds the directory to one line")
+
+	stdout, stderr, code = runSplit(t, "run", "left", "t1")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Recorded that t1 left nothing in "+gateway+": no changed path there holds a tab.\n", stdout)
+	events, err := ledger.Read(directory)
+	require.NoError(t, err)
+	last := events[len(events)-1]
+	require.Equal(t, []string{ledger.EventLeft, "t1"}, []string{last.Kind, last.Tab})
+	require.Empty(t, last.Paths, "a later ruling replaces the earlier one")
+}
+
+func TestRunLeftRefuses(t *testing.T) {
+	tests := []struct {
+		arrange func(t *testing.T, gateway string)
+		args    []string
+		code    int
+		name    string
+		stderr  func(gateway string) string
+	}{
+		{
+			args:   []string{"t1"},
+			code:   1,
+			name:   "a live tab",
+			stderr: func(string) string { return "ele: t1 is live: what it leaves is ruled on once it is closed or gone\n" },
+		},
+		{
+			arrange: func(t *testing.T, _ string) { gone(t, "t1") },
+			args:    []string{"t1", "--", "endpoint.go"},
+			code:    1,
+			name:    "a path git does not list as changed",
+			stderr: func(gateway string) string {
+				return "ele: endpoint.go is not changed in " + gateway + ", so the tab cannot have left it\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, _ string) { gone(t, "t1") },
+			args:    []string{"t1", "--", "../outside.go"},
+			code:    1,
+			name:    "a path outside the checkout",
+			stderr:  func(gateway string) string { return "ele: ../outside.go is not a path inside " + gateway + "\n" },
+		},
+		{
+			arrange: func(t *testing.T, gateway string) {
+				gone(t, "t1")
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Checkout: gateway, Kind: ledger.EventSpawn, Plans: []string{"gateway/checkout-flow"}, Tab: "t2"}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventClosed, Tab: "t2"}))
+			},
+			args:   []string{"t2"},
+			code:   1,
+			name:   "a read-only tab",
+			stderr: func(string) string { return "ele: t2 only reads, so it leaves nothing\n" },
+		},
+		{
+			arrange: func(t *testing.T, _ string) {
+				require.NoError(t, ledger.Append(ledger.Directory(os.Getenv("ELE_HOME"), runTestID), ledger.Event{Kind: ledger.EventAbort}))
+			},
+			args:   []string{"--run", runTestID, "t1"},
+			code:   1,
+			name:   "a run that has ended",
+			stderr: func(string) string { return "ele: run " + runTestID + " has ended\n" },
+		},
+		{
+			args:   []string{"t9"},
+			code:   1,
+			name:   "a tab the run does not have",
+			stderr: func(string) string { return "ele: run " + runTestID + " has no tab t9\n" },
+		},
+		{
+			arrange: func(t *testing.T, _ string) { t.Setenv("ELE_RUN_TAB", "t1") },
+			args:    []string{"t1"},
+			code:    1,
+			name:    "in a run tab",
+			stderr:  func(string) string { return "ele: run left is the coordinator's; a tab reports and asks\n" },
+		},
+		{code: 2, name: "no tab", stderr: func(string) string { return "ele run left [--run <id>] <tab> [<path>...]\n" }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			gateway, _, _ := spawnFixture(t)
+			spawnTab(t)
+			if test.arrange != nil {
+				test.arrange(t, gateway)
+			}
+			directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+			before, err := ledger.Read(directory)
+			require.NoError(t, err)
+
+			stdout, stderr, code := runSplit(t, append([]string{"run", "left"}, test.args...)...)
+
+			require.Equal(t, test.code, code, stderr)
+			require.Empty(t, stdout)
+			require.Contains(t, stderr, test.stderr(gateway))
+			after, err := ledger.Read(directory)
+			require.NoError(t, err)
+			require.Equal(t, before, after, "a refused ruling records nothing")
+		})
+	}
+}
+
 func TestRunNextAndSpawnGoOnPastADeliveredPlan(t *testing.T) {
 	gateway, notesRepository, _ := spawnFixture(t)
 	// spawnFixture returns symlink-resolved paths, which the owner map does not cover; the directory it leaves is unresolved.
@@ -438,6 +556,40 @@ func TestRunNextAndSpawnStopAtAPackagesEndUntilItIsPassed(t *testing.T) {
 	}
 	stdout, _, _ = runSplit(t, "run", "next")
 	require.True(t, strings.HasPrefix(stdout, "gateway/checkout-flow: package Second holds add-total"), "a commit of another group's item leaves a pass standing: "+stdout)
+}
+
+func TestRunNextNamesTheItemOnceTheUserRulesAnEndedTabLeftNothing(t *testing.T) {
+	gateway, _, _ := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	held := "gateway/checkout-flow: add-endpoint was committed short of done, and 1 changed path is left uncommitted in " + gateway + "; settle them first, or ele run left t1 records what the tab left\n"
+	gatewayLine := func(t *testing.T) string {
+		t.Helper()
+		stdout, stderr, code := runSplit(t, "run", "next")
+		require.Equal(t, 0, code, stderr)
+		return strings.SplitAfter(stdout, "\n")[0]
+	}
+	spawnTab(t)
+	for _, event := range []ledger.Event{
+		{Kind: ledger.EventReport, Short: true, Text: "Added the endpoint; staging is next."},
+		{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true},
+		{Kind: ledger.EventClosed},
+	} {
+		event.Tab = "t1"
+		require.NoError(t, ledger.Append(directory, event))
+	}
+	writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+	require.Equal(t, held, gatewayLine(t))
+
+	_, stderr, code := runSplit(t, "run", "left", "t1")
+	require.Equal(t, 0, code, stderr)
+	writeFile(t, filepath.Join(gateway, "hap-2.md"), "# Another session's next draft\n")
+	require.Equal(t, "gateway/checkout-flow: add-endpoint would take tab t2 in "+gateway+"\n", gatewayLine(t))
+
+	writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
+	_, stderr, code = runSplit(t, "run", "left", "t1", "--", "endpoint.go")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "gateway/checkout-flow: add-endpoint: the user ruled tab t1 left endpoint.go, and 1 of them is still changed in "+gateway+"; commit or discard them, or ele run left t1 rules again\n", gatewayLine(t),
+		"a path the tab left still holds the checkout, only it is counted, and the line asks for no second ruling")
 }
 
 func TestRunNextNamesTheItemSpawnWouldTake(t *testing.T) {
@@ -596,6 +748,44 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 		require.Equal(t, []string{headOf(t, notesRepository), notesRepository, "order-page.md", "notes/order-page"}, []string{tab.Base, tab.Checkout, tab.Path, tab.Plan})
 	})
 
+	t.Run("over another session's files once the user ruled what an ended tab left", func(t *testing.T) {
+		ended := map[string][]ledger.Event{
+			"committed short of done": {
+				{Kind: ledger.EventReport, Short: true, Text: "Added the endpoint; staging is next."},
+				{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true},
+				{Kind: ledger.EventClosed},
+			},
+			"gone":                       {{Kind: ledger.EventGone, Reason: "other"}},
+			"reported and not committed": {{Kind: ledger.EventReport, Text: "Added the endpoint."}, {Kind: ledger.EventGone, Reason: "other"}},
+		}
+		for name, events := range ended {
+			for _, ruled := range [][]string{nil, {"endpoint.go"}} {
+				t.Run(fmt.Sprintf("%s, ruled to have left %v", name, ruled), func(t *testing.T) {
+					gateway, _, launcher := spawnFixture(t)
+					directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+					spawn(t, "gateway/checkout-flow")
+					for _, event := range events {
+						event.Tab = "t1"
+						require.NoError(t, ledger.Append(directory, event))
+					}
+					writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+					require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventLeft, Paths: ruled, Tab: "t1"}))
+					writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft, edited on\n")
+					writeFile(t, filepath.Join(gateway, "hap-2.md"), "# Another session's next draft\n")
+					head := headOf(t, gateway)
+
+					spawn(t, "gateway/checkout-flow")
+
+					require.Len(t, launcher.opened, 2, "paths the user ruled no part of the ended tab's leftovers hold no tab, however the other session goes on")
+					require.Equal(t, head, headOf(t, gateway), "nobody committed the other session's files")
+					status, err := exec.Command("git", "-C", gateway, "status", "--porcelain").Output()
+					require.NoError(t, err)
+					require.Equal(t, "?? hap-1.md\n?? hap-2.md\n", string(status), "nobody moved or discarded them")
+				})
+			}
+		}
+	})
+
 	t.Run("over changed paths a closed tab left", func(t *testing.T) {
 		gateway, _, launcher := spawnFixture(t)
 		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
@@ -681,7 +871,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "a dirty checkout a gone tab left",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: " + gateway + " is dirty and tab t1, which worked there, is gone: 2 changed paths; settle them first\n"
+				return "ele: " + gateway + " is dirty and tab t1, which worked there, is gone: 2 changed paths; settle them first, or ele run left t1 records what the tab left\n"
 			},
 		},
 		{
@@ -696,7 +886,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "a dirty checkout a gone tab left after its commit",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: " + gateway + " is dirty and tab t1, which worked there, is gone: 1 changed path; settle them first\n"
+				return "ele: " + gateway + " is dirty and tab t1, which worked there, is gone: 1 changed path; settle them first, or ele run left t1 records what the tab left\n"
 			},
 		},
 		{
@@ -711,7 +901,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "a dirty checkout a gone tab left after no commit but one ele run commit did not make",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: add-endpoint is reported and not committed in " + gateway + "\n"
+				return "ele: add-endpoint is reported and not committed in " + gateway + "; commit it, or ele run left t1 records what the tab left\n"
 			},
 		},
 		{
@@ -732,7 +922,21 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "a dirty checkout a tab committed short of done left, closed over a commit ele run commit did not make",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: add-endpoint was committed short of done, and 1 changed path is left uncommitted in " + gateway + "; settle them first\n"
+				return "ele: add-endpoint was committed short of done, and 1 changed path is left uncommitted in " + gateway + "; settle them first, or ele run left t1 records what the tab left\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
+				writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+				require.NoError(t, ledger.Append(ledger.Directory(os.Getenv("ELE_HOME"), runTestID), ledger.Event{Kind: ledger.EventLeft, Paths: []string{"left.go"}, Tab: "t1"}))
+			},
+			name:   "a gone tab ruled to have left a path still changed beside another session's",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint: the user ruled tab t1 left left.go, and 1 of them is still changed in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
 			},
 		},
 		{
@@ -764,9 +968,43 @@ func TestRunSpawnRefuses(t *testing.T) {
 			stderr: func(string) string { return "ele: gateway/checkout-flow: every item is done\n" },
 		},
 		{name: "a plan with every open item blocked", ref: "notes/order-page", stderr: func(string) string { return "ele: notes/order-page: every open item is blocked\n" }},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
+				writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventLeft, Paths: []string{"endpoint.go"}, Tab: "t1"}))
+			},
+			name:   "a reported tab ruled to have left a path still changed beside another session's",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint: the user ruled tab t1 left endpoint.go, and 1 of them is still changed in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
+			},
+		},
 		{arrange: func(t *testing.T, _ string, _ string, _ *fakeLauncher) { spawnTab(t) }, name: "a second writing tab in a checkout", opened: 1, stderr: func(gateway string) string {
 			return "ele: tab t1 is writing in " + gateway + "; one writing tab per checkout\n"
 		}},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true, Tab: "t1"}))
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
+				writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+				writeFile(t, filepath.Join(gateway, "hap-2.md"), "# Another session's draft\n")
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventLeft, Paths: []string{"endpoint.go"}, Tab: "t1"}))
+			},
+			name:   "a short-committed tab ruled to have left a path still changed beside another session's",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint: the user ruled tab t1 left endpoint.go, and 1 of them is still changed in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
+			},
+		},
 		{
 			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
 				writeFile(t, filepath.Join(gateway, specPath), strings.Replace(specReady, "  - done when a call returns an order id\n", "", 1))
@@ -792,7 +1030,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "an uncommitted reported item",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: add-endpoint is reported and not committed in " + gateway + "\n"
+				return "ele: add-endpoint is reported and not committed in " + gateway + "; commit it, or ele run left t1 records what the tab left\n"
 			},
 		},
 		{
@@ -807,7 +1045,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "an item committed short of done with a path left uncommitted",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: add-endpoint was committed short of done, and 1 changed path is left uncommitted in " + gateway + "; settle them first\n"
+				return "ele: add-endpoint was committed short of done, and 1 changed path is left uncommitted in " + gateway + "; settle them first, or ele run left t1 records what the tab left\n"
 			},
 		},
 		{

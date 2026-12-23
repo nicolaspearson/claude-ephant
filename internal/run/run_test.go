@@ -331,6 +331,31 @@ func TestFoldKeepsEachActionHoldAndFindingUntilItIsSettled(t *testing.T) {
 	require.Equal(t, TabWorking, state.Tab("t1").State)
 }
 
+func TestFoldKeepsTheLastRulingOnWhatAnEndedWritingTabLeft(t *testing.T) {
+	at := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	events := []Event{
+		{At: at, Checkout: "/w/gateway", Kind: EventSpawn, Tab: "t1", Writes: true},
+		{At: at, Checkout: "/w/gateway", Kind: EventSpawn, Plans: []string{"gateway/checkout"}, Tab: "t3"},
+		{At: at, Kind: EventLeft, Paths: []string{"live.go"}, Tab: "t1"},
+		{At: at, Kind: EventGone, Reason: "exit", Tab: "t1"},
+		{At: at, Kind: EventClosed, Tab: "t3"},
+		{At: at, Kind: EventLeft, Paths: []string{"read.go"}, Tab: "t3"},
+		{At: at, Kind: EventLeft, Paths: []string{"nobody.go"}, Tab: "t9"},
+	}
+	state := Fold(events)
+	require.False(t, state.Tab("t1").LeftRuled, "a ruling on a live tab changes nothing")
+	require.False(t, state.Tab("t3").LeftRuled, "a read-only tab writes nothing to leave")
+
+	events = append(events, Event{At: at, Kind: EventLeft, Paths: []string{"endpoint.go"}, Tab: "t1"})
+	state = Fold(events)
+	require.True(t, state.Tab("t1").LeftRuled)
+	require.Equal(t, []string{"endpoint.go"}, state.Tab("t1").Left)
+
+	state = Fold(append(events, Event{At: at, Kind: EventLeft, Tab: "t1"}))
+	require.True(t, state.Tab("t1").LeftRuled, "a later ruling naming no path says the tab left nothing")
+	require.Empty(t, state.Tab("t1").Left)
+}
+
 func TestFoldMovesATabByItsEvents(t *testing.T) {
 	at := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	later := at.Add(time.Minute)

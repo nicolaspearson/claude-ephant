@@ -116,6 +116,54 @@ func closeWindow(ctx context.Context, tab ledger.Tab) error {
 	return runLauncher.Close(ctx, tab.Window)
 }
 
+func leftRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("run left", stderr)
+	id := flags.String("run", "", "the run the tab is in, instead of this checkout's one live run")
+	arguments, err := parseInterspersed(flags, args)
+	if err != nil || len(arguments) < 1 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	resolved, err := coordinatorRun("left", *id)
+	if err != nil {
+		return failRun(stderr, err)
+	}
+	tab, paths := resolved.state.Tab(arguments[0]), arguments[1:]
+	switch {
+	case tab == nil:
+		return failRun(stderr, fmt.Errorf("run %s has no tab %s", resolved.id, arguments[0]))
+	case !tab.Writes:
+		return failRun(stderr, fmt.Errorf("%s only reads, so it leaves nothing", tab.ID))
+	case tab.Live():
+		return failRun(stderr, fmt.Errorf("%s is live: what it leaves is ruled on once it is closed or gone", tab.ID))
+	}
+	for _, path := range paths {
+		if !filepath.IsLocal(path) {
+			return failRun(stderr, fmt.Errorf("%s is not a path inside %s", path, tab.Checkout))
+		}
+		// A mistyped name would otherwise rule that the tab left nothing.
+		changed, changedErr := ledger.Changed(ctx, tab.Checkout, path)
+		if changedErr != nil {
+			return failRun(stderr, changedErr)
+		}
+		if changed == 0 {
+			return failRun(stderr, fmt.Errorf("%s is not changed in %s, so the tab cannot have left it", path, tab.Checkout))
+		}
+	}
+	if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventLeft, Paths: paths, Tab: tab.ID}); err != nil {
+		return failRun(stderr, err)
+	}
+	if len(paths) == 0 {
+		fmt.Fprintf(stdout, "Recorded that %s left nothing in %s: no changed path there holds a tab.\n", tab.ID, tab.Checkout)
+		return 0
+	}
+	pronoun := "it is"
+	if len(paths) > 1 {
+		pronoun = "one is"
+	}
+	fmt.Fprintf(stdout, "Recorded that %s left %s in %s: no tab opens there while %s changed.\n", tab.ID, strings.Join(paths, ", "), tab.Checkout, pronoun)
+	return 0
+}
+
 func nextRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("run next", stderr)
 	id := flags.String("run", "", "the run to read, instead of this checkout's one live run")
@@ -407,22 +455,24 @@ func (gate tabGate) held(ctx context.Context, state ledger.State, checkout strin
 		}
 		last = &state.Tabs[at]
 	}
-	changed, err := ledger.Changed(ctx, checkout)
-	// A clean checkout holds nothing a commit is still owed for.
-	switch {
-	case err != nil:
-		return err.Error()
-	case last == nil || changed == 0:
-	case last.CommittedShort() && !last.Committed():
-		return fmt.Sprintf("%s was committed short of done, and %s left uncommitted in %s; settle them first", last.Item, plural(changed, "changed path is", "changed paths are"), checkout)
-	// A tab closed over a commit ele run commit did not make was closed on the user's word that its item is committed.
-	case last.State == ledger.TabClosed && last.CommittedOutside():
-	case last.Report != nil && !last.Committed():
-		return fmt.Sprintf("%s is reported and not committed in %s", last.Item, checkout)
-	case last.State == ledger.TabGone:
-		return fmt.Sprintf("%s is dirty and tab %s, which worked there, is gone: %s; settle them first", checkout, last.ID, plural(changed, "changed path", "changed paths"))
+	// An ended tab writes nothing more, so only what the user ruled it left can still be its own.
+	var left []string
+	if last != nil && last.LeftRuled {
+		if len(last.Left) == 0 {
+			return ""
+		}
+		left = last.Left
 	}
-	return ""
+	changed, err := ledger.Changed(ctx, checkout, left...)
+	if err != nil {
+		return err.Error()
+	}
+	refusal := unsettled(last, changed, checkout)
+	// The user has ruled already: asking again would ask at every wake.
+	if refusal != "" && last.LeftRuled {
+		return fmt.Sprintf("%s: the user ruled tab %s left %s, and %s still changed in %s; commit or discard them, or ele run left %s rules again", last.Item, last.ID, strings.Join(last.Left, ", "), plural(changed, "of them is", "of them are"), checkout, last.ID)
+	}
+	return refusal
 }
 
 // lockRun's state holds the ties last recorded; the plan files may have moved since.
@@ -532,4 +582,24 @@ func tabLaunch(resolved resolvedRun, tab string, opening tabOpening, writes bool
 	}
 	launch.Arguments = append(launch.Arguments, "--", prompt)
 	return launch, nil
+}
+
+func unsettled(last *ledger.Tab, changed int, checkout string) string {
+	// No changed path, or none the user ruled the tab left: nothing a commit is still owed for.
+	if last == nil || changed == 0 {
+		return ""
+	}
+	// The coordinator matches this ending.
+	wayPast := "or ele run left " + last.ID + " records what the tab left"
+	switch {
+	case last.CommittedShort() && !last.Committed():
+		return fmt.Sprintf("%s was committed short of done, and %s left uncommitted in %s; settle them first, %s", last.Item, plural(changed, "changed path is", "changed paths are"), checkout, wayPast)
+	// A tab closed over a commit ele run commit did not make was closed on the user's word that its item is committed.
+	case last.State == ledger.TabClosed && last.CommittedOutside():
+	case last.Report != nil && !last.Committed():
+		return fmt.Sprintf("%s is reported and not committed in %s; commit it, %s", last.Item, checkout, wayPast)
+	case last.State == ledger.TabGone:
+		return fmt.Sprintf("%s is dirty and tab %s, which worked there, is gone: %s; settle them first, %s", checkout, last.ID, plural(changed, "changed path", "changed paths"), wayPast)
+	}
+	return ""
 }

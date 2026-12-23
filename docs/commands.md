@@ -198,6 +198,7 @@ ele run overturn [--run <id>] <question> <text>...
 ele run next [--run <id>]
 ele run spawn [--run <id>] <project>/<plan>
 ele run close [--run <id>] <tab>
+ele run left [--run <id>] <tab> [<path>...]
 ele run align [--run <id>]
 ele run aligned [--run <id>] <project>/<plan> <holds|misaligned|ruled> [<text>...]
 ele run passed [--run <id>] <project>/<plan> <group>...
@@ -250,13 +251,13 @@ a compaction; a session started any other way coordinates the run once
 `start` has resumed it there. A run tab is shown none of this.
 
 `status`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`,
-`close`, `align`, `passed`, `queue`, `hold`, `release`, `action`, `note`,
-`abort` and `done`, and `aligned` where it records `ruled`, take the run from
-`--run`, else from `ELE_RUN`, which a run's tab carries, else the one live run
-started from this checkout; with none, or several, they say so and exit 1, except
-`status`, which prints one line for each of several. A tab recording `holds`
-or `misaligned` with `aligned` takes the tab's own run. `mode` names its run
-as its first argument.
+`close`, `left`, `align`, `passed`, `queue`, `hold`, `release`, `action`,
+`note`, `abort` and `done`, and `aligned` where it records `ruled`, take the
+run from `--run`, else from `ELE_RUN`, which a run's tab carries, else the one
+live run started from this checkout; with none, or several, they say so and
+exit 1, except `status`, which prints one line for each of several. A tab
+recording `holds` or `misaligned` with `aligned` takes the tab's own run.
+`mode` names its run as its first argument.
 
 `status` prints the run's spec, mode and number of live tabs, its launcher
 where it is not `claude` and how it ended. Then it prints each tab with its
@@ -402,7 +403,8 @@ take, the tab's id and the checkout, or why `spawn` would open none for it:
 - another live run has a live tab in the checkout
 - a tab of this run that writes is live there: one writing tab a checkout
 - the checkout has changed paths, and the last tab that wrote there reported
-  its item with no commit since, or is gone
+  its item with no commit since, committed it short of done, or is gone; once
+  `left` has recorded what that tab left, only those paths count
 - the plan is due an alignment pass after another plan's commit, which `align`
   opens, or is misaligned, until its plan file changes or `aligned ... ruled`
   is recorded
@@ -457,6 +459,16 @@ back to work included, for one with a question whose answer it has not been
 given, for a tab that is not a live tab of the run, in a run tab and on a run
 that has ended, and fails where Rex does not close the window, the tab
 recorded closed all the same.
+
+`left` records, on your word, which changed paths an ended writing tab, closed
+or gone, left uncommitted in its checkout, each relative to that checkout;
+with no path, that it left nothing. `next` and `spawn` then count only those
+paths while they stay changed, so files another session is writing in the same
+checkout, now or later, hold no tab. A later `left` for the tab replaces the
+earlier one. It is the coordinator's, and is refused on a run that has ended,
+for a tab the run does not have, a read-only or live tab, a path outside the
+checkout, and a path git does not list as changed there, so a mistyped name
+never reads as nothing left.
 
 `align` and `aligned` keep each plan true to what the other plans commit. A
 commit recorded for one plan of the spec makes each plan tied to it due an

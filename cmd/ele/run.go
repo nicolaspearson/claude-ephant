@@ -51,6 +51,7 @@ func runsCommand(ctx context.Context, args []string, stdin io.Reader, stdout io.
 		"digest":   digestRun,
 		"done":     doneRun,
 		"hold":     holdRun,
+		"left":     leftRun,
 		"mode":     modeRun,
 		"next":     nextRun,
 		"note":     noteRun,

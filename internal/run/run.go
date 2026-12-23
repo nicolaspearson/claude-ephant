@@ -54,6 +54,7 @@ const (
 	EventGone              = "gone"
 	EventHold              = "hold"
 	EventIdle              = "idle"
+	EventLeft              = "left"
 	EventMode              = "mode"
 	EventNote              = "note"
 	EventOverturn          = "overturn"
@@ -300,6 +301,9 @@ type Tab struct {
 	LastChange time.Time
 	// LastEvent is the time of the tab's last event but a commit, which is found on its checkout and is not the tab's doing.
 	LastEvent time.Time
+	// Left are the paths the user ruled the ended tab left uncommitted, once LeftRuled; none means it left nothing.
+	Left      []string
+	LeftRuled bool
 	// Path is the plan file's, relative to Checkout.
 	Path string
 	// Paths are the plan files of Plans, each relative to Checkout, in Plans' order.
@@ -388,9 +392,9 @@ func Append(directory string, event Event) error {
 }
 
 // Changed counts the paths git status lists in the checkout, untracked ones included whatever the checkout's
-// status.showUntrackedFiles says.
-func Changed(ctx context.Context, checkout string) (int, error) {
-	listed, err := git(ctx, checkout, "status", "--porcelain", "--untracked-files=normal")
+// status.showUntrackedFiles says; with paths, only those, each taken literally.
+func Changed(ctx context.Context, checkout string, paths ...string) (int, error) {
+	listed, err := git(ctx, checkout, append([]string{"--literal-pathspecs", "status", "--porcelain", "--untracked-files=normal", "--"}, paths...)...)
 	if err != nil {
 		return 0, err
 	}
@@ -450,12 +454,13 @@ func EndMarked(directory string) bool {
 }
 
 // Fold ignores a kind it does not know, a spawn naming no tab, a second spawn of a tab id, an event naming a tab no
-// spawn opened, any event for a tab already gone or closed, an idle, continued or background for a tab not stopped at
-// the stop it names, a question with a taken id or none, an answer to no open question, a delivery of anything but an
-// answer to the tab's own question or a misaligned verdict on a plan in the tab's checkout, an action with a taken id
-// or none, an action-done or a release of nothing open or held, a hold naming no commit, an aligned naming no tab that
-// is not ruled, a mode that is neither manual nor auto-pilot, a confirm or an overturn of anything but a provisional
-// answer, and a coordinator-end naming no session the run lists.
+// spawn opened, any other event for a tab already gone or closed, an idle, continued or background for a tab not
+// stopped at the stop it names, a question with a taken id or none, an answer to no open question, a delivery of
+// anything but an answer to the tab's own question or a misaligned verdict on a plan in the tab's checkout, an action
+// with a taken id or none, an action-done or a release of nothing open or held, a hold naming no commit, a left naming
+// no writing tab that is gone or closed, an aligned naming no tab that is not ruled, a mode that is neither manual nor
+// auto-pilot, a confirm or an overturn of anything but a provisional answer, and a coordinator-end naming no session
+// the run lists.
 func Fold(events []Event) State {
 	state := State{Mode: ModeManual}
 	for _, event := range events {
@@ -805,6 +810,12 @@ func (s *State) apply(event Event) bool {
 			s.Holds = map[string]string{}
 		}
 		s.Holds[event.Commit] = event.Reason
+	case EventLeft:
+		tab := s.Tab(event.Tab)
+		if tab == nil || tab.Live() || !tab.Writes {
+			return false
+		}
+		tab.Left, tab.LeftRuled = event.Paths, true
 	case EventMode:
 		if event.Mode != ModeAutoPilot && event.Mode != ModeManual {
 			return false
