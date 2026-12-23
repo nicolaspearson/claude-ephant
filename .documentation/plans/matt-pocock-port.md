@@ -1351,6 +1351,17 @@ measured before and after the uninstall.
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
     already have
+  - as of 2026-12-23: the search found two callers, both drafted and approved
+    by the user to apply on that release; v1.8.0, the latest tag, carries
+    none of grill, diagnose or research. The global instruction file's
+    "Skills and ele" first bullet, reached from both profiles by one link,
+    takes as its second sentence, in place of the current one: "ele for
+    memory, reminders, plans, handoffs and recall, and for grilling
+    (`/ele:grill`), research (`/ele:research`), diagnosis (`/ele:diagnose`),
+    building test-first (`/ele:dev`) and review (`/ele:checkpoint`,
+    `/ele:review`)", prototyping dropped as no port serves it. The
+    `glitchtip-triage` recipe's step 7 calls `/ele:diagnose` in place of the
+    diagnosis skill, the rest of the step unchanged
   - done when a new session in each profile, on the installed release, lists
     `ele:grill`, `ele:diagnose` and `ele:research`; and that search finds no
     line, or each line left is one the user chose to keep
