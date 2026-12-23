@@ -120,6 +120,7 @@ omp:
 | `/ele:plan`        | Work a plan one item, or one group's batch, a session, or write a new one        | [Plans](docs/plans.md)                         |
 | `/ele:plan-audit`  | Find stale premises, contradictions and stuck waits; review due candidates       | [Auditing plans](docs/plans.md#auditing-plans) |
 | `/ele:recipe`      | Keep a procedure you will run again as a skill of your own, or audit your skills | [Recipes](docs/recipes.md)                     |
+| `/ele:research`    | Answer a question from primary sources in the background, kept as one cited file | [Research](docs/research.md)                   |
 | `/ele:spec`        | Write a cross-repository spec, gate it ready, and plan each repository from it   | [Specs](docs/specs.md)                         |
 | `/ele:super-agent` | Run a ready spec's plans in Rex tabs, each question and commit brought to you    | [Super-agent](docs/super-agent.md)             |
 
@@ -253,6 +254,8 @@ Claude starts most of these when what you say calls for one. `/ele:plan`,
   on it
 - [Grill](docs/grill.md): a plan or design settled in rounds of questions
   before it is built
+- [Research](docs/research.md): a question answered from primary sources and
+  kept as one cited file
 - [Recipes](docs/recipes.md): procedures kept as your own skills
 - [Checkpoint and ticket-audit](docs/checkpoint-and-ticket-audit.md): review
   before done, and tickets checked against the code
@@ -381,3 +384,5 @@ The `/ele:grill` skill is adapted from the same source; its notice is in
 [plugin/skills/grill/references/CREDITS.md](plugin/skills/grill/references/CREDITS.md).
 The `/ele:diagnose` skill is adapted from the same source; its notice is in
 [plugin/skills/diagnose/references/CREDITS.md](plugin/skills/diagnose/references/CREDITS.md).
+The `/ele:research` skill is adapted from the same source; its notice is in
+[plugin/skills/research/references/CREDITS.md](plugin/skills/research/references/CREDITS.md).

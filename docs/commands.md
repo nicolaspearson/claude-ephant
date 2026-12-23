@@ -42,6 +42,7 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | `/ele:recall`           | Search earlier sessions; see [Recall](notes-and-recall.md#recall)                                 |
 | `/ele:recipe`           | Keep a procedure the session ran as a skill of your own, or `audit` your skills for stale commands; see [Recipes](recipes.md) |
 | `/ele:remember`         | Save a decision, question, fact or reminder; see [Saving one](notes-and-recall.md#saving-one)     |
+| `/ele:research`         | Answer a question from primary sources in a background agent and keep the cited findings as one file in the repository; see [Research](research.md) |
 | `/ele:review`           | Review an MR, PR, branch or commit and leave the findings you pick as drafts, major ones first; see [Review](review.md) |
 | `/ele:setup`            | Map a directory no owner covers to an owner, proposing the `ele owner` commands and running them once approved; see [Owners](owners.md#setting-up) |
 | `/ele:spec`             | Write a cross-repository spec, check it ready, and turn it into a plan per repository, or adopt a programme already under way with `adopt <plan>`; see [Specs](specs.md) |

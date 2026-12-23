@@ -22,7 +22,8 @@ Four things do cross the network, each one you already use:
   search provider and those sites. The researcher can also read your files,
   so a page written to steer it could have a file's contents sent out in an
   address or search; its rules treat every page as data, which nothing in ele
-  enforces. It runs when a skill launches it, or when you ask your session to
+  enforces. The researcher runs when `/ele:research` launches it, or when you
+  ask your session to
 - **What you share yourself.** A report from
   [Improving ele](improving-ele.md) leaves your machine only if you attach it
   to an issue
@@ -53,6 +54,7 @@ review on the model your session uses.
 | `/ele:plan`         | Explorers                                                | Sonnet         | Medium         | `model_explorer`            |
 | `/ele:plan-audit`   | Explorers, one or more per method                        | Sonnet         | Medium         | `model_explorer`            |
 | `/ele:pr`           | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
+| `/ele:research`     | Researcher                                               | Sonnet         | Medium         | `model_researcher`          |
 | `/ele:review`       | Bugs reviewer                                            | your session's | Medium         |                             |
 | `/ele:review`       | Conventions and spec reviewers                           | Sonnet         | Medium         | `model_review_reader`       |
 | `/ele:ticket-audit` | Explorers, one or more per method                        | Sonnet         | Medium         | `model_explorer`            |

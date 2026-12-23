@@ -279,7 +279,7 @@ word. `task upgrade` puts the release back.
     `web_search` and its own `report_issue`; it fetched the documentation page
     through `read` with the address, and returned the role file's report
     citing that page
-- [ ] research-skill: `plugin/skills/research/`, model-invoked. It launches
+- [x] research-skill: `plugin/skills/research/`, model-invoked. It launches
       `ele:researcher` in the background with the question, and goes on
       working; when the agent reports, the session writes its Markdown as one
       file, each claim with its source, in the place the repository keeps
@@ -298,13 +298,64 @@ word. `task upgrade` puts the release back.
     notes are, every URL the file cites appears as a fetch in the agent's
     transcript, and no permission prompt was needed for a fetch in either
     profile or the one needed is written under this item
+  - as of 2026-12-22, before the build: `ele:researcher` has no Write or
+    Bash, and `plugin/reference/researcher.md` gives the report's form, its
+    `No source reached.` first line and its Not confirmed section as the item
+    says. A session Write is work to `cmd/ele`'s stop check (`workTools`), and
+    no exempt list names `ele:research`, so a notes ask follows a run. This
+    repository keeps research in `.documentation/research/`, beside a
+    hand-kept `README.md` index; no ele skill names a research location yet.
+    `eleSkills` is in `internal/transcript`, held to `plugin/skills` by
+    `TestEleSkillsAndAgentsListThePlugins`; the rows are the two tables
+    `skilllint.CheckDocs` reads. Grill's section is design.md's model, and
+    pr and write-report stop when their agent is not found, the no-stand-in
+    precedent. The Models table has no grill or diagnose row, so
+    `/ele:research`'s is the port's first. The build also needs README's
+    guide list and Licence sentence, the latter per the Decisions.
+    Neither profile's settings allow WebFetch or WebSearch, so the
+    done-when's permission prompt is open until the real run
+  - as of 2026-12-22, ruled by the user: where the directory holds an index
+    listing its reports, the session adds the new file to it in the index's
+    own form; it never creates one
+  - as of 2026-12-22: built, uncommitted. One real interactive session, the
+    `.claude-m` profile, auto mode on, the clone's plugin through
+    `--plugin-dir`, in a scratch project with `docs/research/` and a
+    `README.md` index. Typed `/ele:research` on what `go mod tidy -diff` does
+    and which release added it: the session launched `ele:researcher` with
+    `run_in_background` true and a brief of only the role file and the
+    question, named the path and index line, and ended its turn while the
+    agent ran; the agent fetched `go.dev/ref/mod` and `go.dev/doc/go1.23`,
+    the two URLs the file cites; the session wrote
+    `docs/research/go-mod-tidy-diff.md` and added it to the index in its
+    form. No permission prompt, under auto mode only; the profiles share one
+    settings file. Asked in plain words first, the session did not invoke
+    the skill: its listing held `ele:research` as a name with no
+    description, which Claude Code's skills docs say it drops, least-invoked
+    first, from a listing over its character budget, and it fetched through a
+    `web-fetch` agent instead, though `mattpocock-skills:research` was listed
+    whole
+  - as of 2026-12-22: after the checkpoint's fixes, a second typed run in the
+    same profile with `--permission-mode default`, the brief now naming the
+    convention files: the agent fetched `go.dev/ref/mod` and
+    `go.dev/doc/go1.23` with no prompt, the two URLs the file cites; its one
+    prompt was the Read of its role file, outside the project, answered
+    `Yes` once. Whether a Read of the role file from the installed plugin's
+    cache prompts the same is not checked
+  - asserted in the research-skill commit: two real interactive sessions with
+    the clone's plugin, in auto mode and then manual mode, the second's brief
+    naming the convention files; typed `/ele:research` launched
+    `ele:researcher` in the background with the role file and the question,
+    the turn ended while it ran, the file landed in the scratch project's
+    `docs/research` with an index line in the index's form, both cited URLs
+    were fetches in the agent's transcript, and in manual mode no fetch
+    prompted. A plain-words ask did not invoke the skill; the user ruled the
+    typed runs enough, ports-reached counting plain-words use
 - [ ] eval-research: `plugin/evals/research-cited-file/`, a question a named
       public page answers. `Taskfile.yml`'s `eval` grants WebFetch and
       CONTRIBUTING's Evals says so. Graded on one Write to a Markdown file by
       the session whose content names the page's address, and the reply naming
       the page it read; whether the sandbox runs a plugin agent with web tools
       is not checked, and the first run settles it
-  - blocked: research-skill
   - done when, on the user's word, a `task eval` run of the case is read, it
     has gone red once with the citing rule removed from both the skill and the
     researcher's role file, and both verdicts are written under this item
@@ -1112,8 +1163,8 @@ measured before and after the uninstall.
       call to the diagnosis skill; apply each on approval. Search both
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
-  - blocked: research-skill, test-antipatterns, design-heuristics; the
-    callers are rewritten once the ports exist
+  - blocked: test-antipatterns, design-heuristics; the callers are rewritten
+    once the ports exist
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
     already have
