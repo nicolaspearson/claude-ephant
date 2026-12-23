@@ -308,7 +308,12 @@ Run the coordinator and its tabs on one Claude profile. As of 2026-12-17
 `ele run start` refuses that resume once a tab has started and, where the
 tabs share one
 profile, names the command to start the coordinator with, such as
-`env CLAUDE_CONFIG_DIR=<dir> claude`.
+`env CLAUDE_CONFIG_DIR=<dir> claude`. `ele run spawn` and `ele run align`
+refuse to open a tab where the launcher names another profile than the
+coordinator's, as `env CLAUDE_CONFIG_DIR=<dir> claude` does, or a started tab
+runs on another, naming, where they can, the command to start the coordinator
+with. A launcher naming no profile, such as plain `claude` or a wrapper, or
+one setting a relative directory, is not checked until a tab has started.
 
 A tab starts on the launcher's model unless you set
 [`run_tab_model`](data-and-privacy.md#options), which ele passes to each

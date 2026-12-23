@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	runTabVariable = "ELE_RUN_TAB"
-	runVariable    = "ELE_RUN"
+	noPeerOnAnotherProfile = ", and a session reaches no peer on another profile"
+	runTabVariable         = "ELE_RUN_TAB"
+	runVariable            = "ELE_RUN"
 )
 
 var errNoRun = errors.New("no run")
@@ -285,6 +286,38 @@ func lastCoordinator(state ledger.State) ledger.Coordinator {
 	return state.Coordinators[len(state.Coordinators)-1]
 }
 
+// "" where ele cannot tell: plain claude or a wrapper takes the login shell's profile, ele does not guess what a relative
+// directory resolves against, and an env option it does not read may take an argument.
+func launcherProfile(launcher string, defaultProfile string) string {
+	words := strings.Fields(launcher)
+	if len(words) == 0 || filepath.Base(words[0]) != "env" {
+		return ""
+	}
+	profileDirectory := ""
+	for at := 1; at < len(words); at++ {
+		word := words[at]
+		if (word == "-u" || word == "--unset") && at+1 < len(words) {
+			at++
+			word = "--unset=" + words[at]
+		}
+		switch {
+		case word == "-" || word == "-i" || word == "--ignore-environment" || word == "-uCLAUDE_CONFIG_DIR" || word == "--unset=CLAUDE_CONFIG_DIR":
+			profileDirectory = defaultProfile
+		case word == "--" || strings.HasPrefix(word, "-u") || strings.HasPrefix(word, "--unset="):
+		case strings.HasPrefix(word, "-"):
+			return ""
+		case strings.HasPrefix(word, "CLAUDE_CONFIG_DIR="):
+			profileDirectory = ""
+			if value := strings.TrimPrefix(word, "CLAUDE_CONFIG_DIR="); filepath.IsAbs(value) {
+				profileDirectory = realPath(value)
+			}
+		case !assignment.MatchString(word):
+			return profileDirectory
+		}
+	}
+	return profileDirectory
+}
+
 func liveRun(id string) (resolvedRun, error) {
 	dataDirectory, err := datadir.Path()
 	if err != nil {
@@ -434,6 +467,14 @@ func resolveRun(dataDirectory string, named string) (resolvedRun, error) {
 	return live[0], nil
 }
 
+func resumeOn(profileDirectory string, defaultProfile string) string {
+	start := "env CLAUDE_CONFIG_DIR=" + shellQuote(profileDirectory) + " claude"
+	if profileDirectory == defaultProfile {
+		start = "env -u CLAUDE_CONFIG_DIR claude"
+	}
+	return ": resume from a session started with " + start
+}
+
 func runHeadline(resolved resolvedRun) string {
 	state := resolved.state
 	headline := fmt.Sprintf("Run %s of %s: %s, %s live", resolved.id, state.Ref, state.Mode, plural(len(liveTabs(state)), "tab", "tabs"))
@@ -446,20 +487,26 @@ func runHeadline(resolved resolvedRun) string {
 	return headline + "."
 }
 
-// As of 2026-12-17 (Claude Code 2.1.345) a session reaches peers only on its own CLAUDE_CONFIG_DIR: a coordinator on
-// another profile rings no tab.
-func sameProfileAsTabs(resolved resolvedRun) error {
-	home, err := os.UserHomeDir()
+// With no tab bound there is no transcript to read: only the launcher says where the first tab lands.
+func sameProfileAsLauncher(resolved resolvedRun) error {
+	coordinator, defaultProfile, err := sessionProfile()
 	if err != nil {
 		return err
 	}
-	defaultProfile := realPath(filepath.Join(home, ".claude"))
-	coordinator := defaultProfile
-	if directory := os.Getenv("CLAUDE_CONFIG_DIR"); directory != "" {
-		if directory, err = filepath.Abs(directory); err != nil {
-			return err
-		}
-		coordinator = realPath(directory)
+	launcher := launcherProfile(resolved.state.Launcher, defaultProfile)
+	if launcher == "" || launcher == coordinator {
+		return sameProfileAsTabs(resolved)
+	}
+	return fmt.Errorf("run %s's launcher %s starts tabs on %s, another Claude profile than this session's %s%s%s",
+		resolved.id, resolved.state.Launcher, launcher, coordinator, noPeerOnAnotherProfile, resumeOn(launcher, defaultProfile))
+}
+
+// As of 2026-12-17 (Claude Code 2.1.345) a session reaches peers only on its own CLAUDE_CONFIG_DIR: a coordinator on
+// another profile rings no tab.
+func sameProfileAsTabs(resolved resolvedRun) error {
+	coordinator, defaultProfile, err := sessionProfile()
+	if err != nil {
+		return err
 	}
 	byProfile := map[string][]string{}
 	count := 0
@@ -484,15 +531,27 @@ func sameProfileAsTabs(resolved resolvedRun) error {
 	case len(profiles) > 1:
 		tabs = "tabs on other Claude profiles"
 	}
-	message := fmt.Sprintf("run %s has %s than this session's %s (%s), and a session reaches no peer on another profile", resolved.id, tabs, coordinator, strings.Join(parts, "; "))
+	message := fmt.Sprintf("run %s has %s than this session's %s (%s)%s", resolved.id, tabs, coordinator, strings.Join(parts, "; "), noPeerOnAnotherProfile)
 	if len(profiles) == 1 {
-		start := "env CLAUDE_CONFIG_DIR=" + shellQuote(profiles[0]) + " claude"
-		if profiles[0] == defaultProfile {
-			start = "env -u CLAUDE_CONFIG_DIR claude"
-		}
-		message += ": resume from a session started with " + start
+		message += resumeOn(profiles[0], defaultProfile)
 	}
 	return errors.New(message)
+}
+
+func sessionProfile() (string, string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", "", err
+	}
+	defaultProfile := realPath(filepath.Join(home, ".claude"))
+	directory := os.Getenv("CLAUDE_CONFIG_DIR")
+	if directory == "" {
+		return defaultProfile, defaultProfile, nil
+	}
+	if directory, err = filepath.Abs(directory); err != nil {
+		return "", "", err
+	}
+	return realPath(directory), defaultProfile, nil
 }
 
 func (s severalRuns) Error() string {

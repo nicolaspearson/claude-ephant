@@ -484,6 +484,9 @@ func (gate tabGate) lock() (resolvedRun, func(), error) {
 
 // openTab launches the tab the event describes and records it; a window left with no spawn event is closed.
 func (gate tabGate) openTab(ctx context.Context, resolved resolvedRun, event ledger.Event, prompt string) (ledger.Event, error) {
+	if err := sameProfileAsLauncher(resolved); err != nil {
+		return event, err
+	}
 	remotes, err := ledger.Remotes(ctx, event.Checkout)
 	if err != nil {
 		return event, err

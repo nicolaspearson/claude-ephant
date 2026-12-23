@@ -1097,6 +1097,200 @@ func TestRunSpawnRefuses(t *testing.T) {
 	}
 }
 
+func TestRunSpawnRefusesACoordinatorOnAnotherProfileThanItsTabs(t *testing.T) {
+	refused := func(launcher string, on string, coordinator string, start string) string {
+		return "ele: run " + runTestID + "'s launcher " + launcher + " starts tabs on " + on + ", another Claude profile than this session's " + coordinator +
+			", and a session reaches no peer on another profile: resume from a session started with " + start + "\n"
+	}
+	tests := []struct {
+		coordinator func(base string) string
+		launcher    func(base string) string
+		name        string
+		stderr      func(home string, base string) string
+		tabProfile  func(base string) string
+	}{
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env -i PATH=/usr/bin claude" },
+			name:        "a launcher clearing the environment",
+			stderr: func(home string, base string) string {
+				return refused("env -i PATH=/usr/bin claude", filepath.Join(home, ".claude"), filepath.Join(base, "hyve"), "env -u CLAUDE_CONFIG_DIR claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env --ignore-environment PATH=/usr/bin claude" },
+			name:        "a launcher clearing the environment in a long option",
+			stderr: func(home string, base string) string {
+				return refused("env --ignore-environment PATH=/usr/bin claude", filepath.Join(home, ".claude"), filepath.Join(base, "hyve"), "env -u CLAUDE_CONFIG_DIR claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env - PATH=/usr/bin claude" },
+			name:        "a launcher clearing the environment with -",
+			stderr: func(home string, base string) string {
+				return refused("env - PATH=/usr/bin claude", filepath.Join(home, ".claude"), filepath.Join(base, "hyve"), "env -u CLAUDE_CONFIG_DIR claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env -u" },
+			name:        "a launcher ending in -u",
+		},
+		{
+			coordinator: func(string) string { return "/p/a" },
+			launcher:    func(string) string { return "env -- CLAUDE_CONFIG_DIR=/p/b claude" },
+			name:        "a launcher ending its options with --",
+			stderr: func(string, string) string {
+				return refused("env -- CLAUDE_CONFIG_DIR=/p/b claude", "/p/b", "/p/a", "env CLAUDE_CONFIG_DIR='/p/b' claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env CLAUDE_CONFIG_DIR=hyve claude" },
+			name:        "a launcher naming a relative profile",
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "claude" },
+			name:        "a launcher naming no profile",
+		},
+		{
+			coordinator: func(string) string { return "" },
+			launcher:    func(string) string { return "env CLAUDE_CONFIG_DIR=/p/hyve claude --chrome" },
+			name:        "a launcher on another profile",
+			stderr: func(home string, _ string) string {
+				return refused("env CLAUDE_CONFIG_DIR=/p/hyve claude --chrome", "/p/hyve", filepath.Join(home, ".claude"), "env CLAUDE_CONFIG_DIR='/p/hyve' claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher: func(base string) string {
+				return "env CLAUDE_CONFIG_DIR=" + filepath.Join(base, "hyve") + " claude"
+			},
+			name: "a launcher on the coordinator's profile and a live tab on another",
+			stderr: func(_ string, base string) string {
+				return "ele: run " + runTestID + " has a tab on another Claude profile than this session's " + filepath.Join(base, "hyve") + " (t1 on " + filepath.Join(base, "other") +
+					"), and a session reaches no peer on another profile: resume from a session started with env CLAUDE_CONFIG_DIR='" + filepath.Join(base, "other") + "' claude\n"
+			},
+			tabProfile: func(base string) string { return filepath.Join(base, "other") },
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher: func(base string) string {
+				return "env CLAUDE_CONFIG_DIR=" + filepath.Join(base, "hyve-link") + " claude"
+			},
+			name: "a launcher on the coordinator's profile through a link",
+		},
+		{
+			coordinator: func(string) string { return "/p/a" },
+			launcher:    func(string) string { return "env CLAUDE_CONFIG_DIR=/p/a CLAUDE_CONFIG_DIR=/p/b claude" },
+			name:        "a launcher setting the profile twice",
+			stderr: func(string, string) string {
+				return refused("env CLAUDE_CONFIG_DIR=/p/a CLAUDE_CONFIG_DIR=/p/b claude", "/p/b", "/p/a", "env CLAUDE_CONFIG_DIR='/p/b' claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env CLAUDE_CONFIG_DIR=/p/b CLAUDE_CONFIG_DIR=hyve claude" },
+			name:        "a launcher setting the profile twice, the last relative",
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env -u OTHER claude" },
+			name:        "a launcher unsetting another variable",
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env -u CLAUDE_CONFIG_DIR claude" },
+			name:        "a launcher unsetting the profile",
+			stderr: func(home string, base string) string {
+				return refused("env -u CLAUDE_CONFIG_DIR claude", filepath.Join(home, ".claude"), filepath.Join(base, "hyve"), "env -u CLAUDE_CONFIG_DIR claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env --unset=CLAUDE_CONFIG_DIR claude" },
+			name:        "a launcher unsetting the profile in one long word",
+			stderr: func(home string, base string) string {
+				return refused("env --unset=CLAUDE_CONFIG_DIR claude", filepath.Join(home, ".claude"), filepath.Join(base, "hyve"), "env -u CLAUDE_CONFIG_DIR claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env -uCLAUDE_CONFIG_DIR claude" },
+			name:        "a launcher unsetting the profile in one short word",
+			stderr: func(home string, base string) string {
+				return refused("env -uCLAUDE_CONFIG_DIR claude", filepath.Join(home, ".claude"), filepath.Join(base, "hyve"), "env -u CLAUDE_CONFIG_DIR claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env --unset CLAUDE_CONFIG_DIR claude" },
+			name:        "a launcher unsetting the profile in two long words",
+			stderr: func(home string, base string) string {
+				return refused("env --unset CLAUDE_CONFIG_DIR claude", filepath.Join(home, ".claude"), filepath.Join(base, "hyve"), "env -u CLAUDE_CONFIG_DIR claude")
+			},
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env -v CLAUDE_CONFIG_DIR=/p/other claude" },
+			name:        "a launcher with an option ele does not read",
+		},
+		{
+			coordinator: func(string) string { return "" },
+			launcher:    func(string) string { return "claude" },
+			name:        "a live tab on another profile",
+			stderr: func(home string, base string) string {
+				return "ele: run " + runTestID + " has a tab on another Claude profile than this session's " + filepath.Join(home, ".claude") + " (t1 on " + filepath.Join(base, "hyve") +
+					"), and a session reaches no peer on another profile: resume from a session started with env CLAUDE_CONFIG_DIR='" + filepath.Join(base, "hyve") + "' claude\n"
+			},
+			tabProfile: func(base string) string { return filepath.Join(base, "hyve") },
+		},
+		{
+			coordinator: func(base string) string { return filepath.Join(base, "hyve") },
+			launcher:    func(string) string { return "env claude CLAUDE_CONFIG_DIR=/p/other" },
+			name:        "a profile word after the command",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			base, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			require.NoError(t, os.MkdirAll(filepath.Join(base, "hyve"), 0o755))
+			require.NoError(t, os.Symlink(filepath.Join(base, "hyve"), filepath.Join(base, "hyve-link")))
+			_, _, launcher := spawnFixture(t, "--launcher", test.launcher(base))
+			home, err := filepath.EvalSymlinks(os.Getenv("HOME"))
+			require.NoError(t, err)
+			t.Setenv("HOME", home)
+			directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+			if test.tabProfile != nil {
+				require.NoError(t, ledger.Append(directory, ledger.Event{Checkout: "/w/elsewhere", Item: "item-t1", Kind: ledger.EventSpawn, Peer: "ele-" + runTestID + "-t1", Plan: "notes/order-page", Tab: "t1", Writes: true}))
+				require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "st1", Tab: "t1", Transcript: filepath.Join(test.tabProfile(base), "projects", "-w-elsewhere", "st1.jsonl")}))
+			}
+			t.Setenv("CLAUDE_CONFIG_DIR", test.coordinator(base))
+			before, err := ledger.Read(directory)
+			require.NoError(t, err)
+
+			stdout, stderr, code := runSplit(t, "run", "spawn", "gateway/checkout-flow")
+
+			if test.stderr == nil {
+				require.Equal(t, 0, code, stderr)
+				require.Len(t, launcher.opened, 1)
+				return
+			}
+			require.Equal(t, 1, code, stdout)
+			require.Empty(t, stdout)
+			require.Equal(t, test.stderr(home, base), stderr)
+			require.Empty(t, launcher.opened)
+			after, err := ledger.Read(directory)
+			require.NoError(t, err)
+			require.Equal(t, before, after, "a refused spawn records nothing")
+		})
+	}
+}
+
 func TestTabLaunchSaysWhichTabReadsOnly(t *testing.T) {
 	clearGitBlock(t)
 	t.Setenv("ELE_HOME", "")

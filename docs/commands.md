@@ -444,7 +444,13 @@ id and peer name. It finds Rex as `rex` on `PATH`, else as `rex` in
 omp, with a launcher whose command is `omp`, outside the checkout the run's
 spec is in, and on a spec that is not ready to run, which `ele spec check
 --run` explains. `spawn` is also refused for a plan the spec does not list,
-and wherever `next` says why no tab opens for the plan.
+wherever `next` says why no tab opens for the plan, and where the tab would
+run on another Claude profile than this session's: the one an `env` launcher
+sets `CLAUDE_CONFIG_DIR` to, `~/.claude` for `env -u CLAUDE_CONFIG_DIR`, or a
+live tab's. The refusal names both directories and, where it can, the
+command to resume the run from. `align` refuses a tab on another profile the
+same way. A launcher naming no profile, such as plain `claude` or a wrapper,
+or one setting a relative directory, is not checked until a tab has started.
 
 `close` records the tab closed and closes its window. It takes a writing tab
 that is idle with its item reported and a commit by `ele run commit`

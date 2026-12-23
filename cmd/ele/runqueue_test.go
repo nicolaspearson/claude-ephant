@@ -174,6 +174,26 @@ func TestRunAlignOpensAOneOffWritingTabWhereNoItemTabIs(t *testing.T) {
 	})
 }
 
+func TestRunAlignRefusesATabOnAnotherProfileThanTheCoordinators(t *testing.T) {
+	_, notesRepository, launcher := spawnFixture(t, "--launcher", "env CLAUDE_CONFIG_DIR=/p/hyve claude")
+	home, err := filepath.EvalSymlinks(os.Getenv("HOME"))
+	require.NoError(t, err)
+	t.Setenv("HOME", home)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	require.NoError(t, ledger.Append(directory, ledger.Event{
+		Base: headOf(t, notesRepository), Checkout: notesRepository, Item: "show-order", Kind: ledger.EventSpawn, Path: "order-page.md", Plan: "notes/order-page", Tab: "t1", Writes: true,
+	}))
+	commitIn(t, notesRepository, "order.go", "feat: show the order")
+
+	stdout, stderr, code := runSplit(t, "run", "align")
+
+	require.Equal(t, 1, code, stdout)
+	require.Empty(t, stdout)
+	require.Equal(t, "ele: run "+runTestID+"'s launcher env CLAUDE_CONFIG_DIR=/p/hyve claude starts tabs on /p/hyve, another Claude profile than this session's "+filepath.Join(home, ".claude")+
+		", and a session reaches no peer on another profile: resume from a session started with env CLAUDE_CONFIG_DIR='/p/hyve' claude\n", stderr)
+	require.Empty(t, launcher.opened)
+}
+
 func TestRunAlignWaitsForAReadOnlyTabThatCannotClearThePlan(t *testing.T) {
 	align := func(t *testing.T) string {
 		t.Helper()

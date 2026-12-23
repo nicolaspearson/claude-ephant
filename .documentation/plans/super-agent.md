@@ -2971,8 +2971,20 @@ auto-pilot that answers what the spec already settles.
   - done when a test failing the time read, and one failing the event
     append, after a commit each see the commit recorded as the tab's own or
     a refusal recorded, each having gone red once
-- [ ] spawn-profile: a coordinator on another Claude profile than its
+- [x] spawn-profile: a coordinator on another Claude profile than its
       launcher's cannot spawn tabs it cannot ring
+  - asserted in the spawn-profile commit: cmd/ele
+    TestRunSpawnRefusesACoordinatorOnAnotherProfileThanItsTabs sees `ele run
+    spawn` exit 1, with no window and no ledger change, naming the launcher
+    or the tab, both directories and the resume command, where an `env`
+    launcher sets
+    `CLAUDE_CONFIG_DIR`, or unsets it (`-u`, `--unset`, `-i`, `-`) to
+    `~/.claude`, on another profile than the coordinator's, and where a live
+    bound tab is on another; plain `claude`, a relative directory or an env
+    option ele does not read opens one window; cmd/ele
+    TestRunAlignRefusesATabOnAnotherProfileThanTheCoordinators sees `ele run
+    align` refuse with the same message and no window; every mutation run
+    went red. At the unit boundary, not run live
   - as of 2026-12-19: from the inbox (2026-12-17, from dev resume-profile);
     a run with no tab bound yet passes the resume profile check, so such a
     coordinator spawns tabs on the launcher's profile; a check at spawn or
@@ -2982,8 +2994,26 @@ auto-pilot that answers what the spec already settles.
     transcript does, so pickup weighs the bind check against the done-when's
     spawn refusal
   - done when `ele run spawn` refuses, naming both profiles, where the
-    coordinator's `CLAUDE_CONFIG_DIR` differs from the launcher's, with a
-    test that has gone red once
+    coordinator's profile differs from the one the launcher names with `env
+    CLAUDE_CONFIG_DIR=<dir>`, or from a live bound tab's (as the resume
+    check reads it), and a launcher naming no profile spawns as today, with
+    a test of each refusal that has gone red once
+  - as of 2026-12-23 (premise check, at 78c3782): holds that cmd/ele
+    `sameProfileAsTabs` counts only live tabs with a transcript, so a run
+    with none bound resumes (its test's "a tab not bound yet" case passes).
+    cmd/ele `spawnRun` checks no profile: `openGate` refuses only inside a
+    tab (`coordinatorRun`) and never calls `State.Coordinates`; `tabLaunch`
+    runs `strings.Fields(State.Launcher)` plus `-n <peer>` and sets no
+    `CLAUDE_CONFIG_DIR`. No code reads a `CLAUDE_CONFIG_DIR=` value out of
+    the launcher's words; a plain `claude` (internal/run `DefaultLauncher`)
+    or wrapper launcher gets the login shell's profile through
+    internal/run `Rex.Open`, which spawn cannot see. The first bind is
+    appended by the tab's own SessionStart (cmd/ele `startHook`), and
+    internal/run `Coordinator` records only `Session` and `Ended`, so no
+    coordinator profile is in the ledger at bind time. No spawn test sets
+    `CLAUDE_CONFIG_DIR`; cmd/ele `TestRunSpawnRefuses` is the table a test
+    would join. Not checked: whether a first spawn's profile mismatch has
+    been seen in a real run
 - [ ] run-comments: cmd/ele/run.go's doc comments on lockRun, reread,
       resolveRun, tabRun, tabWritesIn and writeRunSections, which restate
       their code, are cut or carry a fact the code does not
@@ -2991,6 +3021,34 @@ auto-pilot that answers what the spec already settles.
     resume-profile checkpoint's density sweep, left out of that change)
   - done when each of the six is cut or carries such a fact, and a
     conventions-prose review passes cmd/ele/run.go
+- [ ] commit-cap: `ele run commit` in a checkout whose other sessions' dirty
+      files pass the checkpoint path cap still commits the tab's own paths or
+      refuses naming the cap
+  - as of 2026-12-23: from the inbox (2026-12-23, from /ele:dev ele run
+    left); read in code, not tested: with `Capped > 0` in internal/checkpoint
+    `Covered`, `ele run commit` refuses every path, so a tab opened over a
+    ruling of "left nothing" may be unable to commit
+  - done when a test with another session's dirty files past the cap sees
+    `ele run commit` commit the tab's own paths, or refuse with a message
+    naming the cap, having gone red once
+- [ ] status-left: `ele run status` shows a tab's `ele run left` ruling
+  - as of 2026-12-23: from the inbox (2026-12-23, from /ele:dev ele run
+    left); `Tab.Left` and `Tab.LeftRuled` are recorded, but neither the
+    coordinator nor the user can see a ruling once it is made
+  - done when `ele run status` shows a ruled tab's left paths, with a test
+    that has gone red once
+- [ ] left-polish: the `ele run left` ruled refusal and the super-agent
+      skill's ruled-line bullet read right and are covered
+  - as of 2026-12-23: from the inbox (2026-12-23, four lines from the ele
+    run left checkpoint re-review): the skill's bullet says "Tell them the
+    first time", which the coordinator cannot check across wakes or a
+    `/clear`; the refusal reads "and 1 of them is … commit or discard them"
+    for one path; it is built in `tabGate.held` while cmd/ele `unsettled`
+    builds the other three; no test reaches its plural "of them are" branch
+  - done when the skill's bullet names a condition the coordinator can
+    check, such as once in this session, a one-path ruling's refusal says
+    "it", the ruled refusal is built in `unsettled`, and a two-path test
+    reaches the plural branch, each new or changed test having gone red once
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into
@@ -3001,27 +3059,6 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-23, from /ele:dev ele run left: `ele run commit` refuses every path
-  once another session's dirty files push the checkout past the checkpoint
-  path cap (`Capped > 0` in internal/checkpoint `Covered`), so a tab opened
-  over a ruling of "left nothing" may be unable to commit; read in code, not
-  tested.
-- 2026-12-23, from /ele:dev ele run left: `ele run status` does not show a
-  tab's `ele run left` ruling (`Tab.Left`, `Tab.LeftRuled`), so neither the
-  coordinator nor the user can see a ruling once it is made.
-- 2026-12-23, from the ele run left checkpoint re-review: the super-agent
-  skill's ruled-line bullet says "Tell them the first time", which the
-  coordinator cannot check across wakes or a `/clear`; make it a checkable
-  condition, such as once in this session.
-- 2026-12-23, from the ele run left checkpoint re-review: the ruled refusal
-  reads "and 1 of them is … commit or discard them" for a single path; say
-  "it" for one ruled path.
-- 2026-12-23, from the ele run left checkpoint re-review: the ruled refusal is
-  built in `tabGate.held` while cmd/ele's `unsettled` builds the other three;
-  move it into `unsettled`.
-- 2026-12-23, from the ele run left checkpoint re-review: no test reaches the
-  ruled refusal's plural "of them are" branch; add a test of a two-path ruling.
 
 ## Out of scope
 
