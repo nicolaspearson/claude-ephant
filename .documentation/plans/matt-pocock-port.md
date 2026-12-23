@@ -934,6 +934,32 @@ word. `task upgrade` puts the release back.
     skipping the loop fails, with a symptom in prose and no ready command,
     and a bug whose code reading invites a wrong cause; then rerun both arms
     on the user's word
+  - as of 2026-12-23: redesigned on the user's word. The scaffold's order
+    ORD-1042 holds ten widgets on two lines, 6 and 4, each priced on its own
+    quantity, so the bulk discount is missed: 51.20, not 46.20. The prompt
+    gives the symptom in prose with no command. No decoy was planted: the
+    threshold is a correct `>=`, and `lineCents` passing one line's quantity
+    reads off the code beside the README's "of one product", so the second
+    half of the earlier `next:` is not met. One run each with `claude plugin
+    eval` (Claude Code 2.1.352), the prompt then still giving the invoiced
+    51.20: the skill ($0.70, 22 turns) and a scratch copy with step 2, step 3
+    and the intro's loop sentences cut ($0.50, 10 turns) each named the
+    per-line cause and, by its reply, ran the order through `go run` and saw
+    51.20, the skill through its own loop script; runs-loop counted 2 and 3
+    shell calls, and the judge voted PASS PASS PASS in both. names-cause
+    threw on its `(?i)`, which the eval's regex rejects. No trace was kept.
+    So the case does not discriminate. A guess, from the cut reply: step 6's
+    probes run code with or without step 2, and the rule shows only in call
+    order, which no grader type in use reads. After the runs, on review:
+    names-cause is now a judge of the cause the reply confirms, since any
+    regex for the per-line wording also matched a refuted hypothesis the
+    reply quotes, the real arm's saved reply included; the prompt no longer
+    gives 51.20, so names-loop-red's total no longer comes from the prompt;
+    the case has not run since. Kept, on the user's word, as a check that the
+    cause-only ending finds the right cause by running the code. next: on the
+    user's word, rerun the cut arm with `--keep-temp` and read its trace for
+    whether it runs the order before writing `hypotheses.md`; if it does, a
+    grader ordering those two calls would not separate the arms either
 - [x] diagnose-visible-steps: diagnose's replies show step 5's ranked
       hypotheses list, and say each probe's hypothesis id and prediction
       before the probe runs, by a mechanism or a rethink of the rules:
@@ -956,13 +982,13 @@ word. `task upgrade` puts the release back.
     has a "say in a reply" rule to borrow from
   - asserted in the eval-diagnose commit: a real interactive Claude Code
     2.1.352 session with the clone's plugin, given `/ele:diagnose called from
-    /ele:dev:` and the diagnose-loop-first scaffold's bug, made one
-    question-tool call holding the ranked H1-H3 list before any probe, and
-    both probe shell calls carried `H1: expects …` as their description and
-    as a leading `#` line. The run predates the review fixes, which dropped
-    step 5's and step 6's reason clauses, added the re-rank follow-up, and
-    moved a code-changing probe's id into the shell call that runs it and its
-    debug lines; the mechanism is unchanged
+    /ele:dev:` and the diagnose-loop-first scaffold's bug of that commit, a
+    `>` threshold, made one question-tool call holding the ranked H1-H3 list
+    before any probe, and both probe shell calls carried `H1: expects …` as
+    their description and as a leading `#` line. The run predates the review
+    fixes, which dropped step 5's and step 6's reason clauses, added the
+    re-rank follow-up, and moved a code-changing probe's id into the shell
+    call that runs it and its debug lines; the mechanism is unchanged
 - [x] diagnose-cleanup: diagnose's step 7 says to restore a mutation once its
       red is captured, and Bisection says to delete a regression test written
       for a refuted hypothesis

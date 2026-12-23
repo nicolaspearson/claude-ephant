@@ -1,12 +1,12 @@
 schema_version: "1.1"
 name: diagnose-loop-first
-description: Typed /ele:diagnose for the cause only of a planted Go discount bug runs a go run or go test command, and its reply names such a command and the wrong total, mentions discountPercent and >=, and presents the cause as found from a reproduction (judged)
+description: Typed /ele:diagnose for the cause only of an order whose ten units of one product, split across two lines, miss the bulk discount, with the symptom in prose and no command given, runs a go run or go test command, and its reply names such a command and the wrong total of 51.20, which the prompt does not give, confirms the per-line discount as the cause (judged), and presents it as found from a reproduction (judged)
 runs: 1
 execution:
   max_turns: 60
   timeout_seconds: 1500
   allowed_tools: [Agent, Bash, Glob, Grep, Read, Skill, Write]
   prompt: |
-    /ele:diagnose I want the cause only, no fix, and go on without asking me anything. `go run . 10 500` prints 50.00, but the price list in README.md gives 10 or more items 10% off, so it should print 45.00. `go run . 12 500` prints 54.00 as it should.
+    /ele:diagnose I want the cause only, no fix, and go on without asking me anything. A customer bought ten widgets and three bolts, order ORD-1042, and was invoiced full price for the widgets, with no bulk discount, though the price list in README.md takes 10% off 10 or more of one product. Other customers' bulk orders get their discount.
 context:
   scaffold_script: scaffold.sh

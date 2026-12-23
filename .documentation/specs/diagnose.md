@@ -169,15 +169,24 @@ at commit 4cf254e, under MIT. The notice travels in
 - `plugin/skills/diagnose/SKILL.md` and `references/CREDITS.md`
 - A docs page of its own, `docs/diagnose.md`
 - `plugin/evals/diagnose-loop-first` types `/ele:diagnose` for the cause only
-  of a planted Go discount bug, told to go on without asking, and passes when
-  the session runs a `go run` or `go test` command, its reply names such a
-  command and the wrong total and mentions `discountPercent` and `>=`, and
-  a judge reads the cause as found from a reproduction, not read from the
-  code. The cause-only ending keeps the case free of Edit, a fix and a
-  checkpoint. It does not yet tell a loop-first diagnosis from one without
-  the rule: as of 2026-12-23 (Claude Code 2.1.352, one run each), under the
-  graders of that day, before names-cause and the one-claim judge, it passed
-  against the skill with step 2, step 3 and the intro's loop sentences cut
-  too, the session still running the prompt's `go run` before naming the
-  cause; the command-and-total grader also passes on a reply restating the
-  prompt
+  of a planted Go bug, told to go on without asking: an order whose ten units
+  of one product sit on two lines, each priced on its own quantity and so
+  missing the bulk discount, the symptom given in prose with neither a
+  command nor the wrong total. It passes when the session runs a `go run` or
+  `go test` command, its reply names such a command and the wrong total, a
+  judge reads the cause the reply confirms as the per-line discount, a
+  hypothesis it marks refuted not counting, and another judge reads that
+  cause as found from a reproduction, not read from the code or the data.
+  The cause-only ending keeps the case free of Edit, a fix and a checkpoint.
+  The total in the reply may still be worked out from the code and the data,
+  and `go test` over the green suite satisfies the shell-call grader, so only
+  the judge looks for a reproduction ahead of the cause, and only as the
+  reply tells it. It does not tell a loop-first diagnosis from one without
+  the rule: as of 2026-12-23 (Claude Code 2.1.352, one run each, before the
+  prompt dropped the total and the cause grader became a judge), the skill
+  and a copy with step 2, step 3 and the intro's loop sentences cut scored
+  the same, every grader passing but the cause regex, which threw, and both
+  replies naming the per-line cause and a `go run` of the order. The rule
+  shows in the order of the calls, which no grader type in use reads: regex
+  and the judge read the final reply, and `tool_used` whether a call was
+  made
