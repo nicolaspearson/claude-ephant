@@ -374,11 +374,15 @@ holds, and how to share it.
 GPL-3.0-or-later: see [LICENSE](LICENSE). The `/ele:pr` skill text is adapted
 from Matt Pocock's MIT-licensed mattpocock-skills; its notice is in
 [plugin/skills/pr/references/CREDITS.md](plugin/skills/pr/references/CREDITS.md).
-Parts of three of the checkpoint bugs reviewer's test hunts and `/ele:dev`'s
-test seams and slices are adapted from the same source; their notice is in
+Parts of three of the checkpoint bugs reviewer's test hunts, nine of the
+conventions reviewer's Shape smells and `/ele:dev`'s test seams and slices are
+adapted from the same source; their notice is in
 [plugin/skills/checkpoint/references/CREDITS.md](plugin/skills/checkpoint/references/CREDITS.md).
-The guide to writing for agents is adapted from the same source; its notice is
-in the last section of
+The architect's three tests of a design's shape are adapted from the same
+source; their notice is in the last section of
+[plugin/reference/architect.md](plugin/reference/architect.md). The guide
+to writing for agents is adapted from the same source; its notice is in the
+last section of
 [plugin/reference/writing-for-agents.md](plugin/reference/writing-for-agents.md).
 The `/ele:grill` skill is adapted from the same source; its notice is in
 [plugin/skills/grill/references/CREDITS.md](plugin/skills/grill/references/CREDITS.md).

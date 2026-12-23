@@ -488,7 +488,21 @@ puts the release back.
     run against the old `bugs.md`. next: a real `/ele:dev` run, the user's,
     whose mini plan names its seams and whose transcript runs the first test
     before the second is written
-- [ ] design-heuristics: `plugin/reference/architect.md` gains the deletion
+  - as of 2026-12-23, premise check at 6ec1a75: the build landed in feb79f5
+    and holds. bugs.md's Hunt carries "Tests coupled to what they do not
+    test", "Vacuous tests" and "Mock drift", and its Output asks for the name
+    as the heading spells it. dev SKILL.md's Design names the seams under
+    `## Decisions`, and its Build works in slices. The credit, README, the
+    checkpoint, review and dev specs and `docs/dev.md` all carry the change.
+    224fdc7 (dev's bug handoff) kept the slice rule but made a diagnosed
+    bug's first slice the fix for diagnose's regression test. So the
+    outstanding run wants a behaviour-adding task, not a bug report, for its
+    first test to be dev's own
+  - as of 2026-12-23: build in place since feb79f5; next: a real `/ele:dev`
+    run on a behaviour-adding task (not a bug report, whose first test is
+    diagnose's), its mini plan naming its seams and its transcript running
+    the first test before the second is written
+- [x] design-heuristics: `plugin/reference/architect.md` gains the deletion
       test, the interface as the test surface, and one adapter as a
       hypothetical seam against two as a real one, with its credit in its last
       section. The Shape section of `reviewers/conventions-prose.md` gains the
@@ -518,6 +532,31 @@ puts the release back.
     review skill. agent-writing-reference edits the same reviewer file and
     specs. This item lands in its own commit, apart from test-antipatterns,
     for checkpoint-cost's D5
+  - as of 2026-12-23, premise check at 6ec1a75: still unbuilt. A grep for the
+    nine smells, the deletion test, hypothetical seam and test surface over
+    `plugin/`, the specs, `docs/` and README finds none. Since c0ce526, Shape
+    also holds an Agent prose bullet, so the nine join five bullets, and the
+    checkpoint spec does mention Shape: the Cost bullet's sub-bullet on the
+    writing-for-agents read. The 2026-12-21 line above is stale on both
+    points. The architect's credit takes writing-for-agents.md's `## Credit`
+    form; the smells credit joins the tdd entry in checkpoint's CREDITS.md.
+    Each needs its own README Licence sentence. A finding's Output form,
+    "possible" plus the smell's name, already fits the done-when. An
+    architect is briefed by plan's Designs and dev's Design: the role file,
+    the convention files, the question and the constraint
+  - asserted in the design-heuristics commit: on the final text, an
+    `ele:architect` given the clone's `plugin/reference/architect.md`, on a
+    scratch Go design question (email invoices over net/smtp, easiest to
+    extend), reported a Tests of the shape section applying the deletion
+    test by name to each addition, dropping two pass-throughs, saying
+    whether a test reaches past each interface and counting two adapters on
+    its Mailer seam. An `ele:checkpoint-reviewer` given the clone's
+    `conventions-prose.md` reported possible feature envy on a scratch
+    `Invoice.ShippingLabel(customer Customer)`, naming Customer with 5
+    touches against 0, and no smell on a clean `Customer.ShippingLabel()`.
+    Both scratch changes were new files outside git, given to the reviewer
+    directly rather than through `/ele:checkpoint` over a diff. The CI gate
+    was green
 
 ### Diagnose
 
@@ -1242,8 +1281,8 @@ measured before and after the uninstall.
       call to the diagnosis skill; apply each on approval. Search both
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
-  - blocked: test-antipatterns, design-heuristics; the callers are rewritten
-    once the ports exist
+  - blocked: test-antipatterns; the callers are rewritten once the ports
+    exist
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
     already have

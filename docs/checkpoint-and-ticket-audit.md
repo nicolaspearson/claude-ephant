@@ -96,6 +96,12 @@ reads ele's guide to writing for agents,
 possible findings, each naming its evidence, its reviewer opening its findings
 by naming the file as read.
 
+The same reviewer flags code smells in the change as possible findings, each
+naming the evidence it points at, such as feature envy with the fields it
+reaches for, a data clump with each place it travels, or a mysterious name
+with what it holds. A smell your convention files endorse is dropped, and
+`/ele:review` leaves smells out.
+
 ### The Stop hook gate
 
 When a turn changed files and claims the work is done, but no checkpoint was

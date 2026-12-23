@@ -14,6 +14,17 @@ their own; and dev requires no test seen failing before its code, since
 `ele:checkpoint` mutates the code each new or changed test covers and sees the
 test go red.
 
+Nine of the smells in the Shape section of `reviewers/conventions-prose.md`
+adapt the smell baseline of the same source's `code-review` skill at the same
+commit, `skills/engineering/code-review/SKILL.md`: mysterious name, feature
+envy, data clumps, primitive obsession, repeated switches, shotgun surgery,
+divergent change, message chains and refused bequest, Fowler's by name, with
+its rules that each is a labelled judgement call and that a convention file
+endorsing the shape overrides it. Changed for ele: each smell names the
+evidence a finding must point at, not its fix; its duplicated code, speculative
+generality and middle man were already in Shape; and mysterious name gives way
+to a naming rule, which Conventions reports.
+
 mattpocock-skills is released under this licence:
 
 ```text

@@ -48,10 +48,10 @@ under Pre-existing, nothing more.
 
 ## Shape
 
-Whether the change is the smallest shape that does what was asked. No rule backs
-these, so each is a judgement call, dropped where a convention file endorses the
-shape, and reported only with its evidence named. A smell you cannot point at is
-not reported.
+Whether the change is the smallest shape that does what was asked, each concept
+named, typed and changed in one place. No rule backs these, so each is a
+judgement call, dropped where a convention file endorses the shape, and reported
+only with its evidence named. A smell you cannot point at is not reported.
 
 - **Agent prose.** Where the change list holds a skill's file, an agent file, a
   slash command, a reference file a skill points at, a `CLAUDE.md` or an
@@ -59,14 +59,36 @@ not reported.
   directory holding the `skills/` this file sits under, and judge those files'
   added lines by it; name the section each finding breaks. Conventions then
   opens by naming the file as read.
+- **Data clumps.** The same few fields or parameters travelling together through
+  the change, a type wanting to exist; name each place they travel.
+- **Divergent change.** One code file taking two responsibilities that belong
+  in different modules, not a plan, spec or doc edited for several reasons;
+  name each responsibility and its hunk.
 - **Duplicated logic.** The same shape in two hunks or files of the change; name
   both by `path:line`.
+- **Feature envy.** A method that reads or sets another type's fields more
+  than its receiver's; name the type it envies and count the touches on each.
+- **Message chains.** A caller walking a chain of calls or fields, such as
+  `a.B().C().D()`, through types it need not know; quote the chain.
 - **Middle man.** A function or type that only passes calls on; name its
   callers.
+- **Mysterious name.** A function, variable or type whose name does not say
+  what it does or holds, where no naming rule covers it, since a rule-backed
+  name is a Conventions finding; quote the name and what it holds.
 - **Not reused.** A helper, type, template or shared config that already does
   this, written again or left out: in the repository, or included by every
   sibling repository, those beside the root in its parent directory. Name the
   existing one by path.
+- **Primitive obsession.** A string or number standing in for a domain concept,
+  its rules applied to the bare value in more than one place; name those places.
+- **Refused bequest.** A type that embeds, inherits or implements another and
+  overrides or ignores most of it; name what it refuses.
+- **Repeated switches.** The same switch or if-cascade on the same value in more
+  than one place of the change; name each by `path:line`.
+- **Shotgun surgery.** One piece of knowledge, such as a constant, rule, format
+  or mapping, restated in many code files, so a change to it must touch them
+  all; docs, tests and generated files following a change do not count. Name
+  the files and the knowledge each restates.
 - **Speculative generality.** A parameter, option, hook or abstraction that no
   requirement or caller uses yet; name the search that found no caller.
 

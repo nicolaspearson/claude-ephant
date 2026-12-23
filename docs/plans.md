@@ -19,11 +19,12 @@ conversation has not settled, in rounds, each question a picker with its
 recommended answer as the first option, so accepting it takes one choice, not
 typed words. Before a design question that is hard to reverse, surprising
 without context and the result of a real trade-off, two `ele:architect` agents
-each design it under a different constraint, and you pick one of their designs
-or another answer; each design not chosen goes in the plan as a `rejected:`
-line. It writes the file, with what the plan must deliver as `## Requirements`
-in your words, then runs the review loop, and on your approval starts the
-plan.
+each design it under a different constraint, dropping any module, type,
+interface or seam the deletion test finds only a pass-through, and you pick one
+of their designs or another answer; each design not chosen goes in the plan as
+a `rejected:` line. It writes the file, with what the plan must deliver as
+`## Requirements` in your words, then runs the review loop, and on your
+approval starts the plan.
 
 For work that spans repositories it first names the level above,
 [`/ele:spec new <name>`](specs.md#writing-and-planning-one), and asks whether

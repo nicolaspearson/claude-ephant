@@ -38,8 +38,10 @@ way. It writes no handoff then, since `/ele:plan new` explores for itself.
    where there is one, and its loop going green
 4. **Weighs designs** where there is a real choice: two architect agents each
    design under a different constraint, such as the smallest change against
-   the shape easiest to extend, and you pick one. With no real choice it states
-   the one design and goes on. It then writes a mini plan of what you agreed,
+   the shape easiest to extend, and you pick one. Each architect puts every
+   module, type, interface or seam its design adds through the deletion test
+   and drops any that is only a pass-through. With no real choice dev states
+   the one design and goes on. Dev then writes a mini plan of what you agreed,
    below. Nothing is built before this point: for a bug, diagnosis leaves its
    loop and its regression test, its probes, cuts and debug lines undone,
    never the fix
