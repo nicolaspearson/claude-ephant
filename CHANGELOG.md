@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.9.0...v1.10.0) (2026-12-23)
+
+
+### Features
+
+* **checkpoint:** hold log records to a fixed category list, a gate check, plan lines and an evidence level ([5821063](https://github.com/nicolaspearson/claude-ephant/commit/58210638198fe281f7b045ded7cbef19f4bd22ab))
+* **run:** refuse a spawn or align tab on another Claude profile than the coordinator's ([5545c10](https://github.com/nicolaspearson/claude-ephant/commit/5545c107a154c167b71e6461e9752dd90470f135))
+
 ## [1.9.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.8.0...v1.9.0) (2026-12-23)
 
 
