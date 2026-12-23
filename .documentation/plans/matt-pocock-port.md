@@ -899,7 +899,30 @@ word. `task upgrade` puts the release back.
   - done when, on the user's word, a `task eval` run of the case is read, it
     has gone red once against the skill with its loop-first rule removed, and
     both verdicts are written under this item
-- [ ] diagnose-visible-steps: diagnose's replies show step 5's ranked
+  - as of 2026-12-23, premise check at ba4fc05: diagnose SKILL.md's Endings
+    still has the two, no third. The grader types in use are `tool_used`,
+    `regex` on `last_message` and `llm` (CONTRIBUTING.md Evals). Go scaffolds
+    write files from heredocs in `scaffold.sh`, as `plan-new-review` does.
+    `task eval` takes no case variable, but `claude plugin eval --case
+    <glob>` filters by name, so `task eval -- ./plugin --case
+    diagnose-loop-first` runs this case alone. The case still needs Write:
+    step 5 writes `<scratchpad>/hypotheses.md`. Not checked: whether an `llm`
+    grader sees the trace or only the reply, which decides whether "cause
+    only after the loop" can be judged from the reply alone
+  - as of 2026-12-23: case built, with a cause-only third ending added to
+    the skill. `task eval -- ./plugin --case diagnose-loop-first` passed 3/3
+    ($0.49). It passed 3/3 again ($0.33) against a scratch copy with step 2,
+    step 3 and the intro's loop sentences cut, so the case does not
+    discriminate, likely because the bug reads off the code and the prompt
+    hands over the command and the wrong total (untested); names-loop-red
+    passes on a reply restating the prompt. The llm judge's evidence was the
+    final reply only. The case changed after those runs (runs-loop's regex
+    widened, the judge cut to one claim, names-cause added, the scaffold's
+    go line moved to 1.22) and was not rerun. next: redesign so a session
+    skipping the loop fails, with a symptom in prose and no ready command,
+    and a bug whose code reading invites a wrong cause; then rerun both arms
+    on the user's word
+- [x] diagnose-visible-steps: diagnose's replies show step 5's ranked
       hypotheses list, and say each probe's hypothesis id and prediction
       before the probe runs, by a mechanism or a rethink of the rules:
       wording alone did not make the session stop to write text
@@ -907,10 +930,28 @@ word. `task upgrade` puts the release back.
     fourth real runs, under wording that names both rules, no reply showed
     the ranked list and none said a probe's id and prediction; the hypotheses
     Write went straight to the probe
-  - done when a real diagnose session's replies show the ranked list before
-    its first probe and name each probe's hypothesis id and prediction
-    before it runs
-- [ ] diagnose-cleanup: diagnose's step 7 says to restore a mutation once its
+  - done when, in a real diagnose session, the ranked list is shown in a
+    question-tool call before its first probe, and each probe's shell call
+    names its hypothesis id and prediction, as `H2: expects <result>`, in its
+    description or a leading comment
+  - as of 2026-12-23, premise check at ba4fc05: step 6's gate is now "Start
+    no probe until step 5's file is written", the earlier "until step 5's
+    list is shown in a reply" having been ignored; step 5 still says to show
+    the list, and step 6 to say the id and prediction in a reply before each
+    probe. No hook can make text come out before a tool call: the PreToolUse
+    hooks in `plugin/hooks/hooks.json` are `ele subagent-model` and the
+    run-tab guards, and no Go code reads `hypotheses.md`. No other skill
+    has a "say in a reply" rule to borrow from
+  - asserted in the eval-diagnose commit: a real interactive Claude Code
+    2.1.352 session with the clone's plugin, given `/ele:diagnose called from
+    /ele:dev:` and the diagnose-loop-first scaffold's bug, made one
+    question-tool call holding the ranked H1-H3 list before any probe, and
+    both probe shell calls carried `H1: expects …` as their description and
+    as a leading `#` line. The run predates the review fixes, which dropped
+    step 5's and step 6's reason clauses, added the re-rank follow-up, and
+    moved a code-changing probe's id into the shell call that runs it and its
+    debug lines; the mechanism is unchanged
+- [x] diagnose-cleanup: diagnose's step 7 says to restore a mutation once its
       red is captured, and Bisection says to delete a regression test written
       for a refuted hypothesis
   - as of 2026-12-22, moved from the Inbox, from dev-bug-handoff's
@@ -920,6 +961,20 @@ word. `task upgrade` puts the release back.
     user had already changed
   - done when `plugin/skills/diagnose/SKILL.md` says both, and the skill lint
     passes
+  - as of 2026-12-23, premise check at ba4fc05: neither rule is there yet.
+    Step 7 diffs a forced red against a pristine copy but never restores the
+    mutation; Bisection sets aside, rather than deletes, "any regression test
+    or fix written for" a refuted hypothesis; Cleanup removes tagged lines,
+    harnesses and exports, and called from dev keeps the loop and the
+    regression test. The spec's Endings and `docs/diagnose.md`'s A run and
+    Called from dev describe that cleanup
+  - asserted in the eval-diagnose commit: diagnose SKILL.md's step 7
+    restores a mutated file once its red is captured and requires the test
+    red again against the code as the bug left it. Bisection undoes a refuted
+    hypothesis's regression test or fix from scratchpad copies, which steps 7
+    and 8 now take. `task test FORCE=1`, which runs the skill lint, is green.
+    Neither rule ran in a real session: the live run needed no mutation and
+    ran no bisection
 
 ### References and grill
 

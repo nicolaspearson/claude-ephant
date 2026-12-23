@@ -31,7 +31,7 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | `/ele:checkpoint`       | Review a change in subagents before it is reported done; see [Checkpoint](checkpoint-and-ticket-audit.md#checkpoint) |
 | `/ele:checkpoint-stats` | What checkpoints found, which stage found it and what each cost, then reviews apart, over the last 30 days or since the date or `Nd` given; see [What checkpoints found](checkpoint-and-ticket-audit.md#what-checkpoints-found) |
 | `/ele:dev`              | Take a task too small for a plan from an agreed done-when to a checkpoint; see [Dev](dev.md) |
-| `/ele:diagnose`         | Find a bug's cause from a command that goes red on it before any theory, pin it with a failing regression test, then fix and checkpoint; see [Diagnose](diagnose.md) |
+| `/ele:diagnose`         | Find a bug's cause from a command that goes red on it before any theory, pin it with a failing regression test, then fix and checkpoint, or stop at the cause when only that is asked; see [Diagnose](diagnose.md) |
 | `/ele:flag`             | Flag a moment of the session as good or bad with why, or `list` the project's flags; see [Flags](notes-and-recall.md#flags) |
 | `/ele:grill`            | Settle a plan or design with you in rounds of questions, then keep each outcome as a note, and draft ADRs and glossary lines where your repository keeps them; see [Grill](grill.md) |
 | `/ele:handoff`          | Write the handoff the next session opens with, or `list` pending and closed ones; see [Handoffs](handoffs-and-reminders.md#handoffs) |

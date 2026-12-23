@@ -155,6 +155,8 @@ session on your account and costs model calls, so no gate runs it. The
 the audit to report `go build`'s missing `-fastlink`, found from Go's help,
 and its `reports-stale-pin` grader wants the scaffold's `go1.21.0` reported as
 older than the installed Go, which must be 1.22 or newer. The
+`diagnose-loop-first` case needs Go 1.22 or newer on `PATH` too: its loop
+runs the scaffold's planted bug with `go run` or `go test`. The
 `write-report-whatsapp`, `pr-describe` and `run-tab-checkpoint` cases need a
 git that runs in the sandbox: as of 2026-11-17 (claude 2.1.311) `/usr/bin/git`
 fails on its xcrun cache, and the `write-report-whatsapp` session passed with

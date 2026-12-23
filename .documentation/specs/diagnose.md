@@ -38,17 +38,27 @@ what every later step, bisection, hypotheses and probes, consumes.
 ## Hypotheses and probes
 
 - Three to five ranked hypotheses, each with an id and its prediction, are
-  written to `<scratchpad>/hypotheses.md` and shown, and diagnosis goes on
-  without waiting. The file is the run's visible reasoning: a skipped list is
-  a missing file, not silence. Not doing: hypotheses optional where bisection
-  names a one-change commit, since a run that skips the list leaves no
-  reasoning to read
-- No probe starts before the file exists. Each probe says its hypothesis id
-  and prediction in a reply before it runs, a probe that changes code runs
-  only citing an id, and each verdict is written against its id. The closing
-  reply quotes the file, since text printed before a call may not reach the
-  user. Not doing: a checkpoint check for the file alone, which catches a
-  skip only after the fact and only where the checkpoint runs
+  written to `<scratchpad>/hypotheses.md`, then asked through the question
+  tool, the ranked list its text: probe in this order, or re-rank. The file
+  is the run's record, a skipped list being a missing file, and the question
+  is what shows the list and lets the user re-rank before a probe runs. Where
+  the loading text says to go on without asking, the user has waived the
+  re-rank: the list is given in a reply, the closing reply quotes the file,
+  and diagnosis goes on. Not doing: hypotheses optional where bisection names
+  a one-change commit, since a run that skips the list leaves no reasoning to
+  read; showing the list in a reply and going on by default, since as of
+  2026-12-22, in two real runs under that rule, no reply showed it before the
+  first probe
+- No probe starts before the file exists and its list is asked, or given
+  where the loading text says to go on without asking. Each probe's run names
+  its hypothesis id and prediction in the call itself, as the shell tool's
+  description or a leading `#` comment line, a probe that changes code runs
+  only from a shell call citing its id, and each verdict is written against
+  its id. The closing reply quotes the file, since text printed before a call
+  may not reach the user. Not doing: saying the id and prediction in a reply
+  before the probe, which the same two runs never did, the call going
+  straight out; a checkpoint check for the file alone, which catches a skip only
+  after the fact and only where the checkpoint runs
 - A probe tests one hypothesis's prediction, one checking several being
   several probes. Debug lines carry one tag for the run, so the cleanup is a
   search that finds nothing. Every probe's change, confirmed or refuted, is
@@ -114,10 +124,33 @@ what every later step, bisection, hypotheses and probes, consumes.
 - Called from `/ele:dev`, as the loading skill's text says, diagnosis ends at
   the confirmed cause and the red regression test or the missing seam, debug
   lines removed, and hands both back, so a fix needing a design choice gets
-  the caller's questions and architects. Called alone, it fixes, runs the loop
-  green and runs `ele:checkpoint`. Both endings run one cleanup: the debug tag
-  searched for and found nowhere, throwaway harnesses and exports deleted;
-  called from dev, the loop and the regression test are kept and handed back
+  the caller's questions and architects. Asked for the cause only, it ends at
+  the confirmed hypothesis, with no regression test, saves each file the loop
+  wrote, a harness included, under the scratchpad's `loop/` for the reply to
+  name with how to copy it back and run it, then restores each existing file
+  the loop was written into from the copy step 2 took under `pristine/` and
+  deletes each file it added, so a user who wants only the cause gets it with
+  their tree left as found. Each kind of copy has its own directory,
+  `pristine/`, `probe/`, `undo/` and `loop/`, so no later copy overwrites the
+  one a restore reads. Called alone, it fixes, runs the loop green and runs
+  `ele:checkpoint`. The first ending that matches wins, so dev's call, whose
+  text carries the user's words, is never read as a cause-only ask. All three
+  endings run one cleanup: the debug tag searched for and found nowhere,
+  throwaway harnesses and exports deleted, a harness that is the loop spared
+  only where it is kept or saved; called from dev, the loop and the regression
+  test are kept and handed back. Not doing: an eval prompt saying dev called
+  it, in place of the cause-only ending, which writes a regression test the
+  prompt never asked for; moving a cause-only loop's files out of the tree,
+  which would carry off a whole test file the loop only added rows to
+- Nothing written for a probe or a refuted cause stays in the tree: a file
+  mutated to force a red is restored from its pristine copy once the red is
+  captured, and the test, run again, must still go red, since one red only
+  under the mutation does not reach the bug; a regression test or fix written
+  for a hypothesis bisection later refutes is undone, each file it changed
+  restored from a scratchpad copy taken before it was written. Called from
+  dev, either would otherwise sit in the tree before dev's design is picked.
+  Not doing: a `git status` snapshot in dev, which sees status, not content,
+  and misses a probe left in a file the user had already changed
 - Diagnosis writes no commit or pull request text: the commit message is the
   checkpoint's
 
@@ -131,3 +164,16 @@ at commit 4cf254e, under MIT. The notice travels in
 
 - `plugin/skills/diagnose/SKILL.md` and `references/CREDITS.md`
 - A docs page of its own, `docs/diagnose.md`
+- `plugin/evals/diagnose-loop-first` types `/ele:diagnose` for the cause only
+  of a planted Go discount bug, told to go on without asking, and passes when
+  the session runs a `go run` or `go test` command, its reply names such a
+  command and the wrong total and mentions `discountPercent` and `>=`, and
+  a judge reads the cause as found from a reproduction, not read from the
+  code. The cause-only ending keeps the case free of Edit, a fix and a
+  checkpoint. It does not yet tell a loop-first diagnosis from one without
+  the rule: as of 2026-12-23 (Claude Code 2.1.352, one run each), under the
+  graders of that day, before names-cause and the one-claim judge, it passed
+  against the skill with step 2, step 3 and the intro's loop sentences cut
+  too, the session still running the prompt's `go run` before naming the
+  cause; the command-and-total grader also passes on a reply restating the
+  prompt

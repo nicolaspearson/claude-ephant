@@ -16,8 +16,10 @@ read-only; drops the ask for temporary production instrumentation where no
 loop can be built; and writes no commit or pull request text, which the
 checkpoint owns. The explorer, the premise attack, the stand-in check of a
 loop against what only the user sees, the hypotheses file each code-changing
-probe cites, the restore of every probe's change, the two endings, the closing
-reply quoting the file and the checkpoint are ele's own.
+probe cites, the question that shows the ranked list, each probe's id and
+prediction carried in its own call, the restore of every probe's change and
+of a mutation that forced a red, the three endings, the closing reply quoting
+the file and the checkpoint are ele's own.
 
 mattpocock-skills is released under this licence:
 
