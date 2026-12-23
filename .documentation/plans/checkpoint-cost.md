@@ -1668,6 +1668,13 @@ quality held."
 
 ## Inbox
 
+- 2026-12-23, from plan-review-asks' start:
+  claude-ephant/plan-review-asks/loop-ask-rounds cuts review passes in
+  /ele:plan new and /ele:spec, which may move the launch and token counts
+  cost-after reads; if it ships inside cost-after's window, name it among the
+  reasons outside this plan, unchecked whether those counts include
+  plan-review launches
+
 ## Out of scope
 
 - Edit-time checks from a hook: edit-time-checks plans them (ruled 2026-12-16,
