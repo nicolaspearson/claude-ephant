@@ -3002,6 +3002,27 @@ auto-pilot that answers what the spec already settles.
 
 ## Inbox
 
+- 2026-12-23, from /ele:dev ele run left: `ele run commit` refuses every path
+  once another session's dirty files push the checkout past the checkpoint
+  path cap (`Capped > 0` in internal/checkpoint `Covered`), so a tab opened
+  over a ruling of "left nothing" may be unable to commit; read in code, not
+  tested.
+- 2026-12-23, from /ele:dev ele run left: `ele run status` does not show a
+  tab's `ele run left` ruling (`Tab.Left`, `Tab.LeftRuled`), so neither the
+  coordinator nor the user can see a ruling once it is made.
+- 2026-12-23, from the ele run left checkpoint re-review: the super-agent
+  skill's ruled-line bullet says "Tell them the first time", which the
+  coordinator cannot check across wakes or a `/clear`; make it a checkable
+  condition, such as once in this session.
+- 2026-12-23, from the ele run left checkpoint re-review: the ruled refusal
+  reads "and 1 of them is … commit or discard them" for a single path; say
+  "it" for one ruled path.
+- 2026-12-23, from the ele run left checkpoint re-review: the ruled refusal is
+  built in `tabGate.held` while cmd/ele's `unsettled` builds the other three;
+  move it into `unsettled`.
+- 2026-12-23, from the ele run left checkpoint re-review: no test reaches the
+  ruled refusal's plural "of them are" branch; add a test of a two-path ruling.
+
 ## Out of scope
 
 - omp tabs: `spawn` refuses omp; no omp-support action adds the tool-call
