@@ -1496,15 +1496,12 @@ On the release carrying the ports: a new session in each profile lists
 `ele:grill`, `ele:diagnose` and `ele:research`, and its skill listing is
 measured before and after the uninstall.
 
-- [ ] callers-update: draft, for the user to approve one by one, the
+- [x] callers-update: draft, for the user to approve one by one, the
       replacement for the "Skills and ele" lines naming the Matt Pocock skills
       in the global instruction file, and for the `glitchtip-triage` recipe's
       call to the diagnosis skill; apply each on approval. Search both
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
-  - next: wait for the release that carries the ports before applying any
-    replacement, since a replaced line names skills the installed ele must
-    already have
   - as of 2026-12-23: the search found two callers, both drafted and approved
     by the user to apply on that release; v1.8.0, the latest tag, carries
     none of grill, diagnose or research. The global instruction file's
@@ -1516,9 +1513,36 @@ measured before and after the uninstall.
     `/ele:review`)", prototyping dropped as no port serves it. The
     `glitchtip-triage` recipe's step 7 calls `/ele:diagnose` in place of the
     diagnosis skill, the rest of the step unchanged
+  - as of 2026-12-23, on v1.9.0: the release is installed (`ele version`
+    v1.9.0, the plugin at fb709ba, the v1.9.0 tag's commit) and its plugin
+    holds grill, diagnose, research, dev, checkpoint and review. The
+    instruction file is `~/.claude/CLAUDE.md`, and `~/.claude-m/CLAUDE.md`
+    and `~/.claude-hyve/CLAUDE.md` link to it; the recipe is
+    `~/.agents/skills/glitchtip-triage/SKILL.md`, reached through the
+    `~/.claude/skills/glitchtip-triage` symlink, which the other two profiles
+    reach through their `skills` symlink to `~/.claude/skills`. Both named
+    the Matt Pocock skills as drafted against, and both replacements are now
+    applied. Before the edits, a grep of all three profiles' instruction
+    files, skills, commands, agents, conventions, hooks and settings, and the
+    recipe directory, found no other caller: the rest are the plugin's
+    enablement in `settings.json`, which the uninstall item removes, a `tdd`
+    fixture directory in a hook test, and a false match on `/pr`. After the
+    edits, a `mattpocock` grep over `~/.claude/CLAUDE.md`, skills, commands,
+    agents, conventions and `~/.agents/skills` finds nothing. On review, the
+    recipe's step 7 also rewords its account of the flow after the call to
+    what standalone diagnose does, on the user's word, since diagnose ends in
+    its own checkpoint
   - done when a new session in each profile, on the installed release, lists
     `ele:grill`, `ele:diagnose` and `ele:research`; and that search finds no
     line, or each line left is one the user chose to keep
+  - asserted in the callers-update commits of claude-ephant, `~/.claude` and
+    `~/.agents`: on v1.9.0, a new session in each of the three profiles
+    listed `ele:grill`, `ele:diagnose` and `ele:research`, by the user's
+    check; both approved replacements are applied, in `~/.claude/CLAUDE.md`
+    and the `glitchtip-triage` recipe, and a `mattpocock` grep over the
+    profiles' instruction files, skills, commands, agents, conventions and
+    the recipe directory finds nothing. Checked at the installed release and
+    at the files each profile loads
 - [ ] uninstall: the user removes the mattpocock-skills plugin from both
       profiles' settings. Before and after, a new session's skill listing is
       measured in each profile three ways, its entry count, the count of
@@ -1527,7 +1551,6 @@ measured before and after the uninstall.
       is active, the removal date and the measures also go into its Context as
       a dated line, since they move its baseline. Its tick writes `after:` on
       ports-reached, fourteen days past the removal
-  - blocked: callers-update
   - done when a new session's skill listing in each profile shows no
     `mattpocock-skills:` entry and still lists the three ele skills, the entry
     count is lower and the count of descriptions cut short no higher after
