@@ -1,5 +1,53 @@
 # Changelog
 
+## [1.9.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.8.0...v1.9.0) (2026-12-23)
+
+
+### Features
+
+* **agents:** add ele:researcher, which reads primary sources through the web tools and returns cited Markdown, with no shell or write ([0f3e8b6](https://github.com/nicolaspearson/claude-ephant/commit/0f3e8b630a1831412a40f8cd8067409741e0c06c))
+* **checkpoint:** add nine Fowler smells to the conventions reviewer's Shape and three shape tests to the architect, and tick design-heuristics ([ba4fc05](https://github.com/nicolaspearson/claude-ephant/commit/ba4fc052e24c6a616b40b920ee173f439c25712d))
+* **checkpoint:** credit a red mutation until its test or mutated file changes, and read bun output ([f7c7120](https://github.com/nicolaspearson/claude-ephant/commit/f7c7120419512768fe29cdefb59372a0e9541287))
+* **checkpoint:** ele checkpoint commits prints the commit commands from the run's last freeze ([b0b7c16](https://github.com/nicolaspearson/claude-ephant/commit/b0b7c16e845aeb1f26bd5ea78ad9b3efeb80e63b))
+* **checkpoint:** ele checkpoint scope reads the tree for the Scope step ([49cb13d](https://github.com/nicolaspearson/claude-ephant/commit/49cb13d83405155ead8652f00d953a7307dba2ea))
+* **checkpoint:** hunt implementation-coupled, tautological and mock-drift tests, and give dev test seams and slices ([feb79f5](https://github.com/nicolaspearson/claude-ephant/commit/feb79f5b2e3919e8e8ef32be5eaa8474fe22ce1a))
+* **checkpoint:** keep a run's copies and give the re-review a fixes-only diff ([148dbb6](https://github.com/nicolaspearson/claude-ephant/commit/148dbb66ce62afa03340024cebe76aa9f323d161))
+* **checkpoint:** store the edit hook's fixing, file and package forms in the CI manifest ([af281ed](https://github.com/nicolaspearson/claude-ephant/commit/af281ed9a7561fdaa48b8b85de7563c976612117))
+* **config:** fail a doc whose options list differs from config.Options in a key or default ([173fe5a](https://github.com/nicolaspearson/claude-ephant/commit/173fe5ab9cf74964243825ab890aaf9391c7b852))
+* **doclint:** fail a doc citation of a path, identifier or ele command that names nothing ([0b92ddc](https://github.com/nicolaspearson/claude-ephant/commit/0b92ddc111bd1f0fafb8b0836a6b898afe2e9e44))
+* **edit-check:** end a batch no check takes as untaken, not clean ([2121f6f](https://github.com/nicolaspearson/claude-ephant/commit/2121f6f2989e83f58203201d4b9d706805ae2ea7))
+* **edit-check:** format and lint each batch of edits for an owner with edit_checks set ([ad404db](https://github.com/nicolaspearson/claude-ephant/commit/ad404db10768ba02c485fad989264cc2ccfc30ae))
+* **edit-check:** hint Go functions, methods and fields left out of the byte order HEAD kept ([6b7726f](https://github.com/nicolaspearson/claude-ephant/commit/6b7726f12d835f5cdc388cc323a679dfc6e367e7))
+* **edit-check:** hint Markdown prose lines past the file's width or left ragged ([109ae23](https://github.com/nicolaspearson/claude-ephant/commit/109ae233027e138ca9f88f628aa25cdfbf024646))
+* **edit-check:** log each batch, hold hinted findings per session and add edit-check stats ([531533d](https://github.com/nicolaspearson/claude-ephant/commit/531533d286393902434c4914efa8540551208b5d))
+* **run:** ele run left records what an ended tab left, so another session's changes in its checkout hold no tab ([981234b](https://github.com/nicolaspearson/claude-ephant/commit/981234bee29adf22f7a5c661cb298f8ddd2adc88))
+* **run:** refuse an auto-pilot commit naming CLAUDE.local.md, GNUmakefile, Taskfile.yaml or .gitlab/ci files without the user's yes ([ddef904](https://github.com/nicolaspearson/claude-ephant/commit/ddef904cbf426d155d6a4a5727ad37477a399732))
+* **run:** under auto-pilot, refuse a commit naming an agent's or CI's own configuration without the user's yes ([875f2ea](https://github.com/nicolaspearson/claude-ephant/commit/875f2ea5e3572455de2b4dcc43718c914f9a839e))
+* **session-start:** fit every start-block section to a room under Claude Code's preview cut ([0066e46](https://github.com/nicolaspearson/claude-ephant/commit/0066e4653bab4d123da69d6e83753408cb71951c))
+* **skilllint:** fail a §N that resolves to no numbered heading in plugin/ and the specs ([1d81a55](https://github.com/nicolaspearson/claude-ephant/commit/1d81a5562a70be2bb653fdebd6d4409ff705feb1))
+* **skills:** add /ele:diagnose, ported from diagnosing-bugs, its loop built before any hypothesis ([8508a44](https://github.com/nicolaspearson/claude-ephant/commit/8508a4445eb2830446363334f37b60beb66af512))
+* **skills:** add /ele:grill, ported from grilling, its rounds kept out of the notes ask ([12333b0](https://github.com/nicolaspearson/claude-ephant/commit/12333b03e5d5beaa1be1893a036705a0f4aa1b65))
+* **skills:** add /ele:research, which runs ele:researcher in the background and writes its cited report where the repository keeps research ([2110f10](https://github.com/nicolaspearson/claude-ephant/commit/2110f10a510c8e67e4685897c9e5495ed9808d77))
+* **skills:** add the writing-for-agents reference, read by recipe's Draft and the conventions reviewer's Shape ([c0ce526](https://github.com/nicolaspearson/claude-ephant/commit/c0ce526eadd592ae4055584d70a7a23f2a6ed4d1))
+* **skills:** dev hands a bug report to diagnose at intake and builds the fix from its cause and regression test ([224fdc7](https://github.com/nicolaspearson/claude-ephant/commit/224fdc7e875022a394a85435937add5489634aaa))
+* **skills:** diagnose asks its ranked hypotheses as a question, names each probe's id in its call, gains a cause-only ending that leaves the tree as found, and adds the diagnose-loop-first eval ([1d669ab](https://github.com/nicolaspearson/claude-ephant/commit/1d669ab9d8c8d6df4d2e14cceccf7c871c5c1355))
+* **skills:** diagnose bisects only over a confirmed stand-in, refutes each hypothesis its commit leaves unexplained, and probes one hypothesis at a time ([e7fbed9](https://github.com/nicolaspearson/claude-ephant/commit/e7fbed9fcf4cb0a10c85dd0529cc57e4634da1d6))
+* **skills:** diagnose writes a hypotheses file its probes cite, bisects as evidence, and asks every question through the question tool ([64c2564](https://github.com/nicolaspearson/claude-ephant/commit/64c2564bd14c06dc06d73a00560a14da40e0c77e))
+* **skills:** grill and Close mode mark a superseded ADR, and dev and plan brief architects from launching.md ([c94282b](https://github.com/nicolaspearson/claude-ephant/commit/c94282bd10eb6d61456998faae8e3ce2d0760962))
+* **skills:** grill drafts ADRs and glossary lines where the repository keeps them, and tick grill-docs ([34a0664](https://github.com/nicolaspearson/claude-ephant/commit/34a0664b9c809acb4bab7de771c9b6ef28050338))
+* **skills:** move the asking rules into reference/asking.md and point the skills at it ([3f334bf](https://github.com/nicolaspearson/claude-ephant/commit/3f334bfeb6fa0d3e3bbfd9ff69c6907c2016a216))
+
+
+### Bug Fixes
+
+* **checkpoint:** read the done claim from the Stop input when the transcript lags ([49c1cf4](https://github.com/nicolaspearson/claude-ephant/commit/49c1cf47d937afc23add73e9f6f1f64a9fbda188))
+* **checkpoint:** refuse a skipped re-review over fixes since the reviewed freeze, and accept an empty also_raised_by ([1c71ec7](https://github.com/nicolaspearson/claude-ephant/commit/1c71ec7dcd3d4b2247408829d241ca08500f1274))
+* **index:** read a reply saying another session made the blocked edit as disputed ([2658476](https://github.com/nicolaspearson/claude-ephant/commit/265847688dd46a20105f4b7e984a72c7afedd6c8))
+* **skilllint:** read a fence under a nested list item as ele plan does, one splitter with doclint ([1242a78](https://github.com/nicolaspearson/claude-ephant/commit/1242a783306f40c175adabdfead27525565e79c8))
+* **skills:** diagnose gives each copy its own scratchpad directory, keeps every restore's copy from being overwritten, and warns that copying the loop back overwrites later edits ([9c142dc](https://github.com/nicolaspearson/claude-ephant/commit/9c142dc6e021f37421ca3cffc134a862855064c1))
+* **skills:** tie asking.md's evidence rule to the recommendation and tick asking-reference ([63ed7b8](https://github.com/nicolaspearson/claude-ephant/commit/63ed7b8f40896c40addc2a51a567572cb9e1ad64))
+* **transcript:** name the files of omp's @@:open edits ([68e235c](https://github.com/nicolaspearson/claude-ephant/commit/68e235c30f380dc0ba0fff32710c8da319c1ca3e))
+
 ## [1.8.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.7.0...v1.8.0) (2026-12-18)
 
 
