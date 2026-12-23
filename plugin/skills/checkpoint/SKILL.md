@@ -428,15 +428,15 @@ left out is a gap the stats cannot show:
 ```sh
 ele checkpoint log <root> <<'EOF'
 {"change": {"files": 4, "lines": 120},
- "findings": [{"also_raised_by": ["bugs"], "category": "stale-comment", "origin": "fix",
-   "severity": "quality", "source": "prose", "stage": "rereview",
+ "findings": [{"also_raised_by": ["bugs"], "category": "stale-claim", "evidence": "read",
+   "origin": "fix", "severity": "quality", "source": "prose", "stage": "rereview",
    "summary": "Comment still names the old flag.", "verdict": "fixed"}],
  "mode": "full", "regate": [["test"]], "rereview": "ran", "rereview_files": ["bugs"],
- "rework": false, "scope": "uncommitted", "version": 3}
+ "rework": false, "scope": "uncommitted", "version": 4}
 EOF
 ```
 
-Each field's values are in `references/LOG.md`.
+Each field's values are in `references/LOG.md`, a category from its list.
 
 `ele checkpoint log` adds `duration` from the freeze that opened the run, where
 one did, and `mutations`, `ele mutate`'s counts in this session's runs; it refuses a

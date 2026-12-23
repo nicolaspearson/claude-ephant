@@ -404,8 +404,9 @@ stopping before reviewed nothing and logs nothing:
   verified, so they are counts, not findings. A lead never taken further is
   neither, and is not logged
 - Each finding the filter kept or the user took from the second list, as
-  checkpoint logs one: `source` the reviewer,
-  `category` kebab-case, `stage` `review`, `origin` `change`, its severity, and:
+  checkpoint logs one, under the same log rules version: `source` the
+  reviewer, `category` from checkpoint's list, `evidence` and `plan_line` as
+  checkpoint logs them, `stage` `review`, `origin` `change`, its severity, and:
   - `verdict`: `confirmed`, verified and shown; `open`, shown as a question;
     `refuted`, verified and not shown. `fixed` and `deliberate` are
     checkpoint's alone

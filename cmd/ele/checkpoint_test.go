@@ -812,6 +812,36 @@ func TestRunCheckpointLogRefusesASkippedReReviewOverAFixButStoresAReworkWithNone
 	require.Contains(t, lines[1], `"rework":true`)
 }
 
+func TestRunCheckpointLogStoresAPlanFileGateFindingAndRefusesACheckNoManifestHolds(t *testing.T) {
+	root, logPath := checkpointRepository(t)
+	gate := func(check string) string {
+		return strings.NewReplacer(`"findings":[]`, `"findings":[{"category":"plan-warning","check":"`+check+`","evidence":"run","origin":"change","severity":"nit","source":"gate","stage":"gate","summary":"s","verdict":"fixed"}]`, `"mutations":{"failed":0,"inconclusive":0,"run":0},`, `"regate":[],"rework":false,"version":4,`).Replace(logRecord)
+	}
+
+	output, code := runCheckpointLog(t, gate("lint"), root)
+	require.Equal(t, 2, code)
+	require.Equal(t, "ele: record refused:\n  findings[0].check \"lint\": no CI manifest is stored for "+root+"; ele checkpoint ci stores one\n", output)
+	require.NoFileExists(t, logPath)
+
+	output, code = runCheckpointLog(t, gate("ele plan check .documentation/plans/a.md"), root)
+	require.Equal(t, 0, code, output)
+	written, err := os.ReadFile(logPath)
+	require.NoError(t, err)
+	require.Contains(t, string(written), `"check":"ele plan check .documentation/plans/a.md"`)
+}
+
+func TestRunCheckpointLogStoresAnOlderRecordsFreeCategory(t *testing.T) {
+	root, logPath := checkpointRepository(t)
+	record := strings.Replace(logRecord, `"findings":[]`, `"findings":[{"category":"stale-comment","origin":"change","severity":"nit","source":"prose","stage":"review","summary":"s","verdict":"fixed"}]`, 1)
+
+	output, code := runCheckpointLog(t, record, root)
+
+	require.Equal(t, 0, code, output)
+	written, err := os.ReadFile(logPath)
+	require.NoError(t, err)
+	require.Contains(t, string(written), `"category":"stale-comment"`)
+}
+
 func TestRunCheckpointLogRefusesOutsideARepository(t *testing.T) {
 	t.Chdir(t.TempDir())
 

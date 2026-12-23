@@ -993,7 +993,7 @@ quality held."
     premise-check line names, at the `cmd/ele` and `internal/checkpoint`
     boundaries, each seen red under mutation when 7ec5836 was built. The user
     accepted the clone build in place of a release on 2026-12-17
-- [ ] log-vocabulary: `ele checkpoint log` holds a record of this item's
+- [x] log-vocabulary: `ele checkpoint log` holds a record of this item's
       version number to these rules. A category comes only from a fixed list
       with `other`, drawn from the log's commonest categories and from the
       named hunts in checkpoint's reviewer files, which review launches too. A
@@ -1014,10 +1014,55 @@ quality held."
       `references/LOG.md`, `references/PLAN-GATE.md`, the review skill's log
       step, the spec's Log bullet, the review spec's log lines,
       `docs/improving-ele.md` and design.md's Mining say what changed
-  - blocked: matt-pocock-port/design-heuristics,
-    matt-pocock-port/test-antipatterns; the list takes the hunts those two add
   - next: when this item ticks, propose the correction skill as a plan
     candidate, the list it waited on being there
+  - as of 2026-12-23, premise check at 78c3782: record version 3 was current
+    (`internal/checkpoint` `skipVersion`); `findingProblems` took no version,
+    checked category for kebab-case and source for being non-empty, and
+    refused no unknown field, so one version-2 line already carried `check`.
+    No category list, `check`, `plan_line` or evidence field existed.
+    `internal/mining` reads the classifier's judgments, not the log, so its
+    categories and gate sources are the classifier's. `gate-run` names its
+    plan check `ele plan check <path>` (`planCheckName`) while
+    `references/PLAN-GATE.md` logged the bare `ele plan check`. Both blockers
+    were ticked, so the `blocked:` line was dropped
+  - as of 2026-12-23, read as, under auto-pilot: this item's version is 4
+    (`vocabularyVersion`); the list is `internal/checkpoint` `categoryList`,
+    66 names with `other`, its plan-line categories `progress-line` and
+    `tick-line`, and `references/LOG.md` holds the same names, a test holding
+    the two equal; the evidence field is `evidence`; "the repository the
+    finding names" is a `repository` field, gate findings only; a plan check
+    matches `ele plan check` with or without a path; "mining maps old records"
+    is mining mapping the classifier's categories through the same table
+    (`MapCategory`), an exact alias first, then ordered word rules, and a
+    gate finding's source to `gate`, keeping no check, since no mining table
+    prints one; "since this item" is since the window's first version-4 record,
+    no date in the binary marking this item; the evidence table counts
+    version-4 records only, older ones carrying none
+  - as of 2026-12-23: the unmapped share of the existing log's findings, by
+    a clone build of `ele checkpoint stats --since 2026-10-01` over a copy of
+    the log: 6,243 of 28,923 findings (21%) map to `other`
+  - asserted in the log-vocabulary commit, at `internal/checkpoint`
+    (`TestProblemsHoldsARecordOfThisVersionToTheList`,
+    `TestProblemsTakesAnOlderRecordsFreeCategoryAndThisVersionsListedOne`,
+    `TestGateProblemsHoldsAGateCheckToItsRepositorysManifestOrThePlanCheck`,
+    `TestMapCategoryNamesEveryOldCategoryOnTheList`,
+    `TestLogReferenceListsEveryCategoryTheBinaryHolds`,
+    `TestWriteStatsPrintsPlanLinesEvidenceOldGateChecksAndOlderRecords`),
+    `cmd/ele`
+    (`TestRunCheckpointLogStoresAPlanFileGateFindingAndRefusesACheckNoManifestHolds`,
+    `TestRunCheckpointLogStoresAnOlderRecordsFreeCategory`) and
+    `internal/mining`
+    (`TestReportMapsTheClassifiersCategoriesAndGateSourcesOntoTheLogsList`):
+    a version-4 record is refused for a category off the list, the list
+    printed, for a gate finding with no `check`, for a `check` no manifest
+    holds, for a plan-line category with no `plan_line` and for a finding
+    with no evidence; an older record's free category is stored through
+    `ele checkpoint log` and stats count a record of an older skill's; a plan-file gate finding is
+    stored through `ele checkpoint log`; stats print the form and claim
+    counts and an old gate finding under its mapped check; each test went red
+    under `ele mutate`. Not observed: a real checkpoint logging version 4,
+    since the installed release ele refuses it until this ships
   - done when a log call of this item's version is refused for a category off
     the list, with the list printed, for a gate finding with no `check`, for
     one with a `check` off the manifest, for a plan-line category with no
@@ -1548,7 +1593,6 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: log-vocabulary
   - next: when the last blocker ticks, write `after:` 14 days past the release
     that carries it
   - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal

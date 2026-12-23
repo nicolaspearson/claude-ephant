@@ -25,8 +25,11 @@ type Finding struct {
 	AnchorAnswer string
 	AnchorKind   string
 	Category     string
+	Check        string
+	Evidence     string
 	Origin       string
 	Outcome      string
+	PlanLine     string
 	Severity     string
 	Shared       bool
 	Source       string
@@ -64,6 +67,7 @@ type Run struct {
 	Session       string
 	Target        string
 	Timed         bool
+	Version       int
 	When          time.Time
 }
 
@@ -435,6 +439,10 @@ func WriteStats(w io.Writer, logPath string, query StatsQuery) error {
 		}
 		ReportReviews(w, reviews)
 	}
+	if len(logged.Runs) > 0 {
+		fmt.Fprintln(w)
+		reportVocabulary(w, logged.Runs)
+	}
 	if len(logged.Runs) == 0 {
 		fmt.Fprintf(w, "Nothing logged in the window. The log is %s.\n", logPath)
 	}
@@ -479,7 +487,7 @@ func parseCounts(value any, required string) (map[string]float64, bool) {
 	return counts, true
 }
 
-func parseFinding(value any) (Finding, bool) {
+func parseFinding(value any, version int) (Finding, bool) {
 	object, ok := value.(map[string]any)
 	if !ok {
 		return Finding{}, false
@@ -489,6 +497,13 @@ func parseFinding(value any) (Finding, bool) {
 		if *field, ok = object[key].(string); !ok {
 			return Finding{}, false
 		}
+	}
+	finding.Category = MapCategory(finding.Category)
+	finding.Check, _ = object["check"].(string)
+	finding.Evidence, _ = object["evidence"].(string)
+	finding.PlanLine, _ = object["plan_line"].(string)
+	if version < vocabularyVersion && finding.Stage == "gate" && finding.Source != gateSource {
+		finding.Check, finding.Source = finding.Source, gateSource
 	}
 	finding.Outcome, _ = object["outcome"].(string)
 	if anchor, ok := object["anchor"].(map[string]any); ok {
@@ -548,8 +563,13 @@ func parseRun(line string) (Run, time.Time, bool) {
 			return Run{}, time.Time{}, false
 		}
 	}
+	// Problems takes 4.0 as 4, so stats must too.
+	if wholeNumber(object["version"]) {
+		version, _ := number(object["version"])
+		run.Version = int(version)
+	}
 	for _, entry := range entries {
-		finding, ok := parseFinding(entry)
+		finding, ok := parseFinding(entry, run.Version)
 		if !ok {
 			return Run{}, time.Time{}, false
 		}
@@ -651,6 +671,68 @@ func reportReworks(w io.Writer, runs []Run) {
 		counts = append(counts, fmt.Sprintf("%s %d", file, files[file]))
 	}
 	fmt.Fprintf(w, "Re-review files read, over %d re-reviews: %s\n", read, strings.Join(counts, ", "))
+}
+
+func reportVocabulary(w io.Writer, runs []Run) {
+	var checks []string
+	total, other := 0, 0
+	planLines := map[string]int{}
+	evidence := map[string]map[string]int{}
+	var first time.Time
+	for _, run := range runs {
+		if run.Version >= vocabularyVersion && (first.IsZero() || run.When.Before(first)) {
+			first = run.When
+		}
+		for _, finding := range run.Findings {
+			total++
+			if finding.Category == otherCategory {
+				other++
+			}
+			if finding.Stage == "gate" {
+				check := cmp.Or(finding.Check, "unnamed")
+				if isPlanCheck(check) {
+					check = planCheckName
+				}
+				checks = append(checks, check)
+			}
+			planLines[finding.PlanLine]++
+			if run.Version < vocabularyVersion {
+				continue
+			}
+			if evidence[finding.Source] == nil {
+				evidence[finding.Source] = map[string]int{}
+			}
+			evidence[finding.Source][finding.Evidence]++
+		}
+	}
+	fmt.Fprintf(w, "Categories, records before log rules %d mapped through ele's table: other %d of %d findings (%s)\n", vocabularyVersion, other, total, percent(float64(other), float64(total)))
+	fmt.Fprintln(w, "Gate findings by check")
+	WriteMostCommon(w, checks, func(check string) string { return fmt.Sprintf("%-32s", check) })
+	fmt.Fprintf(w, "Plan-line findings: form %d, claim %d\n", planLines["form"], planLines["claim"])
+	fmt.Fprintf(w, "Evidence by source, over records of log rules %d\n", vocabularyVersion)
+	fmt.Fprintf(w, "%-14s %5s %7s %4s\n", "source", "read", "traced", "run")
+	for _, source := range slices.Sorted(maps.Keys(evidence)) {
+		counts := evidence[source]
+		fmt.Fprintf(w, "%-14s %5d %7d %4d\n", source, counts["read"], counts["traced"], counts["run"])
+	}
+	if len(evidence) == 0 {
+		fmt.Fprintln(w, "  nothing")
+	}
+	if first.IsZero() {
+		fmt.Fprintf(w, "Records of log rules %d: none in the window\n", vocabularyVersion)
+		return
+	}
+	older, since := 0, 0
+	for _, run := range runs {
+		if run.When.Before(first) {
+			continue
+		}
+		since++
+		if run.Version < vocabularyVersion {
+			older++
+		}
+	}
+	fmt.Fprintf(w, "Since the first record of log rules %d, %s: %d of %d records an older skill's\n", vocabularyVersion, first.UTC().Format(time.DateOnly), older, since)
 }
 
 func stringLists(value any) [][]string {

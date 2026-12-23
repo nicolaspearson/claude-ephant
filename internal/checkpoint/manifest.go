@@ -132,17 +132,9 @@ func (m Manifest) HookCurrent() bool {
 
 // LoadManifest returns the stored manifest and each CI file or directory whose hash moved since; a missing manifest is fs.ErrNotExist.
 func LoadManifest(ctx context.Context, root string) (Manifest, []string, error) {
-	file, err := manifestFile(ctx, root)
+	manifest, err := readManifest(ctx, root)
 	if err != nil {
 		return Manifest{}, nil, err
-	}
-	content, err := os.ReadFile(file)
-	if err != nil {
-		return Manifest{}, nil, err
-	}
-	var manifest Manifest
-	if err = json.Unmarshal(content, &manifest); err != nil {
-		return Manifest{}, nil, fmt.Errorf("the CI manifest %s does not parse: %w", file, err)
 	}
 	hashes, listings, err := ciHashes(ctx, root, manifest.Files, manifest.Directories)
 	if err != nil {
@@ -344,4 +336,20 @@ func manifestProblems(manifest Manifest) []string {
 		problems = append(problems, "hashes, listings and stored are the binary's to write")
 	}
 	return problems
+}
+
+func readManifest(ctx context.Context, root string) (Manifest, error) {
+	file, err := manifestFile(ctx, root)
+	if err != nil {
+		return Manifest{}, err
+	}
+	content, err := os.ReadFile(file)
+	if err != nil {
+		return Manifest{}, err
+	}
+	var manifest Manifest
+	if err = json.Unmarshal(content, &manifest); err != nil {
+		return Manifest{}, fmt.Errorf("the CI manifest %s does not parse: %w", file, err)
+	}
+	return manifest, nil
 }

@@ -159,9 +159,15 @@ func findingsOf(unit judged) []finding {
 	var findings []finding
 	for _, entry := range entries {
 		var parsed finding
-		if json.Unmarshal(entry, &parsed) == nil {
-			findings = append(findings, parsed)
+		if json.Unmarshal(entry, &parsed) != nil {
+			continue
 		}
+		// The classifier's categories are free-form, and its gate-stage sources often a check's name, which no mining table prints.
+		parsed.Category = checkpoint.MapCategory(parsed.Category)
+		if parsed.Stage == "gate" {
+			parsed.Source = "gate"
+		}
+		findings = append(findings, parsed)
 	}
 	return findings
 }
@@ -284,7 +290,9 @@ func writeInlineEra(w io.Writer, units []judged, shareable bool) {
 		if unitFixed == 0 {
 			noneFixed++
 		}
-		categories = append(categories, unit.result.FindingCategories...)
+		for _, category := range unit.result.FindingCategories {
+			categories = append(categories, checkpoint.MapCategory(category))
+		}
 		for key, count := range unit.result.Mutations {
 			mutations[key] += count
 		}

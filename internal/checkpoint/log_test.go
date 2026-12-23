@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	valid       = `{"change":{"files":3,"lines":40},"findings":[{"category":"stale-comment","origin":"fix","severity":"quality","source":"prose","stage":"rereview","summary":"Comment names the old flag.","verdict":"fixed"}],"mode":"full","mutations":{"failed":4,"inconclusive":1,"run":5},"notes":{"approved":0,"proposed":1},"rereview":"ran","scope":"delta"}`
-	validReview = `{"change":{"files":2,"lines":30},"dropped":{"excluded":3,"minor":5,"raised":1},"findings":[{"anchor":{"answer":"kept","kind":"line"},"category":"nil-dereference","origin":"change","outcome":"drafted","severity":"defect","source":"bugs","stage":"review","summary":"Load dereferences a nil config.","verdict":"confirmed"}],"forge":"gitlab","mode":"full","notes":{"approved":0,"proposed":0},"reviewed":"0123456789abcdef0123456789abcdef01234567","scope":"mr","target":"!12"}`
+	valid       = `{"change":{"files":3,"lines":40},"findings":[{"category":"stale-claim","evidence":"read","origin":"fix","severity":"quality","source":"prose","stage":"rereview","summary":"Comment names the old flag.","verdict":"fixed"}],"mode":"full","mutations":{"failed":4,"inconclusive":1,"run":5},"notes":{"approved":0,"proposed":1},"rereview":"ran","scope":"delta"}`
+	validReview = `{"change":{"files":2,"lines":30},"dropped":{"excluded":3,"minor":5,"raised":1},"findings":[{"anchor":{"answer":"kept","kind":"line"},"category":"absent-value","evidence":"traced","origin":"change","outcome":"drafted","severity":"defect","source":"bugs","stage":"review","summary":"Load dereferences a nil config.","verdict":"confirmed"}],"forge":"gitlab","mode":"full","notes":{"approved":0,"proposed":0},"reviewed":"0123456789abcdef0123456789abcdef01234567","scope":"mr","target":"!12"}`
 )
 
 func TestAppendAddsDateHeadRepositoryAndKeepsTheRecord(t *testing.T) {

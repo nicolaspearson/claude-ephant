@@ -3,12 +3,36 @@
 § numbers below are `checkpoint/SKILL.md`'s.
 
 The values each field of `ele checkpoint log`'s record takes. `log` adds `date`,
-`head`, `repository`, `session`, `duration` and `mutations` itself; leave them
-out.
+`head`, the record's `repository`, `session`, `duration` and `mutations`
+itself; leave them out.
 
 - `also_raised_by`: optional; the other sources that raised a finding merged into
   this one, so the severity table still credits each; `[]` reads as none.
+- `category`: one of the list, which `log` prints with each name's meaning when
+  it refuses one; `other` where none fits. The list: `absent-value`,
+  `agent-prose`, `build-failure`, `comment-density`, `completeness-claim`,
+  `contradiction`, `coupled-test`, `data-clump`, `dead-code`, `design`,
+  `divergent-change`, `document-pointer`, `documented-minimum`,
+  `duplicated-constant`, `duplicated-logic`, `error-logging`, `error-path`,
+  `feature-envy`, `flaky-test`, `formatting`, `layering`, `lint`, `logic`,
+  `message-chain`, `middle-man`, `missing-doc`, `missing-requirement`,
+  `misplaced-comment`, `mock-drift`, `mysterious-name`, `naming`,
+  `not-as-asked`, `not-reused`, `ordering`, `other`, `overclaim`,
+  `performance`, `plan-item`, `plan-warning`, `primitive-obsession`,
+  `progress-line`, `race`, `refused-bequest`, `repeated-switch`,
+  `resource-leak`, `restating-comment`, `security`, `shotgun-surgery`,
+  `speculative-generality`, `stale-claim`, `state-combination`,
+  `test-changed-to-pass`, `test-convention`, `test-failure`, `tick-line`,
+  `tooling`, `unasked-change`, `undated-claim`, `unneeded-comment`,
+  `unread-wire-field`, `untested`, `vacuous-test`, `visual`, `wording`,
+  `wrong-claim`, `wrong-figure`.
 - `change`: files on the change list, and lines added plus removed.
+- `check`: on a finding at stage `gate` only, the check that raised it, as the
+  manifest `ele checkpoint ci` printed names it, or `ele plan check`; `log`
+  refuses one that neither holds.
+- `evidence`: how far the verdict got: `read` (from the code alone), `traced`
+  (followed through callers or data), `run` (a command, test or mutation
+  showed it).
 - `hand_mutations`: optional; `run`, `failed` and `inconclusive` for mutations
   made by hand where `ele mutate` could not make them, kept apart from the
   `mutations` `log` writes from `ele mutate`'s counts. Every result counts in
@@ -17,9 +41,13 @@ out.
 - `mode`: `full`, `small`.
 - `origin`: `change`, `earlier` (code older than the change), `fix` (introduced
   by a fix in this run).
+- `plan_line`: on a `progress-line` or `tick-line` finding only, which require
+  it: `form` (how the line is written) or `claim` (what it asserts).
 - `regate`: each round §6 ran, as its `== round:` line lists the checks,
   `ele plan check <path>` included: in `regate.log`, read before a full rerun
   deletes it, and for that rerun in `gate.log`; `[]` where §6 ran none.
+- `repository`, on a finding: at stage `gate` only, where its check is another
+  repository's, that repository's absolute root.
 - `rereview`: `ran`, `skipped` (§8 found the fingerprint unmoved); `log` refuses
   `skipped` where the run's last freeze found a path moved since the reviewed
   freeze.
@@ -33,14 +61,15 @@ out.
   build), `defect` (wrong only in a reachable edge case), `quality` (correct, but
   misleading a reader, untested, against a convention other than wording or
   order, or a Shape finding), `nit` (wording or order alone, misleading no one).
-- `source`: free text; the reviewer (`bugs`, `conventions` or `prose` by the
-  merged reviewer's section, or `spec`), the gate check by name, or `user`.
+- `source`: the reviewer (`bugs`, `conventions` or `prose` by the merged
+  reviewer's section, or `spec`), `gate` at stage `gate` and only there, the
+  check in `check`, `mutation`, or `user`.
 - `stage`: `gate`, `mutation`, `rereview`, `review`, `user`. A finding the user
   raises after this line is written goes in the next checkpoint's record, stage
   `user`, origin `earlier`.
 - `verdict`: `deliberate` (confirmed and left on purpose), `fixed`, `open`
   (reported as a question), `refuted`.
-- `version`: `3`, the log rules this skill writes to.
+- `version`: `4`, the log rules this skill writes to.
 
 ## Mutations
 

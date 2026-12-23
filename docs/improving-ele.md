@@ -57,31 +57,34 @@ re-judges on its own.
 
 ## What a report holds
 
-`ele checkpoint stats` prints counts by reviewer, stage, verdict, severity and
-category, and durations. Three things in it come from your work:
+`ele checkpoint stats` prints counts by reviewer, stage, verdict, severity,
+category, gate check and evidence level, and durations. A category comes from
+ele's fixed list: `ele checkpoint log` refuses one off it and prints the list,
+and a line logged before the list had its free-form category mapped onto it
+as the stats read it, `other` where ele's table holds none. Two things in it
+come from your work:
 
-- A category is a free-form kebab-case label Claude gave each finding while
-  running the checkpoint, not one from a fixed list, so it can carry a term
-  from your project
-- A check is named as the checkpoint recorded it, so a gate such as
-  `go test ./app/flows/payments/...` carries its command and package path
+- A gate check is named as your CI manifest names it, and one logged before
+  the list as the checkpoint recorded it, so a gate such as
+  `go test ./app/flows/payments/...` can carry its command and package path
 - With nothing logged in the window, it prints the log's absolute path, your
   home directory included
 
-`ele mine --report` prints the same kinds of counts, and one section more. Its
-categories are free-form labels too, written by the classifier from each
-digest. Under each `User reported a problem after …` line, it lists every such
-checkpoint with the first 8 characters of its session id, its date, and up to
-160 characters of the classifier's summary of what you reported. That summary
+`ele mine --report` prints the same kinds of counts, and one section more. The
+classifier writes free-form finding categories from each digest, and the
+report maps them onto the same list. Under each `User reported a problem
+after …` line, it lists every such checkpoint with the first 8 characters of
+its session id, its date, the classifier's own category and the reviewer it
+should have been caught by, and up to 160 characters of the classifier's summary of what you reported. That summary
 is written from your conversation, and can name a client, a screen, a file or
 a person. `ele mine --report --share` leaves those lines out and keeps the
 counts on the line itself.
 
 `--share` keeps every label the counts are sorted by: categories, finding
 sources, re-review kinds and the reviewer a problem should have been caught by.
-Only the category is free-form and can carry a term from your project, so read
-a report before you share it, and cut any category or check name you would
-rather keep.
+Categories are mapped onto ele's list and a gate finding's source reads
+`gate`, but read a report before you share it all the same, and cut any label
+you would rather keep.
 
 ## Sharing a report
 

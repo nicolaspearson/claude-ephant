@@ -102,6 +102,20 @@ func TestReportLeavesOutAndCountsAJudgmentItCannotRead(t *testing.T) {
 	require.Contains(t, report.String(), "Judgments whose result the report cannot read, left out: 2; a report_ts it cannot read, so covering no cycle: 1.")
 }
 
+func TestReportMapsTheClassifiersCategoriesAndGateSourcesOntoTheLogsList(t *testing.T) {
+	runs := []Judgment{
+		judgment("inline", "s1", "2026-09-10T10:00:00Z", `{"findings":{"quality":{"fixed":1,"refuted_or_left":0}},"finding_categories":["test-coverage"]}`),
+		judgment("subagent", "s2", "2026-10-08T10:00:00Z", `{"mode":"full","findings":[{"category":"flaky-timeout","origin":"change","source":"task lint","stage":"gate","verdict":"fixed"},{"category":"stale-comment","origin":"change","source":"prose","stage":"review","verdict":"fixed"}]}`),
+	}
+	var report bytes.Buffer
+
+	require.NoError(t, Report(&report, runs, nil, nil, false))
+
+	require.Contains(t, report.String(), "\nFindings by category\n  untested                         1\n")
+	require.Contains(t, report.String(), "\nFindings by category, 2 in all\n  flaky-test                       1\n  stale-claim                      1\n")
+	require.Contains(t, report.String(), "\ngate       gate           full        1        0     0           0         0%\n")
+}
+
 func TestReportReadsTheLastStoredJudgmentPerUnit(t *testing.T) {
 	runs := []Judgment{
 		judgment("subagent", "s1", "2026-10-08T10:00:00Z", `{"mode":"full","findings":[{"source":"bugs","stage":"review","verdict":"refuted","category":"naming"}]}`),

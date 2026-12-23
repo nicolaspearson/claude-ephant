@@ -16,10 +16,11 @@ var statsNow = time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC)
 
 func TestReportListsTheFifteenCommonestLateCategoriesTiesInFirstSeenOrder(t *testing.T) {
 	var findings []string
+	categories := categoryNames(false)
 	for index := range 17 {
-		findings = append(findings, strings.Replace(statsFinding(``, "bugs", ``, "fixed"), `"category":"x"`, fmt.Sprintf(`"category":"c%d"`, index), 1))
+		findings = append(findings, strings.Replace(statsFinding(``, "bugs", ``, "fixed"), `"category":"x"`, fmt.Sprintf(`"category":%q`, categories[index]), 1))
 	}
-	findings = append(findings, strings.Replace(statsFinding(``, "bugs", ``, "fixed"), `"category":"x"`, `"category":"c16"`, 1))
+	findings = append(findings, strings.Replace(statsFinding(``, "bugs", ``, "fixed"), `"category":"x"`, fmt.Sprintf(`"category":%q`, categories[16]), 1))
 	record := strings.ReplaceAll(statsRecord(``, "["+strings.Join(findings, ",")+"]", "full"), `"stage":"review"`, `"stage":"gate"`)
 
 	output := writeStats(t, writeStatsLog(t, record), 30)
@@ -28,9 +29,9 @@ func TestReportListsTheFifteenCommonestLateCategoriesTiesInFirstSeenOrder(t *tes
 	late, _, _ = strings.Cut(late, "\n\n")
 	lines := strings.Split(late, "\n")
 	require.Len(t, lines, 15, late)
-	require.Equal(t, fmt.Sprintf("  %-9s %-32s 2", "gate", "c16"), lines[0])
-	require.Equal(t, fmt.Sprintf("  %-9s %-32s 1", "gate", "c0"), lines[1])
-	require.Equal(t, fmt.Sprintf("  %-9s %-32s 1", "gate", "c13"), lines[14])
+	require.Equal(t, fmt.Sprintf("  %-9s %-32s 2", "gate", categories[16]), lines[0])
+	require.Equal(t, fmt.Sprintf("  %-9s %-32s 1", "gate", categories[0]), lines[1])
+	require.Equal(t, fmt.Sprintf("  %-9s %-32s 1", "gate", categories[13]), lines[14])
 }
 
 func TestWriteStatsCountsAReplacedReviewOnceAtItsLatestOutcomes(t *testing.T) {
@@ -99,6 +100,8 @@ func TestWriteStatsCountsReviewAnchorsByForgeKindAndAnswer(t *testing.T) {
 		require.Contains(t, strings.Split(output, "\n"), line, output)
 	}
 	_, anchors, _ := strings.Cut(output, "Anchors sent")
+	anchors, _, _ = strings.Cut(anchors, "\n\n")
+	anchors += "\n"
 	require.Equal(t, 5, strings.Count(anchors, "\n"), "the title, a header and three rows: unsent findings and lines logged before anchors stay out\n"+output)
 }
 
@@ -109,7 +112,7 @@ func TestWriteStatsCountsVerdictsRereviewsOlderFindingsAndMutations(t *testing.T
 		statsFinding(``, "bugs", ``, "open"),
 		strings.NewReplacer(`"category":"x"`, `"category":"z"`, `"origin":"change"`, `"origin":"earlier"`).Replace(statsFinding(``, "lint", ``, "refuted")),
 		strings.NewReplacer(`"origin":"change"`, `"origin":"fix"`, `"stage":"review"`, `"stage":"rereview"`).Replace(statsFinding(``, "prose", ``, "fixed")),
-		strings.NewReplacer(`"category":"x"`, `"category":"y"`, `"origin":"change"`, `"origin":"earlier"`, `"stage":"review"`, `"stage":"rereview"`).Replace(statsFinding(``, "prose", ``, "deliberate")),
+		strings.NewReplacer(`"category":"x"`, `"category":"logic"`, `"origin":"change"`, `"origin":"earlier"`, `"stage":"review"`, `"stage":"rereview"`).Replace(statsFinding(``, "prose", ``, "deliberate")),
 	}
 	loggedRun := strings.NewReplacer(`"failed":0,"inconclusive":0,"run":0`, `"credited":2,"failed":1,"inconclusive":1,"run":3`).Replace(statsRecord(``, "["+strings.Join(findings, ",")+"]", "full"))
 	skipped := strings.Replace(statsRecord(``, "[]", "small"), `"rereview":"ran"`, `"rereview":"skipped"`, 1)
@@ -119,7 +122,7 @@ func TestWriteStatsCountsVerdictsRereviewsOlderFindingsAndMutations(t *testing.T
 
 	require.Contains(t, output, "\nrereview   prose          full        1        0     0           1         0%\nreview     bugs           full        0        2     1           0        66%\n")
 	require.Contains(t, output, "\nRe-reviews: ran in 1 of 2 checkpoints (skipped when nothing changed after the first review)\n  found something confirmed: 1 of 1\n  broken by a fix: 1\n  missed by the first review: 1\n")
-	require.Contains(t, output, "\nOlder than the change (origin earlier), by category\n  y                                1\n")
+	require.Contains(t, output, "\nOlder than the change (origin earlier), by category\n  logic                            1\n")
 	require.Contains(t, output, "\nMutations: 3 run, 1 failed as meant, 1 inconclusive (33%), 2 credited\nDuration")
 	require.NotContains(t, output, "Notes:")
 }

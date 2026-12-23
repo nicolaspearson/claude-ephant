@@ -416,7 +416,7 @@ ele checkpoint log <root> <<'EOF'
 {"change": {"files": 3, "lines": 120},
  "dropped": {"excluded": 4, "minor": 6, "raised": 1},
  "findings": [{"anchor": {"answer": "kept", "kind": "line"},
-   "category": "nil-dereference", "origin": "change",
+   "category": "absent-value", "evidence": "traced", "origin": "change",
    "outcome": "drafted", "severity": "defect", "source": "bugs",
    "stage": "review", "summary": "Load dereferences a nil config.",
    "verdict": "confirmed"}],
@@ -424,14 +424,17 @@ ele checkpoint log <root> <<'EOF'
  "mode": "full",
  "reviewed": "<full head SHA the reviewers read>",
  "scope": "mr",
- "target": "!123"}
+ "target": "!123",
+ "version": 4}
 EOF
 ```
 
 - `scope`: `mr` for an MR run, `local-branch` otherwise, a commit included
 - `findings`: every finding verified or refuted, second-list ones taken further
   included, with its severity; `source` the reviewer, `bugs`, `conventions` or
-  `spec`, with `also_raised_by` for a merge
+  `spec`, with `also_raised_by` for a merge; `category`, `evidence` and
+  `plan_line` as `checkpoint/references/LOG.md`, beside this skill's
+  directory, gives them
 - `severity`: `blocker`, `defect`, `quality` or `nit`, the class step 6's
   Classify gave it, never `question`: a question is shown as one and logged
   `open`, and a lead taken further is classified as step 6 classifies before it

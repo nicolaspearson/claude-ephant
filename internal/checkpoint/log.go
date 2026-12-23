@@ -29,9 +29,10 @@ var (
 const (
 	mutateVersion = 1
 	// recordVersion is the newest log rule set this binary holds a record to; each new rule raises it, and a record is held to its own number's rules, one without a version to none.
-	recordVersion = skipVersion
-	reworkVersion = 2
-	skipVersion   = 3
+	recordVersion     = vocabularyVersion
+	reworkVersion     = 2
+	skipVersion       = 3
+	vocabularyVersion = 4
 )
 
 var rereviewFiles = []string{"bugs", "conventions-prose", "spec"}
@@ -219,6 +220,7 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 	if !ok {
 		return record, append(problems, "findings is not a list"), nil
 	}
+	offList := false
 	for index, entry := range findings {
 		finding, ok := entry.(map[string]any)
 		if !ok {
@@ -226,6 +228,16 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 			continue
 		}
 		problems = append(problems, findingProblems(index, finding, review)...)
+		if version >= vocabularyVersion {
+			found, categoryOff := vocabularyProblems(fmt.Sprintf("findings[%d]", index), finding)
+			problems = append(problems, found...)
+			offList = offList || categoryOff
+		} else if category, ok := finding["category"].(string); !ok || !kebab.MatchString(category) {
+			problems = append(problems, fmt.Sprintf("findings[%d].category %s is not kebab-case", index, toJSON(finding["category"])))
+		}
+	}
+	if offList {
+		problems = append(problems, listProblem())
 	}
 	return record, problems, nil
 }
@@ -233,8 +245,7 @@ func Problems(input io.Reader) (map[string]any, []string, error) {
 // RunProblems holds a record Problems passed to this session's run in root. Record refuses bytes moved since the last
 // freeze, so with the re-review skipped, a path that freeze found moved since the reviewed one is a fix no reviewer saw.
 func RunProblems(ctx context.Context, root string, record map[string]any) ([]string, error) {
-	version, _ := number(record["version"])
-	if IsReview(record) || record["rereview"] != "skipped" || int(version) < skipVersion {
+	if IsReview(record) || record["rereview"] != "skipped" || recordVersionOf(record) < skipVersion {
 		return nil, nil
 	}
 	run, err := RunFile(ctx, root, Session())
@@ -325,9 +336,6 @@ func findingProblems(index int, finding map[string]any, review bool) []string {
 		if _, present := finding["anchor"]; present {
 			problems = append(problems, name+".anchor belongs to a finding sent to the forge; leave it out")
 		}
-	}
-	if category, ok := finding["category"].(string); !ok || !kebab.MatchString(category) {
-		problems = append(problems, fmt.Sprintf("%s.category %s is not kebab-case", name, toJSON(finding["category"])))
 	}
 	if source == "" {
 		problems = append(problems, name+" has no source")

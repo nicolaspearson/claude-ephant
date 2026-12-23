@@ -83,6 +83,15 @@ Report what each section says about the skill, not the code:
   finding replaces its earlier line, so each finding counts once, at its latest
   outcome. Reviews logged before anchors carry
   none.
+- **Categories and evidence.** Over checkpoints and reviews together. A large
+  `other` share says ele's category list misses what the reviewers find, or,
+  in records before log rules 4, that ele's table could not map their free
+  labels. Gate findings by check say which tools catch what review leaves.
+  Plan-line `claim` findings outnumbering `form` say plan lines assert more than was
+  observed. A source whose findings sit mostly at `read`, over records of log
+  rules 4, seldom traces or runs what it reports. Records an
+  older skill wrote since the first of log rules 4 mean a session runs an older
+  plugin.
 
 A finding the user raised after a report is logged with the next checkpoint, so
 it carries that run's mode. Say how many checkpoints the window holds. Under ten, call every pattern a
