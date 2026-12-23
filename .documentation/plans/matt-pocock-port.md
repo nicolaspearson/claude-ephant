@@ -1372,6 +1372,16 @@ measured before and after the uninstall.
 
 ## Inbox
 
+- 2026-12-23, from the Diagnose batch's checkpoint, final re-review: diagnose
+  SKILL.md Cleanup's Done-when still says "the other harnesses", so a
+  standalone run can leave a loop harness in the tree and still pass it. The
+  spec says every kind of copy has its own directory, but step 3's cut copy
+  and step 7's mutation copy have none, and step 7's "pristine copy" reads as
+  step 2's `pristine/`. Step 8's `undo/` copy can overwrite step 7's when the
+  fix touches the test file. The Reply's "copying it back over the tree"
+  overwrites any later user edit. The spec's "how to copy it back" is broader
+  than the Reply, and docs' Cause only sentence is ambiguous
+
 ## Out of scope
 
 - prototype and wizard: used under eight times each in the measured window,
