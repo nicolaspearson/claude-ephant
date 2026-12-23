@@ -363,6 +363,7 @@ A fact gathered from the source that owns it, kept as a file to plan or design a
 - Model-invoked, though it launches an agent: asked to research, the user has chosen the flow, and the agent only reads. As of 2026-12-22 Claude Code drops descriptions from a skill listing over its character budget, least-invoked skills first, so in a crowded profile a plain ask may go elsewhere while the skill is among the least invoked; typing it is sure
 - As of 2026-12-22 a background subagent's permission prompts surface in the main session, so a fetch no rule allows asks there; a fetch Claude Code allows by itself does not, as `go.dev` fetches did in manual mode with no rule naming WebFetch
 - It stands in none of stop-check's lists, so the session's write is work and a notes ask follows a run as it follows any work
+- `plugin/evals/research-cited-file` types `/ele:research` on a question `go.dev`'s own pages answer, in a sandbox whose docs/research already holds a report, and passes when the session launches `ele:researcher`, makes one Markdown Write there, citing the Go 1.23 release notes under Findings with its quote marked `(quoted by a model)`, and names the file in its reply. The quote marker carries the case: as of 2026-12-23 (Claude Code 2.1.352, one run), with every citing line stripped from the role file the researcher still cited the page, but dropped the marker
 - Adapted from the `research` skill of mattpocock-skills at commit 4cf254e; the notice is in `plugin/skills/research/references/CREDITS.md`
 
 ## Plans

@@ -145,17 +145,20 @@ and `task eval -- ./plugin` the clone's. Each case is a directory under
 `plugin/evals/` with `graders/` that score the session, and either a
 `prompt.md` whose front matter sets its runs, turns and tools, or a `case.yaml`
 that sets those and the prompt and can name a `scaffold.sh` that prepares the
-sandbox first. `task eval` grants Bash and Write, which a case gets only when
-its own tools list them. Each run is a real session on your account and costs
-model calls, so no gate runs it. The `recipe-audit` case needs Go on `PATH`:
-its `reports-stale-flag` grader wants the audit to report `go build`'s missing
-`-fastlink`, found from Go's help, and its `reports-stale-pin` grader wants the
-scaffold's `go1.21.0` reported as older than the installed Go, which must be
-1.22 or newer. The `write-report-whatsapp`, `pr-describe` and
-`run-tab-checkpoint` cases need a git that runs in the sandbox: as of
-2026-11-17 (claude 2.1.311) `/usr/bin/git` fails on its xcrun cache, and the
-`write-report-whatsapp` session passed with Homebrew's git; a machine with no
-such git is not tried.
+sandbox first. `task eval` grants Bash, WebFetch, WebSearch and Write, which a
+case gets only when its own tools list them, though as of 2026-12-23 (claude
+2.1.352) a case without Bash in its tools still ran `ls` and `cat`, `ls`
+outside its working directory too, and `mkdir -p` in it. Each run is a real
+session on your account and costs model calls, so no gate runs it. The
+`research-cited-file` case needs the network: it fetches `go.dev`. The
+`recipe-audit` case needs Go on `PATH`: its `reports-stale-flag` grader wants
+the audit to report `go build`'s missing `-fastlink`, found from Go's help,
+and its `reports-stale-pin` grader wants the scaffold's `go1.21.0` reported as
+older than the installed Go, which must be 1.22 or newer. The
+`write-report-whatsapp`, `pr-describe` and `run-tab-checkpoint` cases need a
+git that runs in the sandbox: as of 2026-11-17 (claude 2.1.311) `/usr/bin/git`
+fails on its xcrun cache, and the `write-report-whatsapp` session passed with
+Homebrew's git; a machine with no such git is not tried.
 
 The `checkpoint-seeded-*` cases test checkpoint's reviewers against planted
 defects. Each scaffold freezes the diff, or both diffs for the re-review, and

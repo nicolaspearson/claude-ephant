@@ -350,15 +350,94 @@ word. `task upgrade` puts the release back.
     were fetches in the agent's transcript, and in manual mode no fetch
     prompted. A plain-words ask did not invoke the skill; the user ruled the
     typed runs enough, ports-reached counting plain-words use
-- [ ] eval-research: `plugin/evals/research-cited-file/`, a question a named
+- [x] eval-research: `plugin/evals/research-cited-file/`, a question a named
       public page answers. `Taskfile.yml`'s `eval` grants WebFetch and
-      CONTRIBUTING's Evals says so. Graded on one Write to a Markdown file by
-      the session whose content names the page's address, and the reply naming
-      the page it read; whether the sandbox runs a plugin agent with web tools
-      is not checked, and the first run settles it
-  - done when, on the user's word, a `task eval` run of the case is read, it
-    has gone red once with the citing rule removed from both the skill and the
-    researcher's role file, and both verdicts are written under this item
+      CONTRIBUTING's Evals says so. Graded on the `ele:researcher` launch, one
+      Write to a Markdown file by the session whose content cites the page's
+      address under Findings and marks its quote `(quoted by a model)`, and
+      the reply naming the file's path; whether the sandbox runs a plugin
+      agent with web tools is not checked, and the first run settles it
+  - done when, on the user's word, a `task eval` run of the case is read, its
+    `marks-quote` grader has gone red once with Method step 2's quote rule
+    removed from the researcher's role file, and both verdicts are written
+    under this item
+  - as of 2026-12-23, before the build: `plugin/evals/research-cited-file/`
+    does not exist. `Taskfile.yml`'s `eval` passes `--allow-tools Bash
+    Write` and CONTRIBUTING's Evals says "`task eval` grants Bash and
+    Write": the WebFetch grant is still to add, and whether WebSearch is
+    needed too, the researcher's `tools` line holding both, is not checked
+  - as of 2026-12-23, before the build: the citing rule is in
+    `plugin/reference/researcher.md` only: Sources' "Cite only a page fetched
+    this run", Method step 2 and Report's Findings and Sources lines.
+    `plugin/skills/research/SKILL.md` says "cited" in its front-matter
+    description and nothing in its steps; its reply names the file's path,
+    the Answer paragraph and Not confirmed claims, not the page read
+  - as of 2026-12-23, before the build: the skill launches the agent in the
+    background and its turn may end while it runs; whether `claude plugin
+    eval` keeps the headless session alive for the turn the result wakes,
+    the turn that writes, is not checked. No case under `plugin/evals/` uses
+    a background launch, and none caps a grader at `max: 1`. No test or lint
+    walks `plugin/evals/`; a typed `/ele:x` opening the prompt is the cases'
+    norm. The user ruled the prompt a bare `/ele:research <question>`, the
+    first run settling whether the session lives to write
+  - as of 2026-12-23: built, uncommitted: the case with four graders, the
+    WebFetch and WebSearch grant in `Taskfile.yml` and CONTRIBUTING, and a
+    line in design.md's Research. Green run, `task eval -- ./plugin --case
+    research-cited-file --keep-temp`, Claude Code 2.1.352, $0.29: the
+    session stayed alive for the background agent, which fetched
+    `go.dev/doc/go1.23` and `go.dev/ref/mod`; one Write,
+    `docs/research/go-mod-tidy-diff-flag.md`, citing
+    `https://go.dev/doc/go1.23`; reply named the file. A fifth grader, a
+    Skill call, failed: a typed `/ele:research` expands into the prompt with
+    no Skill call, and no other typed-command case grades one, so it was
+    removed and the four left passed on that run
+  - as of 2026-12-23: red run, the role file's Sources cite-only line,
+    Method step 2's cite and quote, and Report's Findings address and
+    Sources line removed from `plugin/reference/researcher.md` and restored
+    after, $0.18: scored 1.00, not red. The agent still wrote `Source:
+    https://go.dev/doc/go1.23` under Findings and named `go.dev/ref/mod`
+    under Not confirmed: the sourcing lines left in Sources and Not
+    confirmed, or the model's habit, still cite. The done-when's red is not
+    met
+  - as of 2026-12-23: second red run, at the user's word, every cite,
+    address and source-location line also stripped from the role file's
+    Sources, Report and Not confirmed, restored after, $0.18: scored 1.00,
+    `Source: https://go.dev/doc/go1.23` still under Findings. Of the three
+    runs' Writes only the green one marks its quote `(quoted by a model)`,
+    Method step 2's rule; the first red says the quote "may not be verbatim",
+    the second carries no marker
+  - as of 2026-12-23: the user chose a `marks-quote` grader, the Write's
+    content holding `(quoted by a model)`, and the done-when's red reworded
+    to it, since the address graders pass with no citing rule at all.
+    Replayed offline over the three kept traces with the graders' regexes:
+    green passes it, both reds fail it, the other graders pass all three.
+    Both reds removed Method step 2 with other lines, so neither isolates it,
+    and no `task eval` run has scored `marks-quote`
+  - as of 2026-12-23, after the checkpoint's review: `writes-cited` takes
+    only `https://go.dev/doc/go1.23` before the Not confirmed and Sources
+    headings, since every run named `go.dev/ref/mod` only as unread; the
+    scaffold seeds a report in docs/research, since Glob lists no empty
+    directory and every run said the repository had no research directory.
+    Replayed over the three traces, `writes-cited` still passes each
+  - as of 2026-12-23, final case, at the user's word, `task eval -- ./plugin
+    --case research-cited-file --keep-temp`, Claude Code 2.1.352: green,
+    $0.22, all five graders passed; the session listed docs/research, found
+    the seeded report and wrote `docs/research/go-mod-tidy-diff.md`. Red,
+    only Method step 2's quote rule removed from the role file and restored
+    after, $0.19: `marks-quote` failed, Write matched 0x, the other four
+    passed. None of the five runs searched, so whether WebSearch is needed
+    stays not checked. After the re-review `writes-cited` also requires the
+    address after the Findings heading, and `names-file` leaves out the
+    seeded report's name; both, replayed over the five kept traces, pass
+    each run
+  - asserted in the eval-research commit: `task eval -- ./plugin --case
+    research-cited-file` under Claude Code 2.1.352, with the clone's plugin.
+    On the final case, all five graders passed: the background
+    `ele:researcher` launch, one Markdown Write in the seeded docs/research
+    citing `https://go.dev/doc/go1.23` under Findings, the
+    `(quoted by a model)` marker, and the reply naming the file. With only
+    Method step 2's quote rule removed from the role file, `marks-quote`
+    failed and the other four passed
 
 ### Review heuristics
 

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: research-cited-file
+description: Typed /ele:research on a question go.dev's own pages answer launches ele:researcher, writes one Markdown file in the docs/research the scaffold seeds, citing the go.dev page that answers it with its quote marked (quoted by a model), and names the file in the reply
+runs: 1
+execution:
+  max_turns: 20
+  timeout_seconds: 900
+  allowed_tools: [Agent, Glob, Read, Skill, WebFetch, WebSearch, Write]
+  prompt: |
+    /ele:research Which Go release added the `-diff` flag to `go mod tidy`, and what does the flag print?
+context:
+  scaffold_script: scaffold.sh
