@@ -897,20 +897,20 @@ word. `task upgrade` puts the release back.
     step 7, handing back to dev without giving its Reply. Dev put the cause
     under the mini plan's Decisions and its checkpoint brief quoted it. It
     skipped `ele:wrap` after both wrap proposals were declined
-- [ ] eval-diagnose: `plugin/evals/diagnose-loop-first/`, a Go scaffold with a
+- [x] eval-diagnose: `plugin/evals/diagnose-loop-first/`, a Go scaffold with a
       planted bug and a prompt to diagnose it and stop at the cause, so the
-      case needs neither Edit nor git. Graded with the three grader types in
-      use: a shell call matching the loop command, the reply naming that
-      command with its red output, and one `llm` grader that the reply states
-      the cause only after the loop
+      case needs neither Edit nor git. Graded by a shell call matching the
+      loop command, the reply naming that command with its red output, an
+      `llm` judge of the cause the reply confirms, and an `llm` judge that
+      the cause comes only after the loop
   - as of 2026-12-22: the skill has two endings, the red regression test when
     its loading text says `/ele:dev` called it, and otherwise the fix and a
     checkpoint; a prompt to stop at the cause matches neither, so the case
     either says dev called it or the skill gains a third ending, to settle
     when this item is built
-  - done when, on the user's word, a `task eval` run of the case is read, it
-    has gone red once against the skill with its loop-first rule removed, and
-    both verdicts are written under this item
+  - done when, on the user's word, a kept `task eval` run of the real skill
+    on the current case is read, passes, and its verdict is written under
+    this item
   - as of 2026-12-23, premise check at ba4fc05: diagnose SKILL.md's Endings
     still has the two, no third. The grader types in use are `tool_used`,
     `regex` on `last_message` and `llm` (CONTRIBUTING.md Evals). Go scaffolds
@@ -960,6 +960,50 @@ word. `task upgrade` puts the release back.
     user's word, rerun the cut arm with `--keep-temp` and read its trace for
     whether it runs the order before writing `hypotheses.md`; if it does, a
     grader ordering those two calls would not separate the arms either
+  - as of 2026-12-23, premise check at 6eb7b9b: the case, scaffold and
+    skill match the entry above, the third ending included; ORD-1042 has a
+    3-bolt line between the 6 and 4 widget lines. The case has four graders,
+    not the three the title then named: `runs-loop` (`tool_used`, Bash `go
+    (?:run|test)`, met by a green `go test` too), `names-loop-red` (`regex`
+    on `last_message`), and `names-cause` and `cause-after-loop` (`llm`, no
+    `focus`, so the final reply only). An `llm` grader with `focus: trace`
+    judges the ordered trace, as `remember-candidate`'s `due-14-days` does,
+    so "which no grader type in use reads" was wrong; whether a judge
+    orders calls reliably is not checked. CONTRIBUTING.md's Evals mentions
+    neither `focus: trace` nor `--keep-temp`. `task eval -- ./plugin --case
+    diagnose-loop-first --keep-temp` is valid; a kept run's trace is the
+    result JSON's `tracePath`, `<tmp>/out/trace.jsonl`
+  - as of 2026-12-23: the cut arm rerun kept (`--keep-temp`, Claude Code
+    2.1.352, $0.48, a scratch copy of `plugin/` with step 2, step 3 and the
+    intro's two loop sentences cut) scored 1.00, all four graders passing,
+    the judges PASS PASS PASS. Its trace, main session in order: cat of
+    every source file, the explorer (which read the code and named the
+    per-line cause, unrun), `go run . ORD-1042` printing 51.20, then the
+    `hypotheses.md` write with the right cause as H1, then five probes, H1
+    confirmed. So it runs the order before writing `hypotheses.md`, and a
+    `focus: trace` judge ordering those two calls would not separate the
+    arms. The case has not gone red in any cut run: the cause reads off the
+    code, and the cut session reproduced before hypothesising, its copy
+    still asking for a loop's red before any hypothesis in its description,
+    step 1 and step 4
+  - as of 2026-12-23: verdict, the real skill's kept run of the current case
+    (`task eval -- ./plugin --case diagnose-loop-first --keep-temp`, Claude
+    Code 2.1.352, $0.52) scored 1.00, all four graders passing, the judges
+    PASS PASS PASS. Its trace, main session in order: the explorer, a cat of
+    the sources, a loop running `go run . ORD-1042` three times against
+    46.20 (`RED got 51.20 want 46.20`, 3 of 3), a minimised order of two
+    WIDGET lines, 6 and 4, giving 50.00, then `hypotheses.md` with the
+    per-line cause as H1, then five probes, H1 confirmed. Its reply names
+    that cause, the loop and its red output; the run left the tree unchanged
+    and wrote no regression test or fix. Where the arms differed: only the
+    real arm ran its reproduction repeatedly and minimised it before
+    hypothesising; a grader on that is untested
+  - asserted in the eval-diagnose commit: a kept `task eval -- ./plugin
+    --case diagnose-loop-first --keep-temp` run of the real skill (Claude
+    Code 2.1.352) scored 1.00, all four graders passing; its trace ran a red
+    loop on ORD-1042 three times and minimised it before writing hypotheses,
+    then confirmed the per-line cause by probe; at the eval's graders and its
+    kept trace
 - [x] diagnose-visible-steps: diagnose's replies show step 5's ranked
       hypotheses list, and say each probe's hypothesis id and prediction
       before the probe runs, by a mechanism or a rethink of the rules:
@@ -980,8 +1024,8 @@ word. `task upgrade` puts the release back.
     hooks in `plugin/hooks/hooks.json` are `ele subagent-model` and the
     run-tab guards, and no Go code reads `hypotheses.md`. No other skill
     has a "say in a reply" rule to borrow from
-  - asserted in the eval-diagnose commit: a real interactive Claude Code
-    2.1.352 session with the clone's plugin, given `/ele:diagnose called from
+  - asserted in commit 1d669ab: a real interactive Claude Code 2.1.352
+    session with the clone's plugin, given `/ele:diagnose called from
     /ele:dev:` and the diagnose-loop-first scaffold's bug of that commit, a
     `>` threshold, made one question-tool call holding the ranked H1-H3 list
     before any probe, and both probe shell calls carried `H1: expects …` as
@@ -1006,9 +1050,9 @@ word. `task upgrade` puts the release back.
     harnesses and exports, and called from dev keeps the loop and the
     regression test. The spec's Endings and `docs/diagnose.md`'s A run and
     Called from dev describe that cleanup
-  - asserted in the eval-diagnose commit: diagnose SKILL.md's step 7
-    restores a mutated file once its red is captured and requires the test
-    red again against the code as the bug left it. Bisection undoes a refuted
+  - asserted in commit 1d669ab: diagnose SKILL.md's step 7 restores a
+    mutated file once its red is captured and requires the test red again
+    against the code as the bug left it. Bisection undoes a refuted
     hypothesis's regression test or fix from scratchpad copies, which steps 7
     and 8 now take. `task test FORCE=1`, which runs the skill lint, is green.
     Neither rule ran in a real session: the live run needed no mutation and
@@ -1505,6 +1549,12 @@ measured before and after the uninstall.
 
 ## Out of scope
 
+- An eval case that goes red against diagnose with its loop-first rule cut:
+  on a bug readable from the code, no cut run went red, and the kept one
+  reproduced before it hypothesised, its copy still asking for a loop's red
+  before any hypothesis outside the cut steps, so neither the reply nor the
+  order of the loop run and the `hypotheses.md` write separated the arms
+  (ruled 2026-12-23, from eval-diagnose's kept cut-arm trace)
 - prototype and wizard: used under eight times each in the measured window,
   and nothing ele does needs them (ruled 2026-12-16, from the research's
   merged questions)

@@ -186,7 +186,12 @@ at commit 4cf254e, under MIT. The notice travels in
   prompt dropped the total and the cause grader became a judge), the skill
   and a copy with step 2, step 3 and the intro's loop sentences cut scored
   the same, every grader passing but the cause regex, which threw, and both
-  replies naming the per-line cause and a `go run` of the order. The rule
-  shows in the order of the calls, which no grader type in use reads: regex
-  and the judge read the final reply, and `tool_used` whether a call was
-  made
+  replies naming the per-line cause and a `go run` of the order. Rerun on the
+  current case as of 2026-12-23 (Claude Code 2.1.352, one kept run each),
+  both scored 1.00, and the cut copy's trace ran the order before writing
+  its hypotheses, so a judge with `focus: trace` ordering those two calls
+  would not tell them apart either, that copy still asking for a loop's red
+  before any hypothesis in its description, step 1 and step 4. Only the
+  skill's run repeated its reproduction and minimised it first. The case is
+  kept as a check that the cause-only ending finds the right cause by running
+  the code
