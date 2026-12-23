@@ -94,6 +94,15 @@ repository and fits the start block to the limit in every project.
   handoffs at 15,433 characters, 15 plans, 8,399 of reminders), and Claude
   Code saved 101 start blocks in four days to a file and gave the model a 2KB
   preview, 100 of them in that project
+- As of 2026-12-23: the mattpocock-skills plugin was removed from all three
+  profiles, taking its 11 entries out of the skill listing, which moves this
+  plan's baseline. A new session's listing in claude-ephant went from 142
+  entries with 62 cut to 131 with 60 in the default profile, and from 140 with
+  109 cut to 130 with 98 in `~/.claude-m`; in `~/.claude-hyve` it was 128
+  with 80 cut, against 134 with 80 the day before in another project. The
+  `skills` injection stayed between 29963 and 30110 bytes before and after,
+  its characters just under 30000, the listing's share of the window in these
+  sessions (not checked)
 
 ## Decisions
 

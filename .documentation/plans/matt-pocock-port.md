@@ -1543,7 +1543,7 @@ measured before and after the uninstall.
     profiles' instruction files, skills, commands, agents, conventions and
     the recipe directory finds nothing. Checked at the installed release and
     at the files each profile loads
-- [ ] uninstall: the user removes the mattpocock-skills plugin from both
+- [x] uninstall: the user removes the mattpocock-skills plugin from both
       profiles' settings. Before and after, a new session's skill listing is
       measured in each profile three ways, its entry count, the count of
       descriptions cut short, and the bytes of the `skills` injection `ele
@@ -1556,11 +1556,41 @@ measured before and after the uninstall.
     count is lower and the count of descriptions cut short no higher after
     than before in each profile, and the bytes are written whichever way
     they moved
+  - as of 2026-12-23: the user removed the plugin on v1.9.0 at 12:40Z.
+    Each profile's first skill listing (Claude Code 2.1.352), read from the
+    session transcript's initial `skill_listing`, before and after, a cut
+    entry being a bare name or a description ending in `…`:
+    - default `~/.claude`: 142 entries, 62 cut, 30000 bytes, in claude-ephant
+      at 12:17Z; after, in claude-ephant, 131 entries, 60 cut, 30110 bytes.
+      The cut changed form: 62 bare names before, 60 descriptions ending in
+      `…` after
+    - `~/.claude-m`: 140 entries, 109 cut, 29963 bytes, in claude-ephant at
+      11:01Z; after, in claude-ephant, 130 entries, 98 cut, 30008 bytes
+    - `~/.claude-hyve`: 134 entries, 80 cut, 30081 bytes, in
+      hyve-marketing-api on 2026-12-22, before the ports, its last session
+      in claude-ephant being on 2026-12-08; after, in claude-ephant, 128
+      entries, 80 cut, 30042 bytes
+    - each before listing held 11 `mattpocock-skills:` entries; each after
+      listing held none of them, and held `ele:grill`, `ele:diagnose` and
+      `ele:research`. In the default profile only the 11 left; `~/.claude-m`
+      also gained one recipe, and `~/.claude-hyve` gained the three ports and
+      three other skills and lost `claude-in-chrome`, so those two counts
+      move for more than the removal. The bytes are those `ele events`
+      records; the listing's characters sit just under 30000 either side
+      (29675 to 29954), and the bytes barely move; that 30000 is its share
+      of the window in these sessions is not checked
+  - asserted in the uninstall commit: with the plugin removed at 12:40Z on
+    v1.9.0, a new session in claude-ephant in each of the three profiles
+    (Claude Code 2.1.352) listed no `mattpocock-skills:` entry and listed
+    `ele:grill`, `ele:diagnose` and `ele:research`, with fewer entries and no
+    more cut descriptions than the before listing measured above. Checked
+    against each session transcript's initial skill listing and the `skills`
+    injection `ele events` records
 - [ ] ports-reached: over the two weeks after the uninstall, `ele events` is
       read for `ele:grill`, `ele:diagnose` and `ele:research` invocations and
       for a tool error naming a `mattpocock-skills` call; the counts are
       written under this item, any zero with what it does and does not show
-  - blocked: uninstall
+  - after: 2027-01-06
   - done when the three counts are written, any zero with its reason, and any
     error found has an inbox item or a fix
 - [ ] Fold each Decision through `/ele:plan-audit close
