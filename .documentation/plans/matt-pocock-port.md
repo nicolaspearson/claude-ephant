@@ -447,7 +447,7 @@ architect launched on a scratch design question; a real `/ele:dev` run whose
 mini plan names its seams. Each item lands in its own commit. `task upgrade`
 puts the release back.
 
-- [ ] test-antipatterns: `plugin/skills/checkpoint/reviewers/bugs.md` hunts
+- [x] test-antipatterns: `plugin/skills/checkpoint/reviewers/bugs.md` hunts
       three by name, the first two merged into its existing "Tests coupled to
       what they do not test" and "Vacuous tests" hunts: a test coupled to
       implementation (mocked internal collaborators, private methods,
@@ -502,6 +502,18 @@ puts the release back.
     run on a behaviour-adding task (not a bug report, whose first test is
     diagnose's), its mini plan naming its seams and its transcript running
     the first test before the second is written
+  - asserted in the test-antipatterns commit, the build in feb79f5: an
+    `ele:checkpoint-reviewer` run of bugs.md, with the Output wording feb79f5
+    committed, over a scratch Go change reported the three planted instances
+    by name (an earlier run, before that wording, gave the coupled test under
+    a loose name), and one over a clean change reported none of the three
+    (the 2026-12-21 line). On 2026-12-23, two real interactive `/ele:dev`
+    runs (Claude Code 2.1.352, the clone's plugin) on a coupon-argument task
+    each wrote a mini plan whose Decisions name the seams, with what each
+    catches and misses. The second, with two seams, ran its first test
+    (TestCLI) in its first slice before the second (TestCouponTotalCents) was
+    written. The first run had one seam, and its one table test was written
+    whole before its first run
 - [x] design-heuristics: `plugin/reference/architect.md` gains the deletion
       test, the interface as the test surface, and one adapter as a
       hypothetical seam against two as a real one, with its credit in its last
@@ -1336,8 +1348,6 @@ measured before and after the uninstall.
       call to the diagnosis skill; apply each on approval. Search both
       profiles' skills, commands, agents and instruction files and the recipe
       directory for any other `mattpocock` caller
-  - blocked: test-antipatterns; the callers are rewritten once the ports
-    exist
   - next: wait for the release that carries the ports before applying any
     replacement, since a replaced line names skills the installed ele must
     already have
