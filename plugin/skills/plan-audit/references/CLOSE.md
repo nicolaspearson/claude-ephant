@@ -16,10 +16,10 @@ kind:
   it keeps one, the status accepted where the series writes one; its considered
   options are the Decision's `rejected:` lines, and its context, decision and
   every consequence, good and bad, go in the sections that format holds. A
-  Decision an accepted ADR rules out follows the Held to rule of that ADRs
-  section. Write the ADR on approval; declined, write none and fold the
-  Decision as design. A repository keeping no ADRs folds it as design: it never
-  gets one unasked
+  Decision an accepted ADR rules out follows the Held to and Superseding rules
+  of that ADRs section. Write the ADR on approval; declined, write none and
+  fold the Decision as design. A repository keeping no ADRs folds it as
+  design: it never gets one unasked
 - **Design**: why what was built behaves as it does, which a later reader would
   otherwise undo. Its reason goes into the spec beside the behaviour it
   explains; where the spec already carries it there, say where and write

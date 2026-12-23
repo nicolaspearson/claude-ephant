@@ -130,8 +130,11 @@ tools, since another plugin's names change between versions.
   still runs: launched after diagnosis, dev's would re-read what its loop and
   probes already settled
 - 2 `ele:architect` agents only where the design is a real choice, each under a
-  constraint pulling it its own way, briefed as `/ele:plan`'s Designs briefs
-  them. None otherwise, since each costs an opus run
+  constraint pulling it its own way. Each is briefed by
+  `plugin/reference/launching.md`'s Architects section, plus the task in the
+  user's words, the done-when, the answers and the explorers' findings, or
+  for a diagnosed bug diagnosis's Reply. None otherwise, since each is a
+  full design run, on the architect's configured model, opus by default
 - Where an agent type is not listed, as in a session started before a plugin
   update, dev launches `general-purpose` with the same brief, passing the
   agent file's effort, `medium` for an explorer and `high` for an architect,

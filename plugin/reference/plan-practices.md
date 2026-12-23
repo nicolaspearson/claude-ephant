@@ -283,7 +283,7 @@ level as any finding does.
 ## ADRs
 
 How a draft, a grill or a closing fold finds the ADRs it is held to, what
-holding to one means, and how an ADR is numbered:
+holding to one means, how a supersede is written, and how an ADR is numbered:
 
 - **Where**: `docs/adr`, `.documentation/adr` or MADR's `docs/decisions` under
   the repository root, or the directory the repository's `CLAUDE.md` names,
@@ -306,6 +306,15 @@ holding to one means, and how an ADR is numbered:
   is not asked; anything it rules out, a wish, a grill decision or a plan
   Decision, is said to be ruled out, and whether to supersede the ADR is a
   question of its own
+- **Superseding**: a supersede the user says yes to is written with the new
+  record, which names the one it supersedes, in its context section where its
+  format has one. The old record is kept, its status rewritten to "Superseded
+  by <new record's file name>" where the Status bullet finds it, any label,
+  `_` or `*` around the value kept, or, where it has none, added as a
+  `Status:` line under its first heading, or first in the body after any
+  front matter, so the next run reads it as context; nothing else in it
+  changes. The new record's draft shows the old one's new status line, and
+  both are written on its approval
 - **Series**: `NNNN-slug.md`, `NNN-slug.md`, or `ADR_<TOPIC>_NNN_<SLUG>.md`
   numbered per topic. The next number is the highest in the series plus one,
   at the series' width; per topic, the highest in that topic, a new topic
@@ -421,7 +430,9 @@ holding to one means, and how an ADR is numbered:
 - **Numbered sequentially, never reused, per category where a repository
   numbers that way; a superseded record kept, pointing at its replacement**
   (Nygard, MADR). Adopted in plan-audit's Close mode: the next number in the
-  repository's series; superseding is its own question
+  repository's series; and in the ADRs section's Superseding rule, which grill
+  and Close mode apply: superseding is its own question, and a yes keeps the
+  old record, its status pointing at the new one
 - **Status values** proposed, accepted, deprecated, superseded, and MADR's
   rejected (Nygard, MADR). Adopted in [ADRs](#adrs) above, which
   `plan/reviewers/plan.md`'s Read, the plan skill's Grounding, `/ele:grill`'s

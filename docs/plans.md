@@ -324,8 +324,11 @@ with each fold drafted, and writes what you approve:
 - **Architectural**: hard to reverse, surprising without context, and the
   result of a real trade-off, all three. In a repository that keeps ADRs it is
   drafted as the next ADR in its series, in that series' format, its
-  `rejected:` lines as the options considered. Declined, or in a repository
-  with no ADRs, it is folded as design: ele never starts an ADR series unasked
+  `rejected:` lines as the options considered. One that goes against an
+  accepted ADR asks whether to supersede it; when you approve the new ADR,
+  the old record is kept with its status set to "Superseded by" the new
+  one, which names it. An ADR you decline, or a Decision in a repository
+  with no ADRs, is folded as design: ele never starts an ADR series unasked
 - **Design**: why what was built behaves as it does. Its reason goes into the
   spec beside that behaviour; with no spec, it is proposed as a decision note
 - **Process**: how the plan was run, such as its order. It goes with the plan

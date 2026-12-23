@@ -49,7 +49,10 @@ Where your repository keeps ADRs, in `docs/adr`, `.documentation/adr`,
 its root, a run reads them first and keeps its outcomes there too:
 
 - An accepted ADR is taken as settled: a decision it answers is not asked, and
-  one that goes against it is asked as whether to supersede it
+  one that goes against it is asked as whether to supersede it. A supersede
+  you agree to is drafted as a new ADR at the end, and when it is written
+  the old record is kept with its status set to "Superseded by" the new
+  one, which names it
 - A word you use that conflicts with a glossary entry, or another name for
   something the glossary names, becomes a question in the next round
 - At the end, a decision that is hard to reverse, surprising without context

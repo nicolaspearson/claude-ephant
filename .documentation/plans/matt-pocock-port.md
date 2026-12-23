@@ -987,12 +987,25 @@ word. `task upgrade` puts the release back.
     and 8 now take. `task test FORCE=1`, which runs the skill lint, is green.
     Neither rule ran in a real session: the live run needed no mutation and
     ran no bisection
+- [ ] diagnose-wording: diagnose's SKILL.md, spec and docs settle the
+      findings the Diagnose batch's final re-review left: Cleanup's done-when
+      says "the other harnesses", so a standalone run can leave a loop harness
+      in the tree and still pass it; step 3's cut copy and step 7's mutation
+      copy have no directory of their own, and step 7's "pristine copy" reads
+      as step 2's `pristine/`; step 8's `undo/` copy can overwrite step 7's
+      when the fix touches the test file; the Reply's "copying it back over
+      the tree" overwrites any later user edit; the spec's "how to copy it
+      back" is broader than the Reply; and docs' Cause only sentence is
+      ambiguous (from the Diagnose batch's checkpoint, 2026-12-23)
+  - done when each finding is fixed in SKILL.md, the spec or docs, or ruled
+    by the user to stay, and a checkpoint over the change reports none of
+    them
 
 ### References and grill
 
-`task test` runs the skill lint over dev's and plan's pointers to
-launching.md. `task install`, then a real `/ele:grill` in a scratch repository
-that supersedes an ADR: the old record's status line reads "Superseded by …".
+A search of dev's and plan's `SKILL.md` for the architect brief paragraph
+finds nothing. `task install`, then a real `/ele:grill` in a scratch repository
+that supersedes an ADR: the old record's status reads "Superseded by …".
 `task upgrade` puts the release back.
 
 - [x] asking-reference: `plugin/reference/asking.md` holds the per-call rules
@@ -1321,20 +1334,73 @@ that supersedes an ADR: the old record's status line reads "Superseded by …".
     settled constraint, whether to supersede) finds none of them there; they
     stand in launching.md and plan-practices.md. design.md and dev.md name
     the new home. Skill text only, no live session run
-- [ ] adr-supersede-status: superseding an ADR, from `/ele:grill` or
+- [x] adr-supersede-status: superseding an ADR, from `/ele:grill` or
       plan-audit Close mode, never sets the old record's status to "Superseded
       by …", which plan-practices.md's ADRs section reads, so the next run
       takes it as still accepted; a gap Close mode had before grill reached it
       (from grill-docs's checkpoint, 2026-12-22)
-  - done when a supersede from grill or Close mode rewrites the old ADR's
-    status line, and the ADRs section reads that record as context
-- [ ] architect-brief: the architect launch-and-brief paragraph, copied in
+  - done when, on a supersede from grill or Close mode, the old ADR's status
+    reads "Superseded by <new record>" in the form that record already uses
+    (a `## Status` section's first line, front-matter `status:`, a `Status:`
+    or `**Status:**` line), or in a `Status:` line added where it has none;
+    the new record names the one it supersedes; and the ADRs section reads
+    the old record as context
+  - as of 2026-12-23, premise check at 77a785b: holds. grill's Keep and
+    plan-audit's `references/CLOSE.md` draft the new record and ask whether
+    to supersede, by plan-practices.md's Held to rule, and nothing writes the
+    old record. The done-when's second half already holds: the ADRs section
+    parses "Superseded by …" as superseded and reads any status but accepted
+    as context. But a status sits in one of four places, a `## Status`
+    section's first line, front-matter `status:`, `Status:` or `**Status:**`,
+    and a record with none counts as accepted, so "status line" misses two
+    cases. plan-practices.md's Decision records adopt a superseded record
+    kept and pointing at its replacement, which no skill writes.
+    docs/grill.md and design.md's Grill, plan Grounding and Close mode lines
+    describe the supersede. The group's test step covers grill only
+  - asserted in the References and grill batch commit: plan-practices.md's
+    ADRs section gains a Superseding rule, which grill's Keep and
+    plan-audit's Close mode apply. A grill supersede is drafted even where
+    its decision fails the architectural test. A real interactive
+    `/ele:grill` (Claude Code 2.1.352, the clone's plugin, before the
+    review's wording fixes; the `## Status` path it took is unchanged) in a
+    scratch repository asked in its first round whether to supersede the
+    accepted ADR 0001, whose status sits in a `## Status` section. Its 0002
+    draft's Context named 0001 and showed 0001's one changed line. On Write,
+    0001's status read "Superseded by 0002-store-sessions-as-jsonl-files.md",
+    nothing else in it changed; the written 0002 was not read. Close mode,
+    front-matter `status:`, `Status:` lines, the no-status case and a
+    supersede whose decision fails the architectural test rest on the
+    text alone, not run
+- [x] architect-brief: the architect launch-and-brief paragraph, copied in
       dev's Design step and plan's Designs, moves to an Architects section in
       `plugin/reference/launching.md` the two point at, as explorer-brief did
       for explorers (from explorer-brief's checkpoint, 2026-12-22)
   - done when neither `plugin/skills/dev/SKILL.md` nor
-    `plugin/skills/plan/SKILL.md` holds the brief paragraph, both name
-    launching.md's Architects section, and the skill lint passes
+    `plugin/skills/plan/SKILL.md` holds the brief paragraph, a search of
+    both for "Brief each by absolute path: `reference/architect.md`"
+    finding nothing; both name launching.md's Architects section;
+    launching.md's intro covers architects; and the dev and design specs say
+    the brief lives there
+  - as of 2026-12-23, premise check at 77a785b: holds in part. dev's Design
+    step and plan's Designs share the launch sentence, "Brief each by
+    absolute path: `reference/architect.md` …", the `effort: high` fallback
+    and the full-design-run cost sentence; each keeps its own trigger, what
+    its brief adds and what it does with the designs. Both already name "the
+    convention files `reference/launching.md` names", a list inside its
+    Explorers section, and launching.md's intro names explorers only.
+    `/ele:spec` reaches the architects through plan's Designs by pointer.
+    The dev spec says architects are "briefed as `/ele:plan`'s Designs
+    briefs them", and design.md's one-file list and plan Designs line
+    describe the brief. `internal/skilllint` checks no `reference/` path and
+    no named section, so "the skill lint passes" holds whether or not the
+    pointer resolves, and the group's test step overstates it
+  - asserted in the References and grill batch commit: a search of
+    `plugin/skills/dev/SKILL.md` and `plugin/skills/plan/SKILL.md` for "Brief
+    each by absolute path: `reference/architect.md`" finds nothing in
+    either. Both launch architects by launching.md's Architects section,
+    whose intro now names architects. The dev spec's Agents section and
+    design.md's Skills and plan Designs lines say the brief lives there. No
+    architect launch ran in a real session after the move
 
 ### Rollout
 
@@ -1392,16 +1458,6 @@ measured before and after the uninstall.
       .documentation/plans/matt-pocock-port.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-23, from the Diagnose batch's checkpoint, final re-review: diagnose
-  SKILL.md Cleanup's Done-when still says "the other harnesses", so a
-  standalone run can leave a loop harness in the tree and still pass it. The
-  spec says every kind of copy has its own directory, but step 3's cut copy
-  and step 7's mutation copy have none, and step 7's "pristine copy" reads as
-  step 2's `pristine/`. Step 8's `undo/` copy can overwrite step 7's when the
-  fix touches the test file. The Reply's "copying it back over the tree"
-  overwrites any later user edit. The spec's "how to copy it back" is broader
-  than the Reply, and docs' Cause only sentence is ambiguous
 
 ## Out of scope
 
