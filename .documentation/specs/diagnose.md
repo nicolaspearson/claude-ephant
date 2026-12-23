@@ -127,23 +127,27 @@ what every later step, bisection, hypotheses and probes, consumes.
   the caller's questions and architects. Asked for the cause only, it ends at
   the confirmed hypothesis, with no regression test, saves each file the loop
   wrote, a harness included, under the scratchpad's `loop/` for the reply to
-  name with how to copy it back and run it, then restores each existing file
-  the loop was written into from the copy step 2 took under `pristine/` and
-  deletes each file it added, so a user who wants only the cause gets it with
-  their tree left as found. Each kind of copy has its own directory,
-  `pristine/`, `probe/`, `undo/` and `loop/`, so no later copy overwrites the
-  one a restore reads. Called alone, it fixes, runs the loop green and runs
-  `ele:checkpoint`. The first ending that matches wins, so dev's call, whose
-  text carries the user's words, is never read as a cause-only ask. All three
-  endings run one cleanup: the debug tag searched for and found nowhere,
-  throwaway harnesses and exports deleted, a harness that is the loop spared
-  only where it is kept or saved; called from dev, the loop and the regression
-  test are kept and handed back. Not doing: an eval prompt saying dev called
-  it, in place of the cause-only ending, which writes a regression test the
-  prompt never asked for; moving a cause-only loop's files out of the tree,
-  which would carry off a whole test file the loop only added rows to
+  name with how to run it, copied back over the tree only where it needs its
+  package, which overwrites any edit made since, then restores each existing
+  file the loop was written into from the first copy step 2 took under
+  `pristine/`, a return to step 2 copying no file already there or added by
+  the loop, and deletes each file it added, so a user who wants only the
+  cause gets it with their tree left as found. Each kind of copy has its own
+  directory, `pristine/`, `cut/`, `probe/`, `mutate/`, `undo/` and `loop/`,
+  and step 8 copies to `undo/` no file step 7 copied to `undo/` or created,
+  so no later copy overwrites the one a restore reads. Called alone, it
+  fixes, runs the loop green and runs `ele:checkpoint`. The first ending that
+  matches wins, so dev's call, whose text carries the user's words, is never
+  read as a cause-only ask. All three endings run one cleanup: the debug tag
+  searched for and found nowhere, throwaway harnesses and exports deleted, a
+  harness that is the loop spared only where it is kept or saved; called
+  from dev, the loop and the regression test are kept and handed back. Not
+  doing: an eval prompt saying dev called it, in place of the cause-only
+  ending, which writes a regression test the prompt never asked for; moving
+  a cause-only loop's files out of the tree, which would carry off a whole
+  test file the loop only added rows to
 - Nothing written for a probe or a refuted cause stays in the tree: a file
-  mutated to force a red is restored from its pristine copy once the red is
+  mutated to force a red is restored from its `mutate/` copy once the red is
   captured, and the test, run again, must still go red, since one red only
   under the mutation does not reach the bug; a regression test or fix written
   for a hypothesis bisection later refutes is undone, each file it changed

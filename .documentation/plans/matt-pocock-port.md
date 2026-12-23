@@ -987,7 +987,7 @@ word. `task upgrade` puts the release back.
     and 8 now take. `task test FORCE=1`, which runs the skill lint, is green.
     Neither rule ran in a real session: the live run needed no mutation and
     ran no bisection
-- [ ] diagnose-wording: diagnose's SKILL.md, spec and docs settle the
+- [x] diagnose-wording: diagnose's SKILL.md, spec and docs settle the
       findings the Diagnose batch's final re-review left: Cleanup's done-when
       says "the other harnesses", so a standalone run can leave a loop harness
       in the tree and still pass it; step 3's cut copy and step 7's mutation
@@ -1000,6 +1000,24 @@ word. `task upgrade` puts the release back.
   - done when each finding is fixed in SKILL.md, the spec or docs, or ruled
     by the user to stay, and a checkpoint over the change reports none of
     them
+  - as of 2026-12-23, premise check at c94282b: all seven hold. The spec's
+    Endings also says each kind of copy has its own directory, `pristine/`,
+    `probe/`, `undo/` and `loop/`, which the cut and mutation copies make
+    false. Step 7 never runs in a cause-only run, so the "pristine copy"
+    clash is wording only. The `undo/` collision arises only standalone, and
+    also hits a test file step 7 added and step 8 changes, which Bisection
+    would both restore and delete. No other skill or reference names these
+    directories or the copy-back
+  - asserted in the diagnose-wording commit: the seven findings are fixed in
+    diagnose's SKILL.md, spec and docs, and the checkpoint's re-review found
+    none of them left. Cleanup's done-when names the loop's harness. Step
+    3's cut copy (`cut/`, taken before the first cut) and step 7's mutation
+    copy (`mutate/`) each have a directory, and the spec's list of copy
+    directories names all six. Step 8 copies to `undo/` no file step 7
+    created or already copied there. The Reply, the spec and the docs say
+    that copying the loop back overwrites later edits, and the spec's
+    copy-back matches the Reply. Text only: no real session ran the changed
+    steps
 
 ### References and grill
 

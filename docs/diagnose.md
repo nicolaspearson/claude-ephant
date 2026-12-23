@@ -51,8 +51,8 @@ something broken or slow. You can also type it.
 7. **Writes the regression test** at a seam that runs the bug as its caller
    does, and shows it red against the code as the bug left it, undoing any
    change to code or a fixture it made to force the red. Where no such seam
-   exists, that is reported as the finding. A test written for a hypothesis
-   that the commit search in step 2 later rules out is undone
+   exists, that is reported as the finding. A test or fix written for a
+   hypothesis that the commit search in step 2 later rules out is undone
 8. **Fixes and cleans up**, runs the test, where there is one, and the loop
    green, and checks the debug tag is gone from the tree, then runs a
    [checkpoint](checkpoint-and-ticket-audit.md#checkpoint)
@@ -77,10 +77,12 @@ are written `<REDACTED>`.
 ## Cause only
 
 Ask for the cause only, with no fix, and diagnosis stops once a probe confirms
-a hypothesis: it cleans up, saves any file the loop wrote in the session's
-scratchpad and tells you how to run it, restores every file the loop was
-written into and deletes the ones it added, and writes no regression test, so
-your tree is left as it found it.
+a hypothesis. It cleans up and writes no regression test. It saves, in the
+session's scratchpad, a copy of every file the loop wrote, then puts back
+each of your files the loop changed and deletes each file the loop added, so
+your tree is left as diagnosis found it. Its reply tells you how to run the
+loop from the saved copies; copying one back over your tree overwrites any
+edit you have made to that file since.
 
 ## Called from dev
 
