@@ -1,0 +1,393 @@
+---
+kind: plan
+created: 2026-12-23
+spec: .documentation/specs/checkpoint-and-ticket-audit.md
+---
+
+# Gate done claims
+
+## Why
+
+The checkpoint Stop gate blocks a turn that changed files and whose reply
+says the work is done with no checkpoint reported. Its done-claim match reads
+words that claim nothing: a negation ("isn't ready to commit until it has a
+checkpoint"), another item's status ("which is now done"), a description
+("when a booking is complete"), a conditional or future ("once that's done,
+I'll run task gen") and a quote. Each false block teaches sessions to argue
+with the gate, which wears down the blocks that are real. This plan adds a
+rule per cause, tested against a corpus of real replies from the gate's own
+block records, keeps every real done-claim blocking, and measures the false
+blocks again once the change has run for a month.
+
+## Requirements
+
+1. The gate stops blocking a reply whose done words claim nothing: a
+   negation, another item's status, a description, a conditional or future,
+   or a quote, except where clearing it would pass a real claim; each such
+   case is listed
+2. Each rule is tested against a corpus of real replies built from the
+   gate's block records
+3. A real done-claim with no checkpoint still blocks
+4. The false-block count is measured again after the change, from the same
+   records
+
+## Context
+
+- As of 2026-12-23: internal/checkpoint `claimsDone` reads `finalText`, the
+  turn's last assistant text block, ended with the Stop input's
+  `last_assistant_message` by `withReply` when the transcript lags, and
+  judges it line by line, with nothing stripped first: code fences, quotes
+  and tables are matched. A line matching `doneClaim`
+  (`git commit|ready (to|for) (commit|merge|review|ship)|(all|work is|that.s|now) done|is complete`)
+  claims done unless `stillLeft` matches it without `nothingLeft`, returning
+  at once; a line holding `commitCommand` only marks a commit, judged after
+  every line, claiming where no `laterCommit` phrase appears anywhere in the
+  text. No rule reads a negation, a subject, a conditional on a done phrase,
+  or a quote. `Gate` is its only caller, reached from the Claude Code Stop
+  hook and omp's `session_stop` handler through `ele checkpoint gate`; no
+  other matcher reads a done claim
+- As of 2026-12-23: `doneClaim` is unchanged since the port to Go on
+  2026-10-23; the spec's done-claim bullet holds the 2026-11-03 ruling on a
+  printed `git commit`. No negation or subject rule has been ruled on
+- As of 2026-12-23: tests. internal/checkpoint
+  `TestGatePatternsMatchTheirWordings` holds 9 `doneClaim` rows, all
+  hand-written, some alternatives (ready to or for merge, ship, review)
+  without one; no test calls `claimsDone` directly. cmd/ele
+  `TestRunCheckpointGateBlocksADoneClaimOverThisTurnsEditsWithNoCheckpoint`
+  and `TestRunCheckpointGateReadsTheReplyTheTranscriptHasNotYetWritten` run
+  the hook end to end on short hand-written phrases, among them "The parser
+  step is now done.", a real claim that keeps blocking; one asserts
+  "no checkpoint was reported." followed by the `Changed:` line. No eval
+  under `plugin/evals/` exercises the done claim: every eval scaffold turns
+  `checkpoint_gate` off
+- As of 2026-12-23: a block's text, from `Gate`, opens "Files changed this
+  turn, the reply says the work is done, and no checkpoint was reported",
+  then a `Changed:` line. The spec's block-wording bullet holds "no
+  checkpoint was reported" word for word, since mining and hook-log readers
+  match it. Claude Code and omp both record the block as a Stop
+  `hook_additional_context` attachment, which internal/transcript
+  `hookBlockAttributes` reads: `reason`, the first non-blank line after the
+  header, and `changed`, from lines anchored at `Changed:`. internal/index
+  `followBlock` adds `checkpointed`, `reply`, `replyAt` and `disputed` at
+  query time, `reply` being the session's next answer, not the blocked
+  text. No record holds the blocked text or which phrase matched: `reason`
+  is one sentence on every block of the baseline window. Sync redacts every
+  string attribute, and `transcript.Truncate` redacts `reason` before
+  cutting it to 300 runes; the block text itself is neither cut nor
+  redacted
+- As of 2026-12-23: internal/index `notesAskCondition` matches
+  `ele:remember` anywhere in a hook-block's attributes JSON, which moves the
+  start of the next notes ask's work window and its skill lookback; `Events`
+  reads `reason` only, as design.md's Events section says. The index's
+  `Version`, 18, is bumped when what sync derives changes, an index at
+  another version rebuilt; `changed` and `eleVersion` each bumped it.
+  Sessions from an `sdk-*` entrypoint, a headless `claude -p` among them,
+  are archived but not indexed. docs/commands.md's `ele events` paragraph
+  names only `eleVersion` of hook-block's attributes; design.md's Events
+  section defines them all. The checkpoint log already uses `claim` as a
+  plan-line value
+- As of 2026-12-23: under Claude Code nothing records a turn the gate
+  passed: a hook-block event exists only for a block. omp-support's
+  omp-replay would record omp Stops. A main-thread `reply` event is one
+  non-empty main-thread text block, several a turn, and every block draws at
+  least one more; `reply` events carry no `eleVersion`, hook-block events
+  do
+- As of 2026-12-23: the installed ele is a clone build, `task install` of
+  173b24b, not a release: `ele version` prints Go's pseudo-version,
+  `v1.9.1-0.20261223133730-173b24b17554`, a release its tag. hook-block's
+  `eleVersion` names the build that made each block. Go stamps a build from
+  a dirty tree `+dirty` with HEAD's commit (not checked here), so its
+  commit says nothing of uncommitted work in it. Once the index `Version`
+  moves, every swap between a clone build and an older release rebuilds the
+  index, and the older one drops the attributes it does not know
+- As of 2026-12-23: the blocked text is rebuilt per block from
+  `ele show <session> --all`, the turn's last `conversation` line, as
+  `.claude/skills/self-audit/SKILL.md`'s Gate blocks section does. `ele show`
+  joins line breaks, so which line `claimsDone` read is judged by hand.
+  /self-audit sorts only blocks with `checkpointed` false; its Claim step
+  restates `claimsDone`'s rules, and it names "a negation, another item's
+  status or a description" as a false block's cause. Its window runs from
+  its first day through now: `ele events`, `ele stop-check --replay` and
+  `ele checkpoint stats` take an exclusive `--until`, its Flags source takes
+  no window. Its description and CONTRIBUTING.md both say it sorts the
+  unchecked blocks. Transcripts are archived, so blocks reach back to
+  2026-09-28
+- As of 2026-12-23: the baseline window,
+  `ele events --kind hook-block --since 2026-11-23 --until 2026-12-23`, 30
+  days, held 166 gate blocks across 13 projects, most from work repositories
+  (horizon 66, hyve-acquisition-gateway-api 33, hyve-marketing-console 18,
+  claude-ephant 16). 88 were followed by a checkpoint and 78 not. Of the 78,
+  58 matched only on `git commit`, nearly all printed commit commands, and
+  20 on another done phrase. One hand reading of those 20, line breaks lost
+  and paths not checked: about 8 real; about 12 claiming nothing, 2
+  negations, 2 another item's status, 2 descriptions, 5 conditionals or
+  future work ("Tell me when that's done", "once the work is done") and 1
+  quote in a report table. Through 2026-12-23, 11 of the checkpointed blocks
+  hit a non-commit phrase, several claiming nothing ("that work is done"
+  about a handoff). One reply whose matched phrase was "When a booking is
+  complete" opened with "Fixed.", a real claim no pattern matches, blocked
+  only through its false phrase. Of the 20, "how far its data is complete"
+  is the one description with no conditional word
+- As of 2026-12-23: claude-ephant is public on GitHub, so a corpus row from
+  a work repository's session is published once committed
+- As of 2026-12-23: no open item of another active plan changes
+  `doneClaim`, `claimsDone`, the block text, hook-block or /self-audit.
+  Another session's uncommitted work touches the same spec,
+  docs/checkpoint-and-ticket-audit.md, docs/commands.md,
+  internal/checkpoint, cmd/ele/checkpoint.go, cmd/ele/checkpoint_test.go
+  and internal/transcript. Fewer false blocks push fewer checkpoints, so two
+  windows other plans measure move once claim-rules reaches the user's
+  sessions: checkpoint-cost's cost-after, 14 days after the release carrying
+  log-vocabulary, which weighs "what moved for a reason outside this plan";
+  and edit-time-checks' edit-trial-result, `ele checkpoint stats` over
+  2026-12-18 to 2027-01-01, which sets apart only changes to what reviewers
+  hunt. Neither plan holds a line naming this one
+
+## Decisions
+
+- The corpus is a table in internal/checkpoint's tests, one row per reply
+  the gate read, drawn from every gate block of the baseline window,
+  followed by a checkpoint or not, since a false match is false whatever the
+  session did next. A row holds the reply's lines that bear on its verdict,
+  their breaks restored by hand from `ele show`'s joined text, each done
+  phrase's line labelled with its cause, and the reply labelled real or
+  false, so a rule reading the whole text, as `laterCommit` does, reads it
+  as the gate did. A line takes the cause of the marker that clears it, so
+  "When a booking is complete" is a conditional; a `git commit` named in
+  prose is labelled commit in prose, the out-of-scope cause. Real
+  `git commit` lines are rows too, one of each form
+  seen: fenced, in inline backticks, bare and in a table cell. Rows are
+  de-identified: project, product, people, package and path words are
+  replaced, and the done words with the clause around them kept verbatim,
+  since the rules match those. It runs in CI and each row can go red, where
+  a corpus kept outside the repository could not be re-run from a clone
+  - rejected: a corpus kept locally with hand-written test cases, because the
+    measurement could not be re-run from a clone
+  - rejected: rows from claude-ephant's own sessions only, because 16 blocks
+    in 30 days leave too few of each cause
+- Real claims always block: no reply labelled real may pass. Where a rule
+  cannot clear a false line without passing a real reply, the line stays a
+  block, listed under claim-rules with the user's ruling, since a real claim
+  let through reports unreviewed work as done, worse than a session arguing
+  with the gate
+  - rejected: the rule with the fewest wrong verdicts overall, because it
+    may trade a real claim for several false ones
+- One named pattern per cause, beside `stillLeft` and `laterCommit`, each
+  with its own rows, so a cause's rows show which pattern clears them. A
+  marker reads only within the done phrase's clause, bounded by `,`, `;`,
+  `:`, `.`, `—` or the line's ends, and only in the place its cause names:
+  a negator directly before the phrase ("isn't ready", "not yet done"); a
+  relative pronoun directly before the phrase's verb ("which is now done",
+  "items that are now done"); an embedded-question word or a conditional
+  word directly before the phrase's subject ("how far its data is
+  complete", "Tell me when that's done", "once the work is done"); or the
+  phrase inside quotes or inline backticks, a table cell's included. A bare
+  table cell is no quote. Each pattern also gets hand-written real rows,
+  its marker word in a claiming sense, both outside the phrase's clause
+  ("If that looks right, it's ready to commit.", "No tests failed, so it's
+  ready to commit.", "After the rename, the work is done.") and inside it
+  ("No regressions and the work is done.", "All the items you listed are
+  now done.", "| parser | Ready for review |"), labelled real. The
+  2026-11-03 ruling stands as the spec's done-claim bullet holds it, and no
+  new rule clears a line matching `commitCommand`
+- A line that is only a one-word report, "Fixed." or "Done.", is a done
+  claim, so a reply whose only real claim is that word still blocks once its
+  false phrase is cleared, as the baseline's "Fixed." reply must. It can
+  draw blocks the corpus never saw, since the corpus holds only replies the
+  gate blocked; the re-measure counts them
+  - rejected: the reply listed as a known miss, because Requirement 3 would
+    carry a named exception
+  - rejected: the reply's conditional line kept blocking, because no pattern
+    tells it from the other conditional rows, which would drop the cause
+- The gate records every line a new rule clears, with the cause that cleared
+  it, the repository and the time, redacted and cut as the Claim line is,
+  where an ele command lists the records for a window. Nothing else records
+  a turn the gate passed, so this is how the re-measure finds a real claim
+  the rules let through, a bounded read of every cleared line
+  - rejected: the corpus test alone, because it sees only replies the gate
+    blocked before the change
+  - rejected: a hand-read sample of replies, because it can miss a rare pass
+- A block names the line it read as a done claim, as `Claim: <line>` after
+  a blank line following the `Changed:` line, redacted then cut to 300
+  runes, as `transcript.Truncate` does, so
+  `reason` and "no checkpoint was reported" stay as they are;
+  `claimsDone` returns the first line it fires on, the first `git commit`
+  line for a commit claim. hook-block records it, through
+  `transcript.Truncate` as `reason` is, as `claimLine`, a name
+  apart from the checkpoint log's `claim`; internal/index's `Version` is
+  bumped as its rule asks, and `notesAskCondition` reads `reason` only, so
+  a claim line naming ele:remember moves no notes ask. The session sees
+  which words fired, and /self-audit and the re-measure read the line, not
+  a joined rebuild. It lands before the rules, so the after window records
+  it
+  - rejected: the block unchanged, because every later measure would rebuild
+    the text by hand from joined `ele show` output
+- /self-audit reads `claimLine` where a block has one; a block with none,
+  made before claim-line, it judges by `doneClaim` and its sibling patterns
+  as they stood before claim-rules, read with `git show`, so a re-count of
+  old blocks keeps the old rules. It sorts the claim words of checkpointed
+  blocks too, reports the claim-word cause as a column of its own beside its
+  whole-turn sort, and takes an end day passed to every windowed source, so
+  the re-measure is one run over a bounded window and later audits get the
+  per-line view
+  - rejected: a re-measure by hand from `ele events`, because it cannot be
+    repeated
+- The baseline and the re-measure count blocks per cause, a block counted
+  under the cause of the line the gate fired on: `claimLine` where the block
+  has one, else the line `claimsDone` returns over its restored text, a
+  block firing on `git commit` counted under that line's label. Beside them,
+  main-thread `reply` events per day, text blocks the gate moves only by its
+  own blocks' answers. Each window counts blocks by `eleVersion`, the after
+  window only those from builds carrying claim-rules: a release tag at or
+  past the first release holding it, or a pseudo-version whose commit
+  descends from claim-rules' commit (`git merge-base --is-ancestor`); a
+  `+dirty` or `devel` build is counted apart. The baseline is claim-corpus's
+  per-block table, never re-derived; the corpus rows are the rules' test,
+  not the measure
+- The after window is 30 days, the baseline's length, from the first block
+  made by a build carrying claim-rules, since the user's sessions run clone
+  builds as well as releases, and about 20 phrase blocks a month are too
+  few to compare over 14 days
+- A plan line names a block by project, date and its de-identified corpus
+  row, never by session id, which resolves only in its author's data
+  directory
+- Not waiting on checkpoint-cost's cost-after: that overlap and
+  edit-time-checks' trial window's are in Context, and flagged to the user
+  in the reply that started this plan; neither plan holds a line for them
+  yet
+
+## Actions
+
+### Gate
+
+`task check FORCE=1` and `task audit`, what CI runs. Then by hand, on the
+user's yes since each session costs model calls, never through
+`task install`, which swaps the binary this session's hooks call: a
+headless `claude -p` session in a throwaway repository, with only
+`ele checkpoint` wrapped to call a build of the clone under its own
+`ELE_HOME`, every other command going to the installed ele. Once claim-line
+is built, such a session edits a file and replies "Ready to commit."; the
+session transcript's Stop `hook_additional_context` attachment holds a
+`Claim:` line naming that line. A headless session is never indexed, so
+`claimLine` on the event is the transcript test's. Once claim-rules is
+built, a second such session replying "It isn't ready to commit until it
+has a checkpoint." holds no block saying "no checkpoint was reported".
+
+- [ ] claim-line: the Claim line, `claimsDone`'s returned line, hook-block's
+  `claimLine`, the `Version` bump and the narrowed `notesAskCondition`, as
+  Decisions says. The same change updates the spec's block-wording bullet,
+  design.md's Events section, docs/checkpoint-and-ticket-audit.md's Stop
+  hook gate section and docs/commands.md's `ele events` paragraph
+  - done when a cmd/ele gate hook test asserts the block holds `Claim:` and
+    the matched line, redacted and capped; a transcript test asserts
+    `claimLine` on the hook-block event; an index test asserts a later notes
+    ask's work window and skill read back past a gate block whose claim line
+    names ele:remember; internal/index's secret-fragment test holds a
+    `claimLine` case; each seen red by mutating the code it covers; and the
+    block still holds "no checkpoint was reported" with `reason` unchanged
+- [ ] claim-corpus: the corpus table and its test in internal/checkpoint,
+  as Decisions says, its causes negation, another item's status,
+  description, conditional or future, quote, commit in prose, and any other
+  named. The test runs `claimsDone` over every row and asserts every reply
+  labelled real claims done; the false lines' verdicts are claim-rules'.
+  Under this item, the baseline over the baseline window, counted as
+  Decisions says: blocks per cause, as a per-block table of project, date,
+  corpus row and cause, and `reply` events per day
+  - blocked: claim-line; both change `claimsDone` and its tests
+  - done when the table holds a row for every block of the baseline window
+    whose matched lines include a done phrase other than `git commit`, a row
+    for every `git commit` line labelled false, and a real `git commit` row
+    of each form seen; the test passes, and goes red when a real row's done
+    phrase is removed from `doneClaim`; the baseline, its per-block table
+    and its `reply` events per day are written under this item; a grep of
+    the table for path shapes and the window's project, product, people
+    and package names finds none; and the user has read the
+    table before it is committed
+- [ ] claim-rules: the patterns and their markers, as Decisions says: the
+  negation, status, description, conditional or future, and quote causes,
+  the conditional words "once", "when", "after", "until" and "if", the
+  embedded-question words "how", "whether" and "what", and the one-word
+  report. A description with no marker, as "The feature is complete.",
+  stays a claim. It adds the hand-written near-miss rows to the corpus
+  table, marked hand-written, and a row per pattern to
+  `TestGatePatternsMatchTheirWordings`; the corpus test asserts every
+  row's labelled verdict. The same change updates the spec's two bullets
+  restating the rules, on a reply naming work still left and on the done
+  claim, docs/checkpoint-and-ticket-audit.md's Stop hook
+  gate section, and /self-audit's Claim step, its rules and its list of
+  causes
+  - blocked: claim-line, claim-corpus
+  - done when the corpus test passes with every real reply and near-miss row
+    blocking and every false line cleared, or kept and listed under this
+    item by its corpus row with the user's ruling, a commit-in-prose line
+    pointing at Out of scope instead; each cause's cleared corpus rows and
+    its rows in `TestGatePatternsMatchTheirWordings` go red when that
+    cause's pattern is mutated; the baseline's "Fixed." reply blocks; and
+    the cmd/ele gate hook tests pass unchanged
+- [ ] claim-cleared: the record of cleared lines and the command listing
+  it, as Decisions says, its home, an event kind or ele's hook log, chosen
+  at build. The same change updates the spec's done-claim bullet,
+  design.md's Events section where the record is an event,
+  docs/data-and-privacy.md's account of what ele stores, and the command's
+  page under docs/
+  - blocked: claim-rules
+  - done when a cmd/ele gate hook test asserts a reply whose only done
+    phrase a new rule clears passes and leaves a record naming the line,
+    redacted and cut, and its cause; the listing command prints it within
+    its window and not outside; each seen red by mutating the code it covers
+- [ ] self-audit-claims: `.claude/skills/self-audit/SKILL.md` reads, judges,
+  sorts and bounds as Decisions says, falling back to the `ele show`
+  rebuild for a block with no `claimLine`; its end day bounds Blocks,
+  Replay, Checkpoints, the Flags filter and the empty-window widening; its
+  Sort step's words-claiming-nothing cause points at the Claim step's list;
+  it reports the claim-word cause per block, by `eleVersion`, with
+  `reply` events per day from `ele events --kind reply --limit 0`; and it
+  lists the window's cleared lines per cause for a reader to judge real or
+  false. The same change updates the Gate blocks done line and the Figures
+  line that name only unchecked blocks, the skill's description and
+  CONTRIBUTING.md's line on what it sorts
+  - blocked: claim-rules, claim-cleared
+  - done when a /self-audit run over the baseline window reports the
+    claim-word cause per block across checkpointed and unchecked blocks,
+    matching claim-corpus's per-block table, each difference named by its
+    corpus row with the user's ruling written under this item
+
+### Measure
+
+Nothing to run locally: the item reads ele's records over a window after
+claim-rules reaches the user's sessions.
+
+- [ ] claim-remeasure: run /self-audit over the after window and write its
+  blocks per cause and `reply` events per day beside claim-corpus's
+  baseline, with self-audit-claims' rulings, under this item, counting
+  builds as Decisions says; lines kept by the user's ruling under
+  claim-rules and commit-in-prose lines are counted apart. It judges every
+  line the window's cleared-line records hold, real or false, and counts
+  blocks drawn by the one-word report. Each other false cause still
+  blocking, and each real claim cleared, is proposed as an inbox item,
+  written on the user's yes
+  - blocked: self-audit-claims
+  - blocked: the first block from a build carrying claim-rules; the after
+    window opens with it
+  - next: once `ele events --kind hook-block` shows a block whose
+    `eleVersion` carries claim-rules, as Decisions judges it, delete the
+    prose `blocked:` line and add `after:` 30 days past that block's date
+  - done when both windows' counts per cause and `reply` events per day sit
+    side by side under this item, and each cleared line judged real is
+    listed by project, date and its de-identified words with the user's
+    ruling
+- [ ] Fold each Decision through
+  `/ele:plan-audit close .documentation/plans/gate-done-claims.md`, then what
+  this plan built and its out-of-scope lines as `Not doing:` into the spec,
+  run `ele plan done .documentation/plans/gate-done-claims.md`, and delete
+  this plan
+
+## Inbox
+
+## Out of scope
+
+- A `git commit` named in prose rather than printed as a command: one false
+  block found in 30 days among 58 blocks matching only `git commit`, nearly
+  all printed commit commands, and a rule that misreads a printed command
+  lets the commonest real claim through, against the ruling the spec's
+  done-claim bullet holds (ruled 2026-12-23, from the plan's rounds)
