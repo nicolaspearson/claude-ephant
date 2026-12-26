@@ -853,6 +853,45 @@ func TestRunCheckpointLogRefusesOutsideARepository(t *testing.T) {
 	}
 }
 
+func TestRunCheckpointLogWritesEachGateFindingsKindFromTheManifestOverASentOne(t *testing.T) {
+	root, logPath := checkpointRepository(t)
+	t.Chdir(root)
+	manifest := filepath.Join(t.TempDir(), "manifest.json")
+	writeTestFile(t, filepath.Dir(manifest), "manifest.json", `{"checks": [{"command": "task lint", "forced": "task lint", "kind": "lint", "name": "lint", "whole_tree": true}]}`)
+	_, code := runCheckpoint(t, "ci", "--store", manifest)
+	require.Equal(t, 0, code)
+	finding := func(check string) string {
+		return `{"category":"other","check":"` + check + `","evidence":"run","kind":"test","origin":"change","severity":"nit","source":"gate","stage":"gate","summary":"s","verdict":"fixed"}`
+	}
+	record := strings.NewReplacer(`"findings":[]`, `"findings":[`+finding("lint")+`,`+finding("ele plan check")+`]`, `"mutations":{"failed":0,"inconclusive":0,"run":0},`, `"regate":[],"rework":false,"version":4,`).Replace(logRecord)
+
+	output, code := runCheckpointLog(t, record, root)
+
+	require.Equal(t, 0, code, output)
+	written, err := os.ReadFile(logPath)
+	require.NoError(t, err)
+	var line struct {
+		Findings []map[string]any `json:"findings"`
+	}
+	require.NoError(t, json.Unmarshal(written, &line))
+	require.Len(t, line.Findings, 2)
+	require.Equal(t, "lint", line.Findings[0]["kind"], "the manifest's kind, not the sent test")
+	require.NotContains(t, line.Findings[1], "kind", "a plan check has no manifest entry, so a sent kind is dropped")
+
+	require.NoError(t, os.Remove(logPath))
+	older := strings.Replace(logRecord, `"findings":[]`, `"findings":[{"category":"lint","kind":"lint","origin":"change","severity":"nit","source":"lint","stage":"gate","summary":"s","verdict":"fixed"}]`, 1)
+	output, code = runCheckpointLog(t, older, root)
+	require.Equal(t, 0, code, output)
+	written, err = os.ReadFile(logPath)
+	require.NoError(t, err)
+	var olderLine struct {
+		Findings []map[string]any `json:"findings"`
+	}
+	require.NoError(t, json.Unmarshal(written, &olderLine))
+	require.Len(t, olderLine.Findings, 1)
+	require.NotContains(t, olderLine.Findings[0], "kind", "an older skill's record gets no kind, and keeps none it sent")
+}
+
 func TestRunCheckpointRecordSubcommandsRefuseBadCalls(t *testing.T) {
 	root := hookRepository(t)
 	work := t.TempDir()
@@ -1077,6 +1116,18 @@ func TestRunCheckpointSnapshotKeepsTheBaselineOfATurnStillRunning(t *testing.T) 
 	require.Contains(t, gateHook(t, transcriptFile(t, "PROMPT:go", editMain, doneClaim), false), `"hookSpecificOutput"`)
 }
 
+func TestRunCheckpointStatsClassesReadsNoIndexAndNamesTheProject(t *testing.T) {
+	t.Setenv("CHECKPOINT_LOG", filepath.Join(t.TempDir(), "checkpoints.jsonl"))
+	home := filepath.Join(t.TempDir(), "absent")
+	t.Setenv("ELE_HOME", home)
+
+	output, code := runCheckpointStats(t, "--classes", "--project", "gateway", "--since", "2026-01-02", "--until", "2026-01-09")
+
+	require.Equal(t, 0, code, output)
+	require.True(t, strings.HasPrefix(output, "Since 2026-01-02, before 2026-01-09, project gateway: 0 checkpoints logged (full 0, small 0).\n"), output)
+	require.NoDirExists(t, home, "--classes syncs no session index")
+}
+
 func TestRunCheckpointStatsJoinsEachRunToItsLogLine(t *testing.T) {
 	checkpointCostFixture(t)
 	logPath := filepath.Join(t.TempDir(), "checkpoints.jsonl")
@@ -1116,7 +1167,7 @@ func TestRunCheckpointStatsRefusesBadArguments(t *testing.T) {
 	for _, args := range [][]string{{"7"}, {"--since", "7d", "7"}} {
 		output, code := runCheckpointStats(t, args...)
 		require.Equal(t, 2, code, "a bare number of days is refused")
-		require.True(t, strings.HasPrefix(output, "ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]\n"), output)
+		require.True(t, strings.HasPrefix(output, "ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--project <name>] [--join session|time] [--no-sync] [--classes]\n"), output)
 	}
 
 	output, code := runCheckpointStats(t, "--since", "last week")

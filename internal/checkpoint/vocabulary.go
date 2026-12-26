@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -236,14 +237,16 @@ var categoryWords = []struct {
 	{"wording", []string{"wording", "unclear", "ambiguous", "ambiguity", "grammar", "typo", "tense", "voice", "terminology", "wordy", "verbose", "readability", "prose", "phrasing", "jargon", "vague"}},
 }
 
-// GateProblems needs the root to read the manifest, so it runs beside Problems.
-func GateProblems(ctx context.Context, root string, record map[string]any) ([]string, error) {
+// GateProblems needs the root to read the manifest, so it runs beside Problems. The kinds, by finding index, are those
+// of the gate checks the manifest names.
+func GateProblems(ctx context.Context, root string, record map[string]any) ([]string, map[int]string, error) {
 	if record == nil || recordVersionOf(record) < vocabularyVersion || recordVersionOf(record) > recordVersion {
-		return nil, nil
+		return nil, nil, nil
 	}
 	findings, _ := record["findings"].([]any)
-	stored := map[string][]string{}
+	stored := map[string][]Check{}
 	unread := map[string]string{}
+	kinds := map[int]string{}
 	var problems []string
 	for index, entry := range findings {
 		finding, _ := entry.(map[string]any)
@@ -260,21 +263,28 @@ func GateProblems(ctx context.Context, root string, record map[string]any) ([]st
 		}
 		_, seen := stored[repository]
 		if _, refused := unread[repository]; !seen && !refused {
-			names, reason, err := storedCheckNames(ctx, repository)
+			checks, reason, err := storedChecks(ctx, repository)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
-			stored[repository], unread[repository] = names, reason
+			stored[repository], unread[repository] = checks, reason
 		}
 		name := fmt.Sprintf("findings[%d].check %s", index, toJSON(check))
+		matchedIndex := slices.IndexFunc(stored[repository], func(manifestCheck Check) bool { return manifestCheck.Name == check })
 		switch reason := unread[repository]; {
 		case reason != "":
 			problems = append(problems, name+": "+reason)
-		case !slices.Contains(stored[repository], check):
-			problems = append(problems, fmt.Sprintf("%s is not a check the CI manifest of %s stores, nor %s; name one of %s", name, repository, planCheckName, strings.Join(append(slices.Clone(stored[repository]), planCheckName), ", ")))
+		case matchedIndex < 0:
+			names := make([]string, 0, len(stored[repository])+1)
+			for _, manifestCheck := range stored[repository] {
+				names = append(names, manifestCheck.Name)
+			}
+			problems = append(problems, fmt.Sprintf("%s is not a check the CI manifest of %s stores, nor %s; name one of %s", name, repository, planCheckName, strings.Join(append(names, planCheckName), ", ")))
+		default:
+			kinds[index] = stored[repository][matchedIndex].Kind
 		}
 	}
-	return problems, nil
+	return problems, kinds, nil
 }
 
 func MapCategory(category string) string {
@@ -291,6 +301,32 @@ func MapCategory(category string) string {
 		}
 	}
 	return otherCategory
+}
+
+// WithKinds returns the record with each finding's sent kind dropped and the manifest's written in its place, the
+// record given left unchanged: a kind the session sends is its own word for the check.
+func WithKinds(record map[string]any, kinds map[int]string) map[string]any {
+	findings, ok := record["findings"].([]any)
+	if !ok {
+		return record
+	}
+	stamped := maps.Clone(record)
+	copied := make([]any, len(findings))
+	for index, entry := range findings {
+		finding, ok := entry.(map[string]any)
+		if !ok {
+			copied[index] = entry
+			continue
+		}
+		finding = maps.Clone(finding)
+		delete(finding, "kind")
+		if kind, ok := kinds[index]; ok {
+			finding["kind"] = kind
+		}
+		copied[index] = finding
+	}
+	stamped["findings"] = copied
+	return stamped
 }
 
 func categoryNames(planLineOnly bool) []string {
@@ -334,7 +370,7 @@ func recordVersionOf(record map[string]any) int {
 }
 
 // The reason, where not empty, is the finding's to fix; the error is ele's.
-func storedCheckNames(ctx context.Context, repository string) ([]string, string, error) {
+func storedChecks(ctx context.Context, repository string) ([]Check, string, error) {
 	if _, err := Root(ctx, repository); err != nil {
 		return nil, repository + " is not inside a git repository", nil
 	}
@@ -349,11 +385,7 @@ func storedCheckNames(ctx context.Context, repository string) ([]string, string,
 	case err != nil:
 		return nil, "", err
 	}
-	names := make([]string, 0, len(manifest.Checks))
-	for _, check := range manifest.Checks {
-		names = append(names, check.Name)
-	}
-	return names, "", nil
+	return manifest.Checks, "", nil
 }
 
 func vocabularyProblems(name string, finding map[string]any) ([]string, bool) {

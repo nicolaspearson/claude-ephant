@@ -17,6 +17,7 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
+	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
 	"github.com/nicolaspearson/claude-ephant/internal/redact"
 )
 
@@ -449,7 +450,7 @@ func checkpointLog(ctx context.Context, args []string, stdin io.Reader, stdout i
 		fmt.Fprintf(stderr, "ele: the record is not JSON: %v\n", err)
 		return 2
 	}
-	gateProblems, err := checkpoint.GateProblems(ctx, root, record)
+	gateProblems, kinds, err := checkpoint.GateProblems(ctx, root, record)
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
@@ -470,7 +471,7 @@ func checkpointLog(ctx context.Context, args []string, stdin io.Reader, stdout i
 	}
 	logPath, err := checkpoint.LogPath()
 	if err == nil {
-		err = checkpoint.Append(ctx, root, record, logPath, time.Now())
+		err = checkpoint.Append(ctx, root, checkpoint.WithKinds(record, kinds), logPath, time.Now())
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
@@ -613,8 +614,10 @@ func checkpointSnapshot(ctx context.Context, args []string, stdin io.Reader, std
 
 func checkpointStats(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("checkpoint stats", stderr)
+	classes := flags.Bool("classes", false, "print instead the checkpoints' findings in each mechanical class, format and wrap, lint and ordering, by stage, origin and mode, with the mapping that places them and a count of the gate findings with no kind, left unplaced; a plan-file check's findings go in none")
 	join := flags.String("join", "session", "how a logged checkpoint finds its run in the session index: session, by the line's session where it has one, else by repository and time; or time, every line by repository and time")
 	noSync := flags.Bool("no-sync", false, "read the session index without syncing first")
+	project := flags.String("project", "", "only lines whose project is `name`, the main repository's folder name, as a session's project is named")
 	since := flags.String("since", "", "only checkpoints from this local day (YYYY-MM-DD) or this many days back (7d); by default 30 days back from --until, or from today")
 	until := flags.String("until", "", "only checkpoints before this local day (YYYY-MM-DD) or this many days back (7d)")
 	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
@@ -639,22 +642,33 @@ func checkpointStats(ctx context.Context, args []string, stdin io.Reader, stdout
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
+	projects := index.NewProjects(ownermap.OwnerMap{})
+	query := checkpoint.StatsQuery{
+		JoinTime: *join == "time",
+		Project: func(root string) string {
+			name, _ := projects.Resolve(root)
+			return name
+		},
+		ProjectOnly: *project,
+		Since:       from,
+		Until:       to,
+	}
+	if *classes {
+		if err = checkpoint.WriteClasses(stdout, logPath, query); err != nil {
+			fmt.Fprintf(stderr, "ele: %v\n", err)
+			return 1
+		}
+		return 0
+	}
 	searchIndex, err := syncedIndex(ctx, *noSync, stderr, "the cost per checkpoint")
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
 	defer searchIndex.Close()
-	windows, err := searchIndex.Windows(ctx, dto.WindowQuery{Since: from, Skill: "checkpoint", Until: to})
+	query.Windows, err = searchIndex.Windows(ctx, dto.WindowQuery{Since: from, Skill: "checkpoint", Until: to})
 	if err == nil {
-		err = checkpoint.WriteStats(stdout, logPath, checkpoint.StatsQuery{
-			JoinTime: *join == "time",
-			// A line holds a linked worktree's own top level; the index names a session's project for its main repository.
-			Project: func(root string) string { return filepath.Base(index.RepositoryRoot(root)) },
-			Since:   from,
-			Until:   to,
-			Windows: windows,
-		})
+		err = checkpoint.WriteStats(stdout, logPath, query)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)

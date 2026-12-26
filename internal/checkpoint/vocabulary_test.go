@@ -47,7 +47,7 @@ func TestGateProblemsHoldsAGateCheckToItsRepositorysManifestOrThePlanCheck(t *te
 	}
 	gateProblems := func(record map[string]any) []string {
 		t.Helper()
-		problems, err := GateProblems(ctx, root, record)
+		problems, _, err := GateProblems(ctx, root, record)
 		require.NoError(t, err)
 		return problems
 	}
@@ -67,6 +67,32 @@ func TestGateProblemsHoldsAGateCheckToItsRepositorysManifestOrThePlanCheck(t *te
 	}
 	require.Empty(t, gateProblems(record(skipVersion, gate("test", ""))), "an older record is held to no rule it predates")
 	require.Empty(t, gateProblems(record(recordVersion, gate("test", "relative/path"))), "Problems refuses a relative repository")
+}
+
+func TestGateProblemsKindsAreTheManifestsThatWithKindsWritesOverASentOne(t *testing.T) {
+	root, _ := repository(t)
+	ctx := context.Background()
+	_, err := StoreManifest(ctx, root, strings.NewReader(`{"checks": [{"command": "task fmt", "forced": "task fmt", "kind": "format", "name": "fmt", "whole_tree": true}]}`), time.Now())
+	require.NoError(t, err)
+	finding := func(stage string, check string) map[string]any {
+		finding := map[string]any{"category": "formatting", "evidence": "run", "kind": "test", "origin": "change", "severity": "nit", "source": gateSource, "stage": stage, "summary": "s", "verdict": "fixed"}
+		if check != "" {
+			finding["check"] = check
+		}
+		return finding
+	}
+	record := map[string]any{"findings": []any{finding("gate", "fmt"), finding("gate", "ele plan check"), finding("review", "")}, "version": jsonNumber(recordVersion)}
+
+	problems, kinds, err := GateProblems(ctx, root, record)
+
+	require.NoError(t, err)
+	require.Empty(t, problems)
+	require.Equal(t, map[int]string{0: "format"}, kinds)
+	stamped := WithKinds(record, kinds)["findings"].([]any)
+	require.Equal(t, "format", stamped[0].(map[string]any)["kind"])
+	require.NotContains(t, stamped[1].(map[string]any), "kind")
+	require.NotContains(t, stamped[2].(map[string]any), "kind")
+	require.Equal(t, "test", record["findings"].([]any)[0].(map[string]any)["kind"], "the record sent is left as it was")
 }
 
 func TestLogReferenceListsEveryCategoryTheBinaryHolds(t *testing.T) {

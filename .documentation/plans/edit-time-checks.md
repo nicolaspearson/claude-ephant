@@ -709,7 +709,7 @@ The code and the tools:
     red under `ele mutate`; the docs the done-when names checked against `ele
     edit-check stats --help` and `ele backup --help`. No live Claude Code
     session was run for the log, the hold or the stats
-- [ ] edit-class-stats: `ele checkpoint stats --classes [--project <name>]...
+- [x] edit-class-stats: `ele checkpoint stats --classes [--project <name>]...
       [--since <date>] [--until <date>]`, each date in the forms `ele
       checkpoint stats --since` takes, prints, for each of ordering, format
       and wrap, and lint, the findings by stage, by origin and by mode, with
@@ -722,13 +722,52 @@ The code and the tools:
       printed. `--project` matches the project `Projects.Resolve` gives the
       line's repository. First the list is read: a class with no category in
       it goes to the user before anything is built
-  - blocked: checkpoint-cost/log-vocabulary
   - done when the mapping is written here; tests over a fixture log for a
     category in each class, one in none, a gate finding's kind written at the
     log and placed by it, one without a kind counted unplaced, the `--project`
     filter and the window have each gone red once; `docs/commands.md` and the
     checkpoint spec's Log bullet say what it prints, checked against `ele
     checkpoint stats --help`
+  - as of 2026-12-23, premise check at c58c1fa: `cmd/ele` `checkpointStats`
+    takes `--join`, `--no-sync`, `--since` and `--until`, dates as `parseDay`
+    reads them (`YYYY-MM-DD` or `Nd`), and no `--project`; `StatsQuery.Project`
+    feeds only the cost join. log-vocabulary's list is `internal/checkpoint`
+    `categoryList`, 66 names; each class has exactly one: ordering `ordering`,
+    format and wrap `formatting`, lint `lint`, the other 63 none. Edge cases
+    to rule on purpose: `build-failure`, `comment-density`,
+    `document-pointer`, `naming`, `test-convention`
+  - as of 2026-12-23: `GateProblems` checks a gate finding's `check` against
+    `storedCheckNames` and returns problems only; `Append` writes no kind, and
+    `vocabularyProblems` refuses no unknown field, so a sent `kind` would be
+    stored as written. Manifest kinds are `checkKinds`: `build`, `format`,
+    `lint`, `other`, `test`, none `ordering` or `wrap`. A plan-check finding
+    (`isPlanCheck`) has no manifest entry, so no kind. `index`
+    `Projects.Resolve(directory)` returns project and owner, the project the
+    base of `RepositoryRoot`. `parseFinding` reads no kind; review-scope runs
+    are split from checkpoints in `WriteStats`
+  - as of 2026-12-23: `internal/editcheck` check names `format`, `lint`,
+    `ordering`, `wrap` match the classes by name only; nothing joins its log
+    to checkpoint findings. Not checked: `ele checkpoint stats --help` run;
+    whether `plugin/skills/checkpoint/references/LOG.md` or
+    `plugin/commands/checkpoint-stats.md` describe stats output
+  - ruled by the user, 2026-12-23: the mapping is ordering ← `ordering`,
+    format and wrap ← `formatting`, lint ← `lint`, every other category none,
+    the edge cases above included. A gate finding with a kind is placed by
+    its kind alone, `format` to format and wrap, `lint` to lint, `build`,
+    `test` and `other` to none; an `ele plan check` finding, which never has a
+    kind, goes to none, not unplaced; `ele checkpoint log` overwrites a sent
+    `kind` from the manifest. `--classes` counts checkpoints only, leaving
+    review-scope runs out
+  - asserted in the edit-class-stats commit: `internal/checkpoint`
+    `WriteClasses`, `WriteStats` `--project`, `GateProblems` and `WithKinds`
+    tests at the package boundary, and `cmd/ele` `checkpoint log` and `stats`
+    tests at the command boundary, each new test seen red under `ele mutate`;
+    `docs/commands.md`, `docs/improving-ele.md`,
+    `docs/checkpoint-and-ticket-audit.md` and the spec's Log bullet checked
+    against `ele checkpoint stats --help`; a clone build's `--classes --project
+    claude-ephant --since 14d` over the real log printed 161 checkpoints,
+    format and wrap 59, lint 0, ordering 97, none 2631, and 23 gate findings
+    unplaced, since no logged gate finding carries a kind yet
 - [x] edit-ordering: the `ordering` check, ele's own, for Go files: top-level
       functions, a type's methods, a struct's fields and an interface's
       methods, read with `go/ast`. It hints only for a list that was in byte

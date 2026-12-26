@@ -151,14 +151,18 @@ runs took, those with a rework apart, and what each cost by mode: the main
 thread's tool calls and the main thread's and subagents' tokens, from the
 checkpoint run in your sessions that logged it, found by the session each line
 records, or by repository and time for a line from before ele recorded one.
-Use it to tune the skill, not to judge the code. A run over a repository under
-`$TMPDIR`, `/tmp` or `/private/tmp`, such as a test fixture in a session
-scratchpad, is logged but left out of the report, which says how many it left
-out. Reviews of a merge request or branch are logged there too and reported in
-a section of their own, with how often you skipped what the reviewers found and
-how many anchored comments each forge kept, moved, refused or gave no position
-back for. A review logged again after a later finding is counted once, from the
-later line.
+Use it to tune the skill, not to judge the code. `ele checkpoint stats
+--project <name>` keeps one project's runs, and `--classes` counts instead the
+findings an edit-time check could catch, format and wrap, lint and ordering,
+by stage, origin and mode, to compare a window before `edit_checks` with one
+after; [commands](commands.md) says how a finding is placed. A run over a
+repository under `$TMPDIR`, `/tmp` or `/private/tmp`, such as a test fixture
+in a session scratchpad, is logged but left out of the report, which says how
+many it left out. Reviews of a merge request or branch are logged there too
+and reported in a section of their own, with how often you skipped what the
+reviewers found and how many anchored comments each forge kept, moved, refused
+or gave no position back for. A review logged again after a later finding is
+counted once, from the later line.
 
 Checkpoints from before the log started are counted by `/ele:mine` and
 `ele mine --report` instead, and a report of either can help tune the shipped

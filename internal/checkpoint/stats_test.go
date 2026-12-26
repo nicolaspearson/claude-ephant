@@ -150,6 +150,19 @@ func TestWriteStatsCreditsSeverityAndSharedFindingsAndTimesRuns(t *testing.T) {
 	}
 }
 
+func TestWriteStatsKeepsOnlyTheProjectAsked(t *testing.T) {
+	logPath := writeStatsLog(t,
+		statsRecord(`"repository":"/w/gateway",`, "[]", "full"),
+		statsRecord(`"repository":"/w/other",`, "[]", "small"),
+	)
+	var output bytes.Buffer
+
+	require.NoError(t, WriteStats(&output, logPath, StatsQuery{Project: filepath.Base, ProjectOnly: "gateway", Since: statsNow.AddDate(0, 0, -30)}))
+
+	require.True(t, strings.HasPrefix(output.String(), "Since 2026-09-20, project gateway: 1 checkpoint logged."), output.String())
+	require.Contains(t, output.String(), "Mode: full 1, small 0.", output.String())
+}
+
 func TestWriteStatsKeepsRunsWithAReworkApartAndCountsReGatesAndReReviewFiles(t *testing.T) {
 	older := statsRecord(`"duration":60,`, "[]", "small")
 	skipped := strings.Replace(statsRecord(`"duration":240,"regate":[["test"]],"rework":false,`, "[]", "small"), `"rereview":"ran"`, `"rereview":"skipped"`, 1)

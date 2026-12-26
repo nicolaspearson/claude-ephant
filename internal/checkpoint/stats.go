@@ -27,6 +27,7 @@ type Finding struct {
 	Category     string
 	Check        string
 	Evidence     string
+	Kind         string
 	Origin       string
 	Outcome      string
 	PlanLine     string
@@ -73,11 +74,12 @@ type Run struct {
 
 // StatsQuery bounds the stats and gives the session index's checkpoint runs, for each logged checkpoint to join one.
 type StatsQuery struct {
-	JoinTime bool                     // join every line by repository and time, though it carries a session
-	Project  func(root string) string // the session index's project for a log line's repository
-	Since    time.Time
-	Until    time.Time // the range stops before it
-	Windows  []dto.Window
+	JoinTime    bool                     // join every line by repository and time, though it carries a session
+	Project     func(root string) string // the session index's project for a log line's repository
+	ProjectOnly string                   // where set, only lines whose repository Project names this
+	Since       time.Time
+	Until       time.Time // the range stops before it
+	Windows     []dto.Window
 }
 
 type counted[K comparable] struct {
@@ -398,7 +400,7 @@ func WriteMostCommon[K comparable](w io.Writer, keys []K, format func(K) string)
 }
 
 func WriteStats(w io.Writer, logPath string, query StatsQuery) error {
-	logged, err := Load(logPath, query.Since, query.Until)
+	logged, err := loadQuery(logPath, query)
 	if err != nil {
 		return err
 	}
@@ -418,11 +420,7 @@ func WriteStats(w io.Writer, logPath string, query StatsQuery) error {
 	if len(reviews) > 0 {
 		runs += fmt.Sprintf(" and %d review%s", len(reviews), plural(len(reviews)))
 	}
-	bounds := "Since " + query.Since.Format(time.DateOnly)
-	if !query.Until.IsZero() {
-		bounds += ", before " + query.Until.Format(time.DateOnly)
-	}
-	fmt.Fprintf(w, "%s: %s logged. %s\n\n", bounds, runs, starts)
+	fmt.Fprintf(w, "%s: %s logged. %s\n\n", queryBounds(query), runs, starts)
 	if logged.Unreadable > 0 {
 		fmt.Fprintf(w, "%d log line%s unreadable or missing a field the report reads; skipped.\n\n", logged.Unreadable, plural(logged.Unreadable))
 	}
@@ -471,6 +469,15 @@ func integral(value any) (int64, bool) {
 	return parsed, err == nil
 }
 
+func loadQuery(logPath string, query StatsQuery) (Loaded, error) {
+	logged, err := Load(logPath, query.Since, query.Until)
+	if err != nil || query.ProjectOnly == "" {
+		return logged, err
+	}
+	logged.Runs = slices.DeleteFunc(logged.Runs, func(run Run) bool { return query.Project(run.Repository) != query.ProjectOnly })
+	return logged, nil
+}
+
 func parseCounts(value any, required string) (map[string]float64, bool) {
 	object, ok := value.(map[string]any)
 	if _, present := object[required]; !ok || !present {
@@ -501,6 +508,7 @@ func parseFinding(value any, version int) (Finding, bool) {
 	finding.Category = MapCategory(finding.Category)
 	finding.Check, _ = object["check"].(string)
 	finding.Evidence, _ = object["evidence"].(string)
+	finding.Kind, _ = object["kind"].(string)
 	finding.PlanLine, _ = object["plan_line"].(string)
 	if version < vocabularyVersion && finding.Stage == "gate" && finding.Source != gateSource {
 		finding.Check, finding.Source = finding.Source, gateSource
@@ -608,6 +616,17 @@ func plural(count int) string {
 		return ""
 	}
 	return "s"
+}
+
+func queryBounds(query StatsQuery) string {
+	bounds := "Since " + query.Since.Format(time.DateOnly)
+	if !query.Until.IsZero() {
+		bounds += ", before " + query.Until.Format(time.DateOnly)
+	}
+	if query.ProjectOnly != "" {
+		bounds += ", project " + query.ProjectOnly
+	}
+	return bounds
 }
 
 // A line without `rework` predates it, not a run without one.

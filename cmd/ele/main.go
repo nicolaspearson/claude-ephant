@@ -41,7 +41,7 @@ const usage = `usage:
   ele checkpoint regate <root> <scratchpad>
   ele checkpoint scope <root> [--base <commit>]
   ele checkpoint snapshot < <prompt-hook.json>
-  ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
+  ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--project <name>] [--join session|time] [--no-sync] [--classes]
   ele config get [--owner <name> | --profile <name>] <key>
   ele config list [--owner <name>] [--profile <name>]
   ele config set [--owner <name> | --profile <name>] <key> <value>

@@ -70,6 +70,14 @@ come from your work:
 - With nothing logged in the window, it prints the log's absolute path, your
   home directory included
 
+`--project <name>` keeps one project's lines. `--classes` prints instead the
+checkpoints' findings in each class an edit-time check could catch, format and
+wrap, lint and ordering, by stage, origin and mode, with the table that places
+them: a finding by its category, a gate finding by the kind its check had in
+your CI manifest when it was logged, a plan-file check's finding in none. Gate
+findings with no kind, logged before ele wrote one or by an older skill, are
+counted as unplaced.
+
 `ele mine --report` prints the same kinds of counts, and one section more. The
 classifier writes free-form finding categories from each digest, and the
 report maps them onto the same list. Under each `User reported a problem
