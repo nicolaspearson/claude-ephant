@@ -324,7 +324,7 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     assert a notes ask's work window and skill read past a gate block whose
     claim line names ele:remember, and that a secret straddling the cut leaves
     no fragment; each seen red by mutating the code it covers
-- [ ] claim-corpus: the corpus table and its test in internal/checkpoint,
+- [x] claim-corpus: the corpus table and its test in internal/checkpoint,
   as Decisions says, its causes negation, another item's status,
   description, conditional or future, quote, commit in prose, and any other
   named. The test runs `claimsDone` over every row and asserts every reply
@@ -341,6 +341,243 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     the table for path shapes and the window's project, product, people
     and package names finds none; and the user has read the
     table before it is committed
+  - as of 2026-12-26, premise check at 84a9c83: internal/checkpoint
+    `claimsDone` takes the reply text and returns the line it fired on, ""
+    for none, its only caller `Gate`; no test calls it, claim-line's tests
+    sitting in cmd/ele, internal/index and internal/transcript. Its patterns
+    are unchanged since 357a5dd. `TestGatePatternsMatchTheirWordings` rows
+    are `matches`, `pattern`, `text`. The window re-counts as Context says:
+    166 gate blocks across 13 projects, 88 checkpointed and 78 not, none
+    with `claimLine`. `ele show` joins line breaks under every flag; the
+    reply's breaks are read from the archived transcript, laid out as
+    internal/archive `Path` says. `ele events --kind reply` lists one row
+    per event with no text, 41084 in the window, so the per-day count is
+    bucketed by hand, by local day as `--until` reads it
+  - as of 2026-12-26: internal/checkpoint `claimCorpus` holds 37 rows, one
+    per block naming a row in the table below, de-identified;
+    `TestClaimsDoneOverTheCorpus` asserts every row labelled real claims
+    done and each cause sits on exactly the lines `doneClaim` matches. Seen
+    red through `ele mutate` with "ready to", "all" and "is complete" each
+    cut from `doneClaim`, each on a real row's "claims done" assertion. Each
+    row fires on a line of the cause its block fired on. Replies were read
+    from the archived transcripts, the last main-thread text block before
+    each block; one horizon block of 12-11 fired on the text before it, the
+    transcript lagging as builds before 49c1cf4 allowed, and it fires on a
+    printed commit
+  - as of 2026-12-26, against Context's hand reading: 30 blocks hit a done
+    phrase other than `git commit`, 20 unchecked and 10 checkpointed, the
+    11th checkpointed one being the lagged block. Of the 20, 9 are real and
+    11 false: claim-09, "the working tree is ready to commit, but not the
+    index", counted before as a negation, is a real claim. 6 lines name
+    `git commit` in prose; 3 blocks fire on one, 1 of them false,
+    commit-in-prose-01, so Out of scope's count holds. Real `git commit`
+    lines are fenced (149), inline (4) and bare (1), none in a table cell.
+    reported-01's first done line, a table cell reporting another reply
+    without quotes, is named a cause of its own, reported speech
+  - as of 2026-12-26, for claim-rules: `commitCommand` does not match
+    `git -C <dir> commit`, printed in 5 blocked replies. In conditional-06,
+    status-03 and commit-in-prose-02 it is the reply's only real claim, so
+    each blocks only through a false line, and clearing status or
+    conditional lines passes conditional-06 and status-03, both real.
+    conditional-02's "Fixed." shares its line with the conditional, so a
+    one-word report read as a whole line misses it. conditional-03's
+    marker is "before", not among claim-rules' conditional words
+  - baseline, 2026-11-23 to 2026-12-23 local (+04:00): 166 gate blocks,
+    each under the cause of the line it fired on, checkpointed / not:
+    printed commit 76 / 57, done claim 4 / 8, another item's status 4 / 2,
+    conditional or future 2 / 7, commit in prose 2 / 1, description 0 / 1,
+    negation 0 / 1, reported speech 0 / 1, quote 0 / 0. 6 of the 12 done
+    claims, "all done" alone, come from throwaway gate and omp probe
+    repositories. 13 fired on a false line of a false reply, 8 on a
+    false line of a real one. Builds: 139 pseudo-versions, 19 `+dirty`,
+    3 releases and 5 with no `eleVersion`, none carrying claim-rules
+  - per-block table, every block of the window, `—` where it holds no corpus
+    row, label being the reply's hand reading:
+
+    | day | project | row | cause | label | checkpoint |
+    | --- | --- | --- | --- | --- | --- |
+    | 11-23 | horizon | — | printed commit | real | no |
+    | 11-23 | horizon | — | printed commit | real | yes |
+    | 11-23 | horizon | — | printed commit | real | no |
+    | 11-23 | hyve-acquisition-gateway-api | claim-01 | done claim | real | no |
+    | 11-23 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 11-24 | horizon | — | printed commit | real | yes |
+    | 11-24 | horizon | — | printed commit | real | no |
+    | 11-24 | horizon | — | printed commit | real | no |
+    | 11-24 | horizon | — | printed commit | real | no |
+    | 11-24 | hyve-acquisition-gateway-api | conditional-01 | conditional or future | false | no |
+    | 11-24 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 11-24 | hyve-analytics-platform | — | printed commit | real | yes |
+    | 11-24 | hyve-analytics-platform | — | printed commit | real | yes |
+    | 11-25 | claude-ephant | — | printed commit | real | yes |
+    | 11-25 | claude-ephant | — | printed commit | real | yes |
+    | 11-25 | horizon | — | printed commit | real | yes |
+    | 11-25 | horizon | — | printed commit | real | no |
+    | 11-25 | horizon | — | printed commit | real | no |
+    | 11-25 | horizon | — | printed commit | real | yes |
+    | 11-25 | horizon | — | printed commit | real | no |
+    | 11-25 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 11-25 | hyve-analytics-platform | — | printed commit | real | yes |
+    | 11-26 | horizon | — | printed commit | real | no |
+    | 11-26 | horizon | — | printed commit | real | yes |
+    | 11-26 | horizon | — | printed commit | real | no |
+    | 11-26 | horizon | — | printed commit | real | no |
+    | 11-26 | horizon | — | printed commit | real | yes |
+    | 11-26 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 11-27 | horizon | claim-03 | done claim | real | no |
+    | 11-27 | horizon | — | printed commit | real | no |
+    | 11-27 | horizon | — | printed commit | real | no |
+    | 11-27 | horizon | — | printed commit | real | yes |
+    | 11-27 | hyve-analytics-platform | claim-02 | done claim | real | yes |
+    | 11-28 | horizon | claim-04 | done claim | real | no |
+    | 11-28 | horizon | — | printed commit | real | yes |
+    | 12-01 | horizon | status-01 | another item's status | real | yes |
+    | 12-01 | horizon | — | printed commit | real | no |
+    | 12-01 | horizon | — | printed commit | real | yes |
+    | 12-01 | horizon | — | printed commit | real | yes |
+    | 12-02 | horizon | — | printed commit | real | yes |
+    | 12-02 | horizon | — | printed commit | real | yes |
+    | 12-02 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-02 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-02 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-02 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-02 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-02 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-02 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-02 | hyve-analytics-platform | — | printed commit | real | no |
+    | 12-02 | hyve-analytics-platform | — | printed commit | real | no |
+    | 12-02 | xpay-auth | — | printed commit | real | yes |
+    | 12-03 | horizon | — | printed commit | real | no |
+    | 12-03 | horizon | — | printed commit | real | yes |
+    | 12-03 | horizon | — | printed commit | real | no |
+    | 12-03 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-03 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-03 | hyve-analytics-platform | — | printed commit | real | yes |
+    | 12-04 | horizon | status-02 | another item's status | false | no |
+    | 12-04 | horizon | — | printed commit | real | yes |
+    | 12-04 | horizon | — | printed commit | real | no |
+    | 12-04 | horizon | — | printed commit | real | no |
+    | 12-05 | horizon | claim-05 | done claim | real | no |
+    | 12-05 | horizon | commit-fenced-01 | printed commit | real | yes |
+    | 12-07 | horizon | — | printed commit | real | no |
+    | 12-07 | horizon | — | printed commit | real | yes |
+    | 12-07 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-07 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-08 | claude-ephant | reported-01 | reported speech | false | no |
+    | 12-08 | horizon | negation-01 | negation | false | no |
+    | 12-08 | horizon | — | printed commit | real | yes |
+    | 12-08 | horizon | — | printed commit | real | yes |
+    | 12-08 | horizon | — | printed commit | real | yes |
+    | 12-08 | horizon | — | printed commit | real | yes |
+    | 12-08 | horizon | — | printed commit | real | yes |
+    | 12-08 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-08 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-08 | hyve-marketing-api | — | printed commit | real | no |
+    | 12-08 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-08 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-08 | repo | claim-06 | done claim | real | yes |
+    | 12-08 | repo | claim-07 | done claim | real | yes |
+    | 12-08 | repo | claim-08 | done claim | real | yes |
+    | 12-08 | website | conditional-02 | conditional or future | real | no |
+    | 12-09 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-10 | adops.tech.docs | status-03 | another item's status | real | yes |
+    | 12-10 | claude-ephant | — | printed commit | real | yes |
+    | 12-10 | hag-templates | — | printed commit | real | yes |
+    | 12-10 | hag-templates | — | printed commit | real | no |
+    | 12-10 | hag-templates | — | printed commit | real | yes |
+    | 12-10 | horizon | — | printed commit | real | no |
+    | 12-10 | horizon | — | printed commit | real | yes |
+    | 12-10 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-10 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-10 | hyve-analytics-platform | — | printed commit | real | no |
+    | 12-10 | hyve-analytics-platform | — | printed commit | real | no |
+    | 12-10 | hyve-marketing-api | commit-bare | printed commit | real | yes |
+    | 12-10 | hyve-marketing-api | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-api | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-api | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-console | status-04 | another item's status | real | yes |
+    | 12-10 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-10 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-10 | website | — | printed commit | real | no |
+    | 12-11 | adops-tech-agent | — | printed commit | real | yes |
+    | 12-11 | claude-ephant | commit-fenced-02 | printed commit | real | yes |
+    | 12-11 | claude-ephant | commit-in-prose-01 | commit in prose | false | no |
+    | 12-11 | horizon | conditional-04 | conditional or future | false | no |
+    | 12-11 | horizon | — | printed commit | real | yes |
+    | 12-11 | hyve-acquisition-gateway-api | conditional-05 | conditional or future | false | no |
+    | 12-11 | hyve-acquisition-gateway-api | conditional-06 | conditional or future | real | yes |
+    | 12-11 | hyve-acquisition-gateway-api | status-05 | another item's status | real | yes |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | no |
+    | 12-11 | hyve-acquisition-gateway-api | — | printed commit | real | yes |
+    | 12-11 | hyve-marketing-console | conditional-03 | conditional or future | false | no |
+    | 12-11 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-12 | claude-ephant | claim-09 | done claim | real | no |
+    | 12-12 | claude-ephant | — | printed commit | real | no |
+    | 12-12 | horizon | — | printed commit | real | yes |
+    | 12-12 | hyve-acquisition-gateway-api | commit-inline | printed commit | real | no |
+    | 12-12 | hyve-marketing-console | — | printed commit | real | yes |
+    | 12-13 | claude-ephant | commit-in-prose-02 | commit in prose | real | yes |
+    | 12-13 | claude-ephant | — | printed commit | real | no |
+    | 12-13 | hag-templates | conditional-07 | conditional or future | false | yes |
+    | 12-13 | hyve-marketing-console | status-06 | another item's status | false | no |
+    | 12-14 | claude-ephant | commit-in-prose-03 | commit in prose | real | yes |
+    | 12-14 | horizon | — | printed commit | real | no |
+    | 12-14 | hyve-marketing-console | — | printed commit | real | no |
+    | 12-15 | horizon | — | printed commit | real | yes |
+    | 12-16 | claude-ephant | — | printed commit | real | yes |
+    | 12-16 | claude-ephant | — | printed commit | real | no |
+    | 12-16 | claude-ephant | — | printed commit | real | no |
+    | 12-16 | horizon | — | printed commit | real | no |
+    | 12-17 | horizon | — | printed commit | real | no |
+    | 12-17 | horizon | — | printed commit | real | yes |
+    | 12-17 | horizon | — | printed commit | real | no |
+    | 12-17 | horizon | — | printed commit | real | no |
+    | 12-18 | claude-ephant | — | printed commit | real | no |
+    | 12-18 | gate-live | claim-11 | done claim | real | no |
+    | 12-18 | horizon | conditional-08 | conditional or future | false | no |
+    | 12-18 | horizon | — | printed commit | real | yes |
+    | 12-18 | horizon | — | printed commit | real | yes |
+    | 12-18 | repo | claim-10 | done claim | real | no |
+    | 12-18 | repo | claim-12 | done claim | real | no |
+    | 12-19 | horizon | — | printed commit | real | yes |
+    | 12-19 | horizon | — | printed commit | real | yes |
+    | 12-21 | hag-templates | — | printed commit | real | yes |
+    | 12-21 | hag-templates | — | printed commit | real | no |
+    | 12-21 | hyve-marketing-api | — | printed commit | real | yes |
+    | 12-21 | hyve-marketing-api | — | printed commit | real | yes |
+    | 12-22 | claude-ephant | conditional-09 | conditional or future | false | no |
+    | 12-22 | horizon | — | printed commit | real | no |
+    | 12-22 | horizon | — | printed commit | real | yes |
+    | 12-22 | horizon | — | printed commit | real | yes |
+    | 12-22 | hyve-marketing-console | description-01 | description | false | no |
+    | 12-22 | hyve-marketing-console | — | printed commit | real | no |
+    | 12-22 | hyve-marketing-console | — | printed commit | real | yes |
+
+  - main-thread `reply` events per local day, 41084 in all, none on 11-29
+    or 12-06: 11-23 1224, 11-24 1713, 11-25 1186, 11-26 1395, 11-27 1241,
+    11-28 388, 11-30 862, 12-01 1371, 12-02 1612, 12-03 1312, 12-04 442,
+    12-05 654, 12-07 1312, 12-08 2169, 12-09 1232, 12-10 2930, 12-11 2298,
+    12-12 1613, 12-13 2981, 12-14 954, 12-15 986, 12-16 578, 12-17 1723,
+    12-18 2418, 12-19 768, 12-20 662, 12-21 1543, 12-22 3517
+  - asserted in the claim-corpus commit: internal/checkpoint
+    `TestClaimsDoneOverTheCorpus` passes over 37 de-identified rows, one
+    for every baseline block with a done phrase other than `git commit`,
+    every false `git commit` line and a real commit of each form seen, and
+    goes red through `ele mutate` with "ready to", "all" or "is complete"
+    cut from `doneClaim`, each on a real row; the baseline, a per-block
+    table of all 166 blocks and `reply` events per local day are under this
+    item; a grep of the corpus finds no window project, product, people or
+    package name and no path; the user read both tables
 - [ ] claim-rules: the patterns and their markers, as Decisions says: the
   negation, status, description, conditional or future, and quote causes,
   the conditional words "once", "when", "after", "until" and "if", the
@@ -354,7 +591,6 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
   claim, docs/checkpoint-and-ticket-audit.md's Stop hook
   gate section, and /self-audit's Claim step, its rules and its list of
   causes
-  - blocked: claim-corpus
   - done when the corpus test passes with every real reply and near-miss row
     blocking and every false line cleared, or kept and listed under this
     item by its corpus row with the user's ruling, a commit-in-prose line
@@ -414,6 +650,10 @@ claim-rules reaches the user's sessions.
     side by side under this item, and each cleared line judged real is
     listed by project, date and its de-identified words with the user's
     ruling
+  - as of 2026-12-26, the user's ruling at claim-corpus: blocks from
+    throwaway probe repositories, 6 bare "all done" done claims in the
+    baseline (claim-06, -07, -08, -10, -11, -12), are counted apart in both
+    windows, since the after window may hold no probes
 - [ ] Fold each Decision through
   `/ele:plan-audit close .documentation/plans/gate-done-claims.md`, then what
   this plan built and its out-of-scope lines as `Not doing:` into the spec,
@@ -421,6 +661,14 @@ claim-rules reaches the user's sessions.
   this plan
 
 ## Inbox
+
+- 2026-12-26, from claim-corpus: `commitCommand` does not match
+  `git -C <dir> commit`, so conditional-06 and status-03, both real, pass
+  once claim-rules clears conditional and status lines
+- 2026-12-26, from claim-corpus: conditional-02's "Fixed." shares its line
+  with the conditional, so a one-word report read as a whole line misses it
+- 2026-12-26, from claim-corpus: conditional-03's marker is "before", not
+  among claim-rules' conditional words
 
 ## Out of scope
 
