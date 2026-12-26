@@ -191,7 +191,7 @@ var Options = []Option{
 	},
 	{
 		Default:     true,
-		Description: "Shows each open reminder in the start block from its due date until closed; off, due plan candidates still show.",
+		Description: "Shows each open reminder in the start block from its due date until closed; off, due plan candidates and the candidate review nudge still show.",
 		Kind:        KindBoolean,
 		Name:        "reminders",
 	},

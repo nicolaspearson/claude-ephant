@@ -176,6 +176,23 @@ one day; a shorter one re-arms to the minute, rounded up so it never shows
 early. A nudge never closes for
 good; `ele forget <id>` removes it.
 
+A candidate review nudge reminds you each week to walk the due plan candidates.
+Save one per owner, global so it shows in every project:
+
+```sh
+ele remember --kind reminder --global --every 7d "Candidate review: walk the due plan candidates with /ele:plan-audit candidates"
+ele remember --owner work --kind reminder --global --every 7d "Candidate review: walk the due plan candidates with /ele:plan-audit candidates"
+```
+
+Run the second from one of that owner's projects, or add `--project <name>`,
+so the note does not carry a project of another owner. When it is due, session
+start lists it first among the reminders and adds that owner's due candidates
+to its line, counted by project, then `global` and `everywhere`:
+`Due plan candidates: api 4, console 2, global 1; /ele:plan-audit candidates in each project walks them.`
+Only the owner's own projects are counted. A reminder only counts as the
+review nudge if it is global and its words start `Candidate review` followed
+by `:`, `(` or `,`.
+
 The `reminders` option, on by default, turns every reminder off when set to
-`false`. They can still be saved, listed and closed. Due plan candidates still
-show.
+`false`, except the candidate review nudge. Reminders can still be saved,
+listed and closed. Due plan candidates still show.

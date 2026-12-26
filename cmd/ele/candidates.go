@@ -23,6 +23,30 @@ type planCandidate struct {
 	snoozes  int
 }
 
+func candidateCounts(due []planCandidate) string {
+	if len(due) == 0 {
+		return "No plan candidates due."
+	}
+	byGroup := map[string]int{}
+	for _, candidate := range due {
+		byGroup[candidateGroup(candidate.note)]++
+	}
+	var projects []string
+	for group := range byGroup {
+		if group != notes.ScopeGlobal && group != notes.ScopeEverywhere {
+			projects = append(projects, group)
+		}
+	}
+	slices.Sort(projects)
+	var counts []string
+	for _, group := range append(projects, notes.ScopeGlobal, notes.ScopeEverywhere) {
+		if count := byGroup[group]; count > 0 {
+			counts = append(counts, fmt.Sprintf("%s %d", group, count))
+		}
+	}
+	return "Due plan candidates: " + strings.Join(counts, ", ") + "; /ele:plan-audit candidates in each project walks them."
+}
+
 func candidateDue(candidate planCandidate, now time.Time) bool {
 	if candidate.due == "" {
 		return candidate.earliest < now.AddDate(0, 0, -candidateAgeDays).Format(time.DateOnly)
@@ -33,6 +57,14 @@ func candidateDue(candidate planCandidate, now time.Time) bool {
 func candidateEntry(candidate planCandidate) string {
 	due := cmp.Or(candidate.due, "undated")
 	return fmt.Sprintf("- due %s, %s %s: %s%s\n", due, candidate.note.Kind, candidate.note.ID, candidateMark(candidate.earliest, candidate.snoozes), redact.Redact(strings.Join(strings.Fields(candidate.note.Body), " ")))
+}
+
+// A global note keeps the project it was written in, so scope decides.
+func candidateGroup(note notes.Note) string {
+	if note.Scope == notes.ScopeProject {
+		return note.Project
+	}
+	return note.Scope
 }
 
 func candidateMark(earliest string, snoozes int) string {

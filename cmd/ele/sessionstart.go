@@ -118,12 +118,19 @@ func hookSource(input io.Reader) (source string, session string) {
 }
 
 func isPlanCandidate(note notes.Note) bool {
-	const prefix = "plan candidate"
-	body := strings.TrimSpace(note.Body)
-	if len(body) < len(prefix) || !strings.EqualFold(body[:len(prefix)], prefix) {
+	return labelled(note.Body, "plan candidate")
+}
+
+func isReviewNudge(note notes.Note) bool {
+	return note.Kind == notes.KindReminder && note.Scope == notes.ScopeGlobal && labelled(note.Body, "candidate review")
+}
+
+func labelled(body string, label string) bool {
+	body = strings.TrimSpace(body)
+	if len(body) < len(label) || !strings.EqualFold(body[:len(label)], label) {
 		return false
 	}
-	rest := strings.TrimLeft(body[len(prefix):], " ")
+	rest := strings.TrimLeft(body[len(label):], " ")
 	return rest != "" && strings.ContainsRune(":(,", rune(rest[0]))
 }
 
@@ -246,10 +253,14 @@ func isTerminal(input io.Reader) bool {
 	return err != nil || info.Mode()&os.ModeCharDevice != 0
 }
 
-func reminderSection(due []notes.Note, room int) string {
+func reminderSection(due []notes.Note, nudgeCounts string, room int) string {
 	lines := make([]string, len(due))
 	for index, reminder := range due {
-		lines[index] = fmt.Sprintf("- %sdue %s, reminder %s%s: %s\n", nudgeMarker(reminder), reminder.Due, reminder.ID, interval(reminder), redact.Redact(strings.Join(strings.Fields(reminder.Body), " ")))
+		counts := ""
+		if isReviewNudge(reminder) {
+			counts = " " + nudgeCounts
+		}
+		lines[index] = fmt.Sprintf("- %sdue %s, reminder %s%s: %s%s\n", nudgeMarker(reminder), reminder.Due, reminder.ID, interval(reminder), redact.Redact(strings.Join(strings.Fields(reminder.Body), " ")), counts)
 	}
 	section, _ := fitList("Reminders from ele, due:\n", lines, nil, 0, listCount("ele reminder list", "more reminder", "more reminders"), room)
 	return section
@@ -683,12 +694,22 @@ func writeSessionStart(ctx context.Context, stdout io.Writer, dataDirectory stri
 			add(run, told)
 		}
 	}
-	if due := dueReminders(all, project, now); remindersOn && len(due) > 0 {
+	allDue := dueReminders(all, project, now)
+	// First, so older reminders cannot push the nudge past the room.
+	reminders := slices.DeleteFunc(slices.Clone(allDue), func(note notes.Note) bool { return !isReviewNudge(note) })
+	nudgeCounts := ""
+	if len(reminders) > 0 {
+		nudgeCounts = candidateCounts(dueCandidates(planCandidates(all, everyNote), now))
+	}
+	if remindersOn {
+		reminders = append(reminders, slices.DeleteFunc(allDue, isReviewNudge)...)
+	}
+	if len(reminders) > 0 {
 		instruction := "Tell the user each is due. Once the user says one is done or dropped, run ele reminder close <id>...; until then it shows at every startup, /clear and compaction.\n"
-		if slices.ContainsFunc(due, func(note notes.Note) bool { return note.Every > 0 }) {
+		if slices.ContainsFunc(reminders, func(note notes.Note) bool { return note.Every > 0 }) {
 			instruction += "Closing one shown with an interval re-arms it for that interval; ele forget <id> drops it for good.\n"
 		}
-		add(reminderSection(due, room(reminderRoom, instruction)), instruction)
+		add(reminderSection(reminders, nudgeCounts, room(reminderRoom, instruction)), instruction)
 	}
 	// Ungated by the reminders option: a candidate never seen is the failure.
 	if due := dueCandidates(planCandidates(all, inProject(project)), now); len(due) > 0 {

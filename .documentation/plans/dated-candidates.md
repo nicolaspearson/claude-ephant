@@ -38,77 +38,23 @@ capture.
 
 ## Context
 
-- As of 2026-12-07: `ele context` showed 17 live candidates in claude-ephant,
-  12 older than 14 days, oldest 2026-10-23; 41 in a work project of another
-  owner, 13 older than 14 days, oldest 2026-10-26. Merges reset a note's date,
-  so true ages may be older; some live candidates are merged buckets of many
-  questions
-- As of 2026-12-07: in claude-ephant, 66 candidates were written since
-  2026-10-22 and 26 resolved into a decision, fact or question; the decisions
-  that retired candidates all came in plan-audit or `/ele:plan new` sessions
-- As of 2026-12-07: a two-week trial runs to 2026-12-21: a project-scoped
-  weekly review nudge, body starting `Weekly candidate review`, in
-  claude-ephant and that work project, and `lone_handoff_pending` on for this
-  user. Candidate success: oldest candidate under 21 days and the over-14-day
-  count falling in both. Handoff measure: of the handoffs re-shown, how many
-  were then picked against closed unpicked
-- As of 2026-12-07: `cmd/ele` `isPlanCandidate` detects a candidate by body
-  prefix, any case, then optional spaces and `:`, `(` or `,`, any kind; its
-  only caller is `writeNotes`, which takes candidates from `liveNotes`'s
-  questions and prints
-  `<n> plan candidates, newest <date>; /ele:plan-audit groups them, ele context lists them.`,
-  returning it as `candidateLine` for the user's `systemMessage`; five
-  literals in `cmd/ele` `sessionstart_test.go` quote that line
-- As of 2026-12-07: `cmd/ele` `liveNotes` drops reminders, so a reminder never
-  reaches `writeNotes` or `ele context` (`projectContext`); plan-audit's Plan
-  candidates section reads `ele context`
-- As of 2026-12-07: `cmd/ele` `reminderSection` has no cap, is gated by the
-  `reminders` option, sits outside the notes budget and inside `blockBudget`,
-  and tells the session to close a reminder once done; `ele reminder close`
-  closes any open reminder through `applyChange`, whose refusal for an
-  ineligible id names no alternative; `ele reminder list` ends with a close
-  hint; `cmd/ele` help text calls close "mark reminders done or dropped"
-- As of 2026-12-08: `ele stats` (`cmd/ele` `writeStats`), not `ele status`,
-  prints one notes line per owner, `_all`
-  included, counting every note by kind, superseded and closed ones too;
-  design.md SessionStart injection says it counts candidates as open questions
-- As of 2026-12-07: `internal/highlight` colours a fixed list of start-block
-  headers, `ele reminder list` lines by their exact prefix, and only
-  `ele reminder close|list|reopen` among reminder commands
-- As of 2026-12-07: the `reminders` option is described in
-  `internal/config` and `docs/data-and-privacy.md` as hiding every reminder
-- As of 2026-12-07: `internal/notes` `Parse` rejects an unknown front matter
-  key and `problem` an unknown kind or a `due` off a reminder; `ReadOwner`
-  skips such a note and counts it invalid, so an older `ele` drops it with an
-  `invalid notes skipped` line
-- As of 2026-12-07: `ele remember` stamps `Date`, `Time` and `ID` from now
-  with no flag to set them; `notes.Write` takes any valid `Note`, so a
-  conversion can keep a note's original date
-- As of 2026-12-07: `Note.Supersedes` holds comma-separated ids; one note may
-  supersede several; `cmd/ele` `supersededBy` maps each target to one
-  superseder; `ele forget` on a superseder makes the older note live again
-- As of 2026-12-07: session start reads the resolved owner and `_all`
-  (`notes.ReadFor`), and every owner only when an active plan has a
-  cross-project blocker (`foreignPlans.ownerNotes`); `ReadFor` already holds
-  every project of the owner. That `_all` holds a live candidate is not
-  checked
-- As of 2026-12-07: `ele owner` (`plannedNoteMoves`, `moveNotes`) is the only
-  plan-then-apply bulk rewrite; no command has a dry-run flag; recall scopes
-  by `--owner` or `--all`, the working directory's owner by default
-- As of 2026-12-08: candidate wording describing a candidate as a `question`,
-  or matching it as one, sits in `plugin/skills/wrap/SKILL.md` Deferred work;
-  `plugin/skills/plan-audit/SKILL.md` Inbox triage, Plan candidates and Open
-  questions; `.documentation/specs/design.md` Plans; `.documentation/specs/dev.md`;
-  `docs/handoffs-and-reminders.md` Wrapping up. design.md SessionStart
-  injection and Session handoff, `docs/notes-and-recall.md` What a session
-  starts with and `docs/dev.md` already describe the reminder form or name no
-  kind. plan-audit's `argument-hint` and opening, its `docs/commands.md` and
-  `README.md` rows and `docs/plans.md` Auditing plans name no `candidates`
-  mode. Close is taught for any reminder in `plugin/skills/remember/SKILL.md`
-  What a note holds and wrap's Due reminders. No eval case covers candidates;
-  the Stop hook reasons do not name them
-- As of 2026-12-07: `.documentation/plans/self-audit.md` writes candidates
-  through `/ele:remember` and states in Context how plan-audit matches one
+- As of 2026-12-26: a two-week trial ran 2026-12-07 to 2026-12-21: a
+  project-scoped weekly nudge, body starting `Weekly candidate review`, in
+  claude-ephant and a work project of another owner, and
+  `lone_handoff_pending` on for this user. Candidate success: oldest
+  candidate under 21 days and the over-14-day count falling in both. Handoff
+  measure: of the handoffs re-shown, how many were then picked against
+  closed unpicked. It failed its candidate measure in both projects and its
+  handoff measure could not be read; the baseline and re-taken figures are
+  under trial-verdict
+- As of 2026-12-26: `cmd/ele` `writeSessionStart` shows `reminderSection`
+  with the `reminders` option on, and with it off only for a due candidate
+  review nudge, telling the session to close a reminder once done and how a
+  recurring one re-arms; the `Plan candidates due` section shows whatever
+  the option says
+- As of 2026-12-26: session start reads the resolved owner's folder and
+  `_all` (`notes.ReadFor`); another owner's notes are read only into
+  `foreignPlans.ownerNotes`, kept apart from them
 
 ## Decisions
 
@@ -191,7 +137,7 @@ capture.
 - One weekly review nudge per owner, `--global --every 7d`, body starting
   `Candidate review`, recognised by that prefix as `isPlanCandidate` recognises
   its own; the start block appends live due counts per project of that owner,
-  candidates of no project under `global` and `_all`'s under `everywhere`.
+  candidates of global scope under `global` and `_all`'s under `everywhere`.
   The review itself runs per project as `/ele:plan-audit candidates`
   - rejected: one nudge across every owner, because it reads every owner's
     folder at every start, unmeasured, and shows work project names in
@@ -620,7 +566,7 @@ capture.
     release tags; the candidate measure failed in both projects and the
     handoff measure could not be read; the user's two verdicts written in
     `## Decisions`; the handoff-record change left as a plan candidate
-- [ ] review-nudge: the start block appends live due counts per project of
+- [x] review-nudge: the start block appends live due counts per project of
       the owner to a `--global` reminder whose body starts `Candidate
       review`, per the Decision; the docs say how to write one per owner; on
       the user's approval the trial's two project nudges are superseded by
@@ -631,6 +577,43 @@ capture.
     `reminders` off; `docs/handoffs-and-reminders.md` Reminders and design.md
     Reminders and SessionStart injection describe it; and `ele reminder list`
     in each trial project shows its owner's new nudge and no trial nudge
+  - as of 2026-12-26, at pickup: `cmd/ele` `writeSessionStart` showed due
+    reminders only when the `reminders` option was on, so with it off no
+    nudge showed; the `Plan candidates due` section alone ignored the
+    option, pinned by
+    `TestWriteSessionStartShowsDueCandidatesInTheirOwnSection`. Per the
+    Decision the nudge line shows whatever the option says, so design.md
+    Reminders, `docs/handoffs-and-reminders.md` Reminders, the option's
+    description in `internal/config` and `docs/data-and-privacy.md`, which
+    all said off hides every reminder, nudges included, change with it
+  - as of 2026-12-26, at pickup: the owner-wide collector is `cmd/ele`
+    `planCandidates` with `everyNote`, used by `writeStats` and
+    `plannedConversions`; it returns one flat list, and nothing grouped
+    candidates into due counts by project, global and everywhere;
+    `conversionGroupOf` is the nearest grouping. In the start block its notes
+    come from `notes.ReadFor`, the owner's folder and `_all`, so no other
+    owner's candidate reaches it
+  - as of 2026-12-26: a `--global` note keeps the project it was written in
+    (`cmd/ele` `remember`), so the `global` count groups by scope, not by
+    an empty project
+  - as of 2026-12-26, at pickup: nothing in code recognised `Candidate
+    review`; a live fact of this user's starts with those words, so the
+    recogniser checks the kind, a reminder, as well as the prefix
+  - as of 2026-12-26: `ele remember --supersedes` names a note in the same
+    owner's folder, so each trial nudge is superseded by its own owner's new
+    nudge, written with `--owner`; at pickup neither trial nudge was
+    superseded or closed, and the hyve one had been due since 2026-12-14
+  - asserted in the review-nudge commit: `cmd/ele`
+    `TestWriteSessionStartAppendsDueCandidateCountsToTheReviewNudge` shows
+    the nudge line with counts for two projects of one owner, `global` and
+    `everywhere`, none from another owner, `/ele:plan-audit candidates`
+    named, and the line alone with `reminders` off;
+    `TestWriteSessionStartShowsTheReviewNudgeBeforeOlderReminders` keeps it
+    first ahead of an older reminder too long for the room; both went red
+    under mutation; design.md Reminders and SessionStart injection and
+    `docs/handoffs-and-reminders.md` Reminders describe it; `ele reminder
+    list` in claude-ephant and `hyve-acquisition-gateway-api` shows each
+    owner's new global nudge and no trial nudge
 - [ ] candidate-close: a candidate closed as done stays closed with every
       earlier wording of it, through a flag on `ele forget` or another way
       settled at pickup

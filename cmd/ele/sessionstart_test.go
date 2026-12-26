@@ -1340,6 +1340,74 @@ func TestWriteSessionStartShowsDueCandidatesInTheirOwnSection(t *testing.T) {
 	require.Contains(t, shown, strings.TrimSuffix(section, "\n"), "the reminders option does not hide a candidate")
 }
 
+func TestWriteSessionStartAppendsDueCandidateCountsToTheReviewNudge(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	dataDirectory := filepath.Join(home, "data")
+	noteDirectory := filepath.Join(dataDirectory, "notes")
+	write := func(note notes.Note) notes.Note {
+		note.Date = "2026-11-01"
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+		return note
+	}
+	candidate := func(id string, owner string, scope string, project string, due string) {
+		write(notes.Note{Body: "Plan candidate: " + id + ".", Due: due, ID: id, Kind: notes.KindReminder, Owner: owner, Project: project, Scope: scope})
+	}
+	candidate("20261101-aaaaaa", "corp", notes.ScopeProject, "gateway", "2026-11-03")
+	candidate("20261101-bbbbbb", "corp", notes.ScopeProject, "gateway", "2026-11-04")
+	candidate("20261101-cccccc", "corp", notes.ScopeProject, "billing", "2026-11-05")
+	candidate("20261101-dddddd", "corp", notes.ScopeProject, "billing", "2026-12-01")
+	candidate("20261101-eeeeee", "corp", notes.ScopeGlobal, "gateway", "2026-11-06")
+	candidate("20261101-ffffff", notes.OwnerEverywhere, notes.ScopeEverywhere, "", "2026-11-07")
+	candidate("20261101-111111", "personal", notes.ScopeProject, "notes", "2026-11-02")
+	nudge := write(notes.Note{Body: "Candidate review: walk the due plan candidates.", Due: "2026-11-15", Every: 7 * 24 * time.Hour, ID: "20261101-222222", Kind: notes.KindReminder, Owner: "corp", Project: "gateway", Scope: notes.ScopeGlobal})
+	plain := write(notes.Note{Body: "Run the measurement.", Due: "2026-11-01", ID: "20261101-333333", Kind: notes.KindReminder, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject})
+	write(notes.Note{Body: "Candidate review trial baseline: 12 older than 14 days.", ID: "20261101-444444", Kind: notes.KindFact, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject})
+	write(notes.Note{Body: "Candidate review: a project nudge is not the owner's.", Due: "2026-11-15", ID: "20261101-555555", Kind: notes.KindReminder, Owner: "corp", Project: "gateway", Scope: notes.ScopeProject})
+
+	start := func() (string, string) {
+		var output bytes.Buffer
+		shown, _, err := writeSessionStart(context.Background(), &output, dataDirectory, notesNow, "resume", "")
+		require.NoError(t, err)
+		return output.String(), shown
+	}
+	line := "- ↻ due 2026-11-15, reminder " + nudge.ID + ", every 7 days: Candidate review: walk the due plan candidates. Due plan candidates: billing 1, gateway 2, global 1, everywhere 1; /ele:plan-audit candidates in each project walks them.\n"
+
+	block, shown := start()
+	require.Contains(t, block, line)
+	require.Contains(t, block, "- due 2026-11-01, reminder "+plain.ID+": Run the measurement.\n")
+	require.Contains(t, block, "- due 2026-11-15, reminder 20261101-555555: Candidate review: a project nudge is not the owner's.\n")
+	require.Contains(t, shown, strings.TrimSuffix(line, "\n"))
+
+	writeFile(t, filepath.Join(dataDirectory, "config.json"), `{"owners": {"corp": {"reminders": false}}}`)
+	block, shown = start()
+	require.Contains(t, block, "Reminders from ele, due:\n"+line+"Tell the user", "the reminders option does not hide the review nudge")
+	require.NotContains(t, block, plain.ID)
+	require.NotContains(t, block, "20261101-555555")
+	require.Contains(t, shown, strings.TrimSuffix(line, "\n"))
+}
+
+func TestWriteSessionStartShowsTheReviewNudgeBeforeOlderReminders(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	noteDirectory := filepath.Join(home, "data", "notes")
+	write := func(note notes.Note) notes.Note {
+		note.Date, note.Kind, note.Owner, note.Project = "2026-11-01", notes.KindReminder, "corp", "gateway"
+		_, err := notes.Write(noteDirectory, note)
+		require.NoError(t, err)
+		return note
+	}
+	long := write(notes.Note{Body: "Long. " + strings.Repeat("word ", 300), Due: "2026-11-01", ID: "20261101-aaaaaa", Scope: notes.ScopeProject})
+	nudge := write(notes.Note{Body: "Candidate review: walk them.", Due: "2026-11-15", Every: 7 * 24 * time.Hour, ID: "20261101-bbbbbb", Scope: notes.ScopeGlobal})
+
+	var output bytes.Buffer
+	_, _, err := writeSessionStart(context.Background(), &output, filepath.Join(home, "data"), notesNow, "resume", "")
+	require.NoError(t, err)
+	require.Contains(t, output.String(), "Reminders from ele, due:\n- ↻ due 2026-11-15, reminder "+nudge.ID+", every 7 days: Candidate review: walk them. No plan candidates due.\n+1 more reminder")
+	require.NotContains(t, output.String(), long.ID)
+}
+
 func TestWriteSessionStartShowsPlanCandidatesToTheUser(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
