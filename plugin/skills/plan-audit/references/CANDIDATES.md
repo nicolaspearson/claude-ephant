@@ -110,6 +110,13 @@ Recommend one for each, with its reason:
   ele remember --kind decision --supersedes <id> "Dropped plan candidate: <gist>; <why>"
   ```
 
+  Where the work is already done, the drop says where; a decision on the
+  newest wording keeps every earlier wording closed:
+
+  ```sh
+  ele remember --kind decision --supersedes <id> "Done: <where>; <gist>"
+  ```
+
 A promote or drop decision never starts `Plan candidate`: `ele remember`
 refuses that start on anything but a dated reminder.
 

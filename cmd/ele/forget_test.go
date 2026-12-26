@@ -212,6 +212,39 @@ func TestRunForgetRestoresASupersededNoteBesideOneSayingTheSame(t *testing.T) {
 	require.FileExists(t, filepath.Join(home, "data", "notes", "corp", original.ID+".md"))
 }
 
+func TestRunForgetSaysHowToCloseACandidateItRevives(t *testing.T) {
+	home := recallFixture(t)
+	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))
+	output, code := runCommand(t, "remember", "--kind", "reminder", "--due", "2099-01-01", "--session", "", "Plan candidate: first wording.")
+	require.Equal(t, 0, code, output)
+	first := readRemembered(t, output)
+	output, code = runCommand(t, "remember", "--kind", "reminder", "--due", "2099-01-01", "--session", "", "--supersedes", first.ID, "Plan candidate: reworded.")
+	require.Equal(t, 0, code, output)
+	reworded := readRemembered(t, output)
+
+	output, code = runCommand(t, "forget", reworded.ID)
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Forgot note "+reworded.ID+".\nNote "+first.ID+", which it superseded, is live again.\n"+
+		"It is a plan candidate: a finished one is closed by a decision superseding its newest wording, which keeps every earlier wording closed: Done: <where>; <gist>. ele forget --restore "+reworded.ID+" undoes this forget.\n", output)
+
+	output, code = runCommand(t, "remember", "--kind", "decision", "--session", "", "--supersedes", first.ID, "Done: cmd/ele; first wording.")
+	require.Equal(t, 0, code, output)
+	done := readRemembered(t, output)
+	output, code = runCommand(t, "forget", "--owner", "corp", done.ID)
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "Forgot note "+done.ID+".\nNote "+first.ID+", which it superseded, is live again.\n"+
+		"It is a plan candidate: a finished one is closed by a decision superseding its newest wording, which keeps every earlier wording closed: Done: <where>; <gist>. ele forget --owner corp --restore "+done.ID+" undoes this forget.\n", output, "a decision forgotten by mistake revives its candidate too")
+
+	output, code = runCommand(t, "remember", "--kind", "decision", "--session", "", "Pin httpx below 0.28.")
+	require.Equal(t, 0, code, output)
+	plain := readRemembered(t, output)
+	output, code = runCommand(t, "remember", "--kind", "decision", "--session", "", "--supersedes", plain.ID, "Pin httpx below 0.29.")
+	require.Equal(t, 0, code, output)
+	output, code = runCommand(t, "forget", readRemembered(t, output).ID)
+	require.Equal(t, 0, code, output)
+	require.NotContains(t, output, "plan candidate", "a note that is no candidate gets no hint")
+}
+
 func TestRunForgetSaysLiveAgainOnlyOnceNothingElseSupersedes(t *testing.T) {
 	home := recallFixture(t)
 	t.Chdir(filepath.Join(home, "w", "corp", "gateway"))

@@ -9,6 +9,16 @@ import (
 	"github.com/nicolaspearson/claude-ephant/internal/notes"
 )
 
+func TestPlanCandidatesDropsEveryWordingOfACandidateClosedAsDone(t *testing.T) {
+	all := []notes.Note{
+		{Body: "Plan candidate: first wording.", Date: "2026-10-01", ID: "q-first", Kind: notes.KindQuestion, Scope: notes.ScopeGlobal},
+		{Body: "Plan candidate: reworded.", Date: "2026-10-02", Due: "2026-10-16", ID: "r-reworded", Kind: notes.KindReminder, Scope: notes.ScopeGlobal, Supersedes: []string{"q-first"}},
+		{Body: "Done: cmd/ele; reworded.", Date: "2026-11-01", ID: "d-done", Kind: notes.KindDecision, Scope: notes.ScopeGlobal, Supersedes: []string{"r-reworded"}},
+	}
+
+	require.Empty(t, planCandidates(all, everyNote), "a decision on the newest wording keeps every earlier one closed")
+}
+
 func TestPlanCandidatesGathersLiveCandidatesOldestByChainAge(t *testing.T) {
 	all := []notes.Note{
 		{Body: "Plan candidate: live question.", Date: "2026-11-01", ID: "q-live", Kind: notes.KindQuestion, Scope: notes.ScopeGlobal},

@@ -74,6 +74,16 @@ capture.
   one step: a refusal fails loudly where skill text drifts across four
   writers. The reason-worth-a-plan half stays in skill text; the binary
   cannot judge it
+- A candidate whose work is done is dropped with a decision superseding its
+  newest wording, `Done: <where>; <gist>`, which keeps every earlier wording
+  closed since the newest stays on disk; `ele forget` stays the undo of a
+  mistaken note and, when the note it revives is a plan candidate, says how
+  a done one is closed (ruled by the user, 2026-12-26, at candidate-close)
+  - rejected: a flag on `ele forget` forgetting a candidate with every
+    earlier wording, because it adds a second way to close one, against
+    forget undoing only mistakes
+  - rejected: refusing `ele forget` on a candidate, because forgetting a
+    mistaken snooze or rewording must bring the earlier wording back
 - Dispositions are exactly three: promote (inbox item of the active plan it
   serves, asking which when several, else `/ele:plan new`, then a superseding
   `decision` naming where it went, so it leaves the due list and recall can
@@ -614,7 +624,7 @@ capture.
     `docs/handoffs-and-reminders.md` Reminders describe it; `ele reminder
     list` in claude-ephant and `hyve-acquisition-gateway-api` shows each
     owner's new global nudge and no trial nudge
-- [ ] candidate-close: a candidate closed as done stays closed with every
+- [x] candidate-close: a candidate closed as done stays closed with every
       earlier wording of it, through a flag on `ele forget` or another way
       settled at pickup
   - as of 2026-12-19: from the inbox (2026-12-16, from a plan candidate
@@ -622,8 +632,36 @@ capture.
     note live again, right for a note forgotten as a mistake and wrong for a
     candidate closed as done: on 2026-11-22, forgetting a done candidate
     revived an earlier wording of the same candidate
+  - as of 2026-12-26, at pickup: `cmd/ele` `forget` moves a note to
+    `forgotten/` and says which note it superseded is live again;
+    supersession is derived from the notes read (`supersededBy`), so
+    forgetting a chain's newest wording revives the one before it, which its
+    tests pin, and it has no candidate check. `/ele:wrap` closes a finished
+    candidate with a decision superseding it, `Done: <where>; <gist>`, and a
+    decision on the newest wording keeps every earlier one superseded, since
+    the newest stays on disk; no test pins that for a candidate chain (not
+    checked beyond a grep for disposition bodies in `cmd/ele` tests)
+  - as of 2026-12-26, at pickup: no skill or doc tells a session to forget a
+    done candidate; the 2026-11-22 revival came from handoffs written before
+    the dispositions shipped.
+    `plugin/skills/plan-audit/references/CANDIDATES.md` Dispositions offers
+    promote, snooze and drop with no done form, and
+    `plugin/skills/remember/SKILL.md` names only the promote and drop bodies;
+    `.documentation/specs/design.md` Plans counts `Done:` as a drop
   - done when closing a done candidate leaves no earlier wording of it live,
     with a test that has gone red once
+  - asserted in the candidate-close commit: `cmd/ele`
+    `TestPlanCandidatesDropsEveryWordingOfACandidateClosedAsDone` shows a
+    `Done:` decision on a candidate's newest wording leaves no earlier
+    wording among the live candidates, at `planCandidates` over notes in
+    memory; `TestRunForgetSaysHowToCloseACandidateItRevives` shows, through
+    the `ele forget` command over a data directory, that a forget bringing
+    back a plan candidate names the `Done:` form and the `--restore` that
+    undoes it, with `--owner` when given, and that a note which is no
+    candidate gets no hint; both went red under mutation; plan-audit
+    candidates and `/ele:remember` name the `Done:` form, and
+    `docs/notes-and-recall.md`, `docs/plans.md` and design.md describe it,
+    design.md's part having landed in e093e34
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/dated-candidates.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/dated-candidates.md`, and delete this plan
 
 ## Inbox

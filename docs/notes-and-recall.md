@@ -76,7 +76,12 @@ No command edits a note in place. To reword one, save the new wording with
 `--supersedes <old id>`: the old one stays searchable, marked superseded.
 
 A note saved by mistake goes with `ele forget <id>`, which moves its file out of
-the index into `forgotten/`. `ele forget --restore <id>` brings it back.
+the index into `forgotten/`. `ele forget --restore <id>` brings it back. A note
+the forgotten one superseded is live again unless another note still supersedes
+it; `ele forget` names each one live again. A plan candidate whose work is
+done is closed by a decision that supersedes its newest wording,
+`Done: <where>; <gist>`, which keeps every earlier wording closed; `ele forget`
+says so when the note it brings back is a plan candidate.
 
 Notes are Markdown files under `notes/<owner>/` in the
 [data directory](data-and-privacy.md#storage), and can be edited by hand; the

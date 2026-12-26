@@ -118,13 +118,21 @@ func forget(ctx context.Context, args []string, stdout io.Writer, stderr io.Writ
 	reported := map[string]bool{}
 	for _, identifier := range identifiers {
 		for _, target := range byID[identifier].Supersedes {
-			if reported[target] || !slices.ContainsFunc(after, func(note notes.Note) bool { return note.ID == target }) {
+			index := slices.IndexFunc(after, func(note notes.Note) bool { return note.ID == target })
+			if reported[target] || index < 0 {
 				continue
 			}
 			reported[target] = true
 			switch {
 			case !*restore && remaining[target] == 0:
 				fmt.Fprintf(stdout, "Note %s, which it superseded, is live again.\n", target)
+				if isPlanCandidate(after[index]) {
+					ownerFlag := ""
+					if *owner != "" {
+						ownerFlag = "--owner " + *owner + " "
+					}
+					fmt.Fprintf(stdout, "It is a plan candidate: a finished one is closed by a decision superseding its newest wording, which keeps every earlier wording closed: Done: <where>; <gist>. ele forget %s--restore %s undoes this forget.\n", ownerFlag, identifier)
+				}
 			case *restore && before[target] == 0:
 				fmt.Fprintf(stdout, "Note %s, which it supersedes, is superseded again.\n", target)
 			}
