@@ -3077,6 +3077,15 @@ auto-pilot that answers what the spec already settles.
 
 ## Inbox
 
+- 2026-12-23, from /ele:dev of the t192 bad flag (go-on boundary fix): a tab
+  gone on past its short commit, stopped beside a never-ending launch it
+  started since (a dev server), now reads `working (its own launch out)`, so
+  `ele run close` refuses it: cmd/ele runspawn's onTheirWord takes idle, or
+  Background only with an outside commit. One clause,
+  `tab.Background && tab.CommittedShort()`, plus docs/commands.md's close
+  paragraph, would keep the user's way out; today such a tab leaves only
+  through the 15m stale line and closing its window.
+
 ## Out of scope
 
 - omp tabs: `spawn` refuses omp; no omp-support action adds the tool-call
