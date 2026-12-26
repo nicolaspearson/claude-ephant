@@ -1674,6 +1674,10 @@ quality held."
   cost-after reads; if it ships inside cost-after's window, name it among the
   reasons outside this plan, unchecked whether those counts include
   plan-review launches
+- 2026-12-23, from gate-done-claims' start:
+  claude-ephant/gate-done-claims/claim-rules clears done-claim words that
+  claim nothing, so fewer replies are blocked into a checkpoint; if it ships
+  inside cost-after's window, name it among the reasons outside this plan
 
 ## Out of scope
 
