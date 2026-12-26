@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.11.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.10.0...v1.11.0) (2026-12-26)
+
+
+### Features
+
+* **checkpoint:** ele checkpoint stats --classes counts the mechanical classes, --project keeps one project, and log writes each gate finding's kind ([524c949](https://github.com/nicolaspearson/claude-ephant/commit/524c949fdf1feed41ea2bd1dfe785970e1a25d99))
+* **checkpoint:** the gate clears done words that claim nothing, and reads git -C commits and one-word reports ([b5042a7](https://github.com/nicolaspearson/claude-ephant/commit/b5042a7462d6cd30e3688e32d6e5d5b96a04af3a))
+* **checkpoint:** the gate's block names the line it read as a done claim, recorded on hook-block as claimLine ([357a5dd](https://github.com/nicolaspearson/claude-ephant/commit/357a5dd86f5f1efd66e36cbe17af7b791cf0a548))
+
+
+### Bug Fixes
+
+* **checkpoint:** ele checkpoint stats --project counts only that project's temp-directory runs, and the unreadable line says it covers the whole log ([4982b52](https://github.com/nicolaspearson/claude-ephant/commit/4982b5208bcf77961aefdde24495800760dfdb51))
+* **run:** read a tab gone on past its short commit as working beside a launch it started since ([2fd995f](https://github.com/nicolaspearson/claude-ephant/commit/2fd995f2d459bfb285a9f0c79061b5f292120828))
+* **run:** refuse a commit in a checkout past the checkpoint's path cap, naming the count and the cap ([04cbaa5](https://github.com/nicolaspearson/claude-ephant/commit/04cbaa53e67e4b03cf0150179133984b674562d3))
+
 ## [1.10.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.9.0...v1.10.0) (2026-12-23)
 
 
