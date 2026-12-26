@@ -1061,10 +1061,15 @@ The code and the tools:
     kind. Ruled by the user that day: in this trial the gate is read as
     unplaced totals in both windows, and review and re-review per class;
     requirement 4's per-class reading at the gate is not met by this trial
+  - as of 2026-12-26, ruled by the user: no test runs from `ele checkpoint
+    log` writing a gate finding's kind to `--classes` placing it, so this item
+    checks the join on the real log: past the first logged line whose gate
+    findings carry a `kind`, no gate finding is unplaced
   - blocked: edit-trial-start
   - done when both windows sit side by side under this item, requirement 4 has
     a verdict per class, each ruling is written here and each follow-on is a
-    candidate or declined
+    candidate or declined, and the join check's unplaced count past that
+    boundary is zero, or its cause is written here
 - [ ] edit-hook-omp: the omp half, where the trial keeps the hook: probe which
       omp event follows a tool call and what it carries, as dated Context
       lines with the omp version, then run `ele edit-check` from
@@ -1088,6 +1093,9 @@ The code and the tools:
   claim nothing, so fewer replies are blocked into a checkpoint; if it reaches
   sessions inside edit-trial-result's window, name it among what moved the
   figures for a reason outside this plan
+- 2026-12-26, from the edit-class-stats grill: under `--project`, plain `ele
+  checkpoint stats` words its unreadable-line count as covering the whole log
+  and its temp-directory count as covering every project in the window
 
 ## Out of scope
 
