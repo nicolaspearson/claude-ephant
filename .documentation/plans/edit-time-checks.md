@@ -1083,6 +1083,12 @@ The code and the tools:
 
 ## Inbox
 
+- 2026-12-26, from gate-done-claims' start:
+  claude-ephant/gate-done-claims/claim-rules clears done-claim words that
+  claim nothing, so fewer replies are blocked into a checkpoint; if it reaches
+  sessions inside edit-trial-result's window, name it among what moved the
+  figures for a reason outside this plan
+
 ## Out of scope
 
 - Pre-edit context injection: Claude Code already loads a directory's rules on
