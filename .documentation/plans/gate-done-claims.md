@@ -80,13 +80,13 @@ blocks again once the change has run for a month.
   `ele:remember` anywhere in a hook-block's attributes JSON, which moves the
   start of the next notes ask's work window and its skill lookback; `Events`
   reads `reason` only, as design.md's Events section says. The index's
-  `Version`, 18, is bumped when what sync derives changes, an index at
-  another version rebuilt; `changed` and `eleVersion` each bumped it.
-  Sessions from an `sdk-*` entrypoint, a headless `claude -p` among them,
-  are archived but not indexed. docs/commands.md's `ele events` paragraph
-  names only `eleVersion` of hook-block's attributes; design.md's Events
-  section defines them all. The checkpoint log already uses `claim` as a
-  plan-line value
+  `Version`, 19 as of 2026-12-26, is bumped when what sync derives changes,
+  an index at another version rebuilt; `changed`, `eleVersion` and
+  `claimLine` each bumped it. Sessions from an `sdk-*` entrypoint, a
+  headless `claude -p` among them, are archived but not indexed.
+  docs/commands.md's `ele events` paragraph names only `eleVersion` of
+  hook-block's attributes; design.md's Events section defines them all. The
+  checkpoint log already uses `claim` as a plan-line value
 - As of 2026-12-23: under Claude Code nothing records a turn the gate
   passed: a hook-block event exists only for a block. omp-support's
   omp-replay would record omp Stops. A main-thread `reply` event is one
@@ -773,6 +773,56 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     claim-word cause per block across checkpointed and unchecked blocks,
     matching claim-corpus's per-block table, each difference named by its
     corpus row with the user's ruling written under this item
+  - as of 2026-12-26, at e093e34: no step of the skill takes an end day;
+    Blocks, Replay and Checkpoints pass only `--since`, the Flags filter
+    keeps flags at or after the window's start, and the empty-window
+    widening reruns Blocks a week earlier with no end. `ele events`, `ele
+    stop-check --replay` and `ele checkpoint stats` each take an exclusive
+    `--until` (cmd/ele `events`, `checkpointStats`); `ele flag list` takes
+    no window, so the skill bounds flags itself
+  - as of 2026-12-26: the Turn step rebuilds the gated text from `ele show
+    <session> --all`, the fallback the item names, and never reads
+    `claimLine`, which sync writes into a hook-block's attributes
+    (internal/transcript `hookBlockAttributes`); the Claim step reads the
+    patterns in the checkout, claim-rules' own, so the fallback reads them
+    at `b5042a7^` as Decisions says, where `claimsDone` returns one string
+    and holds `doneClaim`, `commitCommand`, `laterCommit`, `nothingLeft` and
+    `stillLeft` alone
+  - as of 2026-12-26: the Sort step's "words claiming nothing" gives no list
+    and points nowhere; the Claim step's list names seven causes. The
+    description, the Gate blocks done line, the Figures line and
+    CONTRIBUTING.md's line name only unchecked blocks. Blocks by version
+    already splits each kind's counts by `.attributes.eleVersion`
+  - as of 2026-12-26: a `reply` event carries `characters` alone, no text
+    and no `eleVersion` (internal/transcript `lineEvents`), so its per-day
+    count is bucketed from timestamps; `eleVersion` is set at sync on
+    hook-block and injection events only (internal/index `Index.updateFile`)
+  - as of 2026-12-26: `ele checkpoint cleared` prints a text table of local
+    time, project, session, comma-joined causes and line, not JSON; its
+    causes are the rule names `conditional`, `description`, `negation`,
+    `quote` and `status` (internal/checkpoint `clearCause`), not the
+    corpus's cause labels. The log is this machine's alone, and no session
+    has run a build carrying claim-cleared, so over the baseline window it
+    prints `No cleared lines logged in the range.`
+  - as of 2026-12-26: claim-corpus's per-block table holds day, project,
+    row, cause, label and checkpoint, with no session, time or version, so
+    a block matches its row by day, project and cause; some day and
+    project pairs hold over ten blocks. No baseline block carries
+    `claimLine`, so the baseline run takes the fallback for every block
+  - as of 2026-12-26: the skill's and CONTRIBUTING.md's edits are written
+    and checkpointed in the self-audit-claims commit: an end day on every
+    windowed source, each gate block's cause from `claimLine`, else from the
+    `b5042a7^` rules over the rebuilt text, or the checkout's for a
+    claim-rules build that lost it, and "line not found" where none gives a
+    line, replies per local day, cleared lines per cause, and builds split
+    by whether they carry claim-rules
+  - next: run /self-audit over the baseline window, first day 2026-11-23 and
+    end day 2026-12-23, which `--until` leaves out, in a fresh session.
+    Compare each block with claim-corpus's per-block table by local day,
+    project and cause. The installed ele, a b5042a7 build, has no `ele
+    checkpoint cleared`, so the Cleared source reports as failed unless a
+    build at or past e093e34 is installed first. Over the baseline it would
+    list nothing either way
 
 ### Measure
 

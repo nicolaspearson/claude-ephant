@@ -208,9 +208,12 @@ Code lists as `/self-audit` in a session started at the checkout's root,
 audits ele from its own records, through the `ele` CLI only. Over a window, by
 default the last 7 days, it reads:
 
-- the Stop-hook blocks, every owner's, sorting each checkpoint-gate block that
-  no checkpoint followed into real or false by cause, and counting how many
-  notes asks a note followed
+- the Stop-hook blocks, every owner's, giving each checkpoint-gate block the
+  cause of the line it fired on, sorting each that no checkpoint followed into
+  real or false by cause, and counting how many notes asks a note followed
+- `reply` events per day, beside the gate blocks per day
+- the lines `ele checkpoint cleared` lists, for a reader to judge whether a
+  rule let a done claim through
 - `ele stop-check --replay`, where the notes ask as built decides differently
   from the recorded one
 - `ele checkpoint stats`, for a check or reviewer refuted a third of the time
