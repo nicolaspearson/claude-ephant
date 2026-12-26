@@ -335,6 +335,9 @@ The code and the tools:
     and cost-after's window may hold hinted sessions; ruled by the user that
     day: cost-after names the option among the reasons outside its plan for
     what moved, and those sessions stay in
+  - as of 2026-12-26: the hyve owner has the option too, in effect since
+    2026-12-18; ruled by the user that day, the trial reads the repositories
+    edit-trial-start names, not every repository the hint log shows
 - The hook never holds a session up: each check has 5 seconds and the checks
   of one call 10, under a hook `timeout` of 15; a check that runs over its own
   5 is stopped with its children, logged, left out and not run again in that
@@ -1019,43 +1022,136 @@ The code and the tools:
     scratch harness running a build of 2121f6f over a copy of this checkout
     with its own data directory, each figure checked against the harness's
     output, and the user's ruling for all four values written under the item
-- [ ] edit-trial-start: the option has been on for the personal owner since
-      2026-12-18, the date the trial counts from, so the baseline is the 14
-      days before it and its gate lines carry no kind, counted unplaced. The
-      user sets, written here, the share not acted on past which a value is
-      put to them for turning off and the fall that counts as lower;
-      edit-batch-cost's ruling kept the four values on now, which cover every
-      repository of that owner with a current manifest, and `ele checkpoint
-      ci --refresh` is run in each that is to count, named here
-  - blocked: edit-class-stats
-  - next: write `after: 2027-01-01` under edit-trial-result, 14 days from the
-    trial's start
+- [x] edit-trial-start: the option has been on for the personal and hyve
+      owners since 2026-12-18, the date the trial counts from, so the baseline
+      is the 14 days before it and its gate lines carry no kind, counted
+      unplaced. The user sets, written here, the share not acted on past which
+      a value is put to them for turning off and the fall that counts as
+      lower; edit-batch-cost's ruling kept the four values on now, and each
+      repository that is to count, named here, has a current manifest derived
+      with the forms, re-derived and stored with `ele checkpoint ci --store`
+      where its edit entries fall short of its CI's
+  - as of 2026-12-26, premise check: `ele config get edit_checks` prints
+    `format,lint,ordering,wrap` for the personal owner and for the hyve owner
+    too, no global value; `ele edit-check stats --owner hyve --since
+    2026-12-18` lists batches in 11 hyve repositories, when hyve's value was
+    set not checked
+  - as of 2026-12-26: `ele checkpoint ci --refresh` stores nothing; it prints
+    `re-derive` and exits 1 (`cmd/ele` `checkpointCI`). A manifest is renewed
+    only by a session deriving the list by the checkpoint skill's CI reference
+    and running `ele checkpoint ci --store <file>`
+  - as of 2026-12-26: claude-ephant's manifest, stored 2026-12-23T02:46Z,
+    holds 3 edit entries, `gofmt`, `rumdl-fmt` and `rumdl-check`; the `go-vet`,
+    `shadow` and `staticcheck` package entries of 2026-12-18 are gone; why not
+    checked
+  - as of 2026-12-26: the personal owner's stored manifests are claude-ephant,
+    `~/.claude` and `~/.agents`, the last two with no check and no edit entry;
+    qikcv-api has none. Matched by hashing 139 roots against
+    `checkpoint.ReviewedFile`'s names; 7 manifests matched no root
+  - as of 2026-12-26: `ele edit-check stats` rows are entry names, not the
+    option's values; `share` is standing hints over hints whose file was
+    edited again (`editcheck.WriteStats`), `not edited again` apart. For
+    claude-ephant since 2026-12-18: 601 clean, 270 hinted; wrap 340 hints at
+    2%, staticcheck 31 at 0%, shadow 14 at 0%, ordering 7 at 0%. `ele
+    checkpoint stats --classes` prints counts per class and the window's
+    checkpoint count, no rate (`checkpoint.WriteClasses`)
+  - ruled by the user, 2026-12-26: the trial counts claude-ephant and each
+    hyve repository with a current manifest under forms 1 and a clean or
+    hinted batch since 2026-12-18, each read apart with `--project`: as of
+    2026-12-26, `adops-tech-agent`, `adops.tech.docs`, `hag-templates`,
+    `hyve-acquisition-gateway-api`, `hyve-analytics-platform`,
+    `hyve-email-api`, `hyve-marketing-api`, `hyve-marketing-console`, `papi`
+    and `protofiles`; `xpay-auth` has a manifest but no such batch.
+    `~/.agents` and `~/.claude`, the personal owner's, are out: manifests with
+    no entry; only wrap ran in `~/.agents`, in 3 batches, and `~/.claude`'s
+    one batch ended no-manifest
+  - ruled by the user, 2026-12-26: a value is put to the user for turning off
+    where its `share` passes 50% in a counted repository with at least 10
+    hints edited again; `lint` pooled over the rows of its entries with no fix
+    form, as each repository's manifests name them, `not edited again` left
+    out
+  - ruled by the user, 2026-12-26: a class counts as lower where its findings
+    per checkpoint fall at least 25% below the baseline's, pooled over the
+    counted repositories, each repository shown apart too
+  - as of 2026-12-26: the option has been in effect since 2026-12-18 for both
+    owners, the day the hook landed: the edit-check log's first personal
+    batch is 2026-12-18T12:20Z, its first hyve batch 2026-12-18T17:12Z, and it
+    holds none earlier; when hyve's value was set not checked. The trial runs
+    2026-12-18 to 2026-12-31, the baseline 2026-12-04 to 2026-12-17
+  - as of 2026-12-26: claude-ephant's manifest re-derived and stored, 6 edit
+    entries under forms 1, the `go-vet`, `shadow` and `staticcheck` package
+    forms back, each run once over `internal/editcheck`, exit 0; `lint` ran
+    nothing on a Go file here from 2026-12-23T02:46Z to this store
+  - as of 2026-12-26: each named hyve repository's edit entries fell short of
+    its CI's formatter and linters, compared against its CI files and task
+    targets; re-derived and stored that day, each printed back with exit 0
+    and forms 1, so the trial's last days run with more entries than its
+    first: `adops-tech-agent` gofmt with `-s`, `yamllint-file`;
+    `adops.tech.docs` prettier on `.yml`, `.yaml` and `.cjs`, `yamllint-file`;
+    `hag-templates` biome on `.html`; `hyve-acquisition-gateway-api`
+    `biome-format`, `biome-lint`, `shadow`, `staticcheck-package`,
+    `yamllint-file`; `hyve-analytics-platform` `shadow`,
+    `staticcheck-package`, `yamllint-file`; `hyve-email-api`
+    `staticcheck-package`, `yamllint-file`; `hyve-marketing-api` `shadow`,
+    `yamllint-file`, and `staticcheck-package` in place of a staticcheck file
+    form that compiled one file alone and printed a false `undefined`
+    compile error, exit 1; `hyve-marketing-console` biome format with
+    `--no-errors-on-unmatched`; `papi` and `protofiles` `yamllint-file`.
+    yamllint runs with `--no-warnings`, CI letting warnings pass
+  - ruled by the user, 2026-12-26, left out as no form for the trial:
+    golangci-lint and buf lint in `adops-tech-agent`, run only through `go
+    run`, likely past `CheckLimit`, so its Go lint runs nothing; ESLint in
+    `adops.tech.docs`, readable only through a jq pipeline whose exit hides a
+    crash; Spotless in `papi`, an offline `mvn spotless:apply` never run; the
+    footer-tag tsc in `hag-templates`, which prints no `path:line`; and the
+    test-harness Biome in `hyve-analytics-platform`, whose nested config
+    Biome refuses from the root
   - done when the two figures the user set, the repositories, the date the
     option was turned on and the trial's start sit under this item; `ele
-    config get edit_checks` prints the values for the personal owner; each
+    config get edit_checks` prints the values for each owner; each
     named repository's printed manifest shows its forms; `ele edit-check
     stats` shows a batch from a real session in each, on or after the date the
     option was turned on
+  - asserted in the edit-trial-start commit: the two figures and the counted
+    repositories written under the item from the user's rulings of 2026-12-26,
+    and the date the option took effect for both owners and the trial's
+    window, 2026-12-18 to 2026-12-31, from the edit-check log's first batches;
+    `ele config get edit_checks` printed `format,lint,ordering,wrap` for the
+    personal and hyve owners; after the stores, `ele checkpoint ci` printed
+    each named repository's manifest under forms 1, claude-ephant's with 6
+    edit entries; `ele edit-check stats` showed a clean or hinted batch in
+    each since 2026-12-18
+- [ ] stats-project-words: under `--project`, plain `ele checkpoint stats`
+      says what its unreadable-line count and its temp-directory count
+      cover, or counts them for the project only, since edit-trial-result
+      reads the refuted share from it under `--project`
+  - as of 2026-12-26, from the edit-class-stats grill: the unreadable-line
+    count is worded as covering the whole log and the temp-directory count as
+    covering every project in the window; not checked against the code
+  - done when `ele checkpoint stats --project <name>` words both lines for
+    what they count, a `cmd/ele` or `internal/checkpoint` test for each has
+    gone red once, and `docs/` and
+    `.documentation/specs/checkpoint-and-ticket-audit.md` say the same,
+    checked against `ele checkpoint stats --help`
 - [ ] edit-trial-result: read the trial. `ele checkpoint stats --classes` over
       the 14 days from the trial's start and over the 14 days before the date
       the option was turned on, each limited by `--project` to the
-      repositories `ele edit-check stats` shows the hook ran in during the
-      trial, with the refuted share of the conventions and prose sources from
-      `ele checkpoint stats` under the same `--project`; `ele edit-check
-      stats` over the trial, lint's share read knowing a package that did not
-      build between two edits is hinted too; the bytes of `PostToolBatch`
-      injections from `ele usage`; the Edit errors reading "String to replace
-      not found" in each window, from `ele events --kind tool-error --name
-      Edit`; and any release in either window that changed what reviewers
-      hunt, named and read apart. Then the user rules, each ruling written
-      here: for each of the option's values keep or turn off; whether the
-      option's default changes; and whether the checkpoint skill's fix-loop
-      lines on ordering and the formatter shrink. Each ruling that asks for a
-      change is proposed as a plan candidate through `/ele:remember`. Where
-      every check is retired, this item's change removes the `hooks.json`
-      entry with the lines of its description, design.md's Integration,
-      `docs/commands.md` and `README.md` that describe a running hook, and the
-      rest of the removal is the candidate
+      repositories edit-trial-start counts, with the refuted share of the
+      conventions and prose sources from `ele checkpoint stats` under the same
+      `--project`; `ele edit-check stats` over the trial, lint's share read
+      knowing a package that did not build between two edits is hinted too;
+      the bytes of `PostToolBatch` injections from `ele usage`; the Edit
+      errors reading "String to replace not found" in each window, from `ele
+      events --kind tool-error --name Edit`; and any release in either window
+      that changed what reviewers hunt, named and read apart. Then the user
+      rules, each ruling written here: for each of the option's values keep or
+      turn off; whether the option's default changes; and whether the
+      checkpoint skill's fix-loop lines on ordering and the formatter shrink.
+      Each ruling that asks for a change is proposed as a plan candidate
+      through `/ele:remember`. Where every check is retired, this item's
+      change removes the `hooks.json` entry with the lines of its description,
+      design.md's Integration, `docs/commands.md` and `README.md` that
+      describe a running hook, and the rest of the removal is the candidate
   - as of 2026-12-18: the trial counts from that day, before any release
     carries edit-class-stats, so the baseline holds no gate finding with a
     kind. Ruled by the user that day: in this trial the gate is read as
@@ -1065,7 +1161,13 @@ The code and the tools:
     log` writing a gate finding's kind to `--classes` placing it, so this item
     checks the join on the real log: past the first logged line whose gate
     findings carry a `kind`, no gate finding is unplaced
-  - blocked: edit-trial-start
+  - as of 2026-12-26, from gate-done-claims' start:
+    claude-ephant/gate-done-claims/claim-rules clears done-claim words that
+    claim nothing, so fewer replies are blocked into a checkpoint; if it
+    reaches sessions inside this window, name it among what moved the figures
+    for a reason outside this plan
+  - blocked: stats-project-words
+  - after: 2027-01-01
   - done when both windows sit side by side under this item, requirement 4 has
     a verdict per class, each ruling is written here and each follow-on is a
     candidate or declined, and the join check's unplaced count past that
@@ -1088,14 +1190,11 @@ The code and the tools:
 
 ## Inbox
 
-- 2026-12-26, from gate-done-claims' start:
-  claude-ephant/gate-done-claims/claim-rules clears done-claim words that
-  claim nothing, so fewer replies are blocked into a checkpoint; if it reaches
-  sessions inside edit-trial-result's window, name it among what moved the
-  figures for a reason outside this plan
-- 2026-12-26, from the edit-class-stats grill: under `--project`, plain `ele
-  checkpoint stats` words its unreadable-line count as covering the whole log
-  and its temp-directory count as covering every project in the window
+- 2026-12-26, from edit-trial-start's hyve comparison: the checkpoint skill's
+  `references/CI.md` led a session to store a staticcheck file form, which
+  compiles one file alone and reports a sibling's identifiers undefined, and
+  says nothing of linters CI runs with `allow_failure` or at warning level,
+  each hinting what CI never fails on
 
 ## Out of scope
 
