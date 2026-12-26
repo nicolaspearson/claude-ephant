@@ -39,10 +39,10 @@ type Finding struct {
 }
 
 type Loaded struct {
-	First      string
-	Runs       []Run
-	Temporary  int
-	Unreadable int
+	First                 string
+	Runs                  []Run
+	TemporaryRepositories []string
+	Unreadable            int
 }
 
 type Run struct {
@@ -114,7 +114,7 @@ func Load(path string, since time.Time, until time.Time) (Loaded, error) {
 				case when.Before(since):
 				case !until.IsZero() && !when.Before(until):
 				case under(run.Repository, temporary):
-					loaded.Temporary++
+					loaded.TemporaryRepositories = append(loaded.TemporaryRepositories, run.Repository)
 				default:
 					if run.Replaces {
 						loaded.Runs = dropReplaced(loaded.Runs, run)
@@ -422,10 +422,10 @@ func WriteStats(w io.Writer, logPath string, query StatsQuery) error {
 	}
 	fmt.Fprintf(w, "%s: %s logged. %s\n\n", queryBounds(query), runs, starts)
 	if logged.Unreadable > 0 {
-		fmt.Fprintf(w, "%d log line%s unreadable or missing a field the report reads; skipped.\n\n", logged.Unreadable, plural(logged.Unreadable))
+		fmt.Fprintf(w, "%d line%s of the whole log unreadable or missing a field the report reads; skipped.\n\n", logged.Unreadable, plural(logged.Unreadable))
 	}
-	if logged.Temporary > 0 {
-		fmt.Fprintf(w, "%d run%s over a repository under a temp directory left out.\n\n", logged.Temporary, plural(logged.Temporary))
+	if temporary := len(logged.TemporaryRepositories); temporary > 0 {
+		fmt.Fprintf(w, "%d run%s over a repository under a temp directory left out.\n\n", temporary, plural(temporary))
 	}
 	if len(checkpoints) > 0 {
 		Report(w, checkpoints)
@@ -474,7 +474,9 @@ func loadQuery(logPath string, query StatsQuery) (Loaded, error) {
 	if err != nil || query.ProjectOnly == "" {
 		return logged, err
 	}
-	logged.Runs = slices.DeleteFunc(logged.Runs, func(run Run) bool { return query.Project(run.Repository) != query.ProjectOnly })
+	outside := func(repository string) bool { return query.Project(repository) != query.ProjectOnly }
+	logged.Runs = slices.DeleteFunc(logged.Runs, func(run Run) bool { return outside(run.Repository) })
+	logged.TemporaryRepositories = slices.DeleteFunc(logged.TemporaryRepositories, outside)
 	return logged, nil
 }
 

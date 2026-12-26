@@ -160,11 +160,13 @@ by stage, origin and mode, to compare a window before `edit_checks` with one
 after; [commands](commands.md) says how a finding is placed. A run over a
 repository under `$TMPDIR`, `/tmp` or `/private/tmp`, such as a test fixture
 in a session scratchpad, is logged but left out of the report, which says how
-many it left out. Reviews of a merge request or branch are logged there too
-and reported in a section of their own, with how often you skipped what the
-reviewers found and how many anchored comments each forge kept, moved, refused
-or gave no position back for. A review logged again after a later finding is
-counted once, from the later line.
+many it left out, only that project's under `--project`. A log line that
+stats cannot read, or one missing a field the report reads, is skipped, and
+counted over the whole log whatever the window or project. Reviews of a merge
+request or branch are logged there too and reported in a section of their own,
+with how often you skipped what the reviewers found and how many anchored
+comments each forge kept, moved, refused or gave no position back for. A review
+logged again after a later finding is counted once, from the later line.
 
 Checkpoints from before the log started are counted by `/ele:mine` and
 `ele mine --report` instead, and a report of either can help tune the shipped

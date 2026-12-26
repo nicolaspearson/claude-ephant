@@ -1121,18 +1121,43 @@ The code and the tools:
     each named repository's manifest under forms 1, claude-ephant's with 6
     edit entries; `ele edit-check stats` showed a clean or hinted batch in
     each since 2026-12-18
-- [ ] stats-project-words: under `--project`, plain `ele checkpoint stats`
+- [x] stats-project-words: under `--project`, plain `ele checkpoint stats`
       says what its unreadable-line count and its temp-directory count
       cover, or counts them for the project only, since edit-trial-result
       reads the refuted share from it under `--project`
   - as of 2026-12-26, from the edit-class-stats grill: the unreadable-line
     count is worded as covering the whole log and the temp-directory count as
     covering every project in the window; not checked against the code
+  - as of 2026-12-26, premise check: holds for what the counts cover, not
+    for their words, which name no scope. `checkpoint.Load` counts both
+    before `checkpoint.loadQuery` applies `--project`, which filters `Runs`
+    alone: `Unreadable` counts every line `parseRun` refuses, before the
+    window is checked, so it covers the whole log, and a refused line keeps
+    no repository to filter by; `Temporary` counts runs inside the window under
+    `temporaryRoots`, every project's, though each still holds its repository.
+    `checkpoint.WriteClasses` prints neither. No test joins `--project` with
+    either count. `--help`, `docs/` and the spec give neither count a scope;
+    the spec and `docs/checkpoint-and-ticket-audit.md` name the temp-directory
+    line, none the unreadable one. Live, the temp-directory line reads 6 with
+    and without `--project claude-ephant`
+  - ruled by the user, 2026-12-26: under `--project` the temp-directory count
+    keeps that project's runs, resolved as the other runs are; the unreadable
+    line always says it covers the whole log, since it ignores the window
+    too
   - done when `ele checkpoint stats --project <name>` words both lines for
     what they count, a `cmd/ele` or `internal/checkpoint` test for each has
     gone red once, and `docs/` and
     `.documentation/specs/checkpoint-and-ticket-audit.md` say the same,
     checked against `ele checkpoint stats --help`
+  - asserted in the stats-project-words commit: `checkpoint.WriteStats` tests
+    in `internal/checkpoint`, each red once before the change and again under
+    a mutation, show a `--project` run counting only that project's
+    temp-directory runs, 1 of 3, and the unreadable line reading "lines of
+    the whole log"; a clone build's `ele checkpoint stats --no-sync --project
+    claude-ephant` printed no temp-directory line where the release printed
+    6, the same run without `--project` still 6;
+    `docs/checkpoint-and-ticket-audit.md` and the spec's Log bullet give both
+    scopes, `--help` naming neither count
 - [ ] edit-trial-result: read the trial. `ele checkpoint stats --classes` over
       the 14 days from the trial's start and over the 14 days before the date
       the option was turned on, each limited by `--project` to the
@@ -1166,7 +1191,6 @@ The code and the tools:
     claim nothing, so fewer replies are blocked into a checkpoint; if it
     reaches sessions inside this window, name it among what moved the figures
     for a reason outside this plan
-  - blocked: stats-project-words
   - after: 2027-01-01
   - done when both windows sit side by side under this item, requirement 4 has
     a verdict per class, each ruling is written here and each follow-on is a

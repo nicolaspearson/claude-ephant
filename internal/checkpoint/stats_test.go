@@ -154,12 +154,15 @@ func TestWriteStatsKeepsOnlyTheProjectAsked(t *testing.T) {
 	logPath := writeStatsLog(t,
 		statsRecord(`"repository":"/w/gateway",`, "[]", "full"),
 		statsRecord(`"repository":"/w/other",`, "[]", "small"),
+		statsRecord(`"repository":"/tmp/gateway",`, "[]", "full"),
+		statsRecord(`"repository":"/tmp/other",`, "[]", "full"),
+		statsRecord(`"repository":"/tmp/other",`, "[]", "full"),
 	)
 	var output bytes.Buffer
 
 	require.NoError(t, WriteStats(&output, logPath, StatsQuery{Project: filepath.Base, ProjectOnly: "gateway", Since: statsNow.AddDate(0, 0, -30)}))
 
-	require.True(t, strings.HasPrefix(output.String(), "Since 2026-09-20, project gateway: 1 checkpoint logged."), output.String())
+	require.True(t, strings.HasPrefix(output.String(), "Since 2026-09-20, project gateway: 1 checkpoint logged. The log starts 2026-10-20.\n\n1 run over a repository under a temp directory left out.\n\n"), output.String())
 	require.Contains(t, output.String(), "Mode: full 1, small 0.", output.String())
 }
 
@@ -293,7 +296,7 @@ func TestWriteStatsSkipsUnreadableLinesAndRunsBeforeTheWindow(t *testing.T) {
 
 	output := writeStats(t, logPath, 30)
 
-	require.True(t, strings.HasPrefix(output, "Since 2026-09-20: 1 checkpoint logged. The log starts 2026-09-01.\n\n6 log lines unreadable or missing a field the report reads; skipped.\n\nMode: full 1, small 0."), output)
+	require.True(t, strings.HasPrefix(output, "Since 2026-09-20: 1 checkpoint logged. The log starts 2026-09-01.\n\n6 lines of the whole log unreadable or missing a field the report reads; skipped.\n\nMode: full 1, small 0."), output)
 }
 
 func statsFinding(extra string, source string, severity string, verdict string) string {
