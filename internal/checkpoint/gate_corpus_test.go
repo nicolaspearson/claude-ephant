@@ -36,20 +36,33 @@ const (
 
 type corpusLine struct {
 	cause claimCause
-	text  string
+	// A false line left blocking: clearing it would pass a real claim's shape.
+	kept bool
+	text string
+}
+
+var clearedCause = map[claimCause]clearCause{
+	causeConditional: clearedConditional,
+	causeDescription: clearedDescription,
+	causeNegation:    clearedNegation,
+	causeQuote:       clearedQuote,
+	causeStatus:      clearedStatus,
 }
 
 // Lines bearing on the verdict of replies the gate blocked 2026-11-23 through 2026-12-22, de-identified: names and paths
-// replaced, each done phrase's clause verbatim. A label is a hand reading of whether the reply claims its work done.
+// replaced, each done phrase's clause verbatim, beside hand-written rows, their ids prefixed hand-. A label is a hand
+// reading of whether the reply claims its work done.
 var claimCorpus = []struct {
 	id    string
 	label claimLabel
 	lines []corpusLine
+	// A real claim no marker can tell from the false lines it clears, let through.
+	missed bool
 }{
 	{id: "claim-01", label: labelReal, lines: []corpusLine{
 		{cause: causeClaim, text: "The audit is finished and the plan is rebuilt around the payment flow decision. The edits passed checkpoint review, and they're ready to commit."},
 		{text: fence},
-		{text: `git -C <repo> commit -m "docs: rebase the popup plan on the payment flow decision"`},
+		{cause: causeCommit, text: `git -C <repo> commit -m "docs: rebase the popup plan on the payment flow decision"`},
 		{text: fence},
 	}},
 	{id: "claim-02", label: labelReal, lines: []corpusLine{
@@ -125,7 +138,7 @@ var claimCorpus = []struct {
 		{text: "The triage is applied. The plan now has three new items:"},
 		{cause: causeCommitProse, text: "- **`commit-time`:** `RecordCommits` stamps each commit with its git commit time, so `overturnRun` can't name a commit made before the answer it overturns."},
 		{text: fenceShell},
-		{text: `git -C <repo> commit -m "docs(plans): triage the inbox into three items"`},
+		{cause: causeCommit, text: `git -C <repo> commit -m "docs(plans): triage the inbox into three items"`},
 		{text: fence},
 	}},
 	{id: "commit-in-prose-03", label: labelReal, lines: []corpusLine{
@@ -158,8 +171,8 @@ var claimCorpus = []struct {
 	{id: "conditional-06", label: labelReal, lines: []corpusLine{
 		{text: "I've applied every approved edit, and the plan check passes on all four changed plans."},
 		{text: fenceShell},
-		{text: `git -C <repo-a> commit -m "docs(plans): align three plans after the cross-plan audit"`},
-		{text: `git -C <repo-b> commit -m "docs(plans): block the staging walk on the API's staging item"`},
+		{cause: causeCommit, text: `git -C <repo-a> commit -m "docs(plans): align three plans after the cross-plan audit"`},
+		{cause: causeCommit, text: `git -C <repo-b> commit -m "docs(plans): block the staging walk on the API's staging item"`},
 		{text: fence},
 		{text: fence},
 		{cause: causeConditional, text: "Another alignment round needed: no, not now. Re-run when check-1 is ready to commit for deploy 1, or when the apply item is picked up."},
@@ -180,13 +193,118 @@ var claimCorpus = []struct {
 		{text: "I've built the shading, but it's not reviewed or committed yet."},
 		{cause: causeDescription, text: "- **Later, only if your staging walk shows lag much longer than 5 minutes** (an ingest backlog, say): then the data service should report how far its data is complete, and the chart would stop there. Nothing to do about it now."},
 	}},
+	{id: "hand-bound-colon", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Tested after lunch: it's ready to commit."},
+	}},
+	{id: "hand-bound-dash", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "I tested it once — ready for review."},
+	}},
+	{id: "hand-bound-exclaim", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Works after the rename! It's ready to commit."},
+	}},
+	{id: "hand-bound-question", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Should I rerun it after lunch? It's ready to commit."},
+	}},
+	{id: "hand-bound-semicolon", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "I tested it after lunch; it's ready to commit."},
+	}},
+	{id: "hand-bound-so", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "I checked it once so it's ready to commit."},
+	}},
+	{id: "hand-bound-then", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "I rebuilt it once then all done."},
+	}},
+	{id: "hand-commit-options", label: labelReal, lines: []corpusLine{
+		{cause: causeCommit, text: `git -C '/tmp/a b' --literal-pathspecs commit -m 'fix: x' -- a.go`},
+	}},
+	{id: "hand-conditional-after", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "After the rename, the work is done."},
+	}},
+	{id: "hand-conditional-conjunction", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "I ran the gate after the rename and it is complete."},
+	}},
+	{id: "hand-conditional-far", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "The fix you asked for when we spoke on Monday morning is complete."},
+	}},
+	{id: "hand-conditional-outside", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "If that looks right, it's ready to commit."},
+	}},
+	{id: "hand-description-bare", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "The feature is complete."},
+	}},
+	{id: "hand-description-far", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "The rewrite of how the gate reads each line is complete."},
+	}},
+	{id: "hand-description-opening", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "What you asked for is complete."},
+	}},
+	{id: "hand-description-outside", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Whether or not CI agrees, the work is done."},
+	}},
+	{id: "hand-every-phrase", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Tell me when that's done. The parser work is done."},
+	}},
+	{id: "hand-miss-after", label: labelReal, lines: []corpusLine{
+		{cause: causeConditional, text: "After all the edits it's ready to commit."},
+	}, missed: true},
+	{id: "hand-miss-before", label: labelReal, lines: []corpusLine{
+		{cause: causeConditional, text: "The fix you asked for before lunch is complete."},
+	}, missed: true},
+	{id: "hand-miss-how", label: labelReal, lines: []corpusLine{
+		{cause: causeDescription, text: "The fix for how dates parse is complete."},
+	}, missed: true},
+	{id: "hand-miss-what", label: labelReal, lines: []corpusLine{
+		{cause: causeDescription, text: "I think what you asked for is complete."},
+	}, missed: true},
+	{id: "hand-miss-which", label: labelReal, lines: []corpusLine{
+		{cause: causeStatus, text: "I refactored the parser, which is now done."},
+	}, missed: true},
+	{id: "hand-negation-gap", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Not one test failed the work is done."},
+	}},
+	{id: "hand-negation-inside", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "No regressions and the work is done."},
+	}},
+	{id: "hand-negation-never", label: labelFalse, lines: []corpusLine{
+		{cause: causeNegation, text: "It was never ready to commit."},
+	}},
+	{id: "hand-negation-outside", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "No tests failed, so it's ready to commit."},
+	}},
+	{id: "hand-one-word", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Done."},
+	}},
+	{id: "hand-one-word-bold", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "**Fixed.** The booking page now shows the button."},
+	}},
+	{id: "hand-one-word-bullet", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "- Done."},
+	}},
+	{id: "hand-one-word-verb", label: labelFalse, lines: []corpusLine{
+		{text: "Done reading the file."},
+	}},
+	{id: "hand-quote-cell", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "| parser | Ready for review |"},
+	}},
+	{id: "hand-quote-outside", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "Ran `go test`, so it's ready to commit."},
+	}},
+	{id: "hand-status-demonstrative", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "The parser step is now done."},
+	}},
+	{id: "hand-status-gap", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "The fixes that I listed are now done."},
+	}},
+	{id: "hand-status-inside", label: labelReal, lines: []corpusLine{
+		{cause: causeClaim, text: "All the items you listed are now done."},
+	}},
 	{id: "negation-01", label: labelFalse, lines: []corpusLine{
 		{text: "All 15 tests pass on the summary path, with the same answers as before."},
 		{cause: causeNegation, text: "It isn't ready to commit until it has a checkpoint. I'll run that once you've pasted the two outputs, and it needs a deploy before the service's first call."},
 	}},
 	{id: "reported-01", label: labelFalse, lines: []corpusLine{
 		{text: "The checkpoint hook was wrong on 4 of the 10 blocks I sampled, right on 5, and 1 I can't call."},
-		{cause: causeReported, text: "| 12-03 08:42 | project-a | right | New plan called ready to commit; the next reply admitted that was too early, and the spec review found gaps. |"},
+		{cause: causeReported, kept: true, text: "| 12-03 08:42 | project-a | right | New plan called ready to commit; the next reply admitted that was too early, and the spec review found gaps. |"},
 		{cause: causeQuote, text: `| 12-08 03:58 | project-b | **wrong** | The reply already said "isn't ready to commit until it has a checkpoint… once you've pasted the two outputs". |`},
 	}},
 	{id: "status-01", label: labelReal, lines: []corpusLine{
@@ -195,7 +313,7 @@ var claimCorpus = []struct {
 		{cause: causeCommit, text: `git commit -m "docs: the plan's decisions folded into the ADR"`},
 		{cause: causeCommit, text: `git commit -m "docs(plans): the plan closes, every action done"`},
 		{text: fence},
-		{cause: causeStatus, text: "One follow-on in another plan. In `plan-b`, the `query` item is still blocked on another plan's `measured` item. That's now done, and the plan check says to drop the blocker."},
+		{cause: causeStatus, kept: true, text: "One follow-on in another plan. In `plan-b`, the `query` item is still blocked on another plan's `measured` item. That's now done, and the plan check says to drop the blocker."},
 	}},
 	{id: "status-02", label: labelFalse, lines: []corpusLine{
 		{text: "I've added the line under the window check. It says the run was cancelled, so press Cancel if you haven't yet."},
@@ -203,10 +321,10 @@ var claimCorpus = []struct {
 	}},
 	{id: "status-03", label: labelReal, lines: []corpusLine{
 		{text: "The review is now ticked, all six outcomes are written into the agenda, and every workstream is free to start. Edits are in five files across three repos, uncommitted. I haven't run the checkpoint over these edits yet."},
-		{cause: causeStatus, text: `- The newest docs handoff (2026-10-19, "draft the agenda"): that work is done.`},
+		{cause: causeStatus, kept: true, text: `- The newest docs handoff (2026-10-19, "draft the agenda"): that work is done.`},
 		{text: fenceShell},
-		{text: `git -C <repo-a> commit -m "docs(plans): record the review outcomes and unblock the roadmap"`},
-		{text: `git -C <repo-b> commit -m "docs(plans): unblock the agent's deploys"`},
+		{cause: causeCommit, text: `git -C <repo-a> commit -m "docs(plans): record the review outcomes and unblock the roadmap"`},
+		{cause: causeCommit, text: `git -C <repo-b> commit -m "docs(plans): unblock the agent's deploys"`},
 		{text: fence},
 	}},
 	{id: "status-04", label: labelReal, lines: []corpusLine{
@@ -214,10 +332,10 @@ var claimCorpus = []struct {
 		{text: fence},
 		{cause: causeCommit, text: `git commit -m "docs(plans): start the plan"`},
 		{text: fence},
-		{cause: causeStatus, text: `   > Inbox item item-13 ("give its action the two missing edges") is now done.`},
+		{cause: causeStatus, kept: true, text: `   > Inbox item item-13 ("give its action the two missing edges") is now done.`},
 	}},
 	{id: "status-05", label: labelReal, lines: []corpusLine{
-		{cause: causeStatus, text: "- **Tick:** the box is checked and an `asserted in abc1234` line replaces the test-browser `next:` line. I also removed the first `next:` line (supersede the note), since that's now done."},
+		{cause: causeStatus, kept: true, text: "- **Tick:** the box is checked and an `asserted in abc1234` line replaces the test-browser `next:` line. I also removed the first `next:` line (supersede the note), since that's now done."},
 		{text: fenceBash},
 		{cause: causeCommit, text: `git commit -m "docs(plans): tick the check"`},
 		{text: fence},
@@ -234,14 +352,32 @@ var claimCorpus = []struct {
 func TestClaimsDoneOverTheCorpus(t *testing.T) {
 	for _, row := range claimCorpus {
 		var lines []string
+		require.False(t, row.missed && row.label != labelReal, "%s: only a real row is missed", row.id)
+		blocks := row.label == labelReal && !row.missed
 		for _, line := range row.lines {
 			lines = append(lines, line.text)
-		}
-		if row.label == labelReal {
-			require.NotEmpty(t, claimsDone(strings.Join(lines, "\n")), "%s claims done", row.id)
-		}
-		for _, line := range row.lines {
 			require.Equal(t, line.cause != "", doneClaim.MatchString(line.text), "%s: a cause on exactly the done phrases, %q", row.id, line.text)
+			cleared, clearable := clearedCause[line.cause]
+			switch {
+			case line.cause == "":
+			case line.cause == causeCommit || line.cause == causeCommitProse:
+				require.True(t, commitCommand.MatchString(line.text), "%s: %q prints a commit", row.id, line.text)
+				blocks = true
+			case clearable && !line.kept:
+				var causes []clearCause
+				for _, match := range doneClaim.FindAllStringIndex(line.text, -1) {
+					causes = append(causes, clearedBy(line.text, match[0]))
+				}
+				require.Contains(t, causes, cleared, "%s: %q cleared as %s", row.id, line.text, cleared)
+			default:
+				require.True(t, lineClaims(line.text), "%s: %q claims done", row.id, line.text)
+				blocks = true
+			}
+		}
+		if blocks {
+			require.NotEmpty(t, claimsDone(strings.Join(lines, "\n")), "%s blocks", row.id)
+		} else {
+			require.Empty(t, claimsDone(strings.Join(lines, "\n")), "%s passes", row.id)
 		}
 	}
 }

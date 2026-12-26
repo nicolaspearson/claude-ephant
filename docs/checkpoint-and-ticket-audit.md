@@ -129,8 +129,16 @@ edit fell out of its transcript's last 400 lines before that session's next
 stop, files of a session with the gate off, and an ended session's uncommitted
 files. The gate never weighs ele's own data directory, even when `ELE_HOME`
 puts it inside the checkout. Offering a commit counts as saying the work is
-done, unless the commit is offered for later, as in "once the suite passes, you
-can commit". "Now done; two are left" reports progress, not done work.
+done, `git -C <dir> commit` included, unless the commit is offered for later,
+as in "once the suite passes, you can commit". So does a one-word "Done." or
+"Fixed.". "Now done; two are left" reports progress, not done work. Done words
+that claim nothing draw no block: "it isn't ready to commit", "an item which
+is now done", "tell me when that's done", "how far its data is complete", or
+done words in double quotes or inline backticks. "That's now done" still
+blocks, since it reads the same as "the parser step is now done". The other
+way, a real claim with "before", "when", "which" or "how" in its own clause
+can pass: "the fix you asked for before lunch is complete" reads the same as
+"once the work is done".
 
 When you say a change needs no checkpoint, Claude exempts its paths for the
 session with `ele checkpoint optout`. To turn the gate off entirely, in a

@@ -24,14 +24,42 @@ const (
 	transcriptTail = 400
 )
 
+type clearCause string
+
+const (
+	clearedConditional clearCause = "conditional"
+	clearedDescription clearCause = "description"
+	clearedNegation    clearCause = "negation"
+	clearedQuote       clearCause = "quote"
+	clearedStatus      clearCause = "status"
+)
+
+// -C <dir> and --option[=value] may stand before commit; -C reads -c <name=value> too, as both users compile this with
+// (?i). ele shell-quotes a root that needs it.
+const gitCommit = `git(\s+(-C\s+('([^']|'\\'')*'|"[^"]*"|\S+)|--[a-z-]+(=\S+)?))*\s+commit`
+
 var (
-	commitCommand = regexp.MustCompile(`(?i)git commit`)
-	doneClaim     = regexp.MustCompile(`(?i)git commit|ready (to|for) (commit|merge|review|ship)|(all|work is|that.s|now) done|is complete`)
+	// Each matches the start of a done phrase's clause, up to the phrase, where the phrase claims nothing.
+	conditionalClaim = regexp.MustCompile(`(?i)\b(once|when|after|until|if|before)\s+(\S+\s+){0,4}$`)
+	// A clause opening on the word is a free relative, "What you asked for is complete", a real claim.
+	embeddedClaim = regexp.MustCompile(`(?i)\w\s+(how(\s+(far|much|many|long))?|whether|what)\s+(\S+\s+){0,3}$`)
+	negatedClaim  = regexp.MustCompile(`(?i)\b(not|isn.t|aren.t|wasn.t|weren.t|never)\s+(yet\s+)?$`)
+	// A bare "that's now done" reads as a demonstrative, the shape of a real claim: only a plural verb marks "that" relative.
+	relativeClaim = regexp.MustCompile(`(?i)\b(which\s+((is|are|was|were)\s+)?|that\s+(are|were)\s+)$`)
+)
+
+var (
+	// A conjunction bounds a clause too, so "after the rename and it is complete" keeps its claim.
+	clauseBound   = regexp.MustCompile(`(?i)[,;:.!?—]|\b(and|but|so|then)\b`)
+	commitCommand = regexp.MustCompile(`(?i)` + gitCommit)
+	doneClaim     = regexp.MustCompile(`(?i)` + gitCommit + `|ready (to|for) (commit|merge|review|ship)|(all|work is|that.s|now) done|is complete|(^[\s>*_-]*|[.!?]\s+)[*_]*(done|fixed)\.[*_]*(\s|$)`)
 	laterCommit   = regexp.MustCompile(`(?i)\b(once|after|when)\b[^.!?]*\byou can (then )?commit\b`)
 	nothingLeft   = regexp.MustCompile(`(?i)\b(nothing|none|no|zero|0)\b[^.;,]*\b(left|remains?|to go)\b`)
 	// A pass label, not a fixed sentence: demanding the literal "quality review" and "prose audit" blocked turns that had just run the checkpoint.
-	prosePass    = regexp.MustCompile(`(?i)(prose|comments?)[[:space:]]*(audit|pass|review|sweep|—|-|:)`)
-	qualityPass  = regexp.MustCompile(`(?i)quality[[:space:]]*(review|pass|—|-|:)|bugs[[:space:]]+review`)
+	prosePass   = regexp.MustCompile(`(?i)(prose|comments?)[[:space:]]*(audit|pass|review|sweep|—|-|:)`)
+	qualityPass = regexp.MustCompile(`(?i)quality[[:space:]]*(review|pass|—|-|:)|bugs[[:space:]]+review`)
+	// Read over the line up to the phrase, since a quote spans clause bounds.
+	quotedClaim  = regexp.MustCompile("^([^\"]*\"[^\"]*\")*[^\"]*\"[^\"]*$|^([^`]*`[^`]*`)*[^`]*`[^`]*$|“[^”]*$")
 	skillInvoked = regexp.MustCompile(`(?i)\x1eTOOL Skill (ele:)?checkpoint|command-name>/?(ele:)?checkpoint|^\x1eTURN */(ele:)?checkpoint`)
 	// A count of what is left, "now done; two are left", reports a step; a bare "left" does not, as in "changes left in the working tree".
 	stillLeft = regexp.MustCompile(`(?i)\b(are|is) (still )?left\b|\bleft to (do|go)\b|\b(one|two|three|four|five|[0-9]+) (more )?(remains?|to go)\b|\bstill to (do|go|come)\b`)
@@ -157,7 +185,8 @@ func claimsDone(text string) string {
 			if commit == "" {
 				commit = line
 			}
-		case !stillLeft.MatchString(line) || nothingLeft.MatchString(line):
+		case stillLeft.MatchString(line) && !nothingLeft.MatchString(line):
+		case lineClaims(line):
 			return line
 		}
 	}
@@ -165,6 +194,40 @@ func claimsDone(text string) string {
 		return ""
 	}
 	return commit
+}
+
+func clearedBy(line string, start int) clearCause {
+	prefix := line[:start]
+	if quotedClaim.MatchString(prefix) {
+		return clearedQuote
+	}
+	clause := prefix
+	if bounds := clauseBound.FindAllStringIndex(prefix, -1); len(bounds) > 0 {
+		clause = prefix[bounds[len(bounds)-1][1]:]
+	}
+	for _, marker := range []struct {
+		cause   clearCause
+		pattern *regexp.Regexp
+	}{
+		{cause: clearedConditional, pattern: conditionalClaim},
+		{cause: clearedDescription, pattern: embeddedClaim},
+		{cause: clearedNegation, pattern: negatedClaim},
+		{cause: clearedStatus, pattern: relativeClaim},
+	} {
+		if marker.pattern.MatchString(clause) {
+			return marker.cause
+		}
+	}
+	return ""
+}
+
+func lineClaims(line string) bool {
+	for _, match := range doneClaim.FindAllStringIndex(line, -1) {
+		if clearedBy(line, match[0]) == "" {
+			return true
+		}
+	}
+	return false
 }
 
 func finalText(turn string) string {

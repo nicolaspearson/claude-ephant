@@ -172,36 +172,67 @@ blocks again once the change has run for a month.
   cannot clear a false line without passing a real reply, the line stays a
   block, listed under claim-rules with the user's ruling, since a real claim
   let through reports unreviewed work as done, worse than a session arguing
-  with the gate
+  with the gate. A hand-written real claim with a marker's word in its own
+  clause, "The fix you asked for before lunch is complete.", passes, a
+  known miss listed under claim-rules: no pattern tells it from the corpus
+  lines its marker clears, and no real reply among the 166 blocks has its
+  shape (ruled 2026-12-26, at claim-rules' checkpoint)
+  - rejected: the conditional and "which" markers dropped, because 9 of the
+    11 false lines the rules clear would keep blocking
+  - rejected: only "after", "before" and "which" dropped, because "when we
+    started is complete" still passes and conditional-03 and status-02 keep
+    blocking
   - rejected: the rule with the fewest wrong verdicts overall, because it
     may trade a real claim for several false ones
 - One named pattern per cause, beside `stillLeft` and `laterCommit`, each
   with its own rows, so a cause's rows show which pattern clears them. A
   marker reads only within the done phrase's clause, bounded by `,`, `;`,
-  `:`, `.`, `—` or the line's ends, and only in the place its cause names:
-  a negator directly before the phrase ("isn't ready", "not yet done"); a
-  relative pronoun directly before the phrase's verb ("which is now done",
-  "items that are now done"); an embedded-question word or a conditional
-  word directly before the phrase's subject ("how far its data is
-  complete", "Tell me when that's done", "once the work is done"); or the
-  phrase inside quotes or inline backticks, a table cell's included. A bare
-  table cell is no quote. Each pattern also gets hand-written real rows,
-  its marker word in a claiming sense, both outside the phrase's clause
-  ("If that looks right, it's ready to commit.", "No tests failed, so it's
-  ready to commit.", "After the rename, the work is done.") and inside it
-  ("No regressions and the work is done.", "All the items you listed are
-  now done.", "| parser | Ready for review |"), labelled real. The
-  2026-11-03 ruling stands as the spec's done-claim bullet holds it, and no
-  new rule clears a line matching `commitCommand`
-- A line that is only a one-word report, "Fixed." or "Done.", is a done
-  claim, so a reply whose only real claim is that word still blocks once its
-  false phrase is cleared, as the baseline's "Fixed." reply must. It can
-  draw blocks the corpus never saw, since the corpus holds only replies the
-  gate blocked; the re-measure counts them
+  `:`, `.`, `!`, `?`, `—`, "and", "but", "so", "then" or the line's ends;
+  the four words bound it because "I ran the gate after the rename and it is
+  complete" claims (ruled 2026-12-26, at claim-rules' checkpoint); and a
+  marker reads only in the place its cause names: a negator directly before
+  the phrase ("isn't ready", "not yet done"); a relative pronoun directly
+  before the phrase's verb ("which is now done", "items that are now done");
+  an embedded-question word or a conditional word directly before the
+  phrase's subject ("how far its data is complete", "Tell me when that's
+  done", "once the work is done"); or the phrase inside quotes or inline
+  backticks, a table cell's included. A bare table cell is no quote. Each
+  pattern also gets hand-written real rows, its marker word in a claiming
+  sense, both outside the phrase's clause ("If that looks right, it's ready
+  to commit.", "No tests failed, so it's ready to commit.", "After the
+  rename, the work is done.") and inside it ("No regressions and the work is
+  done.", "All the items you listed are now done.", "| parser | Ready for
+  review |"), labelled real. The 2026-11-03 ruling stands as the spec's
+  done-claim bullet holds it, and no new rule clears a line matching
+  `commitCommand`. "before" is a conditional word, and "how far", "how
+  much", "how many" and "how long" each an embedded-question word, since
+  conditional-03 and description-01 claim nothing (ruled 2026-12-26, at
+  claim-rules' premise check)
+- `commitCommand`, and `doneClaim`'s `git commit` alternative, read `git`
+  followed by its global options before `commit`, `-C <dir>` and
+  `--literal-pathspecs` among them, so a printed `git -C <dir> commit`
+  claims done: without it conditional-06, a real reply, passes once its
+  conditional line clears. A reply re-printing `ele checkpoint commits`
+  output becomes a commit claim, which a recorded checkpoint already passes
+  (ruled 2026-12-26, at claim-rules' premise check)
+  - rejected: conditional-06's conditional line kept blocking by ruling,
+    because a printed `git -C` commit would stay unseen as a claim
+  - rejected: a separate item after claim-rules, because claim-rules would
+    pass conditional-06 until it landed
+- A one-word sentence, "Fixed." or "Done.", is a done claim where it opens a
+  line, after any list, quote or emphasis marks, or follows a sentence's
+  end, so a reply whose only real claim is that word still blocks once its
+  false phrase is cleared, as the baseline's "Fixed." reply must, its word
+  sharing the line with the conditional. It can draw blocks the corpus never
+  saw, since the corpus holds only replies the gate blocked; the re-measure
+  counts them
   - rejected: the reply listed as a known miss, because Requirement 3 would
     carry a named exception
   - rejected: the reply's conditional line kept blocking, because no pattern
     tells it from the other conditional rows, which would drop the cause
+  - rejected: a line that is only the word, because the baseline's "Fixed."
+    shares its line with the conditional (ruled 2026-12-26, at claim-rules'
+    premise check)
 - The gate records every line a new rule clears, with the cause that cleared
   it, the repository and the time, redacted and cut as the Claim line is,
   where an ele command lists the records for a window. Nothing else records
@@ -578,7 +609,7 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     table of all 166 blocks and `reply` events per local day are under this
     item; a grep of the corpus finds no window project, product, people or
     package name and no path; the user read both tables
-- [ ] claim-rules: the patterns and their markers, as Decisions says: the
+- [x] claim-rules: the patterns and their markers, as Decisions says: the
   negation, status, description, conditional or future, and quote causes,
   the conditional words "once", "when", "after", "until" and "if", the
   embedded-question words "how", "whether" and "what", and the one-word
@@ -591,6 +622,55 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
   claim, docs/checkpoint-and-ticket-audit.md's Stop hook
   gate section, and /self-audit's Claim step, its rules and its list of
   causes
+  - as of 2026-12-26, the user's rulings at the premise check, in Decisions:
+    the conditional words take "before", the embedded-question words "how
+    far", "how much", "how many" and "how long"; the one-word report is a
+    one-word sentence anywhere on a line; `commitCommand` and `doneClaim`
+    read git's global options before `commit`. Kept blocking, each a false
+    line that clearing would pass a real claim's shape through: the status
+    lines of status-01, -03, -04 and -05, demonstrative ("That's now done",
+    "that work is done") or blockquoted, the shape of "The parser step is
+    now done."; and reported-01's first line, reported speech with no marker
+  - as of 2026-12-26, premise check at 4982b52: internal/checkpoint
+    `claimsDone` judges each line whole; only `stillLeft` clears one, so
+    each marker needs a clearing branch. No corpus line holds two
+    `doneClaim` matches. `TestClaimsDoneOverTheCorpus` asserts real rows
+    only; asserting every row's label needs a false-row check, a
+    hand-written mark and a way to exempt a line kept by ruling. None of
+    cmd/ele's gate hook phrases moves under Decisions' markers, but a
+    status marker reading "is now done" would pass its "The parser step is
+    now done.", a real claim
+  - as of 2026-12-26, at 4982b52: Decisions' markers clear conditional-01,
+    -04, -08, -09, negation-01, status-02, status-06 and reported-01's
+    quoted line. conditional-05 and -07 ("once the work is done") need a
+    determiner between marker and phrase, conditional-06 ("when check-1 is
+    ready") a subject word and a verb, description-01 "how far" before its
+    subject. Not cleared: conditional-03 ("before"), reported-01's first
+    line (reported speech, no marker), and the demonstrative status lines of
+    status-01, -03, -04 and -05 ("That's now done", "that work is done", a
+    blockquoted "is now done"), the shape of a real claim. status-03 thus
+    keeps blocking through its status line, whatever `commitCommand` reads
+  - as of 2026-12-26, at 4982b52: `commitCommand` matches neither
+    `git -C <dir> commit` nor the `git -C <root> --literal-pathspecs commit`
+    internal/checkpoint `WriteCommits` prints, ele's only printed commit
+    command
+  - as of 2026-12-26, the user's rulings at the checkpoint, in Decisions:
+    the clause bounds take `!`, `?`, "and", "but", "so" and "then"; known
+    misses, hand-written real claims a marker clears because its word sits
+    in their own clause, each a `missed` row of the corpus: hand-miss-after
+    ("After all the edits it's ready to commit."), hand-miss-before and
+    hand-miss-which, shown with the ruling, and hand-miss-how and
+    hand-miss-what, added under it after. An embedded-question word now
+    needs another word before it in its clause, so "What you asked for is
+    complete." blocks
+  - as of 2026-12-26: the `git commit` named in prose on
+    commit-in-prose-01's line keeps that false reply blocking, as Out of
+    scope rules; the prose commit lines of claim-09, commit-fenced-01, -02,
+    commit-in-prose-02 and -03 sit in real replies, which block whatever
+    they read
+  - as of 2026-12-26: over all 166 blocks of the baseline window, the rules
+    block every real reply, 153, and clear 11 of the 13 false ones;
+    reported-01 and commit-in-prose-01 still block
   - done when the corpus test passes with every real reply and near-miss row
     blocking and every false line cleared, or kept and listed under this
     item by its corpus row with the user's ruling, a commit-in-prose line
@@ -598,13 +678,24 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     its rows in `TestGatePatternsMatchTheirWordings` go red when that
     cause's pattern is mutated; the baseline's "Fixed." reply blocks; and
     the cmd/ele gate hook tests pass unchanged
+  - asserted in the claim-rules commit: internal/checkpoint
+    `TestClaimsDoneOverTheCorpus` passes over the 37 corpus rows and 35
+    hand-written ones: every real row blocks except the five `missed` known
+    misses, and every false line is cleared by its labelled cause except the
+    five kept by ruling and commit-in-prose-01's prose line.
+    `TestGatePatternsMatchTheirWordings` holds rows for each new pattern.
+    Each marker pattern and its gap, the ruled words "before", "how far",
+    "how much", "how many", "how long" and "never", each clause bound, and
+    the one-word and git option forms go red through `ele mutate` on the
+    final pattern text. conditional-02's "Fixed." blocks, and cmd/ele's gate
+    hook tests pass unchanged. Over all 166 baseline blocks, the rules block
+    all 153 real replies and clear 11 of the 13 false ones
 - [ ] claim-cleared: the record of cleared lines and the command listing
   it, as Decisions says, its home, an event kind or ele's hook log, chosen
   at build. The same change updates the spec's done-claim bullet,
   design.md's Events section where the record is an event,
   docs/data-and-privacy.md's account of what ele stores, and the command's
   page under docs/
-  - blocked: claim-rules
   - done when a cmd/ele gate hook test asserts a reply whose only done
     phrase a new rule clears passes and leaves a record naming the line,
     redacted and cut, and its cause; the listing command prints it within
@@ -620,7 +711,7 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
   false. The same change updates the Gate blocks done line and the Figures
   line that name only unchecked blocks, the skill's description and
   CONTRIBUTING.md's line on what it sorts
-  - blocked: claim-rules, claim-cleared
+  - blocked: claim-cleared
   - done when a /self-audit run over the baseline window reports the
     claim-word cause per block across checkpointed and unchecked blocks,
     matching claim-corpus's per-block table, each difference named by its
@@ -661,14 +752,6 @@ claim-rules reaches the user's sessions.
   this plan
 
 ## Inbox
-
-- 2026-12-26, from claim-corpus: `commitCommand` does not match
-  `git -C <dir> commit`, so conditional-06 and status-03, both real, pass
-  once claim-rules clears conditional and status lines
-- 2026-12-26, from claim-corpus: conditional-02's "Fixed." shares its line
-  with the conditional, so a one-word report read as a whole line misses it
-- 2026-12-26, from claim-corpus: conditional-03's marker is "before", not
-  among claim-rules' conditional words
 
 ## Out of scope
 
