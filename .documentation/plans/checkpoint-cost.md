@@ -1593,9 +1593,17 @@ quality held."
       plan, hint-decision's rulings included. A requirement not met goes to
       the user, as the Decisions say, and the question of a proof subagent is
       put again with the evidence levels
-  - blocked: the release carrying log-vocabulary
-  - next: when the release carrying log-vocabulary ships, replace the
-    `blocked:` line with `after:` 14 days past its date
+  - after: 2027-01-06 13:47Z
+  - as of 2026-12-26: v1.10.0, published 2026-12-23 13:47Z, carries
+    log-vocabulary (5821063), so the window runs from then to 2027-01-06
+    13:47Z
+  - triaged from the inbox, 2026-12-26: plan-review-asks/loop-ask-rounds
+    cuts review passes in /ele:plan new and /ele:spec, which may move the
+    launch and token counts this item reads, and gate-done-claims/claim-rules
+    clears done-claim words that claim nothing, so fewer replies are blocked
+    into a checkpoint; each that ships inside the window is named among the
+    reasons outside this plan, unchecked whether the counts include
+    plan-review launches
   - as of 2026-12-23: log-vocabulary, the last blocker, ticked in afddb6b,
     which no release carries: the installed ele is v1.9.0, released before
     it and refusing its version-4 log records. The window has not opened, so
@@ -1667,17 +1675,6 @@ quality held."
       .documentation/plans/checkpoint-cost.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-23, from plan-review-asks' start:
-  claude-ephant/plan-review-asks/loop-ask-rounds cuts review passes in
-  /ele:plan new and /ele:spec, which may move the launch and token counts
-  cost-after reads; if it ships inside cost-after's window, name it among the
-  reasons outside this plan, unchecked whether those counts include
-  plan-review launches
-- 2026-12-23, from gate-done-claims' start:
-  claude-ephant/gate-done-claims/claim-rules clears done-claim words that
-  claim nothing, so fewer replies are blocked into a checkpoint; if it ships
-  inside cost-after's window, name it among the reasons outside this plan
 
 ## Out of scope
 
