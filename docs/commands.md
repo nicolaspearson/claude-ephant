@@ -615,7 +615,10 @@ or command; a checkpoint run also opens at an `ele checkpoint freeze` with
 owner, project, session or window; `--no-sync` reads without syncing first. A
 hook block or injection carries `eleVersion` in its attributes: the ele that
 session was running at the time, as its hooks recorded it, which is not always
-the hook that made the event. Events from before ele recorded it have none.
+the hook that made the event. Events from before ele recorded it have none. A
+checkpoint gate's block also carries `changed`, the paths it named, and
+`claimLine`, the reply line it read as a done claim; blocks from before the
+gate named one have no `claimLine`.
 
 ```text
 ele usage [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--no-sync]

@@ -256,6 +256,35 @@ func TestRunCheckpointGateLeavesAWritingTabsPathsToTheTab(t *testing.T) {
 	}
 }
 
+func TestRunCheckpointGateNamesTheLineItReadAsAClaim(t *testing.T) {
+	const secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB"
+	long := "Token " + secret + " is set, " + strings.Repeat("x", 300) + " ready to commit."
+	for name, test := range map[string]struct {
+		claim string
+		reply string
+	}{
+		"commit claim names its first git commit line": {
+			claim: `git commit -m "a"`,
+			reply: "Commit with:\n```sh\ngit commit -m \"a\"\n```\nor\n```sh\ngit commit -m \"b\"\n```",
+		},
+		"done phrase below a git commit line": {claim: "Ready to commit.", reply: "```sh\ngit commit -m \"a\"\n```\nReady to commit."},
+		"long line with a secret":             {claim: string([]rune("Token [redacted:github] is set, " + strings.Repeat("x", 300))[:300]) + "…", reply: long},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := hookRepository(t)
+			snapshotHook(t)
+			dirty(t, root)
+
+			output := gateHook(t, transcriptFile(t, "PROMPT:go", editMain, test.reply), false)
+
+			var block stopOutput
+			require.NoError(t, json.Unmarshal([]byte(output), &block), output)
+			require.Contains(t, block.HookSpecificOutput.AdditionalContext, "\n\nChanged: main.go\n\nClaim: "+test.claim+"\n\nThe `ele:checkpoint` skill")
+			require.NotContains(t, block.HookSpecificOutput.AdditionalContext, secret)
+		})
+	}
+}
+
 func TestRunCheckpointGateNamesWhatMovedAndLogsTheBlock(t *testing.T) {
 	root := hookRepository(t)
 	snapshotHook(t)
@@ -267,7 +296,7 @@ func TestRunCheckpointGateNamesWhatMovedAndLogsTheBlock(t *testing.T) {
 	var block stopOutput
 	require.NoError(t, json.Unmarshal([]byte(output), &block), output)
 	require.Equal(t, "Stop", block.HookSpecificOutput.HookEventName)
-	require.Contains(t, block.HookSpecificOutput.AdditionalContext, "no checkpoint was reported.\n\nChanged: coverage.out main.go\n\n")
+	require.Contains(t, block.HookSpecificOutput.AdditionalContext, "no checkpoint was reported.\n\nChanged: coverage.out main.go\n\nClaim: Ready to commit:\n\n")
 	require.Contains(t, block.HookSpecificOutput.AdditionalContext, "The `ele:checkpoint` skill reviews work before it is reported done.")
 	require.Contains(t, block.HookSpecificOutput.AdditionalContext, "`ele checkpoint optout '"+root+"' \"<glob>\" ...`")
 	logged, err := os.ReadFile(os.Getenv("HOOK_LOG"))

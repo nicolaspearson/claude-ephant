@@ -190,6 +190,29 @@ func TestEventsFollowAHookBlockToItsReply(t *testing.T) {
 	}, follow)
 }
 
+func TestEventsFollowANotesAskPastAGateBlockWhoseClaimLineNamesRemember(t *testing.T) {
+	root := t.TempDir()
+	projects := filepath.Join(root, "projects")
+	line := func(minute string, body string) string {
+		return `{"sessionId":"s1","timestamp":"2026-10-15T10:` + minute + `:00Z","uuid":"u` + minute + `",` + body + "}\n"
+	}
+	call := func(minute string, name string, input string) string {
+		return line(minute, `"type":"assistant","message":{"content":[{"type":"tool_use","name":"`+name+`","input":`+input+`}]}`)
+	}
+	write(t, filepath.Join(projects, "-w", "s1.jsonl"), call("00", "Skill", `{"skill":"tdd"}`)+call("01", "Edit", `{"file_path":"/w/a.go"}`)+
+		line("02", `"type":"attachment","attachment":{"type":"hook_additional_context","hookEvent":"Stop","hookName":"Stop","content":["Files changed this turn, the reply says the work is done, and no checkpoint was reported.\n\nChanged: a.go\n\nClaim: All done; /ele:remember next."]}`)+
+		line("03", `"type":"user","isMeta":true,"message":{"content":"Stop hook feedback:\nFollow /ele:remember's Propose section now."}`))
+	index := open(t, filepath.Join(root, "ele.db"))
+	update(t, index, projects, filepath.Join(root, "archive"), ownermap.OwnerMap{})
+
+	events, _, err := index.Events(context.Background(), dto.EventQuery{Kind: "hook-block"})
+	require.NoError(t, err)
+	require.Len(t, events, 2)
+	require.Equal(t, "All done; /ele:remember next.", events[0].Attributes["claimLine"])
+	require.Equal(t, "edits", events[1].Attributes["work"], "the gate's block starts no work window")
+	require.Equal(t, "tdd", events[1].Attributes["skill"], "the gate's block bounds no skill lookback")
+}
+
 func TestEventsFollowANotesAskSentBesideTheGatesBlock(t *testing.T) {
 	root := t.TempDir()
 	projects := filepath.Join(root, "projects")

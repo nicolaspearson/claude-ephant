@@ -224,6 +224,7 @@ func TestUpdateKeepsNoFragmentOfASecretTheCutSplits(t *testing.T) {
 	for name, transcriptLine := range map[string]string{
 		"agent description":        toolLine("Agent", `"description":"`+straddling+`","subagent_type":"general-purpose"`),
 		"hook block changed paths": strings.Replace(line("user", "/w", `"Stop hook feedback:\nreason\nChanged: a.go `+secret+`"`), `"cwd"`, `"isMeta":true,"cwd"`, 1),
+		"hook block claim line":    strings.Replace(line("user", "/w", `"Stop hook feedback:\nreason\nClaim: `+straddling+`"`), `"cwd"`, `"isMeta":true,"cwd"`, 1),
 		"hook block reason":        strings.Replace(line("user", "/w", `"Stop hook feedback:\n`+straddling+`"`), `"cwd"`, `"isMeta":true,"cwd"`, 1),
 		"tool input":               toolLine("Bash", `"command":"`+straddling+`"`),
 		"tool input as JSON":       toolLine("Mystery", `"payload":"`+straddling+`"`),

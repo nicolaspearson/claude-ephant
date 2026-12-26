@@ -87,7 +87,8 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 	if len(moved) == 0 || Covered(ctx, input.Root, now, moved) || Open(ctx, input.Root, input.Session) || OptedOut(ctx, input.Root, input.Session, moved) {
 		return ""
 	}
-	if !claimsDone(finalText(turn)) || anyLine(skillInvoked, withoutBash(turn)) {
+	claim := claimsDone(finalText(turn))
+	if claim == "" || anyLine(skillInvoked, withoutBash(turn)) {
 		return ""
 	}
 	// Spoken text only: a prompt naming the quality and prose passes is not them run.
@@ -99,6 +100,7 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 		moved = moved[:blockedChanged]
 	}
 	return "Files changed this turn, the reply says the work is done, and no checkpoint was reported.\n\nChanged: " + strings.Join(moved, " ") +
+		"\n\nClaim: " + transcript.Truncate(claim) +
 		"\n\nThe `ele:checkpoint` skill reviews work before it is reported done.\n\nWork not done — mid-task, waiting on the user, or an investigation — is not a checkpoint: the reply says so and what remains, and the turn ends.\n\nWork the user said needs no checkpoint has its paths exempted for this session with `ele checkpoint optout " + shellQuote(input.Root) + " \"<glob>\" ...`"
 }
 
@@ -146,18 +148,23 @@ func anyLine(pattern *regexp.Regexp, text string) bool {
 	return false
 }
 
-func claimsDone(text string) bool {
-	commit := false
+func claimsDone(text string) string {
+	commit := ""
 	for line := range strings.SplitSeq(text, "\n") {
 		switch {
 		case !doneClaim.MatchString(line):
 		case commitCommand.MatchString(line):
-			commit = true
+			if commit == "" {
+				commit = line
+			}
 		case !stillLeft.MatchString(line) || nothingLeft.MatchString(line):
-			return true
+			return line
 		}
 	}
-	return commit && !anyLine(laterCommit, text)
+	if anyLine(laterCommit, text) {
+		return ""
+	}
+	return commit
 }
 
 func finalText(turn string) string {

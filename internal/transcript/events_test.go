@@ -122,6 +122,12 @@ func TestParseEvents(t *testing.T) {
 			name:    "stop hook block",
 		},
 		{
+			entries: 0,
+			events:  []dto.TranscriptEvent{event(EventHookBlock, "Stop", map[string]any{"changed": []string{"a.go"}, "claimLine": "Ready to commit.", "reason": "Files changed this turn, the reply says the work is done, and no checkpoint was reported."})},
+			line:    `{"type":"attachment",` + base + `,"attachment":{"type":"hook_additional_context","hookEvent":"Stop","hookName":"Stop","content":["Files changed this turn, the reply says the work is done, and no checkpoint was reported.\n\nChanged: a.go\n\nClaim:   Ready   to commit.\n\nThe ele:checkpoint skill reviews work."]}}`,
+			name:    "stop hook block naming its claim line",
+		},
+		{
 			entries: 1,
 			events:  nil,
 			line:    `{"type":"assistant","isSidechain":true,` + base + `,"message":{"content":[{"type":"text","text":"subagent prose"}]}}`,

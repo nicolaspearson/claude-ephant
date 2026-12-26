@@ -109,7 +109,9 @@ reported, ele's Stop hook keeps the turn going once and points Claude at
 `/ele:checkpoint`. A checkpoint run still open, a turn that ran the checkpoint
 skill, or a reply naming both a quality and a prose pass also lets the turn
 end. It goes out the same way as the notes ask, which your terminal shows as
-`Stop hook feedback:`, not as a hook error.
+`Stop hook feedback:`, not as a hook error. The block names the reply line it
+read as the done claim on a `Claim:` line, so a block that looks wrong shows
+which words drew it.
 Mid-task work, an investigation or a turn waiting on you is not a checkpoint,
 and Claude says so rather than running one.
 

@@ -34,6 +34,7 @@ var (
 var (
 	// Older checkpoint blocks split the paths into "Tracked, dirty" and "Untracked, new", either alone.
 	changedPaths = regexp.MustCompile(`(?m)^(?:Changed|Tracked, dirty|Untracked, new): *(.*\S)`)
+	claimLine    = regexp.MustCompile(`(?m)^Claim: *(.*\S)`)
 	commandName  = regexp.MustCompile(`<command-name>/?([^<\s]+)</command-name>`)
 	hookFeedback = regexp.MustCompile(`^([A-Za-z]+) hook feedback:`)
 	reviewerFile = regexp.MustCompile(`reviewers/([a-z-]+)\.md`)
@@ -174,6 +175,9 @@ func hookBlockAttributes(said string) map[string]any {
 	}
 	if changed != nil {
 		attributes["changed"] = changed
+	}
+	if match := claimLine.FindStringSubmatch(said); match != nil {
+		attributes["claimLine"] = Truncate(match[1])
 	}
 	return attributes
 }

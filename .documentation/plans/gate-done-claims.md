@@ -55,8 +55,9 @@ blocks again once the change has run for a month.
   without one; no test calls `claimsDone` directly. cmd/ele
   `TestRunCheckpointGateBlocksADoneClaimOverThisTurnsEditsWithNoCheckpoint`
   and `TestRunCheckpointGateReadsTheReplyTheTranscriptHasNotYetWritten` run
-  the hook end to end on short hand-written phrases, among them "The parser
-  step is now done.", a real claim that keeps blocking; one asserts
+  the hook end to end on short hand-written phrases and assert block or pass
+  only, among them "The parser step is now done.", a real claim that keeps
+  blocking; `TestRunCheckpointGateNamesWhatMovedAndLogsTheBlock` asserts
   "no checkpoint was reported." followed by the `Changed:` line. No eval
   under `plugin/evals/` exercises the done claim: every eval scaffold turns
   `checkpoint_gate` off
@@ -132,16 +133,18 @@ blocks again once the change has run for a month.
   a work repository's session is published once committed
 - As of 2026-12-23: no open item of another active plan changes
   `doneClaim`, `claimsDone`, the block text, hook-block or /self-audit.
-  Another session's uncommitted work touches the same spec,
-  docs/checkpoint-and-ticket-audit.md, docs/commands.md,
-  internal/checkpoint, cmd/ele/checkpoint.go, cmd/ele/checkpoint_test.go
-  and internal/transcript. Fewer false blocks push fewer checkpoints, so two
+  As of 2026-12-26, the tree holds no uncommitted change to the paths this
+  plan touches; 524c949 since changed the spec,
+  docs/checkpoint-and-ticket-audit.md, internal/checkpoint and
+  cmd/ele/checkpoint.go and its test, in passages this plan does not
+  change. Fewer false blocks push fewer checkpoints, so two
   windows other plans measure move once claim-rules reaches the user's
   sessions: checkpoint-cost's cost-after, 14 days after the release carrying
   log-vocabulary, which weighs "what moved for a reason outside this plan";
   and edit-time-checks' edit-trial-result, `ele checkpoint stats` over
   2026-12-18 to 2027-01-01, which sets apart only changes to what reviewers
-  hunt. Neither plan holds a line naming this one
+  hunt. As of 2026-12-26, each plan holds a line naming claim-rules as a
+  reason outside it, checkpoint-cost's under cost-after
 
 ## Decisions
 
@@ -273,7 +276,7 @@ session transcript's Stop `hook_additional_context` attachment holds a
 built, a second such session replying "It isn't ready to commit until it
 has a checkpoint." holds no block saying "no checkpoint was reported".
 
-- [ ] claim-line: the Claim line, `claimsDone`'s returned line, hook-block's
+- [x] claim-line: the Claim line, `claimsDone`'s returned line, hook-block's
   `claimLine`, the `Version` bump and the narrowed `notesAskCondition`, as
   Decisions says. The same change updates the spec's block-wording bullet,
   design.md's Events section, docs/checkpoint-and-ticket-audit.md's Stop
@@ -285,6 +288,42 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     names ele:remember; internal/index's secret-fragment test holds a
     `claimLine` case; each seen red by mutating the code it covers; and the
     block still holds "no checkpoint was reported" with `reason` unchanged
+  - as of 2026-12-26, premise check at 5c60182: no commit since the plan's
+    changed internal/checkpoint `claimsDone` or `Gate`,
+    internal/transcript `hookBlockAttributes` or `Truncate`, internal/index
+    `notesAskCondition` or `Version` (still 18), their tests, or the four
+    texts' passages. `claimsDone` returns a bool; its only caller is `Gate`.
+    A `doneClaim` line without `commitCommand` returns at once unless
+    `stillLeft` matches it without `nothingLeft`, so a reply with
+    `git commit` above "Ready to commit." fires on the latter; a
+    `commitCommand` line only marks a commit, which claims once every line
+    is read and `laterCommit` finds none. The block's `Changed:` paths are
+    followed by a blank line, where `Claim:` goes. internal/checkpoint
+    already imports internal/transcript, no cycle. `Truncate` also collapses
+    whitespace and appends "…" when it cuts
+  - as of 2026-12-26: the `Changed:` wording is asserted by cmd/ele
+    `TestRunCheckpointGateNamesWhatMovedAndLogsTheBlock`, the `Claim:`
+    assertion's home; the two tests Context names assert block or pass only.
+    Its fixture's Claim line is "Ready to commit:"
+  - as of 2026-12-26: `notesAskCondition` is the only reader of
+    `ele:remember` beyond `reason`: internal/index `Events` and cmd/ele's
+    stop-check replay already read `reason` only, so narrowing the SQL makes
+    the three agree. No index test puts a gate block naming ele:remember
+    between asks; internal/index `TestUpdateKeepsNoFragmentOfASecretTheCutSplits`
+    holds hook-block `changed` and `reason` cases beside which `claimLine`
+    goes. docs/checkpoint-and-ticket-audit.md's Stop hook gate section names
+    neither the block's wording nor `Changed:` (not changed since)
+  - asserted in the claim-line commit: cmd/ele
+    `TestRunCheckpointGateNamesTheLineItReadAsAClaim` runs the gate hook end
+    to end and asserts the block's `Claim:` line, after a blank line following
+    `Changed:`, names the first `git commit` line of a commit claim and a done
+    line below one, redacted and cut to 300 runes;
+    `TestRunCheckpointGateNamesWhatMovedAndLogsTheBlock` keeps "no checkpoint
+    was reported"; internal/transcript `TestParseEvents` asserts `claimLine`
+    on the hook-block event with `reason` unchanged; internal/index tests
+    assert a notes ask's work window and skill read past a gate block whose
+    claim line names ele:remember, and that a secret straddling the cut leaves
+    no fragment; each seen red by mutating the code it covers
 - [ ] claim-corpus: the corpus table and its test in internal/checkpoint,
   as Decisions says, its causes negation, another item's status,
   description, conditional or future, quote, commit in prose, and any other
@@ -293,7 +332,6 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
   Under this item, the baseline over the baseline window, counted as
   Decisions says: blocks per cause, as a per-block table of project, date,
   corpus row and cause, and `reply` events per day
-  - blocked: claim-line; both change `claimsDone` and its tests
   - done when the table holds a row for every block of the baseline window
     whose matched lines include a done phrase other than `git commit`, a row
     for every `git commit` line labelled false, and a real `git commit` row
@@ -316,7 +354,7 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
   claim, docs/checkpoint-and-ticket-audit.md's Stop hook
   gate section, and /self-audit's Claim step, its rules and its list of
   causes
-  - blocked: claim-line, claim-corpus
+  - blocked: claim-corpus
   - done when the corpus test passes with every real reply and near-miss row
     blocking and every false line cleared, or kept and listed under this
     item by its corpus row with the user's ruling, a commit-in-prose line
