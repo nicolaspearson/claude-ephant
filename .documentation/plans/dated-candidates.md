@@ -141,6 +141,18 @@ capture.
   the reason; `ele forget` stays the way to undo a note saved by mistake
 - No automatic expiry: silently losing an idea is the failure being fixed.
   Revisit only if dated review does not shrink the backlog
+  - ruled by the user, 2026-12-26, at the trial's verdict: expiry stays shut.
+    The backlog did not shrink. Where the weekly review ran, 29 candidates
+    were settled, about 4 of them in the review and the rest in plan
+    sessions, and the backlog still grew; where it never ran, 4 were, all in
+    plan sessions. So the failure is a review too rare and late to move the
+    backlog, not a missing expiry; review-nudge is built next
+- `lone_handoff_pending` keeps its default, false, and stays on for this user
+  by config: the trial could not read picked against dropped, since `ele
+  handoff close` records neither, and nearly every handoff was closed for
+  every owner but hyve, which left 25 pending, 17 of them in one project. A
+  record of which it was is proposed as a plan candidate, so a later trial
+  can read it (ruled by the user, 2026-12-26)
 - A candidate's age is the earliest date in its supersession chain, and its
   snooze count the reminders on the chain's path holding the most, a merge
   not counting itself, less one and at least 0, both derived: no note field,
@@ -563,21 +575,56 @@ capture.
     personal and everywhere, a second `--all` dry run found none left, and
     the `ele context` list of each of the 12 projects that held question
     candidates held no question or undated candidate
-- [ ] trial-verdict: read the two-week trial against its candidate success
+- [x] trial-verdict: read the two-week trial against its candidate success
       measure and its handoff measure, both in Context, noting which items of
       this plan had shipped by then; decide whether `lone_handoff_pending`'s
       default changes, and whether the candidate measure reopens automatic
       expiry
-  - after: 2026-12-21
+  - as of 2026-12-26: shipped by the trial's end: every item through
+    candidate-evals in v1.6.0, 2026-12-08, and every hook ran v1.6.0 or later
+    from 2026-12-08 16:00Z; run-conversion dated the 113 candidates that day;
+    review-nudge and candidate-close not built
+  - as of 2026-12-26: the weekly reviews: claude-ephant's ran once in the
+    window, 2026-12-16, two days late, and again 2026-12-23; the hyve
+    project's, in `hyve-acquisition-gateway-api`, never ran, its reminder
+    still due 2026-12-14. Candidates there were settled only in plan
+    sessions: 2 promoted, 1 done, 1 snoozed
+  - as of 2026-12-26, the candidate measure, age by chain from `ele context`'s
+    `since`, which the baseline's note dates understated, the 12-21 figures
+    rebuilt from today's chains and their dated dispositions: fails in both
+    projects
+    - claude-ephant: live 17 at the baseline, 32 at 2026-12-21, 30 now; over
+      14 days 12, 12, 17; oldest 2026-10-16 throughout, 66 days at
+      2026-12-21. In the window 17 promoted, 8 dropped, 7 of them from two
+      split buckets, 4 snoozed
+    - `hyve-acquisition-gateway-api`: live 41, 54, 57; over 14 days 13, 36,
+      45; oldest 2026-10-26 throughout
+  - as of 2026-12-26, the handoff measure cannot be read as worded: `ele
+    handoff close` marks a picked and a dropped handoff alike
+    (`notes.MarkShown`), so no record tells them apart. Newest of each chain,
+    written 2026-12-07 to 2026-12-21 and closed by then: personal 36, hyve
+    37, bitgorilla 33, evenkeel 2; still pending at 2026-12-21, whenever
+    written: personal 1, hyve 25, 24 of them still pending at 2026-12-26 and
+    17 in `hyve-acquisition-gateway-api`, 11 of those dated 2026-12-02 to
+    2026-12-12, bitgorilla and evenkeel none. Closes sharing one timestamp
+    give at least 7, 4 and 5 drops for personal, hyve and bitgorilla.
+    `lone_handoff_pending` is set at the top level, so the trial covered every
+    owner; its default in `internal/config` is false
   - done when the measures are re-taken and written under this item with the
     shipped items named, both verdicts are in `## Decisions` with their
     reasons, and any change either calls for is proposed as a plan candidate
+  - asserted in the trial-verdict commit: both measures re-taken from `ele
+    context` for claude-ephant and `hyve-acquisition-gateway-api` and from
+    the handoff notes, the 2026-12-21 figures rebuilt from chain dates and
+    dispositions, and the items shipped by the trial's end named from the
+    release tags; the candidate measure failed in both projects and the
+    handoff measure could not be read; the user's two verdicts written in
+    `## Decisions`; the handoff-record change left as a plan candidate
 - [ ] review-nudge: the start block appends live due counts per project of
       the owner to a `--global` reminder whose body starts `Candidate
       review`, per the Decision; the docs say how to write one per owner; on
       the user's approval the trial's two project nudges are superseded by
       one per owner
-  - blocked: trial-verdict
   - done when a `cmd/ele` test shows the nudge line with counts for two
     projects of one owner, a `global` and an `everywhere` count, none from
     another owner, `/ele:plan-audit candidates` named, and the line with
@@ -607,5 +654,7 @@ capture.
   from the design grilling)
 - Candidates surfaced when their files are touched: half name no file; a later
   experiment for bug-shaped ones (ruled 2026-12-07, from the design grilling)
-- Handoffs that close on evidence: waits on the trial's verdict (ruled
-  2026-12-07, from the design grilling)
+- Handoffs that close on evidence: the trial's verdict kept
+  `lone_handoff_pending`'s default and sent a record of picked against
+  dropped to a plan candidate (ruled 2026-12-07, from the design grilling;
+  verdict 2026-12-26)
