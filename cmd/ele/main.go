@@ -26,6 +26,7 @@ const usage = `usage:
   ele checkpoint base [<root>]
   ele checkpoint check [<root>]
   ele checkpoint ci [--refresh] [--store <file>] [<root>]
+  ele checkpoint cleared [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--project <name>]
   ele checkpoint close [<root>]
   ele checkpoint commits <root> --subject <subject> [--split <glob=subject>...]
   ele checkpoint conventions <root> -- <path>...

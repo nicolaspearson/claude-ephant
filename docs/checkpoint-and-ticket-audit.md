@@ -138,7 +138,14 @@ done words in double quotes or inline backticks. "That's now done" still
 blocks, since it reads the same as "the parser step is now done". The other
 way, a real claim with "before", "when", "which" or "how" in its own clause
 can pass: "the fix you asked for before lunch is complete" reads the same as
-"once the work is done".
+"once the work is done". So that such a pass can be found, a reply the gate
+weighs and finds no done claim in leaves each line it cleared in
+`logs/gate-cleared.jsonl` in the [data directory](data-and-privacy.md#storage),
+with the causes that cleared it, redacted and cut to 300 characters;
+`ele checkpoint cleared` lists the last 30 days. A reply holding a done claim
+that the gate lets end, because the checkpoint skill ran or the reply names both
+a quality and a prose pass, leaves none, and so does a turn that changed no
+files or that a checkpoint already covers, which is never weighed.
 
 When you say a change needs no checkpoint, Claude exempts its paths for the
 session with `ele checkpoint optout`. To turn the gate off entirely, in a

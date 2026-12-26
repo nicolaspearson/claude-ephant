@@ -370,14 +370,16 @@ func TestClaimsDoneOverTheCorpus(t *testing.T) {
 				}
 				require.Contains(t, causes, cleared, "%s: %q cleared as %s", row.id, line.text, cleared)
 			default:
-				require.True(t, lineClaims(line.text), "%s: %q claims done", row.id, line.text)
+				claims, _ := lineClaims(line.text)
+				require.True(t, claims, "%s: %q claims done", row.id, line.text)
 				blocks = true
 			}
 		}
+		claim, _ := claimsDone(strings.Join(lines, "\n"))
 		if blocks {
-			require.NotEmpty(t, claimsDone(strings.Join(lines, "\n")), "%s blocks", row.id)
+			require.NotEmpty(t, claim, "%s blocks", row.id)
 		} else {
-			require.Empty(t, claimsDone(strings.Join(lines, "\n")), "%s passes", row.id)
+			require.Empty(t, claim, "%s passes", row.id)
 		}
 	}
 }

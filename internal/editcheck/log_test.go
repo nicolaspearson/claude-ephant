@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/nicolaspearson/claude-ephant/internal/atomicfile"
 )
 
 func TestLinesLogEachCheckNotReadAndEachFindingByWhetherItWasSent(t *testing.T) {
@@ -49,7 +51,7 @@ func TestLinesLogEachCheckNotReadAndEachFindingByWhetherItWasSent(t *testing.T) 
 	require.Equal(t, want, lines)
 
 	path := filepath.Join(t.TempDir(), "logs", "edit-checks.jsonl")
-	require.NoError(t, AppendLog(path, lines))
+	require.NoError(t, atomicfile.AppendLines(path, lines))
 	content, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Equal(t, len(want), strings.Count(string(content), "\n"))
@@ -100,7 +102,7 @@ func TestWriteStatsCountsEachHintByWhetherItsFileWasEditedAgainAndItStood(t *tes
 		{Batch: "b8", Date: "2026-11-01T12:00:00Z", Ended: Hinted, Event: EventBatch, Owner: "corp", Project: "p", Root: "/r"},
 	}
 	path := filepath.Join(t.TempDir(), "edit-checks.jsonl")
-	require.NoError(t, AppendLog(path, lines))
+	require.NoError(t, atomicfile.AppendLines(path, lines))
 	var output bytes.Buffer
 
 	require.NoError(t, WriteStats(&output, path, StatsQuery{Owner: "corp", Since: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)}))

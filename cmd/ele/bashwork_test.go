@@ -121,6 +121,7 @@ func TestCommandIsWork(t *testing.T) {
 		{command: "echo x >&2", name: "a duplication to stderr at the end"},
 		{command: "ele checkpoint base /w", name: "an ele checkpoint base"},
 		{command: "ele checkpoint ci --store /s/ci.json /w", name: "an ele checkpoint ci, writing only ele's manifest"},
+		{command: "ele checkpoint cleared --since 7d", name: "an ele checkpoint cleared"},
 		{command: "ele checkpoint density /w", name: "an ele checkpoint density"},
 		{command: "ele checkpoint freeze /w /s -- a.go", name: "an ele write", work: true},
 		{command: "ele checkpoint gate-run /w /s", name: "an ele checkpoint gate-run, running the repository's checks", work: true},

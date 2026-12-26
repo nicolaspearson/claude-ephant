@@ -5,7 +5,9 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +20,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
+	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	ledger "github.com/nicolaspearson/claude-ephant/internal/run"
 )
 
@@ -78,6 +81,48 @@ func TestRunCheckpointCIStoresThenPrintsUntilACIFileMoves(t *testing.T) {
 	output, code = runCheckpoint(t, "gate-run", root, t.TempDir())
 	require.Equal(t, 2, code, output)
 	require.Contains(t, output, "Taskfile.yml moved since the CI manifest was stored")
+}
+
+func TestRunCheckpointClearedListsTheLinesInItsWindow(t *testing.T) {
+	t.Setenv("ELE_HOME", t.TempDir())
+	output, code := runCheckpoint(t, "cleared")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "No cleared lines logged in the range.\n", output, "a data directory with no log lists none")
+	path, err := datadir.LogPath(datadir.GateClearedLog)
+	require.NoError(t, err)
+	for _, record := range []struct {
+		at      string
+		cleared checkpoint.Cleared
+	}{
+		{at: "2026-01-01 23:59:00", cleared: checkpoint.Cleared{Causes: []string{"negation"}, Line: "before the window", Root: "/w/alpha", Session: "s0"}},
+		{at: "2026-01-02 09:30:00", cleared: checkpoint.Cleared{Causes: []string{"conditional", "negation"}, Line: "first in the window", Root: "/w/alpha", Session: "s1"}},
+		{at: "2026-01-03 10:00:00", cleared: checkpoint.Cleared{Causes: []string{"quote"}, Line: "another project's", Root: "/w/beta-repo", Session: "s2"}},
+		{at: "2026-01-04 00:00:00", cleared: checkpoint.Cleared{Causes: []string{"status"}, Line: "at the window's end", Root: "/w/alpha", Session: "s3"}},
+	} {
+		at, parseErr := time.ParseInLocation(time.DateTime, record.at, time.Local)
+		require.NoError(t, parseErr)
+		require.NoError(t, checkpoint.AppendCleared(path, []checkpoint.Cleared{record.cleared}, at))
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	require.NoError(t, err)
+	_, err = file.WriteString("{\"causes\":[\"quote\"],\"date\":\"x\",\"line\":\"bad date\",\"root\":\"/w/alpha\"}\n{\"line\": \"cut short\n")
+	require.NoError(t, errors.Join(err, file.Close()))
+
+	output, code = runCheckpoint(t, "cleared", "--since", "2026-01-02", "--until", "2026-01-04")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "2026-01-02 09:30  alpha      s1  conditional,negation  first in the window\n2026-01-03 10:00  beta-repo  s2  quote                 another project's\n", output)
+	output, code = runCheckpoint(t, "cleared", "--since", "2026-01-02", "--until", "2026-01-04", "--project", "beta-repo")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "2026-01-03 10:00  beta-repo  s2  quote  another project's\n", output)
+	output, code = runCheckpoint(t, "cleared", "--since", "2026-01-05", "--until", "2026-01-06")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, "No cleared lines logged in the range.\n", output)
+	now := time.Now()
+	require.NoError(t, checkpoint.AppendCleared(path, []checkpoint.Cleared{{Causes: []string{"quote"}, Line: "past 30 days", Root: "/w/alpha", Session: "s4"}}, now.AddDate(0, 0, -31)))
+	require.NoError(t, checkpoint.AppendCleared(path, []checkpoint.Cleared{{Causes: []string{"quote"}, Line: "today", Root: "/w/alpha", Session: "s5"}}, now))
+	output, code = runCheckpoint(t, "cleared")
+	require.Equal(t, 0, code, output)
+	require.Equal(t, now.Format("2006-01-02 15:04")+"  alpha  s5  quote  today\n", output)
 }
 
 func TestRunCheckpointDensityMeasuresTheWholeRepositoryFromASubdirectory(t *testing.T) {
@@ -434,6 +479,62 @@ func TestRunCheckpointGateReadsTheReplyTheTranscriptHasNotYetWritten(t *testing.
 			output := gateHookReplying(t, transcriptFile(t, test.transcript...), test.reply)
 
 			require.Equal(t, test.block, strings.Contains(output, `"hookSpecificOutput"`), output)
+		})
+	}
+}
+
+func TestRunCheckpointGateRecordsTheLinesARuleClearedOnlyInAReplyItPasses(t *testing.T) {
+	const secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB"
+	long := "Token " + secret + " is set, " + strings.Repeat("x", 300) + " so tell me when that's done, and when it's ready to commit."
+	both := "It isn't ready to commit; tell me when that's done."
+	for name, test := range map[string]struct {
+		cleared []checkpoint.Cleared
+		reply   string
+	}{
+		"blocked reply leaves no record": {reply: both + "\nReady to commit."},
+		"passed reply records each cleared line with its causes": {
+			cleared: []checkpoint.Cleared{
+				{Causes: []string{"conditional", "negation"}, Line: both},
+				{Causes: []string{"conditional"}, Line: string([]rune("Token [redacted:github] is set, " + strings.Repeat("x", 300))[:300]) + "…"},
+			},
+			reply: both + "\nThe rename is next.\n" + long,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := hookRepository(t)
+			snapshotHook(t)
+			dirty(t, root)
+			before := time.Now().UTC().Truncate(time.Second)
+
+			output := gateHook(t, transcriptFile(t, "PROMPT:go", editMain, test.reply), false)
+
+			require.Equal(t, test.cleared != nil, output == "", output)
+			path, err := datadir.LogPath(datadir.GateClearedLog)
+			require.NoError(t, err)
+			content, err := os.ReadFile(path)
+			if test.cleared == nil {
+				require.ErrorIs(t, err, fs.ErrNotExist)
+				return
+			}
+			require.NoError(t, err)
+			require.NotContains(t, string(content), secret)
+			for want, file := range map[os.FileMode]string{0o600: path, 0o700: filepath.Dir(path)} {
+				info, statErr := os.Stat(file)
+				require.NoError(t, statErr)
+				require.Equal(t, want, info.Mode().Perm(), file)
+			}
+			var records []checkpoint.Cleared
+			for line := range strings.Lines(string(content)) {
+				var record checkpoint.Cleared
+				require.NoError(t, json.Unmarshal([]byte(line), &record))
+				date, parseErr := time.Parse(time.RFC3339, record.Date)
+				require.NoError(t, parseErr)
+				require.False(t, date.Before(before), record.Date)
+				require.Equal(t, root, record.Root)
+				require.Equal(t, hookSession, record.Session)
+				records = append(records, checkpoint.Cleared{Causes: record.Causes, Line: record.Line})
+			}
+			require.Equal(t, test.cleared, records)
 		})
 	}
 }

@@ -136,8 +136,9 @@ claude-ephant/
   forgotten.lock   held while ele moves a forgotten note or backs them up
   hook-versions/   the ele version each session's hooks ran, one file a session
   last-sync        when the last sync succeeded
-  logs/            checkpoints.jsonl, edit-checks.jsonl and ticket-audits.jsonl,
-                   with ticket-audits.jsonl.lock held while ele records an audit
+  logs/            checkpoints.jsonl, edit-checks.jsonl, gate-cleared.jsonl and
+                   ticket-audits.jsonl, with ticket-audits.jsonl.lock held
+                   while ele records an audit
   mining/          mining judgments of checkpoint runs and review cycles
   move-notice      the data directory and log moves' outcomes, until a session shows them
   notes/           notes, one Markdown file each, by owner
@@ -200,6 +201,13 @@ not run to its end. A finding is logged by its check, its file and a
 fingerprint, a hash of the check, its message and the text of the line it names,
 so the log holds paths but no source text. What the hook hinted in a session is
 kept in `edit-check/<session>.json`, removed after 7 days.
+
+The Stop hook's checkpoint gate, where it weighs a reply and finds no done
+claim in it, appends to `logs/gate-cleared.jsonl` a line for each reply line on
+which a rule found every done phrase claimed nothing, such as "it isn't ready to
+commit": the repository's root, the session, the time, the causes, and the reply
+line itself, redacted and cut to 300 characters, so that a real claim the gate
+let through can be found and judged later; `ele checkpoint cleared` lists it.
 
 The Stop hook reads each session's transcript from where it last stopped, kept
 in `stop-check/`. It stops reading after about 10 seconds a stop, a third of
@@ -332,13 +340,14 @@ ele backup <dir>
 ```
 
 Copies the archive, notes, forgotten notes, each session's hook versions, the
-checkpoint log, edit-check log and ticket-audit ledger, mining data, config,
-owner map, closed plans' item names, each run's ledger and a consistent copy of
-the index into `<dir>`, which must be empty or not exist. To read a backup,
-point `ELE_HOME` at it: `ele run status --run <id>` then prints a run it
-carries. It refuses a directory inside the data directory or inside a git
-checkout. The index copy is `0600`, as the index is. The hooks' per-session
-state, in `checkpoint-state/`, `stop-check/` and `edit-check/`, is not copied.
+checkpoint log, edit-check log, gate's cleared-line log and ticket-audit ledger,
+mining data, config, owner map, closed plans' item names, each run's ledger and
+a consistent copy of the index into `<dir>`, which must be empty or not exist.
+To read a backup, point `ELE_HOME` at it: `ele run status --run <id>` then
+prints a run it carries. It refuses a directory inside the data directory or
+inside a git checkout. The index copy is `0600`, as the index is. The hooks'
+per-session state, in `checkpoint-state/`, `stop-check/` and `edit-check/`, is
+not copied.
 
 ## Options
 

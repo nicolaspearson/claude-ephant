@@ -78,27 +78,28 @@ type GateInput struct {
 	TranscriptPath string
 }
 
-// Gate returns the block reason for a turn that changed files and claims done without a checkpoint, or "" to let it end.
-func Gate(ctx context.Context, input GateInput, stateFile string) string {
+// Gate returns the block reason for a turn that changed files and claims done without a checkpoint, or "" to let it end,
+// with the lines a rule cleared where it weighed the reply and found no claim.
+func Gate(ctx context.Context, input GateInput, stateFile string) (string, []Cleared) {
 	tail := renderTail(input.TranscriptPath)
 	// Before every return: another session's gate reads this list whether or not this stop weighs anything.
 	saveEdited(ctx, input, tail)
 	// One interruption per turn: continuing from this hook always proceeds, so a refusal can never loop.
 	if input.StopHookActive {
-		return ""
+		return "", nil
 	}
 	// Only this turn's edits count. A missing baseline means this turn's start was never seen, and blocking on dirt that predates the session is the false positive this guard exists to avoid.
 	baseline, err := ReadState(stateFile)
 	if err != nil {
-		return ""
+		return "", nil
 	}
 	now, err := WriteState(ctx, input.Root)
 	if err != nil {
-		return ""
+		return "", nil
 	}
 	moved := MovedPaths(baseline, now)
 	if len(moved) == 0 && now.Capped == 0 {
-		return ""
+		return "", nil
 	}
 	turn := withReply(lastTurn(tail), input.LastReply)
 	// Past the cap a path has no hash to move: the turn's edits stand in, and a placeholder for a Bash write, which names none.
@@ -113,23 +114,29 @@ func Gate(ctx context.Context, input GateInput, stateFile string) string {
 	}
 	moved = ownPaths(moved, turn, input)
 	if len(moved) == 0 || Covered(ctx, input.Root, now, moved) || Open(ctx, input.Root, input.Session) || OptedOut(ctx, input.Root, input.Session, moved) {
-		return ""
+		return "", nil
 	}
-	claim := claimsDone(finalText(turn))
-	if claim == "" || anyLine(skillInvoked, withoutBash(turn)) {
-		return ""
+	claim, cleared := claimsDone(finalText(turn))
+	if claim == "" {
+		for index := range cleared {
+			cleared[index].Line, cleared[index].Root, cleared[index].Session = transcript.Truncate(cleared[index].Line), input.Root, input.Session
+		}
+		return "", cleared
+	}
+	if anyLine(skillInvoked, withoutBash(turn)) {
+		return "", nil
 	}
 	// Spoken text only: a prompt naming the quality and prose passes is not them run.
 	said := spokenText(turn)
 	if anyLine(qualityPass, said) && anyLine(prosePass, said) {
-		return ""
+		return "", nil
 	}
 	if len(moved) > blockedChanged {
 		moved = moved[:blockedChanged]
 	}
 	return "Files changed this turn, the reply says the work is done, and no checkpoint was reported.\n\nChanged: " + strings.Join(moved, " ") +
 		"\n\nClaim: " + transcript.Truncate(claim) +
-		"\n\nThe `ele:checkpoint` skill reviews work before it is reported done.\n\nWork not done — mid-task, waiting on the user, or an investigation — is not a checkpoint: the reply says so and what remains, and the turn ends.\n\nWork the user said needs no checkpoint has its paths exempted for this session with `ele checkpoint optout " + shellQuote(input.Root) + " \"<glob>\" ...`"
+		"\n\nThe `ele:checkpoint` skill reviews work before it is reported done.\n\nWork not done — mid-task, waiting on the user, or an investigation — is not a checkpoint: the reply says so and what remains, and the turn ends.\n\nWork the user said needs no checkpoint has its paths exempted for this session with `ele checkpoint optout " + shellQuote(input.Root) + " \"<glob>\" ...`", nil
 }
 
 // HookLog appends to the machine-wide hook log; its tab-separated fields and their order are shared with the user's other hooks.
@@ -176,7 +183,7 @@ func anyLine(pattern *regexp.Regexp, text string) bool {
 	return false
 }
 
-func claimsDone(text string) string {
+func claimsDone(text string) (claim string, cleared []Cleared) {
 	commit := ""
 	for line := range strings.SplitSeq(text, "\n") {
 		switch {
@@ -186,14 +193,18 @@ func claimsDone(text string) string {
 				commit = line
 			}
 		case stillLeft.MatchString(line) && !nothingLeft.MatchString(line):
-		case lineClaims(line):
-			return line
+		default:
+			claims, causes := lineClaims(line)
+			if claims {
+				return line, cleared
+			}
+			cleared = append(cleared, Cleared{Causes: causes, Line: line})
 		}
 	}
 	if anyLine(laterCommit, text) {
-		return ""
+		return "", cleared
 	}
-	return commit
+	return commit, cleared
 }
 
 func clearedBy(line string, start int) clearCause {
@@ -221,13 +232,16 @@ func clearedBy(line string, start int) clearCause {
 	return ""
 }
 
-func lineClaims(line string) bool {
+func lineClaims(line string) (claims bool, causes []string) {
 	for _, match := range doneClaim.FindAllStringIndex(line, -1) {
-		if clearedBy(line, match[0]) == "" {
-			return true
+		cause := clearedBy(line, match[0])
+		if cause == "" {
+			return true, nil
 		}
+		causes = append(causes, string(cause))
 	}
-	return false
+	slices.Sort(causes)
+	return false, slices.Compact(causes)
 }
 
 func finalText(turn string) string {

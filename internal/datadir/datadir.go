@@ -15,9 +15,10 @@ import (
 )
 
 const (
-	CheckpointLog = "checkpoints.jsonl"
-	EditCheckLog  = "edit-checks.jsonl"
-	TicketLedger  = "ticket-audits.jsonl"
+	CheckpointLog  = "checkpoints.jsonl"
+	EditCheckLog   = "edit-checks.jsonl"
+	GateClearedLog = "gate-cleared.jsonl"
+	TicketLedger   = "ticket-audits.jsonl"
 
 	name       = "claude-ephant"
 	noticeFile = "move-notice"

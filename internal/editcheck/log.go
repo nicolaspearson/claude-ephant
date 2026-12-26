@@ -2,7 +2,6 @@ package editcheck
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -91,27 +89,6 @@ type loggedBatch struct {
 	found    map[string]bool
 	read     []string
 	sequence int
-}
-
-// AppendLog writes the lines in one write, so a batch beside another session's never interleaves line by line.
-func AppendLog(path string, lines []Line) error {
-	var buffer bytes.Buffer
-	encoder := json.NewEncoder(&buffer)
-	encoder.SetEscapeHTML(false)
-	for _, line := range lines {
-		if err := encoder.Encode(line); err != nil {
-			return err
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = file.Write(buffer.Bytes())
-	return errors.Join(err, file.Close())
 }
 
 func Lines(base Line, settled Settled, sent Result) []Line {

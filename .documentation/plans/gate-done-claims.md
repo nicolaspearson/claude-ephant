@@ -241,6 +241,26 @@ blocks again once the change has run for a month.
   - rejected: the corpus test alone, because it sees only replies the gate
     blocked before the change
   - rejected: a hand-read sample of replies, because it can miss a rare pass
+  - The record is a line in `logs/gate-cleared.jsonl` in the data directory,
+    listed by `ele checkpoint cleared` over a window, as
+    `logs/edit-checks.jsonl` is by `ele edit-check stats`: it carries its
+    own redacted, 300-rune line and cause, sits in the data directory's
+    backup, and needs no index rebuild (ruled 2026-12-26, at claim-cleared's
+    premise check)
+    - rejected: an event kind, because a passed turn leaves nothing in the
+      transcript, so sync would fold in a file the hook writes and bump the
+      index's version for a record one command reads
+    - rejected: ele's hook log, because its format is shared with the
+      user's own hooks, it sits outside the data directory's backup, cuts
+      its target to 120 runes unredacted, and has no field for a cause
+  - Only a reply the gate weighs and passes leaves records, one per cleared
+    line, each naming every distinct cause that cleared a phrase on it: a
+    claim the rules let through exists only in a passed turn, and
+    `claimsDone` keeps its stop at the first claiming line (ruled
+    2026-12-26, at claim-cleared's premise check)
+    - rejected: every weighed reply, because a blocked turn's cleared lines
+      let nothing through and recording them all means weighing past the
+      first claim
 - A block names the line it read as a done claim, as `Claim: <line>` after
   a blank line following the `Changed:` line, redacted then cut to 300
   runes, as `transcript.Truncate` does, so
@@ -690,16 +710,54 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     final pattern text. conditional-02's "Fixed." blocks, and cmd/ele's gate
     hook tests pass unchanged. Over all 166 baseline blocks, the rules block
     all 153 real replies and clear 11 of the 13 false ones
-- [ ] claim-cleared: the record of cleared lines and the command listing
-  it, as Decisions says, its home, an event kind or ele's hook log, chosen
-  at build. The same change updates the spec's done-claim bullet,
-  design.md's Events section where the record is an event,
-  docs/data-and-privacy.md's account of what ele stores, and the command's
-  page under docs/
+- [x] claim-cleared: the record of cleared lines and the command listing
+  it, as Decisions says: `logs/gate-cleared.jsonl` in the data directory, a
+  line per passed reply's cleared line, listed by `ele checkpoint cleared`.
+  The same change updates the spec's done-claim bullet, design.md's
+  data-directory tree, docs/data-and-privacy.md's account of what ele
+  stores, and the command's page under docs/
   - done when a cmd/ele gate hook test asserts a reply whose only done
     phrase a new rule clears passes and leaves a record naming the line,
     redacted and cut, and its cause; the listing command prints it within
     its window and not outside; each seen red by mutating the code it covers
+  - as of 2026-12-26, at b5042a7: nothing returns a cleared line or its
+    cause. `checkpoint.clearedBy` names the cause, `checkpoint.lineClaims`
+    keeps only whether it was empty, `checkpoint.claimsDone` returns the
+    first claiming line and `checkpoint.Gate` only the reason, so the
+    record needs a new return path out of internal/checkpoint
+  - as of 2026-12-26, at b5042a7: `claimsDone` stops at the first claiming
+    line, so a blocked reply's later lines are never weighed; a line
+    matching `commitCommand` or `stillLeft` never reaches `lineClaims`; and
+    `Gate` returns before weighing the reply on an active stop hook, no
+    baseline, nothing moved, or a covered, open or opted-out checkpoint
+  - as of 2026-12-26, at b5042a7: the hook-block event is not written by
+    the hook: sync derives it from the block text in the transcript
+    (`transcript.hookBlockAttributes`), so a passed turn, which leaves no
+    text there, yields an event only from a file the hook writes and sync
+    folds in, as `hookversion.Record` does, with internal/index's `Version`
+    bumped; events have one writer, `Index.updateFile`
+  - as of 2026-12-26, at b5042a7: ele's hook log, `checkpoint.HookLog`,
+    keeps a format shared with the user's own hooks, lives outside the
+    data directory and its backup, cuts its target to 120 runes unredacted,
+    has no field for a cause, and no ele command reads it
+  - as of 2026-12-26, at b5042a7: the cmd/ele gate hook tests read the
+    hook's stdout and the `HOOK_LOG` file, not a hook-block event;
+    `TestRunCheckpointGateNamesTheLineItReadAsAClaim` already asserts the
+    redaction and the 300-rune cut a record test can reuse
+  - asserted in the claim-cleared commit:
+    TestRunCheckpointGateRecordsTheLinesARuleClearedOnlyInAReplyItPasses
+    runs the Stop hook command over a reply whose every done phrase a rule
+    clears, and reads `logs/gate-cleared.jsonl`: a record per cleared line
+    naming its distinct causes, root, session and date, the line redacted
+    and cut to 300 runes, the file and its folder at modes 0600 and 0700,
+    and no file after a blocked reply;
+    TestRunCheckpointClearedListsTheLinesInItsWindow runs `ele checkpoint
+    cleared` over records before, inside and at the end of a window, under
+    `--project`, with no log and with malformed lines, and over the 30-day
+    default; each of the 22 mutations run on the code they cover went red
+    but one, of a date-parse guard no window `ele checkpoint cleared` builds
+    can reach; no real session wrote a record, since the hooks run the
+    installed ele
 - [ ] self-audit-claims: `.claude/skills/self-audit/SKILL.md` reads, judges,
   sorts and bounds as Decisions says, falling back to the `ele show`
   rebuild for a block with no `claimLine`; its end day bounds Blocks,
@@ -711,7 +769,6 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
   false. The same change updates the Gate blocks done line and the Figures
   line that name only unchecked blocks, the skill's description and
   CONTRIBUTING.md's line on what it sorts
-  - blocked: claim-cleared
   - done when a /self-audit run over the baseline window reports the
     claim-word cause per block across checkpointed and unchecked blocks,
     matching claim-corpus's per-block table, each difference named by its

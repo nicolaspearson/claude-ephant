@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nicolaspearson/claude-ephant/internal/atomicfile"
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
 	"github.com/nicolaspearson/claude-ephant/internal/config"
 	"github.com/nicolaspearson/claude-ephant/internal/datadir"
@@ -60,7 +61,7 @@ func editCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 	stopped := func(ended string, owner string) int {
 		line := base
 		line.Event, line.Ended, line.Owner = editcheck.EventBatch, ended, owner
-		_ = editcheck.AppendLog(logPath, []editcheck.Line{line})
+		_ = atomicfile.AppendLines(logPath, []editcheck.Line{line})
 		return 0
 	}
 	ownerMap, err := ownermap.Load(filepath.Join(dataDirectory, "owner-map.json"))
@@ -103,7 +104,7 @@ func editCheck(ctx context.Context, args []string, stdin io.Reader, stdout io.Wr
 			line.Event, line.Ended = editcheck.EventBatch, editcheck.NoState
 			lines = append(lines, line)
 		}
-		_ = editcheck.AppendLog(logPath, lines)
+		_ = atomicfile.AppendLines(logPath, lines)
 	}
 	if hint == "" {
 		return 0
@@ -161,7 +162,7 @@ func checkRepositories(ctx context.Context, repositories map[string]editcheck.Re
 		state.Hold(agent, sent[index])
 		lines = append(lines, editcheck.Lines(one.line, one.settled, sent[index])...)
 	}
-	_ = editcheck.AppendLog(logPath, lines)
+	_ = atomicfile.AppendLines(logPath, lines)
 	return hint
 }
 

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/nicolaspearson/claude-ephant/internal/checkpoint"
+	"github.com/nicolaspearson/claude-ephant/internal/datadir"
 	"github.com/nicolaspearson/claude-ephant/internal/dto"
 	"github.com/nicolaspearson/claude-ephant/internal/index"
 	"github.com/nicolaspearson/claude-ephant/internal/ownermap"
@@ -34,6 +35,7 @@ func checkpointCommand(ctx context.Context, args []string, stdin io.Reader, stdo
 		"base":        checkpointBase,
 		"check":       checkpointCheck,
 		"ci":          checkpointCI,
+		"cleared":     checkpointCleared,
 		"close":       checkpointClose,
 		"commits":     checkpointCommits,
 		"conventions": checkpointConventions,
@@ -125,6 +127,37 @@ func checkpointCI(ctx context.Context, args []string, _ io.Reader, stdout io.Wri
 		return 1
 	}
 	manifest.Describe(stdout)
+	return 0
+}
+
+func checkpointCleared(_ context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
+	flags := newFlagSet("checkpoint cleared", stderr)
+	project := flags.String("project", "", "only lines whose project is `name`, the main repository's folder name, as a session's project is named")
+	since := flags.String("since", "", "only lines from this local day (YYYY-MM-DD) or this many days back (7d); by default 30 days back from --until, or from today")
+	until := flags.String("until", "", "only lines before this local day (YYYY-MM-DD) or this many days back (7d)")
+	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
+		return rejectCall(flags, err, stdout, stderr)
+	}
+	from, to, err := checkpointRange(*since, *until)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 2
+	}
+	path, err := datadir.LogPath(datadir.GateClearedLog)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	query := checkpoint.ClearedQuery{
+		Project:     projectResolver(),
+		ProjectOnly: *project,
+		Since:       from,
+		Until:       to,
+	}
+	if err = checkpoint.WriteCleared(stdout, path, query); err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
 	return 0
 }
 
@@ -336,7 +369,12 @@ func checkpointGate(ctx context.Context, args []string, stdin io.Reader, stdout 
 	}
 	stopHookActive := hookActive(input.StopHookActive)
 	shared := tabWritesIn(input.SessionID, root)
-	reason := checkpoint.Gate(ctx, checkpoint.GateInput{IsWork: commandIsWork, LastReply: input.LastAssistantMessage, Root: root, Session: input.SessionID, Shared: shared, StopHookActive: stopHookActive, TranscriptPath: input.TranscriptPath}, stateFile)
+	reason, cleared := checkpoint.Gate(ctx, checkpoint.GateInput{IsWork: commandIsWork, LastReply: input.LastAssistantMessage, Root: root, Session: input.SessionID, Shared: shared, StopHookActive: stopHookActive, TranscriptPath: input.TranscriptPath}, stateFile)
+	if len(cleared) > 0 {
+		if path, err := datadir.LogPath(datadir.GateClearedLog); err == nil {
+			_ = checkpoint.AppendCleared(path, cleared, time.Now())
+		}
+	}
 	if reason == "" {
 		return 0
 	}
@@ -499,6 +537,16 @@ func checkpointOptout(ctx context.Context, args []string, _ io.Reader, stdout io
 	})
 }
 
+// checkpointRange defaults --since to 30 days back from the end of the range, so an --until alone is never an empty range.
+func checkpointRange(since string, until string) (time.Time, time.Time, error) {
+	from, to, err := parseRange(since, until, time.Now())
+	if err != nil || since != "" {
+		return from, to, err
+	}
+	from = cmp.Or(to, time.Now())
+	return time.Date(from.Year(), from.Month(), from.Day()-30, 0, 0, 0, 0, from.Location()), to, nil
+}
+
 func checkpointRecord(ctx context.Context, args []string, _ io.Reader, stdout io.Writer, stderr io.Writer) int {
 	return withCheckpointRoot(ctx, "checkpoint record", args, stdout, stderr, func(root string) int {
 		if err := checkpoint.Record(ctx, root, checkpoint.Session()); err != nil {
@@ -627,28 +675,19 @@ func checkpointStats(ctx context.Context, args []string, stdin io.Reader, stdout
 		fmt.Fprintf(stderr, "ele: --join takes session or time, not %q\n", *join)
 		return 2
 	}
-	from, to, err := parseRange(*since, *until, time.Now())
+	from, to, err := checkpointRange(*since, *until)
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 2
-	}
-	// 30 days back from the end of the range by default, so an --until alone is never an empty range.
-	if *since == "" {
-		from = cmp.Or(to, time.Now())
-		from = time.Date(from.Year(), from.Month(), from.Day()-30, 0, 0, 0, 0, from.Location())
 	}
 	logPath, err := checkpoint.LogPath()
 	if err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
 	}
-	projects := index.NewProjects(ownermap.OwnerMap{})
 	query := checkpoint.StatsQuery{
-		JoinTime: *join == "time",
-		Project: func(root string) string {
-			name, _ := projects.Resolve(root)
-			return name
-		},
+		JoinTime:    *join == "time",
+		Project:     projectResolver(),
 		ProjectOnly: *project,
 		Since:       from,
 		Until:       to,
@@ -707,6 +746,14 @@ func globalInstructions() (string, error) {
 		return "", err
 	}
 	return filepath.Join(directory, "CLAUDE.md"), nil
+}
+
+func projectResolver() func(root string) string {
+	projects := index.NewProjects(ownermap.OwnerMap{})
+	return func(root string) string {
+		name, _ := projects.Resolve(root)
+		return name
+	}
 }
 
 func readCheckpointHook(ctx context.Context, stdin io.Reader) (hookInput, string, string, bool) {

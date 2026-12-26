@@ -14,11 +14,11 @@ one of them, and otherwise needs `--owner`.
 A `YYYY-MM-DD` you type to `--since`, `--until` or `--due`, or write in a
 plan's `after:`, is a day on your clock, from its local midnight, as is a
 number of days back such as `7d`, which the `--since` of `recall`, `events`,
-`usage` and `checkpoint stats` takes, and the `--until` of the last three,
-which stops the range before that day; ele stores times in UTC and turns the day
-into UTC before comparing. `--due`'s time is local too; an RFC 3339 time, which
-`stop-check --replay`'s `--since` and `--until` take, and `after:`'s `HH:MMZ`
-carry their offset.
+`usage`, `checkpoint stats` and `checkpoint cleared` takes, and the `--until`
+of the last four, which stops the range before that day; ele stores times in
+UTC and turns the day into UTC before comparing. `--due`'s time is local too;
+an RFC 3339 time, which `stop-check --replay`'s `--since` and `--until` take,
+and `after:`'s `HH:MMZ` carry their offset.
 `ele show --at` takes an RFC 3339 time in any offset, or a prefix of a stored
 stamp, such as `2026-10-15T10:00`, read as UTC. A note keeps both: its
 `date` is the local day it was written, its `time` the UTC moment, and
@@ -677,10 +677,10 @@ the options off their defaults, the plugin in each profile and the sync log.
 `stats` counts what the index holds and its disk use. `version` prints the
 release tag stamped at build, else the version Go stamped, or `devel`. `backup`
 copies the archive, notes, forgotten notes, each session's hook versions, the
-checkpoint log, edit-check log and ticket-audit ledger, mining runs, config,
-owner map, closed plans' item names, each run's ledger and the index into a new
-or empty directory, leaving out the hooks' per-session state in
-`checkpoint-state/`, `stop-check/` and `edit-check/`; see
+checkpoint log, edit-check log, gate's cleared-line log and ticket-audit
+ledger, mining runs, config, owner map, closed plans' item names, each run's
+ledger and the index into a new or empty directory, leaving out the hooks'
+per-session state in `checkpoint-state/`, `stop-check/` and `edit-check/`; see
 [Data and privacy](data-and-privacy.md#backup).
 
 ```text
@@ -779,6 +779,7 @@ ele run tab
 ele checkpoint base [<root>]
 ele checkpoint check [<root>]
 ele checkpoint ci [--refresh] [--store <file>] [<root>]
+ele checkpoint cleared [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--project <name>]
 ele checkpoint close [<root>]
 ele checkpoint commits <root> --subject <subject> [--split <glob=subject>...]
 ele checkpoint conventions <root> -- <path>...
@@ -1148,6 +1149,13 @@ the previous record's other paths that are still dirty, each at the bytes that
 were reviewed.
 `close` ends it without a record, saying so when this session had no run
 there. `log` appends a checkpoint's or review's record, read on stdin.
+`cleared` lists what the gate keeps in `logs/gate-cleared.jsonl`: each line on
+which a rule cleared every done phrase, in a reply it weighed and found no done
+claim in, from `--since`, by default 30 days back from `--until` or from
+today, to before `--until`, with its local time, project, session and the
+causes that cleared it, the line redacted and cut to 300 characters.
+`--project <name>` keeps one project's lines, and a range with none prints
+`No cleared lines logged in the range.`
 `optout` exempts paths matching each glob from the gate for the session,
 refusing an absolute glob, one with a `.`, `..` or empty segment, one matching
 any path such as `*` or `**`, and one matching over half the repository's
