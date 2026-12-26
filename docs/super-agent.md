@@ -396,7 +396,10 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
   and, on your yes, which auto-pilot does not skip here, committed that
   work with the item left unticked. The
   coordinator tells you what is left and asks whether to close the tab and
-  leave the item for now, or go on in it
+  leave the item for now, or go on in it. Once you go on, the tab is at work
+  again: while an agent or command it started since is still running, such
+  as a poll of a deploy, it shows as `working (its own launch out)`, not
+  idle
 - **Changed files where a tab ended.** After a tab that is gone, committed
   short of done, or reported and never committed, no new tab opens in that
   repository while it has changed files the tab may have left. The

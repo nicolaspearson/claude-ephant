@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var handback = regexp.MustCompile(`<tool-use-id>([^<]+)</tool-use-id>|<task-id>([^<]+)</task-id>|<agent-message from="([^"]+)"`)
@@ -12,7 +13,7 @@ var handback = regexp.MustCompile(`<tool-use-id>([^<]+)</tool-use-id>|<task-id>(
 // Background follows a session's background launches across lines fed one at a time.
 type Background struct {
 	handed   map[string]bool
-	launches [][]string
+	launches []launch
 }
 
 type backgroundLine struct {
@@ -24,6 +25,7 @@ type backgroundLine struct {
 	Message     *struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+	Timestamp     string          `json:"timestamp"`
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
 	Type          string          `json:"type"`
 }
@@ -34,11 +36,19 @@ type backgroundResult struct {
 	Status           string `json:"status"`
 }
 
-func (background *Background) Pending() []string {
+type launch struct {
+	at      time.Time
+	task    string
+	toolUse string
+}
+
+// Pending lists by tool use id each launch at or after since that no line hands back; an undated launch counts only
+// for the zero since.
+func (background *Background) Pending(since time.Time) []string {
 	var pending []string
-	for _, ids := range background.launches {
-		if !background.handed[ids[0]] && !background.handed[ids[1]] {
-			pending = append(pending, ids[0])
+	for _, started := range background.launches {
+		if !background.handed[started.toolUse] && !background.handed[started.task] && !started.at.Before(since) {
+			pending = append(pending, started.toolUse)
 		}
 	}
 	return pending
@@ -47,7 +57,7 @@ func (background *Background) Pending() []string {
 // Read takes one transcript line. As of 2026-12-12 (Claude Code 2.1.332) a launch's result carries an agent's id or a
 // command's task id, and its end arrives as a notification or hand-back naming that id or the launch's tool use id, on
 // a queued line, its attachment or a user line; a command stopped with TaskStop gets no notification, only the stop's
-// own result naming its task id.
+// own result naming its task id. As of 2026-12-23 (Claude Code 2.1.352) the result line carries its timestamp.
 func (background *Background) Read(rawLine []byte) {
 	var line backgroundLine
 	if json.Unmarshal(rawLine, &line) != nil || line.IsSidechain {
@@ -71,8 +81,8 @@ func (background *Background) Read(rawLine []byte) {
 	if line.Message != nil {
 		if json.Unmarshal(line.Message.Content, &text) == nil {
 			said = append(said, text)
-		} else if launch := launchOf(line); launch != nil {
-			background.launches = append(background.launches, launch)
+		} else if started, ok := launchOf(line); ok {
+			background.launches = append(background.launches, started)
 		} else if task := stoppedTask(line); task != "" {
 			background.handed[task] = true
 		}
@@ -90,34 +100,35 @@ func PendingBackground(raw []byte) []string {
 	for line := range bytes.SplitSeq(raw, []byte("\n")) {
 		background.Read(line)
 	}
-	return background.Pending()
+	return background.Pending(time.Time{})
 }
 
-func launchOf(line backgroundLine) []string {
+func launchOf(line backgroundLine) (launch, bool) {
 	var result backgroundResult
 	if json.Unmarshal(line.ToolUseResult, &result) != nil {
-		return nil
+		return launch{}, false
 	}
 	task := result.BackgroundTaskID
 	if result.Status == "async_launched" {
 		task = result.AgentID
 	}
 	if task == "" {
-		return nil
+		return launch{}, false
 	}
 	var blocks []struct {
 		ToolUseID string `json:"tool_use_id"`
 		Type      string `json:"type"`
 	}
 	if json.Unmarshal(line.Message.Content, &blocks) != nil {
-		return nil
+		return launch{}, false
 	}
+	at, _ := time.Parse(time.RFC3339Nano, line.Timestamp)
 	for _, block := range blocks {
 		if block.Type == "tool_result" && block.ToolUseID != "" {
-			return []string{block.ToolUseID, task}
+			return launch{at: at, task: task, toolUse: block.ToolUseID}, true
 		}
 	}
-	return nil
+	return launch{}, false
 }
 
 func stoppedTask(line backgroundLine) string {

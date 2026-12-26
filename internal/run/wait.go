@@ -180,7 +180,7 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 
 // StopOutcome reads the transcript the tab's last stop named for whether that stop has ended, and gives the event that
 // records how: idle; continued where a hook kept the turn going, at the time the transcript gives; or background where
-// a launch of the tab's own is still out and the tab owes work or, writing, has not committed. A transcript it has never
+// a launch of the tab's own, started since any go-on, is still out and the tab owes work. A transcript it has never
 // read holds no end yet. As of 2026-12-11 (Claude Code 2.1.332) the stop's summary is written once its slowest Stop
 // hook ends, so no hook can see it, and is stamped to the millisecond, so a summary in the stop event's own millisecond
 // is that stop's; as of 2026-12-12 an agent's hand-back starts the tab's next turn, a command's end not seen. Each call
@@ -195,9 +195,9 @@ func (reader *StopReader) StopOutcome(tab Tab) (Event, bool) {
 		case at.Before(since):
 		case summary.Continued:
 			return Event{At: at, Kind: EventContinued, Stopped: tab.Stopped, Tab: tab.ID}, true
-		// A committed tab, one committed short of done, or a read-only one with each verdict in, owes nothing more, and a
-		// launch such as a dev server may never end.
-		case (tab.owesWork() || tab.Writes && !tab.Committed() && !tab.CommittedShort()) && len(read.background.Pending()) > 0:
+		// A launch such as a dev server may never end, so one beside a tab owing nothing, or from before its go-on, would
+		// hold it working for good.
+		case tab.owesWork() && len(read.background.Pending(tab.WentOn)) > 0:
 			return Event{Kind: EventBackground, Stopped: tab.Stopped, Tab: tab.ID}, true
 		default:
 			return Event{Kind: EventIdle, Stopped: tab.Stopped, Tab: tab.ID}, true

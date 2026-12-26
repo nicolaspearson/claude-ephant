@@ -325,8 +325,10 @@ type Tab struct {
 	Transcript string
 	// Verdicts are the plans of Plans the tab has recorded a verdict for.
 	Verdicts []string
-	Window   string
-	Writes   bool
+	// WentOn is the first prompt after the tab's last short commit, zero until one: from then it owes its item again.
+	WentOn time.Time
+	Window string
+	Writes bool
 }
 
 // Verdict is an alignment verdict on a plan: a read-only tab's holds or misaligned, or the coordinator's ruled, with
@@ -728,7 +730,7 @@ func (t Tab) Unjudged() []string {
 
 func (t Tab) owesWork() bool {
 	if t.Writes {
-		return t.Report == nil
+		return !t.Committed() && (!t.CommittedShort() || !t.WentOn.IsZero())
 	}
 	return len(t.Unjudged()) > 0
 }
@@ -893,10 +895,16 @@ func (s *State) applyToTab(event Event) bool {
 				return false
 			}
 			tab.CommitRefused, tab.Commits[at].By, tab.Commits[at].Short = "", event.By, event.Short
+			if event.Short {
+				tab.WentOn = time.Time{}
+			}
 			return true
 		}
 		if event.By == ByRun {
 			tab.CommitRefused = ""
+		}
+		if event.Short {
+			tab.WentOn = time.Time{}
 		}
 		tab.Commits = append(tab.Commits, Commit{At: event.At, By: event.By, SHA: event.Commit, Short: event.Short, Subject: event.Subject})
 		if tab.Plan != "" {
@@ -934,6 +942,9 @@ func (s *State) applyToTab(event Event) bool {
 		}
 	case EventPrompt:
 		tab.Asks, tab.State = "", TabWorking
+		if tab.WentOn.IsZero() && tab.CommittedShort() {
+			tab.WentOn = event.At
+		}
 	case EventQuestion:
 		if event.ID == "" || s.question(event.ID) != nil {
 			return false

@@ -278,9 +278,12 @@ From there
 `wait` reads the session's transcript: the tab is `idle` once no hook kept
 that turn going, and `working` again where one did, or where an agent or a
 command it started in the background is still running and it has not yet
-committed, or, read-only, given each verdict; `status` shows that last kind
-as `working (its own launch out)`. It is `cleared` between a `/clear` and the
-next session's start, and at the end `gone` or `closed`.
+committed its item done, or, read-only, given each verdict; `status` shows
+that last kind as `working (its own launch out)`. A tab that committed short
+of done counts only an agent or command started since a prompt sent it on
+again, so a dev server it left running does not keep it working. It is
+`cleared` between a `/clear` and the next session's start, and at the end
+`gone` or `closed`.
 `status` first records each commit past the base of a live tab that writes; a
 checkout git cannot read is named on stderr and the rest still printed.
 
@@ -318,8 +321,10 @@ also returns, once for each, on:
   commit since was made outside it. It stays so until the tab commits or
   `close` takes it
 - a writing tab idle with its item committed short of done, its box
-  unticked, and no question awaiting an answer or its delivery. `wait` does
-  not close it: whether to leave the item is yours, and `close` takes it
+  unticked, no agent or command it started since it was sent on still
+  running in the background, and no question awaiting an answer or its
+  delivery. `wait` does not close it: whether to leave the item is yours,
+  and `close` takes it
 - a tab whose session has not started within 2 minutes of its spawn or of a
   `/clear`
 - a working tab none of whose hooks has run, and whose transcript has not
@@ -786,7 +791,7 @@ ele checkpoint record [<root>]
 ele checkpoint regate <root> <scratchpad>
 ele checkpoint scope <root> [--base <commit>]
 ele checkpoint snapshot < <prompt-hook.json>
-ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--join session|time] [--no-sync]
+ele checkpoint stats [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>] [--project <name>] [--join session|time] [--no-sync] [--classes]
 ele mutate --batch <file> [--timeout <duration>] [--log <file>] -- <test command>...
 ele mutate --discard
 ele mutate --file <path> --old <text> --new <text> --expect <test> [--test <path>]... [--timeout <duration>] [--log <file>] -- <test command>...
@@ -1159,18 +1164,28 @@ to the checkpoint run in the session index that logged it, by the session
 `log` writes into the line, and by its repository and time where the line has
 none, or for every line with `--join time`. By mode, it prints the medians of
 the main thread's tool calls and of the main thread's and subagents' tokens,
-with the share joined each way and the share not joined.
+with the share joined each way and the share not joined. `--project <name>`
+keeps the lines of one project, its main repository's folder name; with none,
+`stats` covers every project. `--classes` prints instead, over checkpoints
+only and with no sync, the checkpoints by mode, the table placing a finding in
+a class, and for each of format and wrap, lint and ordering, its findings by
+stage, origin and mode; then the count in none and the count unplaced. A
+finding is placed by its category, a gate finding by the `kind` `log` wrote
+from the CI manifest, a plan-file check's in none; a gate finding with no
+kind, logged before `log` wrote one or by an older skill, is unplaced.
 `log` adds the date, `HEAD`, the repository, the session where the harness
 names one and, for a checkpoint, the duration and, unless an older skill's
 record sent its own, `mutations`: the counts `mutate` kept in every run of this
-session, summed and then cleared, zeros where none ran. A record carrying
-`version` is held to that version's rules, one above this ele's refused with a
-line to upgrade; from version 1, a sent `mutations` is refused, while
-`hand_mutations` keeps a count of mutations made by hand apart. From version 2
-a checkpoint names `rework`, whether it reviewed a change asked for after the
-report of a checkpoint the session had just recorded; `regate`, each re-gate
-round's check names; and, where the re-review ran, `rereview_files`, the
-reviewer files it read. `stats` counts them over the lines that carry them,
+session, summed and then cleared, zeros where none ran. From version 4 it
+writes onto each gate finding the `kind` its check has in the CI manifest, a
+plan-file check's none; at any version it drops a `kind` the record sent. A
+record carrying `version` is held to that version's rules, one above this ele's
+refused with a line to upgrade; from version 1, a sent `mutations` is refused,
+while `hand_mutations` keeps a count of mutations made by hand apart. From
+version 2 a checkpoint names `rework`, whether it reviewed a change asked for
+after the report of a checkpoint the session had just recorded; `regate`, each
+re-gate round's check names; and, where the re-review ran, `rereview_files`,
+the reviewer files it read. `stats` counts them over the lines that carry them,
 with the duration of runs with a rework and without apart. From version 3 a
 skipped re-review is refused where the run's last freeze found a path moved
 since the reviewed freeze. A record with no `version` is an older skill's.

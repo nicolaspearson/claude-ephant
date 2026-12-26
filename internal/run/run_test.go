@@ -454,6 +454,21 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 		{events: []Event{{At: later, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: git push"}}, name: "a permission dialog's call leaves a working tab working", tab: with(func(tab *Tab) { tab.Asks = "Bash: git push" })},
 		{events: []Event{{At: at, Kind: EventPermission, Tab: "t1", Text: "Bash: git push"}, {At: later, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: go test ./..."}}, name: "a permission dialog opening while the tab waits on another sets it working", tab: with(func(tab *Tab) { tab.Asks, tab.State = "Bash: go test ./...", TabWorking })},
 		{events: []Event{{At: later, Kind: EventPermission, Tab: "t1", Text: "Bash: git push"}}, name: "a permission prompt names what it asks", tab: with(func(tab *Tab) { tab.Asks, tab.State = "Bash: git push", TabPermission })},
+		{
+			events: []Event{{At: at, Kind: EventReport, Tab: "t1", Text: "Done."}, {At: later, By: ByRun, Commit: "c1", Kind: EventCommit, Subject: "feat: add it", Tab: "t1"}, {At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"}},
+			name:   "a prompt after a full commit marks no go-on",
+			tab: with(func(tab *Tab) {
+				tab.Commits, tab.LastChange, tab.LastEvent, tab.Report, tab.Reported, tab.State = []Commit{{At: later, By: ByRun, SHA: "c1", Subject: "feat: add it"}}, at, later.Add(time.Minute), &Report{At: at, Text: "Done."}, at, TabWorking
+			}),
+		},
+		{
+			events: []Event{{At: at, Kind: EventReport, Short: true, Tab: "t1", Text: "Half."}, {At: later, By: ByRun, Commit: "c1", Kind: EventCommit, Short: true, Subject: "feat: add half", Tab: "t1"}, {At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"}},
+			name:   "a prompt after a short commit marks the tab gone on",
+			tab: with(func(tab *Tab) {
+				tab.Commits, tab.LastChange, tab.LastEvent = []Commit{{At: later, By: ByRun, SHA: "c1", Short: true, Subject: "feat: add half"}}, at, later.Add(time.Minute)
+				tab.Report, tab.Reported, tab.State, tab.WentOn = &Report{At: at, Short: true, Text: "Half."}, at, TabWorking, later.Add(time.Minute)
+			}),
+		},
 		{events: []Event{{At: at, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: git push"}, {At: later, Kind: EventPrompt, Tab: "t1"}}, name: "a prompt clears the call a dialog asked about", tab: with(func(tab *Tab) { tab.State = TabWorking })},
 		{events: []Event{{At: at, Kind: EventStop, Tab: "t1"}, {At: later, Kind: EventPrompt, Tab: "t1"}}, name: "a prompt sets it working", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabWorking, at })},
 		{events: []Event{{At: later, ID: "q1", Kind: EventQuestion, Tab: "t1", Text: "Tea?"}}, name: "a question changes what it holds", tab: with(func(tab *Tab) { tab.LastChange = later })},
@@ -474,10 +489,50 @@ func TestFoldMovesATabByItsEvents(t *testing.T) {
 			}),
 		},
 		{
+			events: []Event{
+				{At: at, Kind: EventReport, Short: true, Tab: "t1", Text: "Half."},
+				{At: later, By: ByRun, Commit: "c1", Kind: EventCommit, Short: true, Subject: "feat: add half", Tab: "t1"},
+				{At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"},
+				{At: later.Add(2 * time.Minute), Kind: EventPrompt, Tab: "t1"},
+			},
+			name: "a second prompt after a short commit keeps the first one's time",
+			tab: with(func(tab *Tab) {
+				tab.Commits, tab.LastChange, tab.LastEvent = []Commit{{At: later, By: ByRun, SHA: "c1", Short: true, Subject: "feat: add half"}}, at, later.Add(2*time.Minute)
+				tab.Report, tab.Reported, tab.State, tab.WentOn = &Report{At: at, Short: true, Text: "Half."}, at, TabWorking, later.Add(time.Minute)
+			}),
+		},
+		{
 			events: []Event{{At: at, Kind: EventReport, Tab: "t1", Text: "First."}, {At: later, Kind: EventReport, Tab: "t1", Text: "Second."}},
 			name:   "a second report keeps the first one's time",
 			tab: with(func(tab *Tab) {
 				tab.LastChange, tab.LastEvent, tab.Report, tab.Reported = later, later, &Report{At: later, Text: "Second."}, at
+			}),
+		},
+		{
+			events: []Event{
+				{At: at, Kind: EventReport, Short: true, Tab: "t1", Text: "Half."},
+				{At: later, By: ByRun, Commit: "c1", Kind: EventCommit, Short: true, Subject: "feat: add half", Tab: "t1"},
+				{At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"},
+				{At: later.Add(2 * time.Minute), By: ByRun, Commit: "c2", Kind: EventCommit, Short: true, Subject: "feat: add more", Tab: "t1"},
+			},
+			name: "a short commit after a go-on clears it",
+			tab: with(func(tab *Tab) {
+				tab.Commits = []Commit{{At: later, By: ByRun, SHA: "c1", Short: true, Subject: "feat: add half"}, {At: later.Add(2 * time.Minute), By: ByRun, SHA: "c2", Short: true, Subject: "feat: add more"}}
+				tab.LastChange, tab.LastEvent, tab.Report, tab.Reported, tab.State = at, later.Add(time.Minute), &Report{At: at, Short: true, Text: "Half."}, at, TabWorking
+			}),
+		},
+		{
+			events: []Event{
+				{At: at, Kind: EventReport, Short: true, Tab: "t1", Text: "Half."},
+				{At: later, By: ByRun, Commit: "c1", Kind: EventCommit, Short: true, Subject: "feat: add half", Tab: "t1"},
+				{At: later.Add(time.Minute), Kind: EventPrompt, Tab: "t1"},
+				{At: later.Add(2 * time.Minute), Commit: "c2", Kind: EventCommit, Subject: "feat: add more", Tab: "t1"},
+				{At: later.Add(3 * time.Minute), By: ByRun, Commit: "c2", Kind: EventCommit, Short: true, Subject: "feat: add more", Tab: "t1"},
+			},
+			name: "a short commit after a go-on, recorded first with nobody, clears it once ele run commit names it",
+			tab: with(func(tab *Tab) {
+				tab.Commits = []Commit{{At: later, By: ByRun, SHA: "c1", Short: true, Subject: "feat: add half"}, {At: later.Add(2 * time.Minute), By: ByRun, SHA: "c2", Short: true, Subject: "feat: add more"}}
+				tab.LastChange, tab.LastEvent, tab.Report, tab.Reported, tab.State = at, later.Add(time.Minute), &Report{At: at, Short: true, Text: "Half."}, at, TabWorking
 			}),
 		},
 		{events: []Event{{At: at, Kind: EventPermissionRequest, Tab: "t1", Text: "Bash: git push"}, {At: later, Kind: EventStop, Tab: "t1"}}, name: "a stop clears the call a dialog asked about", tab: with(func(tab *Tab) { tab.State, tab.Stopped = TabStopped, later })},
@@ -754,12 +809,45 @@ func TestRecordCommitsRecordsACommitPastTheBaseOnce(t *testing.T) {
 	require.ErrorContains(t, RecordCommits(ctx, directory, Fold(events)), "absent")
 }
 
+func TestStopOutcomeReadsALaunchOfATabGoneOnPastItsShortCommit(t *testing.T) {
+	directory := t.TempDir()
+	at := time.Date(2026, 12, 23, 14, 48, 0, 0, time.UTC)
+	stopped := at.Add(28 * time.Minute)
+	path := filepath.Join(directory, "s1.jsonl")
+	for _, event := range []Event{
+		{At: at, Checkout: "/w/console", Item: "screen-shift", Kind: EventSpawn, Plan: "console/insights", Tab: "t1", Writes: true},
+		{At: at.Add(time.Second), Kind: EventBind, Session: "s1", Tab: "t1", Transcript: path},
+		{At: at.Add(time.Minute), Kind: EventReport, Short: true, Tab: "t1", Text: "Screen 1 holds its height; the staging walk is left"},
+		{At: at.Add(10 * time.Minute), By: ByRun, Commit: "d2620f8", Kind: EventCommit, Short: true, Subject: "fix(insights): hold screen 1's height", Tab: "t1"},
+		{At: at.Add(27 * time.Minute), Kind: EventPrompt, Tab: "t1"},
+		{At: stopped, Kind: EventStop, Tab: "t1", Transcript: path},
+	} {
+		require.NoError(t, Append(directory, event))
+	}
+	poll := `{"type":"user","timestamp":"2026-12-23T15:15:30.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_p1","content":"started"}]},"toolUseResult":{"backgroundTaskId":"bpoll01"}}`
+	summary := `{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-12-23T15:16:00.000Z","hookAdditionalContext":[]}`
+	require.NoError(t, os.WriteFile(path, []byte(poll+"\n"+summary+"\n"), 0o600))
+	events, err := Read(directory)
+	require.NoError(t, err)
+
+	var reader StopReader
+	outcome, ended := reader.StopOutcome(*Fold(events).Tab("t1"))
+	require.True(t, ended)
+	require.NoError(t, Append(directory, outcome))
+	events, err = Read(directory)
+	require.NoError(t, err)
+	tab := Fold(events).Tab("t1")
+	require.Equal(t, TabWorking, tab.State, "the user sent the tab on past its short commit, and it stopped beside its own poll")
+	require.True(t, tab.Background)
+}
+
 func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWorkOrACommit(t *testing.T) {
 	stopped := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
 	path := filepath.Join(t.TempDir(), "s1.jsonl")
-	launch := `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"launched"}]},"toolUseResult":{"status":"async_launched","agentId":"a1b2c3"}}`
+	launch := `{"type":"user","timestamp":"2026-12-11T09:59:00.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"launched"}]},"toolUseResult":{"status":"async_launched","agentId":"a1b2c3"}}`
 	summary := `{"type":"system","subtype":"stop_hook_summary","timestamp":"2026-12-11T10:00:02.400Z","hookAdditionalContext":[]}`
 	require.NoError(t, os.WriteFile(path, []byte(launch+"\n"+summary+"\n"), 0o600))
+	shortCommit := []Commit{{At: stopped, By: ByRun, Short: true}}
 	tests := []struct {
 		kind string
 		name string
@@ -767,6 +855,9 @@ func TestStopOutcomeReadsALaunchStillOutOnlyWhileTheTabOwesWorkOrACommit(t *test
 	}{
 		{kind: EventBackground, name: "a read-only tab short of a verdict", tab: Tab{Plans: []string{"gateway/checkout-flow", "notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
 		{kind: EventIdle, name: "a read-only tab with each verdict in", tab: Tab{Plans: []string{"notes/order-page"}, Verdicts: []string{"notes/order-page"}}},
+		{kind: EventIdle, name: "a writing tab gone on past its short commit, its launch from before", tab: Tab{Commits: shortCommit, Report: &Report{At: stopped, Short: true}, Reported: stopped, WentOn: stopped.Add(-30 * time.Second), Writes: true}},
+		{kind: EventBackground, name: "a writing tab gone on past its short commit, its launch started since", tab: Tab{Commits: shortCommit, Report: &Report{At: stopped, Short: true}, Reported: stopped, WentOn: stopped.Add(-2 * time.Minute), Writes: true}},
+		{kind: EventIdle, name: "a writing tab gone on past its short commit, reported done since, its launch from before", tab: Tab{Commits: shortCommit, Report: &Report{At: stopped}, Reported: stopped, WentOn: stopped.Add(-30 * time.Second), Writes: true}},
 		{kind: EventIdle, name: "a writing tab reported and committed", tab: Tab{Commits: []Commit{{At: stopped, By: ByRun}}, Report: &Report{At: stopped}, Reported: stopped, Writes: true}},
 		{kind: EventIdle, name: "a writing tab reported and committed short of done", tab: Tab{Commits: []Commit{{At: stopped, Short: true}}, Report: &Report{At: stopped, Short: true}, Reported: stopped, Writes: true}},
 		{kind: EventBackground, name: "a writing tab reported and not committed", tab: Tab{Report: &Report{At: stopped}, Reported: stopped, Writes: true}},

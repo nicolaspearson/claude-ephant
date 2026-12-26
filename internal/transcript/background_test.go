@@ -3,9 +3,24 @@ package transcript
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestBackgroundPendingLeavesOutALaunchStartedBeforeSince(t *testing.T) {
+	var background Background
+	for _, line := range []string{
+		`{"type":"user","timestamp":"2026-12-23T14:30:00.000Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_dev","content":"started"}]},"toolUseResult":{"backgroundTaskId":"bdev"}}`,
+		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_undated","content":"started"}]},"toolUseResult":{"backgroundTaskId":"bundated"}}`,
+		`{"type":"user","timestamp":"2026-12-23T15:16:31.284Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_poll","content":"started"}]},"toolUseResult":{"backgroundTaskId":"bpoll"}}`,
+	} {
+		background.Read([]byte(line))
+	}
+	require.Equal(t, []string{"toolu_dev", "toolu_undated", "toolu_poll"}, background.Pending(time.Time{}), "the zero time leaves none out")
+	require.Equal(t, []string{"toolu_poll"}, background.Pending(time.Date(2026, 12, 23, 15, 13, 11, 0, time.UTC)), "a launch before since, or with no time, is left out")
+	require.Equal(t, []string{"toolu_poll"}, background.Pending(time.Date(2026, 12, 23, 15, 16, 31, 284_000_000, time.UTC)), "a launch at since is kept")
+}
 
 func TestPendingBackgroundListsEachLaunchNoLineHandsBack(t *testing.T) {
 	agentLaunch := `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"Async agent launched successfully.\nagentId: a1b2c3"}]},"toolUseResult":{"isAsync":true,"status":"async_launched","agentId":"a1b2c3"}}`
