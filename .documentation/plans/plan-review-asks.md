@@ -72,9 +72,9 @@ the next pass review the answer and lets the loop stop at pass 2.
   - In the agent-baselines loop, and by its session's account the
     gate-sessions loop, the pass 2 and 3 audit briefs carried settled.md by
     hand
-- As of 2026-12-23: the omp-support loop's passes 2 and 3 took about 22
-  minutes and about 115k subagent output tokens (not checked: one explorer's
-  sum from the transcript). In the gate-sessions loop, passes 2 and 3 each
+- As of 2026-12-27, the omp-support loop's passes 2 and 3 took 616 and 1,271
+  seconds of subagent wall span, about 31 minutes, and 115.3k subagent output
+  tokens. As of 2026-12-23: in the gate-sessions loop, passes 2 and 3 each
   caught a new major that the previous pass's fixes had introduced, and
   rulings asked after the loop changed an item that a later checkpoint found
   13 more findings in (not checked). A later pass does catch regressions, and
@@ -82,7 +82,9 @@ the next pass review the answer and lets the loop stop at pass 2.
 - As of 2026-12-23: these loops' transcripts survive in the `~/.claude`
   profile's `projects/` directory, each with a `subagents/` directory. This
   plan was drafted under `~/.claude-m`, so the after runs may land in either
-  profile. The settled.md files under `mktemp -d` are gone. The raw
+  profile. As of 2026-12-26 `ele events` also lists the `hyve` and `omp`
+  profiles, which hold other repositories' loops; their subagent layout is
+  not checked. The settled.md files under `mktemp -d` are gone. The raw
   transcript carries more `Agent` tool_use ids than real launches, since a
   launch refused and retried counts twice, so launches are counted from
   `subagents/*.meta.json`'s `agentType`. In the 2026-11-24 loop and both
@@ -166,15 +168,21 @@ the next pass review the answer and lets the loop stop at pass 2.
 - The plan-audit Audit step gets the settled file from pass 2, `convert` step
   5's re-audit included. Its subagents follow the rule the reviewers already
   follow, so an `open` finding is not re-raised unchanged
-- Evidence: measured runs. The baseline is every loop since 2026-11-24 whose
-  pass 1 left a blocker or major only the user could answer. The after set is
-  the loops selected the same way once the change is released, each counted
-  only when its transcript shows the new loop: a round between passes 1 and
-  2, or plan-audit args carrying `settled`. `/ele:spec` loops, known by the
-  session's `/ele:spec` command and found by plan-reviewer launches since spec
-  new runs no plan-audit, are included in both sets and judged apart. The
-  plan-new-review eval gains a guard on the ordering. It runs with no
-  question tool, so it guards the order and does not measure quality
+- Evidence: measured runs. The baseline is every loop in claude-ephant since
+  2026-11-24 whose pass 1 left a blocker or major only the user could
+  answer; a loop over a throwaway draft written to test the tooling is left
+  out. claude-ephant only, because each loop is read from its transcript
+  and other repositories' loops, 42 more sessions with 3 or more
+  plan-reviewer launches as of 2026-12-26, would cost several times as much
+  to read; claude-ephant's 13 such sessions in a month held 14 baseline
+  runs, enough for the after set. The after set is the loops selected the
+  same way once the change is released, each counted only when its transcript
+  shows the new loop: a round between passes 1 and 2, or plan-audit args
+  carrying `settled`. `/ele:spec` loops, known by the session's `/ele:spec`
+  command and found by plan-reviewer launches since spec new runs no
+  plan-audit, are included in both sets and judged apart. The plan-new-review
+  eval gains a guard on the ordering. It runs with no question tool, so it
+  guards the order and does not measure quality
 - Criteria, per pass against the baseline. Quality holds when no run that
   stops at pass 2 leaves an unreviewed blocker or major fix or answer, and
   new blockers and majors per pass in passes 2 and later are no fewer than
@@ -193,7 +201,7 @@ the next pass review the answer and lets the loop stop at pass 2.
 
 ## Actions
 
-- [ ] loop-baseline: measure the baseline loops Decisions names, found with
+- [x] loop-baseline: measure the baseline loops Decisions names, found with
       `ele events --kind agent --name ele:plan-reviewer` and
       `ele events --kind skill --name ele:plan-audit`, each checked against
       its transcript, `/ele:spec` loops in rows of their own. For each run and
@@ -203,10 +211,153 @@ the next pass review the answer and lets the loop stop at pass 2.
       `subagents/*.meta.json` or `ele events` entries with an `agentId`.
       Name each run by its plan and date and each figure by the command or
       read behind it, never by a transcript path or session id
+  - asserted in the loop-baseline commit: per-pass figures for the 14
+    baseline runs, read from their transcripts by three reader agents; the
+    plan-review-asks run spot-checked against its settled.md writes; seconds
+    and output tokens from each subagent's jsonl; the checkpoint's bugs and
+    spec reviewers re-derived the rows, the summary arithmetic and the
+    comparability lists from those reads
   - done when a dated table of the baseline runs sits under this item, with
     lines saying which runs' audits ran in the main thread, so whose cost is
     not comparable, and which handed settled.md to the audit by hand, so
     whose re-raise counts are not comparable
+  - as of 2026-12-26, premise check: both `ele events` queries work, one
+    JSON line per entry with profile, project, session and timestamp; agent
+    entries carry `agentId`, `description`, `reviewers` and `resolvedModel`
+    (`transcript.agentAttributes`). Profiles seen: `claude`, `hyve`, `m`,
+    `omp`. Since 2026-11-24, across every project: 338 plan-reviewer entries
+    over 62 sessions, 188 plan-audit entries over 90; in claude-ephant, 52
+    over 13 and 50 over 21
+  - as of 2026-12-26: 48 plan-reviewer entries carry no `agentId`, 25 of
+    them on 2026-12-23; one checked was a refused launch retried 4 seconds
+    later, the other 47 not checked. Count launches by `agentId` or
+    `subagents/*.meta.json`, as the item says
+  - as of 2026-12-26: token events (`transcript.tokenEvent`) carry output
+    tokens, a `subagent` flag and a timestamp but no `agentId` or agent
+    type, so a subagent's output tokens come from its own jsonl or a
+    timestamp window. `ele usage` has no `--session` flag
+  - as of 2026-12-26: skill and command events carry no args
+    (`transcript.lineEvents`), so plan-audit's `drafts` args are read from
+    the transcript. `/ele:spec` is a command event, not a skill event. A
+    spec new loop shows from events alone, its reviewers' `reviewers` being
+    `["spec"]`: two such loops, hyve-marketing-console 2026-12-22 and
+    adops.tech.docs 2026-12-23, 3 passes each. A spec plans loop's reviewers
+    read `["plan"]`, so it is told apart only by the session's `/ele:spec`
+    command and its transcript
+  - as of 2026-12-26: `subagents/*.meta.json` with `agentType` confirmed in
+    `~/.claude` and `~/.claude-m`; `~/.claude-hyve` and omp not checked. No
+    `ele` command measures plan or spec loops. No plan-reviewer description
+    names gate-sessions, so that loop is found by date and transcript
+  - as of 2026-12-27, the baseline: 14 runs in claude-ephant from 2026-11-24
+    to 2026-12-23, each a `/ele:plan new` loop, named by plan and 2026
+    month-day. Sessions found by `ele events --kind agent --name
+    ele:plan-reviewer --project claude-ephant --since 2026-11-24 --limit 0`:
+    all 13 read, and each loop in them judged by the selection rule in
+    Decisions. `ele events --kind skill --name ele:plan-audit` with the same
+    flags adds 8 sessions, each with a single plan-audit run and no
+    plan-reviewer launch, so no loop. Launches counted from each session's
+    `subagents/*.meta.json`; passes from the loop's reviewer launches and
+    plan-audit runs in the transcript. Finding counts read from each
+    transcript's findings tables and settled.md writes, by id, so a finding
+    raised by the audit and the reviewer counts twice. New counts a finding
+    first raised in the pass, and a fixed finding raised again with new
+    evidence, whatever id it carries; an `open` finding raised again counts
+    in neither new nor re-raised unless it brings no new evidence, when it
+    counts as re-raised. Seconds and output tokens read from each subagent's
+    jsonl: output tokens summed once per message id, a subagent's start
+    taken from its first line that is not an attachment, since attachments
+    copied from the parent carry older timestamps. Sub s is the pass's
+    subagent seconds summed, wall s the span from its first start to its
+    last end, out k its subagents' output tokens in thousands. Carried is
+    the blockers and majors still `open` from earlier passes, by id but for
+    rex-live-check, whose re-raises took new ids and count once; re-raised
+    is findings raised again matching a settled one with no new evidence;
+    fixed is blockers and majors fixed in the pass. A finding from outside
+    the loop, such as one a side agent raised, is left out of every column
+
+    | run | pass | new B/M | carried | re-raised | fixed | sub s | wall s | out k |
+    | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+    | pr-skill 11-24 | 1 | 0/6 | 0 | 0 | 3 | 130 | 130 | 13.3 |
+    | pr-skill 11-24 | 2 | 0/0 | 3 | 0 | 0 | 110 | 109 | 10.9 |
+    | pr-skill 11-24 | 3 | 0/0 | 3 | 0 | 0 | 88 | 88 | 9.5 |
+    | dated-candidates 12-07 | 1 | 0/6 | 0 | 0 | 4 | 440 | 294 | 43.9 |
+    | dated-candidates 12-07 | 2 | 0/1 | 2 | 0 | 1 | 485 | 316 | 49.4 |
+    | dated-candidates 12-07 | 3 | 0/0 | 2 | 1 | 0 | 316 | 161 | 32.1 |
+    | rex-mode 12-08 | 1 | 0/11 | 0 | 0 | 10 | 136 | 136 | 11.1 |
+    | rex-mode 12-08 | 2 | 0/3 | 1 | 0 | 3 | 183 | 183 | 19.2 |
+    | rex-mode 12-08 | 3 | 0/0 | 1 | 0 | 0 | 134 | 133 | 13.7 |
+    | rex-live-check 12-09 | 1 | 0/6 | 0 | 0 | 5 | 260 | 259 | 26.3 |
+    | rex-live-check 12-09 | 2 | 0/0 | 1 | 1 | 0 | 273 | 273 | 27.9 |
+    | rex-live-check 12-09 | 3 | 0/0 | 1 | 1 | 0 | 209 | 209 | 21.6 |
+    | omp-support 12-09 | 1 | 0/8 | 0 | 0 | 0 | 1512 | 924 | 100.0 |
+    | omp-support 12-09 | 2 | 0/2 | 8 | 0 | 2 | 786 | 616 | 58.2 |
+    | omp-support 12-09 | 3 | 0/0 | 7 | 0 | 0 | 1478 | 1271 | 57.1 |
+    | gate-sessions 12-10 | 1 | 0/5 | 0 | 0 | 3 | 897 | 561 | 78.5 |
+    | gate-sessions 12-10 | 2 | 0/2 | 2 | 0 | 1 | 897 | 632 | 75.3 |
+    | gate-sessions 12-10 | 3 | 0/2 | 3 | 0 | 2 | 846 | 470 | 80.3 |
+    | super-agent 12-11 | 1 | 0/12 | 0 | 0 | 7 | 571 | 328 | 57.1 |
+    | super-agent 12-11 | 2 | 0/5 | 4 | 2 | 5 | 438 | 251 | 43.3 |
+    | super-agent 12-11 | 3 | 0/6 | 0 | 0 | 5 | 574 | 333 | 56.1 |
+    | recipe-scope 12-15 | 1 | 0/10 | 0 | 0 | 10 | 763 | 512 | 69.3 |
+    | recipe-scope 12-15 | 2 | 0/3 | 0 | 0 | 3 | 980 | 638 | 84.9 |
+    | recipe-scope 12-15 | 3 | 0/1 | 0 | 0 | 1 | 998 | 576 | 76.7 |
+    | matt-pocock-port 12-16 | 1 | 0/7 | 0 | 0 | 3 | 1143 | 696 | 111.9 |
+    | matt-pocock-port 12-16 | 2 | 0/0 | 4 | 0 | 0 | 824 | 495 | 79.6 |
+    | checkpoint-cost 12-16 | 1 | 0/21 | 0 | 0 | 19 | 1034 | 668 | 99.7 |
+    | checkpoint-cost 12-16 | 2 | 0/6 | 2 | 0 | 6 | 1047 | 606 | 98.0 |
+    | checkpoint-cost 12-16 | 3 | 0/6 | 2 | 0 | 6 | 858 | 444 | 83.1 |
+    | edit-time-checks 12-16 | 1 | 1/8 | 0 | 0 | 7 | 973 | 554 | 89.7 |
+    | edit-time-checks 12-16 | 2 | 0/4 | 2 | 0 | 4 | 936 | 502 | 87.1 |
+    | edit-time-checks 12-16 | 3 | 0/1 | 2 | 0 | 1 | 940 | 550 | 86.7 |
+    | agent-baselines 12-19 | 1 | 0/2 | 0 | 0 | 1 | 1513 | 462 | 134.5 |
+    | agent-baselines 12-19 | 2 | 0/1 | 1 | 0 | 1 | 1330 | 395 | 120.4 |
+    | agent-baselines 12-19 | 3 | 0/1 | 1 | 0 | 1 | 1025 | 438 | 93.3 |
+    | plan-review-asks 12-23 | 1 | 0/6 | 0 | 0 | 2 | 681 | 270 | 67.9 |
+    | plan-review-asks 12-23 | 2 | 0/2 | 4 | 3 | 2 | 680 | 339 | 71.2 |
+    | plan-review-asks 12-23 | 3 | 0/1 | 4 | 3 | 1 | 680 | 355 | 70.8 |
+    | gate-done-claims 12-23 | 1 | 0/5 | 0 | 0 | 4 | 1480 | 471 | 112.1 |
+    | gate-done-claims 12-23 | 2 | 0/3 | 1 | 0 | 3 | 1235 | 397 | 115.7 |
+    | gate-done-claims 12-23 | 3 | 0/5 | 1 | 0 | 5 | ~1049 | ~390 | 104.3 |
+
+  - as of 2026-12-27, baseline figures for the criteria: 41 passes over 14
+    runs, mean 2.93, and no run stopped at pass 2 by the rule. New blockers
+    and majors per pass, by id: 32 over 14 runs in pass 2, 2.29 a run; 23
+    over 13 runs in pass 3, 1.77. Re-raised unchanged: 6 in pass 2 and 5 in
+    pass 3, every one from the audit, 3 of each from plan-review-asks, the
+    only run whose re-raises compare by the lines below; the rest come from
+    runs that do not compare
+  - as of 2026-12-27, audits run in the main thread, so subagent cost
+    covers the reviewer alone, or the reviewer and part of the audit, and
+    does not compare: pr-skill, rex-mode and rex-live-check, every pass;
+    dated-candidates and gate-sessions pass 1 in part. dated-candidates and
+    gate-sessions passes 2 and 3, and super-agent, recipe-scope and
+    matt-pocock-port, ran the audit in `general-purpose` agents; the rest in
+    `ele:explorer`
+  - as of 2026-12-27, settled.md handed to the audit by hand, so re-raise
+    counts do not compare: dated-candidates, omp-support, gate-sessions,
+    super-agent, recipe-scope, checkpoint-cost, edit-time-checks,
+    agent-baselines and gate-done-claims, passes 2 and 3; matt-pocock-port,
+    pass 2. Of the runs whose audit ran in subagents, only plan-review-asks
+    gave its audit no settled.md, and its 3 re-raises a pass are the only
+    comparable ones; a main-thread audit held the settled findings itself
+  - as of 2026-12-27, other limits on comparison: super-agent asked 7
+    questions after pass 2 and recipe-scope 6 after pass 1 and 3 after pass
+    2, by hand, so their later passes reviewed answers; rex-live-check
+    re-asked a planning question after pass 1. matt-pocock-port stopped
+    after pass 2 with 3 user-only majors open, against the stop rule of the
+    time. The reviewers ran on Opus 5.5 in pr-skill, dated-candidates,
+    plan-review-asks and gate-done-claims and on Fable 5.2 in the other 10,
+    by `resolvedModel`, so reviewer tokens do not compare across the two.
+    super-agent's draft gained an item while pass 1 ran, so pass 1 reviewed
+    a stale draft; agent-baselines' main thread revised the Decision A1.1
+    questions in pass 1 while A1.1 was `open`, so pass 2 re-raised it against
+    a changed Decision. gate-done-claims' pass 3 explorers sat about 6,300
+    seconds on a usage limit, so its seconds are estimated from the gaps
+  - as of 2026-12-27, left out: subagent-models 2026-12-07, whose pass 1
+    left only a minor for the user, and a throwaway picker-test loop of
+    2026-12-10 whose blocker was planted. No `/ele:spec` loop ran in
+    claude-ephant since 2026-11-24: its two `/ele:spec` sessions launched no
+    plan-reviewer
 - [ ] loop-eval: in `plugin/evals/plan-new-review`, plant a requirement that
       two items can read differently, so a reviewer of the draft raises a
       requirement question, which Verdicts makes `open`, and step 1's rounds
@@ -265,8 +416,7 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] loop-measure: measure the after set Decisions names, exactly as
       loop-baseline did, until 5 runs are in or 12 weeks past the release,
       whichever is first
-  - blocked: loop-baseline, loop-ask-rounds, audit-settled; the method and
-    the change come first
+  - blocked: loop-ask-rounds, audit-settled; the change comes first
   - blocked: the release carrying loop-ask-rounds and audit-settled; the
     after runs need the change installed
   - next: once that release ships, delete the release `blocked:` line and add
