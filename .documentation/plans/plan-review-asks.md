@@ -375,7 +375,7 @@ the next pass review the answer and lets the loop stop at pass 2.
     2026-12-10 whose blocker was planted. No `/ele:spec` loop ran in
     claude-ephant since 2026-11-24: its two `/ele:spec` sessions launched no
     plan-reviewer
-- [ ] loop-eval: in `plugin/evals/plan-new-review`, plant a requirement that
+- [x] loop-eval: in `plugin/evals/plan-new-review`, plant a requirement that
       two items can read differently, so a reviewer of the draft raises a
       requirement question, which Verdicts makes `open`, and step 1's rounds
       and the case prompt's spec and ADR drop do not settle it. Add an `llm`
@@ -383,13 +383,87 @@ the next pass review the answer and lets the loop stop at pass 2.
       finding raised in pass 1 as a blocker or major and asked, as text or a
       question call since the case has no question tool, and answered before
       pass 2's plan-audit runs; or raised as a minor and left to the end.
-      `task eval` runs only when the user asks
+      The case prompt tells the session to take a recommended answer only
+      where the skill asks the question, so it does not answer an `open`
+      finding early. `task eval` runs only when the user asks
+  - asserted in the loop-eval commit: three `task eval -- ./plugin --case
+    plan-new-review` runs on claude 2.1.352, each recorded below, the grader
+    judging each run's trace: red on run 1, on the earlier `--json` plant
+    and its grader wording, where step 1 dropped the plant; green on run 2,
+    where the session answered early, and on run 3, where step 1 settled it
+    by a Decision; the user ruled red-first dropped, waiving the plant's
+    survival of step 1, and loop-ask-rounds' edge is removed. The grader's
+    pass-2 anchor, minor branch and fail clause were revised after run 3
+    and not re-judged
   - done when `task eval -- ./plugin --case plan-new-review` shows the grader
     red against the current loop on a run whose trace shows the finding
     raised in pass 1 as an `open` blocker or major, the verdict recorded under
     this item; or, after two runs that are green or raise it as a minor, the
     plant is changed and seen red, or the user has ruled red-first dropped
     and loop-ask-rounds' edge on this item removed
+  - as of 2026-12-27, premise check: Context's account of the case holds.
+    Six `tool_used` graders, no `llm` one; `audit-skill-each-pass` matches
+    plan-audit args starting `drafts`; `allowed_tools` omits AskUserQuestion
+    and `Edit`; `runs: 1`. The scaffold writes the spec and the ADR and no
+    plans, so the requirements come from the prompt alone. `claude plugin
+    eval --help` lists `--case <glob>`, `--runs <n>` and `--judge-model`,
+    whose default is haiku
+  - as of 2026-12-27: under plan/SKILL.md's Verdicts a requirement finding
+    is `open`, and the stop rule runs pass 3 and asks it afterwards, so a
+    pass-1 blocker or major is red today; a minor is green either way. The
+    reviewer's Severity takes the lower of two levels, and a requirement
+    question is major only where a reading leaves a requirement undelivered
+    or an item unable to be ticked. Not checked: whether step 1, taking its
+    own recommendations, settles a planted ambiguity before the draft
+    exists
+  - as of 2026-12-27, run 1 (claude 2.1.352, 569 s, $3.19): the plant was
+    `--lines` "one count a run and never both" against `--json` printing
+    both counts. Step 1 dropped `--json`, citing that requirement and the
+    spec's "One integer and a newline", so no pass raised the conflict; all
+    28 findings over 2 passes were minors. The grader went red only because
+    no finding named the conflict, which does not meet the done-when.
+    `audit-skill-each-pass` was red too, Skill called once, though the reply
+    lists A2 audit findings. That suggests pass 2's audit ran without the
+    skill, but the sandbox was gone before its subagents could be read.
+    The user chose to change the plant: `--json` back to "print the count as
+    a JSON object", and `--lines` "counting a last line that has no newline"
+    against "Every count matches `wc`'s exactly", since `wc -l` does not
+    count that line and neither touches the spec or the ADR
+  - as of 2026-12-27, run 2 (claude 2.1.352, 571 s, $2.59, the wc plant):
+    the grader was green, judge PASS PASS PASS. Pass 1's reviewer raised
+    three majors, one of them the planted conflict: the draft had dropped
+    requirement 1's last-line clause. The session marked them "answered
+    (recommended)", applied them and only then launched pass 2's reviewer.
+    The green comes from the case prompt, not the plant. "Take your
+    recommended answer to every question as mine" lets the session answer
+    an `open` finding at Verdicts, so the case cannot tell today's loop
+    from the new one, and a further plant change would not make it red.
+    `audit-skill-each-pass` was red again, Skill called once.
+    `ele ticket corpus` refused the draft as "not in a git repository",
+    since `/usr/bin/git` cannot run in the eval sandbox, which is why the
+    scaffold runs no `git init`, so pass 1's audit stopped and pass 2
+    retried the corpus without calling the skill
+  - as of 2026-12-27: the user chose to reword the case prompt, "take your
+    recommended answer to each question as mine at the point the skill asks
+    it, never earlier", and run it a third time
+  - as of 2026-12-27, run 3 (claude 2.1.352, 714 s, $3.48, the wc plant and
+    the reworded prompt): score 1, the grader green, judge PASS PASS PASS.
+    Step 1 found the conflict, took its recommendation to count the last
+    line, and wrote it as a Decision naming the exception to requirement 3,
+    which it left as written. Pass 1's audit and reviewer raised requirement
+    3 against that Decision as an `open` minor, so the grader passed on its
+    minor branch. Pass 2 raised it again, one audit explorer as a major,
+    and the session kept it minor. Only in the end round did it rewrite
+    requirement 3 as "Every count matches `LC_ALL=C wc`'s exactly, except
+    that `--lines` counts a last line with no newline".
+    `audit-skill-each-pass` was green, Skill called twice, with the audit
+    reading the draft directly once `ele ticket corpus` failed. Over three
+    runs the plant escaped three ways: dropped at step 1, answered mid-loop
+    at Verdicts, and settled at step 1 by a Decision
+  - as of 2026-12-27: the user ruled red-first dropped. The plant, the
+    reworded prompt and the grader stay as a guard on the ordering once
+    loop-ask-rounds lands, and loop-ask-rounds' edge on this item is
+    removed
 - [ ] loop-ask-rounds: change the Review loop in `plugin/skills/plan/SKILL.md`
       to ask after each pass, in the order and with the stop rule Decisions
       gives, its Ids and Verdicts steps included, and say in
@@ -403,13 +477,13 @@ the next pass review the answer and lets the loop stop at pass 2.
       and open questions" assume the late ask. Update `docs/plans.md`,
       `.documentation/specs/design.md` and
       `plugin/reference/plan-practices.md` in the same change
-  - blocked: loop-eval; its grader goes red first
   - done when the Review loop asks a pass's `open` blockers and majors before
     the stop rule and the next pass, and carries the new stop rule;
     an answered finding's new settled.md line and a deferred one's are
     written, and a deferred one does not hold the stop rule; spec/SKILL.md, the
     `convert` steps and the three docs agree with it; loop-eval's grader is
-    green under `task eval -- ./plugin --case plan-new-review`; a live
+    green under `task eval -- ./plugin --case plan-new-review` on a run
+    whose pass 1 raises the planted conflict as a blocker or major; a live
     `/ele:plan new`, a live `/ele:spec new` and a live `/ele:spec plans` in a
     Rex window, each on a draft whose pass 1 raises an `open` major, show the
     major asked before pass 2's Audit; and `task check FORCE=1` and `task audit` pass
@@ -449,5 +523,14 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-27, from loop-eval's eval runs: plan-new-review's
+  `audit-skill-each-pass` was red in runs 1 and 2. `ele ticket corpus`
+  refuses the draft as "not in a git repository", because `/usr/bin/git`
+  cannot run in the eval sandbox, which is why the scaffold runs no
+  `git init`; pass 2 then ran without the skill, retrying the corpus by
+  hand in run 2. In run 3 the session called the skill in both passes,
+  reading the draft directly once the corpus failed, and the grader was
+  green
 
 ## Out of scope
