@@ -464,7 +464,7 @@ the next pass review the answer and lets the loop stop at pass 2.
     reworded prompt and the grader stay as a guard on the ordering once
     loop-ask-rounds lands, and loop-ask-rounds' edge on this item is
     removed
-- [ ] loop-ask-rounds: change the Review loop in `plugin/skills/plan/SKILL.md`
+- [x] loop-ask-rounds: change the Review loop in `plugin/skills/plan/SKILL.md`
       to ask after each pass, in the order and with the stop rule Decisions
       gives, its Ids and Verdicts steps included, and say in
       `plugin/skills/plan/reviewers/plan.md` and
@@ -535,9 +535,69 @@ the next pass review the answer and lets the loop stop at pass 2.
     (run 2). The user ruled the eval clause dropped from the done-when,
     leaving the live runs to show the order; the plant, the prompt and the
     grader stay
-  - next: a live `/ele:plan new`, `/ele:spec new` and `/ele:spec plans` in a
-    Rex window on the clone's plugin, each on a draft whose pass 1 raises an
-    `open` major
+  - as of 2026-12-27, live `/ele:plan new tally-flags` in a Rex window, the
+    clone's plugin at d56d7fb via `--plugin-dir`, a throwaway repo holding
+    the eval's tally files: step 1's rounds settled the last-line conflict,
+    so the confirm round's answer put requirement 1's clause back beside
+    requirement 3, unruled. Pass 1 raised it as major A1.3 (with R1.1),
+    beside blocker A1.1 on wc's byte rule. After Revise and before pass 2's
+    Audit, a round titled "Review loop, pass 1 asks" asked both with the
+    pass's findings table, the diff summarised in prose with its file path.
+    A1.1 was answered, and settled.md gained "A1.1 | blocker | fixed
+    | user ruled …"; A1.3, left unanswered by a typed reply, gained "A1.3 |
+    major | deferred | user left it unanswered after pass 1; asked again in
+    the end round". Pass 2 fixed minors only, and the loop stopped after it
+    with A1.3 deferred. The end round showed every finding's latest verdict
+    and asked A1.3 and the two open minors; an answer that changed an item
+    came back as a second diff. The question options offered no "leave for
+    the end": deferring took a typed answer
+  - as of 2026-12-27, live `/ele:spec new tally-flags` in a Rex window, the
+    clone's plugin via `--plugin-dir`, its plan, plan-audit and spec skills
+    and `plugin/reference/` as at d56d7fb, a throwaway repo holding
+    the eval's tally files and the request with both line rules: step 1's
+    first round asked the conflict, and a typed answer kept both rules for
+    the loop. Pass 1's Audit (`ele spec check`) found nothing and its
+    reviewer raised the conflict as blocker R1.2, `open`, with four `open`
+    minors. After settled.md took them and before pass 2's Audit, a round
+    headed "Review pass 1" asked R1.2 with the findings table and an empty
+    diff, minors held for the end round. The answer reworded R3, the user's
+    edit; settled.md gained "R1.2 blocker fixed: user ruled R1 wins; …", and
+    `ele spec check` ran again before pass 2's reviewer. Pass 2 found
+    nothing new, and the loop stopped after it. The end round asked the four
+    minors with every finding's latest verdict and a shortened diff, and the
+    accept question summarised the end round's changes. Pass 1 raised no
+    major
+  - as of 2026-12-27, live `/ele:spec plans` in a Rex window, same plugin,
+    on a hand-written spec ready to plan whose R1 counts a last line with
+    no newline and whose R3 matches `wc` exactly: `convert` step 2's round
+    asked the conflict, and a typed answer kept both for the loop. Pass 1's
+    Audit (plan-audit drafts mode) raised it as major A1.1, `open`, and its
+    reviewer as blocker R1.1 and major R1.4. After Revise and before pass 2's
+    Audit, a round asked them with the findings table; the answer reworded
+    R3 in the spec and the plan, and settled.md gained `fixed` lines. Pass 2
+    raised a new `open` major, A2.2 with A2.5 and R2.1, on empty input, asked
+    after pass 2 with an explicit "Leave it open" option; chosen, it gained
+    "A2.2 | major | deferred | user left the empty-input ruling open; asked
+    again in the end round". Pass 2 fixed major A2.1, so pass 3 ran. The
+    end round asked the deferred major first, then the open minors, and the
+    plan was approved unstarted
+  - as of 2026-12-27: all three live runs' asks gave the diff as a prose
+    summary, a shortened diff or a file path, not `diff -u` inline
+  - as of 2026-12-27, the user ruled that spec new's `open` blocker, asked
+    before pass 2's Audit, meets the done-when's `open` major, the Ask step
+    asking blockers and majors alike
+  - asserted in the loop-ask-rounds commit: the Review loop's Ask step, the
+    latest-line rule, `deferred` and the new stop rule are in
+    `plugin/skills/plan/SKILL.md`'s Review loop, both reviewer files carry
+    the latest-line rule, and spec/SKILL.md, the `convert` steps and the
+    three docs agree with it, at d56d7fb, where `task check FORCE=1`
+    (forced) and `task audit` exited 0. Live `/ele:plan new`, `/ele:spec
+    new` and `/ele:spec plans` sessions in Rex windows, the clone's plugin
+    via `--plugin-dir`, each asked pass 1's `open` major, or for spec new
+    its blocker, before pass 2's Audit and wrote each answer's settled.md
+    line; plan new (A1.3, after pass 1) and spec plans (A2.2, after pass 2)
+    wrote `deferred` lines, and plan new's loop stopped after pass 2 with
+    A1.3 deferred, as the dated lines above record
 - [ ] audit-settled: give plan-audit's drafts mode a trailing
       `settled <path>`, as `drafts <path>... settled <path>`, in
       `plugin/skills/plan-audit/SKILL.md`'s argument hint, dispatch and Which
@@ -549,7 +609,6 @@ the next pass review the answer and lets the loop stop at pass 2.
       `plugin/skills/plan/reviewers/plan.md` rather than copying it. The
       loop's Audit step passes `<base>/settled.md` from pass 2, and so does
       `convert` step 5's re-audit
-  - blocked: loop-ask-rounds; both edit the Review loop and the same docs
   - done when the Audit step and `convert` step 5 pass the settled file,
     plan-audit's dispatch takes it with `drafts` first, DRAFTS.md's subagent
     brief carries it with the pointer to the rule, `docs/plans.md`, `.documentation/specs/design.md` (review loop
@@ -558,7 +617,7 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] loop-measure: measure the after set Decisions names, exactly as
       loop-baseline did, until 5 runs are in or 12 weeks past the release,
       whichever is first
-  - blocked: loop-ask-rounds, audit-settled; the change comes first
+  - blocked: audit-settled; the change comes first
   - blocked: the release carrying loop-ask-rounds and audit-settled; the
     after runs need the change installed
   - next: once that release ships, delete the release `blocked:` line and add
@@ -575,6 +634,10 @@ the next pass review the answer and lets the loop stop at pass 2.
 
 ## Inbox
 
+- 2026-12-27, from loop-ask-rounds' live runs: the Review loop's asks gave
+  each draft's diff as a prose summary, a shortened diff or a file path,
+  never the inline `diff -u` the Ask step and end round name; make the
+  skill text hold or relax it
 - 2026-12-27, from loop-ask-rounds' eval run 4: `claude plugin eval` (claude
   2.1.352) gives an `llm` grader with `focus: trace` only the first two tool
   calls, the final reply and each turn's result, "[…872 messages elided…]"
