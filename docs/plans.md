@@ -73,6 +73,10 @@ level and latest verdict, minors listed without blocking, and a diff of each
 draft from its first version, and ask you the deferred ones, the open
 minors and whatever pass 3 left open.
 
+Each diff sits in the question itself: every changed part of the draft since
+its first version, with unchanged lines cut to `...`, then the path of the
+whole diff, never the path or a summary alone.
+
 To adopt a plan you wrote yourself:
 
 ```sh

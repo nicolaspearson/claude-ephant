@@ -641,17 +641,72 @@ the next pass review the answer and lets the loop stop at pass 2.
     with docs/plans.md, design.md and plan-practices.md agreeing, read in the
     skill text and the docs; `task check FORCE=1` (forced) and `task audit`
     exited 0. No live loop has run with the new args
-- [ ] ask-diff: make the Review loop's Ask step and end round in
+- [x] ask-diff: make the Review loop's Ask step and end round in
       `plugin/skills/plan/SKILL.md` name a diff form a session holds: hold
       the inline `diff -u`, or relax it
   - as of 2026-12-27, from the inbox (2026-12-27, from loop-ask-rounds'
     live runs): the three live runs' asks gave each draft's diff as a prose
     summary, a shortened diff or a file path, never the inline `diff -u`.
     rex-mode/rex-narrow-skills changes diffs only under `narrow_output`
-  - next: ask the user whether to hold or relax it
+  - as of 2026-12-27, premise check: plan/SKILL.md's Review loop names
+    `diff -u` only in the Ask step and the end round; docs/plans.md's The
+    review loop and design.md's review-loop bullet say "a diff of each draft
+    from its first version"; spec/SKILL.md takes the loop by pointer, and
+    docs/specs.md and plan-practices.md name no diff. asking.md's Each call
+    puts a diff in a question's text, never before the call or in a
+    `preview`, and records no text length limit. No grader, Go test or lint
+    reads the wording. The rex-mode plan saw the same miss on 2026-12-09, a
+    224-line diff given as a path, and the user left the form to
+    rex-narrow-skills then; `narrow_output` is not built
+  - as of 2026-12-27: the user chose inline up to a cap: `diff -u` whole in
+    the question's text at 80 lines or fewer; longer, the hunks holding what
+    the round asks or an applied answer changed, then the whole diff's path.
+    Written once in the Review loop's opening, which the Ask step and end
+    round point at, with docs/plans.md and design.md, whose review-loop
+    bullet carries the reason and the rejected forms
+  - as of 2026-12-27, live `/ele:plan new tally-flags` in a Rex window, the
+    clone's plugin via `--plugin-dir`, a throwaway repo holding the eval's
+    tally files: pass 1's ask came before pass 2's audit, its diff exactly
+    80 lines, given as "Diff, whole (80 lines): <path>. In short: …", a
+    path and a summary beside a 20-row findings table, so the whole-diff
+    branch missed. The end round's diff was 90 lines, given as the hunk its
+    questions asked about inline and both diffs' paths, so the long branch
+    held. The user chose to sharpen the wording, the diff's own lines in a
+    fenced block, never a path or a summary in their place, however long
+    the question already is, and run it live again
+  - as of 2026-12-27, a second live run, same setup, the sharpened wording:
+    pass 1 left no blocker or major `open`, the line-rule conflict taken as
+    `deliberate` under the prompt's standing answer, so no ask round ran.
+    The end round's whole diff was 43 lines; the question gave 21
+    hand-condensed lines in a fenced block, with `...` and "(rest
+    unchanged)", then the whole diff's path, so the whole-diff branch missed
+    again. Pass 2 called `ele:plan-audit` with `drafts`, the draft's path,
+    then `settled` and the settled file's path. The user chose to relax the
+    rule to what sessions held: the changed hunks in a fenced block,
+    unchanged lines cut to `...`, then the whole diff's path, never the path
+    or a summary alone, and to observe it in one more live run
+  - as of 2026-12-27, a third live run, same setup, the relaxed wording:
+    pass 1 left major R1.1 `open`, the line-rule conflict, and its ask round
+    before pass 2's audit gave "Diff of the draft (changed lines; unchanged
+    cut to ...)" in a fenced block, then the whole diff's path. The end
+    round gave pass 2's changed hunks the same way, not those of the diff
+    from the first draft, then the paths of the diffs since pass 1 and
+    since the first draft; the rule now says every hunk of the diff from the
+    first draft. Pass 2 called `ele:plan-audit` with `settled` and the
+    settled file's path again
   - done when the Ask step and end round name the form the user chose,
     `docs/plans.md` and design.md agree, and a live `/ele:plan new` in a
     Rex window shows the ask giving that form
+  - asserted in the ask-diff commit: plan/SKILL.md's Review loop opening
+    names a round's diff as every hunk of the draft's `diff -u` from its
+    copy, unchanged lines cut to `...`, then its path, never the path or a
+    summary alone; the Ask step and end round point at it, and docs/plans.md
+    and design.md agree, read in the skill text and the docs; a live
+    `/ele:plan new` in a Rex window, the clone's plugin, under the wording
+    before its last rewording, showed pass 1's ask giving the diff from the
+    first draft in that form and its end round giving only pass 2's hunks;
+    the last wording has not run live; the CI
+    checks, `task test FORCE=1` and `task audit` among them, exited 0
 - [ ] loop-measure: measure the after set Decisions names, exactly as
       loop-baseline did, until 5 runs are in or 12 weeks past the release,
       whichever is first
@@ -671,6 +726,13 @@ the next pass review the answer and lets the loop stop at pass 2.
 
 ## Inbox
 
+- 2026-12-27, from ask-diff's first live run: pass 2's audit never called the
+  `ele:plan-audit` skill; the Skill tool ran once, in pass 1, as `drafts
+  <path>`, and pass 2 launched six audit explorers by hand, their briefs
+  carrying no settled file. So audit-settled's `settled` argument went
+  unused and the Audit step's "invoke it afresh every pass" was broken, as
+  in loop-eval's runs 1 and 2; loop-measure counts such a run as not
+  showing the new loop
 - 2026-12-27, from loop-ask-rounds' eval run 4: `claude plugin eval` (claude
   2.1.352) gives an `llm` grader with `focus: trace` only the first two tool
   calls, the final reply and each turn's result, "[…872 messages elided…]"
