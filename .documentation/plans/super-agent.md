@@ -3039,16 +3039,39 @@ auto-pilot that answers what the spec already settles.
     plan path where today it needs a `kind: spec` file ready to run
   - as of 2026-12-27: from the inbox (2026-12-11, from planning); no
     requirement covers a one-plan run
-- [ ] commit-after-write: where cmd/ele `commitRun` fails after its git
+- [x] commit-after-write: where cmd/ele `commitRun` fails after its git
       write, reading the commit's time or appending its event, the commit
       still reads as the tab's own or a refusal is recorded, so the wait
       can close the tab
   - as of 2026-12-19: from the inbox (2026-12-15, from the commit-origin
     checkpoint); today the sha stays recorded with no `by`, so the tab's own
     commit reads as made outside and no refusal is recorded; not seen happen
+  - as of 2026-12-27 (premise check, at d56d7fb): the claims hold. After
+    `CommitPaths` (internal/run), cmd/ele `commitRun` reads the time with
+    `CommitInfo` and appends the commit event `By: ByRun` with `Append`;
+    either failing returns through a bare `failRun`, recording nothing and
+    leaving the commit in place. The next `RecordCommits` records the sha
+    with no `By`, `Commit.Outside` reads it as made outside, and
+    `Tab.Committed` needs `ByRun`, so the wait never closes the tab. A
+    failure of `CommitPaths`' own closing `Head` read already goes through
+    the `refuse` closure. An append failing on an unwritable ledger cannot
+    record a refusal there either. Neither `CommitInfo` nor `Append` is a
+    seam; a `post-commit` hook in the test repository runs between the
+    write and both calls
   - done when a test failing the time read, and one failing the event
     append, after a commit each see the commit recorded as the tab's own or
     a refusal recorded, each having gone red once
+  - asserted in the commit-after-write commit:
+    `TestRunCommitKeepsItsCommitAsTheTabsOwnWhenItsRecordFails` runs `ele run
+    commit` in a tab checkout with a `post-commit` hook. With the commit's loose
+    object deleted so git cannot read its time, it sees exit 0 and the commit
+    recorded `by: run` at the call's time. With the ledger made read-only after
+    the write, it sees exit 1 naming the commit, then after `ele run status` the
+    commit `by: run` and the tab closable, its short mark kept for a short tab,
+    and a commit first held with no `by` upgraded. With the ledger read-only
+    before the call, no git write happens. A hand commit of the same subject
+    after a refused or recorded commit stays made outside. Each was red with its
+    branch mutated out
 - [x] spawn-profile: a coordinator on another Claude profile than its
       launcher's cannot spawn tabs it cannot ring
   - asserted in the spawn-profile commit: cmd/ele

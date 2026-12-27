@@ -23,7 +23,8 @@ import (
 
 const (
 	ByAutoPilot = "auto-pilot"
-	// ByRun marks a commit ele run commit made; one RecordCommits finds has no By.
+	// ByRun marks a commit ele run commit made; one RecordCommits finds has no By unless it is the first carrying the
+	// tab's pending subject.
 	ByRun           = "run"
 	ByUser          = "user"
 	DefaultLauncher = "claude"
@@ -44,6 +45,7 @@ const (
 	EventCleared           = "cleared"
 	EventClosed            = "closed"
 	EventCommit            = "commit"
+	EventCommitPending     = "commit-pending"
 	EventCommitRefused     = "commit-refused"
 	EventConfirm           = "confirm"
 	EventContinued         = "continued"
@@ -309,7 +311,10 @@ type Tab struct {
 	// Paths are the plan files of Plans, each relative to Checkout, in Plans' order.
 	Paths []string
 	Peer  string
-	Plan  string
+	// Pending is the subject and short mark of the commit ele run commit is making, nil once a commit of its own or a
+	// refusal is recorded: a commit whose own event failed to append is known only by its subject.
+	Pending *Commit
+	Plan    string
 	// Plans are the refs a read-only tab was opened to judge.
 	Plans   []string
 	Refused bool
@@ -551,8 +556,10 @@ func Read(directory string) ([]Event, error) {
 	}
 }
 
-// RecordCommits appends a commit event for each commit past a live writing tab's base that state holds none for; a
-// checkout git cannot read is named in the error and the other tabs still recorded.
+// RecordCommits appends a commit event for each commit past a live writing tab's base that state holds none for, and,
+// while the tab has a pending commit, for one held with no By that carries its subject; the first commit carrying the
+// pending subject gets By and Short from it, since ele run commit's own event can fail after its git write. A checkout
+// git cannot read is named in the error and the other tabs still recorded.
 func RecordCommits(ctx context.Context, directory string, state State) error {
 	var failed []error
 	for _, tab := range state.Tabs {
@@ -564,13 +571,22 @@ func RecordCommits(ctx context.Context, directory string, state State) error {
 			failed = append(failed, err)
 			continue
 		}
+		pending := tab.Pending
 		for _, sha := range strings.Fields(listed) {
-			if slices.ContainsFunc(tab.Commits, func(commit Commit) bool { return commit.SHA == sha }) {
+			held := slices.IndexFunc(tab.Commits, func(commit Commit) bool { return commit.SHA == sha })
+			if held >= 0 && (tab.Commits[held].By != "" || pending == nil) {
 				continue
 			}
 			at, subject, err := CommitInfo(ctx, tab.Checkout, sha)
+			if err == nil && held >= 0 && subject != pending.Subject {
+				continue
+			}
 			if err == nil {
-				err = Append(directory, Event{At: at, Checkout: tab.Checkout, Commit: sha, Kind: EventCommit, Subject: subject, Tab: tab.ID})
+				event := Event{At: at, Checkout: tab.Checkout, Commit: sha, Kind: EventCommit, Subject: subject, Tab: tab.ID}
+				if pending != nil && subject == pending.Subject {
+					event.By, event.Short, pending = ByRun, pending.Short, nil
+				}
+				err = Append(directory, event)
 			}
 			if err != nil {
 				failed = append(failed, err)
@@ -855,7 +871,7 @@ func (s *State) apply(event Event) bool {
 		s.Ties = event.Ties
 	case EventWaited:
 		s.Waited = max(s.Waited, event.Through)
-	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventCommitRefused, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPermissionRequest, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
+	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventCommitPending, EventCommitRefused, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPermissionRequest, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
 		return s.applyToTab(event)
 	default:
 		return false
@@ -894,14 +910,14 @@ func (s *State) applyToTab(event Event) bool {
 			if tab.Commits[at].By != "" || event.By == "" {
 				return false
 			}
-			tab.CommitRefused, tab.Commits[at].By, tab.Commits[at].Short = "", event.By, event.Short
+			tab.CommitRefused, tab.Commits[at].By, tab.Commits[at].Short, tab.Pending = "", event.By, event.Short, nil
 			if event.Short {
 				tab.WentOn = time.Time{}
 			}
 			return true
 		}
 		if event.By == ByRun {
-			tab.CommitRefused = ""
+			tab.CommitRefused, tab.Pending = "", nil
 		}
 		if event.Short {
 			tab.WentOn = time.Time{}
@@ -911,8 +927,10 @@ func (s *State) applyToTab(event Event) bool {
 			s.Landed = append(s.Landed, Landed{Checkout: tab.Checkout, Plan: tab.Plan, SHA: event.Commit})
 		}
 		return true
+	case EventCommitPending:
+		tab.Pending = &Commit{Short: event.Short, Subject: event.Subject}
 	case EventCommitRefused:
-		tab.CommitRefused = event.Text
+		tab.CommitRefused, tab.Pending = event.Text, nil
 	case EventDelivered:
 		if verdict := s.verdict(event.ID); verdict != nil {
 			if verdict.Verdict != VerdictMisaligned || verdict.Checkout != tab.Checkout {

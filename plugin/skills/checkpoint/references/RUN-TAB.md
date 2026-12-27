@@ -154,6 +154,10 @@ with `git`. What the refusal names decides the next step, auto-pilot or not:
   only for a change that ticks nothing, a change naming a control path, a
   tab that asked its commit question, or once the user has switched the mode
   back.
+- **Committed but not recorded.** The error holds `committed <sha> but
+  could not record it`: git made the commit, and the run's next record of
+  commits takes it as the tab's own. Do not commit again; stop as after a
+  commit.
 - **Anything else**, such as `run_commits` being off, a signing failure, a
   plan file that does not parse as last committed or a checkout past the
   checkpoint's path cap, whose dirty files the tab cannot clear alone, is

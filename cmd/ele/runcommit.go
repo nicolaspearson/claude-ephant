@@ -131,16 +131,20 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	case askedCommit(resolved.state, tab, since):
 		return refuse("%s asked its commit question, so its commit needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to %s since %s", tab.Item, tab.Item, after)
 	}
+	if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventCommitPending, Short: noTick == noTickShort, Subject: *subject, Tab: tab.ID}); err != nil {
+		return refuse("%v", err)
+	}
 	sha, err := ledger.CommitPaths(ctx, tab.Checkout, *subject, paths)
 	if err != nil {
 		return refuse("%v", err)
 	}
+	// A zero time is stamped by Append, still after the tab's report.
 	at, _, err := ledger.CommitInfo(ctx, tab.Checkout, sha)
 	if err != nil {
-		return failRun(stderr, err)
+		failRun(stderr, fmt.Errorf("run commit: git could not read the commit's time, so it is recorded at the time of this call: %w", err))
 	}
 	if err = ledger.Append(resolved.directory, ledger.Event{At: at, By: ledger.ByRun, Checkout: tab.Checkout, Commit: sha, Kind: ledger.EventCommit, Short: noTick == noTickShort, Subject: *subject, Tab: tab.ID}); err != nil {
-		return failRun(stderr, err)
+		return failRun(stderr, fmt.Errorf("run commit: committed %s but could not record it; the run's next record of commits takes it as the tab's own, so do not commit it again: %w", short(sha), err))
 	}
 	fmt.Fprint(stdout, redact.Redact(fmt.Sprintf("Committed %s %s.\n", short(sha), *subject)))
 	return 0

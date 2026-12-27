@@ -39,6 +39,132 @@ func TestControlPathMatchesAnAgentsOrCIsOwnConfiguration(t *testing.T) {
 	}
 }
 
+func TestRunCommitKeepsItsCommitAsTheTabsOwnWhenItsRecordFails(t *testing.T) {
+	skipAsRoot := func(t *testing.T) {
+		t.Helper()
+		if os.Geteuid() == 0 {
+			t.Skip("root writes a read-only ledger")
+		}
+	}
+	shortPlan := strings.Replace(commitPlanOpen, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers; staging is next\n", 1)
+
+	t.Run("the commit's time unread", func(t *testing.T) {
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		gitHook(t, root, "post-commit", "head=$(git rev-parse HEAD)\nrm -f \"$(git rev-parse --git-path objects)/$(echo \"$head\" | cut -c1-2)/$(echo \"$head\" | cut -c3-)\"\n")
+
+		stdout, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stderr, "ele: run commit: git could not read the commit's time, so it is recorded at the time of this call: ")
+		require.Equal(t, "Committed "+headOf(t, root)[:7]+" "+commitSubject+".\n", stdout)
+		require.Equal(t, []ledger.Commit{{At: runStart, By: ledger.ByRun, SHA: headOf(t, root), Subject: commitSubject}}, foldRun(t, directory).Tabs[0].Commits)
+		require.True(t, foldRun(t, directory).Tabs[0].Committed())
+	})
+
+	t.Run("its event unappended", func(t *testing.T) {
+		skipAsRoot(t)
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		events := filepath.Join(directory, "events.jsonl")
+		gitHook(t, root, "post-commit", "chmod 0400 '"+events+"'\n")
+
+		stdout, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+		require.Equal(t, 1, code)
+		require.Empty(t, stdout)
+		require.Contains(t, stderr, "ele: run commit: committed "+headOf(t, root)[:7]+" but could not record it; the run's next record of commits takes it as the tab's own, so do not commit it again: ")
+		require.NoError(t, os.Chmod(events, 0o600))
+		_, stderr, code = runSplit(t, "run", "status")
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, []ledger.Commit{{At: runStart, By: ledger.ByRun, SHA: headOf(t, root), Subject: commitSubject}}, foldRun(t, directory).Tabs[0].Commits)
+		require.True(t, foldRun(t, directory).Tabs[0].Committed(), "the wait can close the tab")
+		require.Nil(t, foldRun(t, directory).Tabs[0].Pending)
+	})
+
+	t.Run("its event unappended for a commit short of done", func(t *testing.T) {
+		skipAsRoot(t)
+		root, directory := commitTab(t, shortPlan)
+		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}))
+		events := filepath.Join(directory, "events.jsonl")
+		gitHook(t, root, "post-commit", "chmod 0400 '"+events+"'\n")
+
+		_, _, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+		require.Equal(t, 1, code)
+		require.NoError(t, os.Chmod(events, 0o600))
+		_, stderr, code := runSplit(t, "run", "status")
+		require.Equal(t, 0, code, stderr)
+		tab := foldRun(t, directory).Tabs[0]
+		require.True(t, tab.CommittedShort(), "the pending short mark rides the commit")
+		require.False(t, tab.Committed(), "a commit short of done closes no tab")
+	})
+
+	t.Run("its event unappended once the run has recorded the commit as made outside", func(t *testing.T) {
+		skipAsRoot(t)
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		events := filepath.Join(directory, "events.jsonl")
+		gitHook(t, root, "post-commit", "printf '{\"at\":\"2026-12-11T10:00:00Z\",\"kind\":\"commit\",\"commit\":\"%s\",\"subject\":\"x\",\"tab\":\"t1\"}\\n' \"$(git rev-parse HEAD)\" >>'"+events+"'\nchmod 0400 '"+events+"'\n")
+
+		_, _, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+		require.Equal(t, 1, code)
+		require.True(t, foldRun(t, directory).Tabs[0].Commits[0].Outside(), "a read between the write and the event recorded the commit with no by")
+		require.NoError(t, os.Chmod(events, 0o600))
+		_, stderr, code := runSplit(t, "run", "status")
+		require.Equal(t, 0, code, stderr)
+		require.True(t, foldRun(t, directory).Tabs[0].Committed(), "the next read makes it the tab's own")
+		require.Nil(t, foldRun(t, directory).Tabs[0].Pending, "no pending commit is left to credit a later one")
+	})
+
+	t.Run("its pending record unappended", func(t *testing.T) {
+		skipAsRoot(t)
+		root, directory := commitTab(t, ticked("add-endpoint"))
+		head := headOf(t, root)
+		require.NoError(t, os.Chmod(filepath.Join(directory, "events.jsonl"), 0o400))
+
+		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+		require.Equal(t, 1, code)
+		require.Contains(t, stderr, "permission denied")
+		require.Equal(t, head, headOf(t, root), "no git write without the pending record")
+	})
+
+	for _, test := range []struct {
+		before func(t *testing.T, root string)
+		name   string
+	}{
+		{
+			before: func(t *testing.T, root string) {
+				gitHook(t, root, "pre-commit", "exit 1\n")
+				_, _, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+				require.Equal(t, 1, code)
+				require.NoError(t, os.Remove(filepath.Join(root, ".git", "hooks", "pre-commit")))
+			},
+			name: "a commit git refused",
+		},
+		{
+			before: func(t *testing.T, root string) {
+				_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+				require.Equal(t, 0, code, stderr)
+			},
+			name: "a commit recorded",
+		},
+	} {
+		t.Run("a hand commit of the same subject after "+test.name+" is made outside", func(t *testing.T) {
+			root, directory := commitTab(t, ticked("add-endpoint"))
+			test.before(t, root)
+			writeTestFile(t, root, "hand.go", "package main\n")
+			runGit(t, root, "add", "hand.go")
+			runGit(t, root, "commit", "-qm", commitSubject, "--", "hand.go")
+
+			_, stderr, code := runSplit(t, "run", "status")
+
+			require.Equal(t, 0, code, stderr)
+			commits := foldRun(t, directory).Tabs[0].Commits
+			require.True(t, commits[len(commits)-1].Outside(), "no pending commit is left to credit it")
+		})
+	}
+}
+
 func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 	committed := func(t *testing.T, root string, directory string) {
 		t.Helper()
@@ -224,6 +350,7 @@ func TestRunCommitRefuses(t *testing.T) {
 		after      func(t *testing.T, root string, directory string)
 		args       []string
 		name       string
+		pending    bool
 		plan       string
 		spansLines bool
 		stderr     string
@@ -232,11 +359,10 @@ func TestRunCommitRefuses(t *testing.T) {
 		{name: "a box unticked beside the item's tick", plan: strings.Replace(ticked("add-endpoint"), "- [x] sketch", "- [ ] sketch", 1), stderr: flips("add-endpoint, sketch (unticked)")},
 		{
 			after: func(t *testing.T, root string, _ string) {
-				hook := filepath.Join(root, ".git", "hooks", "pre-commit")
-				writeFile(t, hook, "#!/bin/sh\necho 'lint: endpoint.go is not formatted' >&2\necho 'lint: run the formatter' >&2\nexit 1\n")
-				require.NoError(t, os.Chmod(hook, 0o755))
+				gitHook(t, root, "pre-commit", "echo 'lint: endpoint.go is not formatted' >&2\necho 'lint: run the formatter' >&2\nexit 1\n")
 			},
 			name:       "a commit git refuses, its reason spanning lines",
+			pending:    true,
 			spansLines: true,
 			stderr:     "ele: run commit: git -C ",
 		},
@@ -405,7 +531,14 @@ func TestRunCommitRefuses(t *testing.T) {
 				return
 			}
 			require.Equal(t, test.spansLines, strings.Count(stderr, "\n") > 1, stderr)
-			require.Equal(t, before, after[:len(after)-1], "the refusal is recorded for the coordinator, and nothing else")
+			recorded := after[len(before) : len(after)-1]
+			if test.pending {
+				require.Len(t, recorded, 1, "git refuses after the commit it was to make is recorded as pending")
+				require.Equal(t, ledger.EventCommitPending, recorded[0].Kind)
+				recorded = recorded[1:]
+			}
+			require.Equal(t, before, after[:len(before)])
+			require.Empty(t, recorded, "the refusal is recorded for the coordinator, and nothing else")
 			refused(t, directory, os.Getenv("ELE_RUN_TAB"), stderr)
 		})
 	}
@@ -504,6 +637,14 @@ func commitTab(t *testing.T, plan string) (string, string) {
 	writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
 	writeTranscript(t, "coordinator-two", typedPrompt("go on"))
 	return root, directory
+}
+
+// gitHook installs an executable hook in the repository, its script run by sh.
+func gitHook(t *testing.T, root string, name string, script string) {
+	t.Helper()
+	hook := filepath.Join(root, ".git", "hooks", name)
+	writeFile(t, hook, "#!/bin/sh\n"+script)
+	require.NoError(t, os.Chmod(hook, 0o755))
 }
 
 // refused requires the ledger's last event to be the tab's refused commit, its reason as printed, on one line.

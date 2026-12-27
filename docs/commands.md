@@ -1097,6 +1097,13 @@ it is needed, it is read from the coordinator's transcript, a file of yours
 that a session's shell can write to, so the check stops a session that is
 mistaken, not one that forges an answer; a commit is local and can be undone.
 
+Before it commits, `run commit` records the commit it is about to make; where
+it cannot, it refuses and commits nothing. Where git's commit lands but
+recording it fails, the commit stands and the call exits 1 naming it; the next
+`run status`, `wait` or other command that records commits gives it to the
+tab, so the tab can still close. A
+commit time git cannot read is recorded as the time of the call instead.
+
 `run tab` prints the tab's assignment, `Run <id> tab <tab>: item <item> of
 <plan path>; <mode>`, and exits 0. A read-only tab, one that changes nothing
 in its checkout, prints the plan paths it was opened for, space-separated, in
