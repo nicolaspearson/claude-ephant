@@ -62,50 +62,51 @@ auto-pilot that answers what the spec already settles.
 
 ## Context
 
-- As of 2026-12-11, from two real runs of the user's `rex-plan-fanout`
-  recipe over seven and three repositories: the user asked the coordinator to
+- On 2026-12-11, two real runs of the user's `rex-plan-fanout` recipe over
+  seven and three repositories showed: the user asked the coordinator to
   re-read or summarise the tabs 14 times and asked tabs "any open questions?"
   directly about 17 times; in the last three hours of both runs they typed
   "re-read all tabs" six times, relayed "wrap is done" and "committed", typed
   five commits, said "not pushing yet" twice and asked twice for an alignment
   pass between plans, which found a plan still assuming a lock order another
   plan's commit had changed
-- As of 2026-12-11, from the same runs: `rex capture` holds only the screen,
+- On 2026-12-11, the same runs showed: `rex capture` holds only the screen,
   so results scrolled away, stale result blocks raised false alerts, commit
   commands were cut at the screen edge and questions behind a dialog went
   unseen; relays typed with `rex send` landed after a `/clear` already in the
   input line or sat unsent; the 30-minute Monitor watch lapsed about 12 times;
   the coordinators reached about 584k and 316k tokens of context
-- As of 2026-12-11, from the same runs: no tab ran `git push`, `git commit`
+- On 2026-12-11, the same runs showed: no tab ran `git push`, `git commit`
   or a deploy itself; tabs and coordinators proposed pushes, one of which
   would have carried another session's commits on a shared local `main`, and
   some commits were held for a deploy of several repositories together
-- As of 2026-12-11, from the user's `~/.claude/hooks/guard-writes.sh`, run by
-  both their profiles: it denies every git write, commit included, by the
-  segment's leading binary, asks on `gh` and `glab` writes, and does not see a
-  deploy run through `task`, `make` or a script
-- As of 2026-12-11, from the code: plugin/hooks/hooks.json registers one
-  PreToolUse hook, matcher `Agent|Task` (cmd/ele `subagentModel`), and no hook
-  gates a Bash command; the omp extension plugin/hooks/pre/ele.ts has no
-  tool-call handler
-- As of 2026-12-11, from the code: a plan's `spec:` is a path in its own
+- As of 2026-12-27, from the user's `~/.claude/hooks/guard-writes.sh`, run by
+  every one of their profiles: it denies every git write, commit included, by
+  the segment's leading binary, asks on `gh` and `glab` writes, and does not
+  see a deploy run through `task`, `make` or a script
+- On 2026-12-11, before this plan, the code showed: plugin/hooks/hooks.json
+  registered one PreToolUse hook, matcher `Agent|Task` (cmd/ele
+  `subagentModel`), and no hook gated a Bash command; the omp extension
+  plugin/hooks/pre/ele.ts had no tool-call handler
+- On 2026-12-11, the code showed: a plan's `spec:` is a path in its own
   repository; `blocked: <project>/<plan>/<name>` already resolves another
   checkout's plan (cmd/ele `planSet`, `foreignActive`); `ele plan show`
   refuses a path outside the current checkout (cmd/ele `planPath`);
   `/ele:plan convert` already splits a spec into plans by repository
-- As of 2026-12-11, from Claude Code 2.1.332's bundle strings, not seen live:
+- On 2026-12-11, Claude Code 2.1.332's bundle strings showed, not seen live:
   `SendMessage` reaches local sessions by name and takes `notify_when_idle`; a
   message to an idle session appears to start its turn; `claude -n` sets a
   display name; PreToolUse hooks answer `allow`, `deny` or `ask`; the
   Notification hook carries a `notification_type`. Whether a variable on the
   `claude` process reaches its hooks is not checked
-- As of 2026-12-11, from Rex 1.0.1's help: `rex window new` takes
+- As of 2026-12-27, from Rex 1.0.1's help: `rex window new` takes
   `--env NAME=VALUE`, `-c <dir>` and `--json`; `rex window close` and
   `rex block close` exist; Rex shows a Claude Code tab's status, read with
   `rex block call -b <block> program_status`, whether Claude Code writes it or
-  Rex derives it not checked; `rex wait` has no idle mode; inside a Bash tool
-  call `rex` is not on `PATH` and `$REX_BIN_DIR/rex` runs, as rex-mode records
-- As of 2026-12-11, from the frameworks' own repositories: OpenSpec allows an
+  Rex derives it not checked; `rex wait` has no idle mode. On 2026-12-08,
+  inside a Bash tool call `rex` was not on `PATH` and `$REX_BIN_DIR/rex` ran,
+  as rex-mode records
+- On 2026-12-11, the frameworks' own repositories showed: OpenSpec allows an
   open question only when its answer cannot change the specs, the approach or
   the tasks, and keeps a cross-repository contract in a separate planning
   repository whose local changes reference it; Spec Kit's clarify step asks
@@ -119,9 +120,9 @@ auto-pilot that answers what the spec already settles.
   `/ele:super-agent` ships. Their guard judges a command by its leading
   binary, so `ele run commit` passes it by design: the exception is the
   user's rule, the commit's preconditions are ele's
-- As of 2026-12-11, from the code: cmd/ele `commandIsWork` and its shell scan
-  already read `git -C`, nested shells and unknown commands as work, which
-  gate-sessions' read-commands item also edits
+- On 2026-12-11, the code showed: cmd/ele `commandIsWork` and its shell scan
+  read `git -C`, nested shells and unknown commands as work, which
+  gate-sessions' read-commands item was to edit
 
 ## Decisions
 
@@ -2804,6 +2805,8 @@ auto-pilot that answers what the spec already settles.
       and then on, with `run_commits` set and an installed ele and plugin
       holding this plan's work, the run including at least one held commit,
       one alignment pass and one `/clear` of the coordinator mid-run
+  - blocked: auto-short-commits, batched-walks; a rerun before them meets
+    the same user-only questions
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -2824,20 +2827,15 @@ auto-pilot that answers what the spec already settles.
     spec-pickup's ticks): `/ele:spec` alone has been checked by reading the
     skill only; with one spec it should take it unasked, with several ask
     which, and with one ready to run offer `/ele:super-agent <spec>`
-  - as of 2026-12-11: from `run-gate`. Before the first spawn, check that
-    `rex window new --env NAME=` passes an empty value into the window: the
-    git block's last variable is one, no test or probe saw Rex pass it, and
-    without it every git command in a tab fails
-  - as of 2026-12-12 (Rex 1.0.1): checked, passed. A window opened as
-    internal/run's launch opens one, `--env ELE_PROBE_EMPTY=` and `--env
-    GIT_CONFIG_VALUE_0=` beside `GIT_CONFIG_COUNT=1` and
+  - as of 2026-12-27 (Rex 1.0.1, probed 2026-12-12): `rex window new --env
+    NAME=` passes an empty value into the window, which the git block's
+    empty variables need, or every git command in a tab fails. A window
+    opened as internal/run's launch opens one, `--env ELE_PROBE_EMPTY=`
+    and `--env GIT_CONFIG_VALUE_0=` beside `GIT_CONFIG_COUNT=1` and
     `GIT_CONFIG_KEY_0=remote.origin.pushurl`, saw both variables set and
     empty, not unset, and `git config --get-all remote.origin.pushurl` there
     printed one empty value, exit 0. That a push in such a tab is refused
     rests on the unit test, not on this window
-  - as of 2026-12-12: stopped: S4; `two-repo-run` is reached, a live run in
-    two repositories that starts with the user choosing the programme, and
-    every item before it is ticked with nothing committed
   - as of 2026-12-14 (premise check, at 078731c): the installed ele is
     `v1.6.1-0.20261214072949-078731cd3899` and the plugin cache 078731c, so
     tabs, which load the installed plugin unless `ele run start
@@ -2990,10 +2988,47 @@ auto-pilot that answers what the spec already settles.
     only `ele run status --tab` tells a tab's own commit from one made
     outside (internal/run `Cut`, `Commit.Outside`). `run_commits` is true
     for the personal, hyve and bitgorilla owners
-  - next: a run with a manual half and a mid-run `/clear`, on items whose
-    questions auto-pilot may answer, and with a tab's commit held behind a
-    later run commit; why auto-pilot gave none of 284 answers is the first
-    thing to find
+  - as of 2026-12-27, premise check at c4a3b73: the abb8546 premise check
+    holds; no change under cmd/, internal/, plugin/, go.mod or go.sum since
+    01ad21b, the installed plugin's commit; `run_commits` reads true for
+    personal, hyve and bitgorilla. Plain `ele run status` counts a tab's
+    commits made outside `ele run commit` on its line; only `--tab` marks
+    which (cmd/ele `writeRunSections`, `writeRunTab`). ele answers nothing
+    itself under auto-pilot: the coordinator decides by
+    `plugin/skills/super-agent/SKILL.md` "## 3. Judge", then `ele run
+    answer --by auto-pilot` refuses, among others, a `Commit` question, a
+    multi-select, an answer that is not the `(Recommended)` label or a
+    cited option, and any answer once the spec's hash differs from the
+    grant's (cmd/ele `autoPilotMay`)
+  - as of 2026-12-27, why no auto-pilot answer, read from the ledger of the
+    console-2026-roadmap run from adops.tech.docs started 12-22 and its
+    coordinator's transcript (one session, read to 12-27 03:11Z, the run
+    still live): auto-pilot was granted at 04:45Z on 12-22 and never
+    switched off. No Bash call of the coordinator holds `--by auto-pilot`;
+    its 131 Bash calls answering through `ele run answer` all but one
+    follow a picker of its own, 226 pickers in all. Of the 181 questions,
+    91 were commit questions, which the code and skill send to the user,
+    all answered Commit, 89 with the recommended option; 44 were grill
+    rounds; of 46 others, about 17 asked for evidence only the user has
+    (staging walks needing the user's sign-in, production checks, another
+    team's reply), the rest design questions with a recommended answer,
+    rewords and grill confirms. 42 of the grills and all 37 recommended
+    others took the recommendation. Its reasoning at 12-26 05:07Z says it
+    handles "the routine tab questions myself", and the next hour put six
+    more tab questions to the user. Auto-pilot acted through commits only:
+    of 114 commits `by: run`, 28 had no Commit answer from their tab since
+    its last run commit: 11 `align-<n>` tabs' plan edits, which
+    `plugin/skills/checkpoint/references/RUN-TAB.md` has a tab commit
+    unasked under auto-pilot, and 17 item commits, none short of done, at
+    least one of them, trace-what-ran's at 12-26 18:15Z, a tick resting on
+    the user's production query with no question asked; whether the other
+    16 met their done-whens without the user is not checked. Three `ele
+    run commit` refusals read "a commit short of done needs the user's
+    yes, auto-pilot or not", the rule auto-short-commits overturns. Whether
+    any design question fell inside the skill's bounds is not judged
+  - next: once auto-short-commits and batched-walks are ticked, rerun over
+    plans with `###` groups, with a manual half, a mid-run `/clear` and a
+    tab's commit held behind a later run commit
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue
@@ -3002,8 +3037,8 @@ auto-pilot that answers what the spec already settles.
     spec starts a run whose ledger holds that plan alone, `ele run next`
     names its items in order, and a test shows `ele run start` taking the
     plan path where today it needs a `kind: spec` file ready to run
-  - as of 2026-12-12: from the inbox (2026-12-11, from planning); no
-    requirement or done-when covers a one-plan run
+  - as of 2026-12-27: from the inbox (2026-12-11, from planning); no
+    requirement covers a one-plan run
 - [ ] commit-after-write: where cmd/ele `commitRun` fails after its git
       write, reading the commit's time or appending its event, the commit
       still reads as the tab's own or a refusal is recorded, so the wait
@@ -3123,6 +3158,47 @@ auto-pilot that answers what the spec already settles.
     its own never-ending launch, sees `ele run close` close it, and
     docs/commands.md's close paragraph says so, the test having gone red
     once
+- [ ] auto-short-commits: under auto-pilot a tab commits work that ticks
+      nothing, short of done or after its tick, with no picker yes
+  - as of 2026-12-27: from the inbox (2026-12-27, from the user after the
+    console-2026-roadmap run started 12-22, where 91 of 181 questions were
+    commit questions, 89 answered with the recommended Commit). Overturns
+    the user's ruling under commit-short-of-done that a commit ticking
+    nothing needs a yes on auto-pilot too, and the super-agent spec's
+    commit rules 4 and 6, with rule 4's "rejected: letting auto-pilot
+    commit work that ticks nothing" line; ruled 2026-12-27. Decision
+    "Commit is the boundary" already reads this way
+  - done when a cmd/ele run test, seen red, sees `ele run commit` under
+    auto-pilot commit a change that flips no box, from a short tab and from
+    one whose item is ticked, with no picker yes, while a tab that asked its
+    commit question (a tick resting on the user's evidence, ruling or
+    reword) and a control path still refuse without one, and with
+    auto-pilot off a no-tick commit still needs the yes; under auto-pilot
+    `plugin/skills/checkpoint/references/RUN-TAB.md` has a tab ask no
+    commit question for a short or after-tick change; and every spec, doc,
+    skill reference and help line stating the old rule states the new one:
+    the super-agent spec's auto-pilot and commit sections, the
+    checkpoint-and-ticket-audit spec and docs page, docs/super-agent.md,
+    docs/commands.md, docs/plans.md, the super-agent skill's Judge and
+    commit-question bullets, and cmd/ele `help.go`
+- [ ] batched-walks: a plan a super-agent run takes proves each item
+      locally and walks staging and production once, at its group's end
+  - as of 2026-12-27: from the inbox (2026-12-27, from the user after the
+    same run): done-whens needing a staging and production walk at many
+    items stalled the auto-pilot run on the user, who deploys, signs in and
+    pastes. A walk at each item is right in a plan worked by hand; under a
+    run, the full cycle is built and proven locally and the walks come
+    after. Packages already
+    stop a run at a `###` group's end for the user's pass with its local
+    test steps; no plan in the console spec had a group as of 2026-12-16
+  - done when `/ele:spec plans`, `/ele:plan new` and `/ele:plan convert`,
+    for a plan a super-agent run takes, write each item's done-when as
+    provable locally and gather its group's staging and production walks
+    into one item at the group's end, a plan already under way gets its
+    groups before a run takes it, and a run over such a plan reaches the
+    group's end with no walk question asked mid-group; who deploys, and
+    what "locally" means for an item needing a real upstream, are grilled
+    at pickup
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into
