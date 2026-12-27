@@ -2807,8 +2807,8 @@ auto-pilot that answers what the spec already settles.
       and then on, with `run_commits` set and an installed ele and plugin
       holding this plan's work, the run including at least one held commit,
       one alignment pass and one `/clear` of the coordinator mid-run
-  - blocked: auto-short-commits, batched-walks; a rerun before them meets
-    the same user-only questions
+  - blocked: batched-walks; a rerun before it meets the same user-only
+    questions
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -3181,7 +3181,7 @@ auto-pilot that answers what the spec already settles.
     its own never-ending launch, sees `ele run close` close it, and
     docs/commands.md's close paragraph says so, the test having gone red
     once
-- [ ] auto-short-commits: under auto-pilot a tab commits work that ticks
+- [x] auto-short-commits: under auto-pilot a tab commits work that ticks
       nothing, short of done or after its tick, with no picker yes
   - as of 2026-12-27: from the inbox (2026-12-27, from the user after the
     console-2026-roadmap run started 12-22, where 91 of 181 questions were
@@ -3204,8 +3204,17 @@ auto-pilot that answers what the spec already settles.
     (not checked by a run)
   - as of 2026-12-27: `ele run commit`, its tests (seen red), RUN-TAB.md and
     every spec, doc, skill and help line carry the new rule
-  - next: the user rewords their Git rule exception's tick clause in
-    `~/.claude/CLAUDE.md`; then tick
+  - asserted in the auto-short-commits commit, its work in 697d977: under
+    auto-pilot `ele run commit` committed a short and an after-tick change
+    with no picker yes, while a tab that asked its commit question and a
+    control path refused, and with auto-pilot off a no-tick commit refused
+    (`TestRunCommitMakesOneCommitOfTheNamedPaths/a_commit_that_ticks_nothing`,
+    eight rows, red against the old code and each refusal red with its branch
+    mutated out); RUN-TAB.md and every spec, doc, skill and help line state
+    the new rule; the user's Git rule exception in `~/.claude/CLAUDE.md`
+    reads, as of 2026-12-27, the plan ticks exactly the tab's item, or nothing
+    where the item stops short or is already ticked, or the tab is an
+    align-<n> one editing the plan
   - done when a cmd/ele run test, seen red, sees `ele run commit` under
     auto-pilot commit a change that flips no box, from a short tab and from one
     whose item is ticked, with no picker yes, while a tab that asked its commit
