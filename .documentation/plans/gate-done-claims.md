@@ -758,7 +758,7 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     but one, of a date-parse guard no window `ele checkpoint cleared` builds
     can reach; no real session wrote a record, since the hooks run the
     installed ele
-- [ ] self-audit-claims: `.claude/skills/self-audit/SKILL.md` reads, judges,
+- [x] self-audit-claims: `.claude/skills/self-audit/SKILL.md` reads, judges,
   sorts and bounds as Decisions says, falling back to the `ele show`
   rebuild for a block with no `claimLine`; its end day bounds Blocks,
   Replay, Checkpoints, the Flags filter and the empty-window widening; its
@@ -816,13 +816,39 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     claim-rules build that lost it, and "line not found" where none gives a
     line, replies per local day, cleared lines per cause, and builds split
     by whether they carry claim-rules
-  - next: run /self-audit over the baseline window, first day 2026-11-23 and
-    end day 2026-12-23, which `--until` leaves out, in a fresh session.
-    Compare each block with claim-corpus's per-block table by local day,
-    project and cause. The installed ele, a b5042a7 build, has no `ele
-    checkpoint cleared`, so the Cleared source reports as failed unless a
-    build at or past e093e34 is installed first. Over the baseline it would
-    list nothing either way
+  - as of 2026-12-26, at 78ad145: premise check. The skill at HEAD does what
+    the title says, and the description, Gate blocks done line, Figures line
+    and CONTRIBUTING.md now name every gate block; the code facts above hold
+    (internal/transcript `hookBlockAttributes`, `lineEvents`, internal/index
+    `Index.updateFile`, internal/checkpoint `WriteCleared`, `clearCause`).
+    The installed ele is a 01ad21b+dirty build carrying e093e34, so `ele
+    checkpoint cleared` runs. Of the per-block table's 166 rows, one day and
+    project pair holds over ten blocks, 12-11 hyve-acquisition-gateway-api
+    with 11; every block compares as a count per day, project, cause and
+    checkpoint, so blocks sharing all four, such as claim-06, -07 and -08,
+    are told apart by none
+  - as of 2026-12-26: /self-audit over first day 2026-11-23, end day
+    2026-12-23, ele 01ad21b+dirty: 166 gate blocks, 88 checkpointed, none
+    with `claimLine`, none from a build carrying claim-rules, so each
+    block's line came from the `b5042a7^` rules over the `ele show` text,
+    line breaks judged by reading, but for the horizon block below, to which
+    none gives a line. Against the per-block table by local day, project,
+    cause and checkpoint, 163 match. conditional-02 and description-01
+    swapped, the run reading the first a description and the second a
+    conditional; the user kept the corpus's. A checkpointed horizon block of
+    12-11 with no row read "line not found", the gate having read the reply
+    before its gated text, which the corpus counted a printed commit; the
+    user ruled the skill right. Replies 41084, as the corpus has; `ele
+    checkpoint cleared` logged none. The whole-turn sort of the 78 unchecked
+    blocks was left out, by the user's choice
+  - asserted in the self-audit-claims commit: a /self-audit run over first
+    day 2026-11-23, end day 2026-12-23, on a 01ad21b+dirty build, gave each
+    of the window's 166 gate blocks a cause, 88 checkpointed and 78 not: 165
+    from the line the `b5042a7^` rules return over the `ele show` text, and
+    a horizon block of 12-11 "line not found"; diffed against claim-corpus's
+    per-block table by local day, project, cause and checkpoint, 163 match,
+    and the user ruled on the three that differ, written above. The skill
+    and CONTRIBUTING.md edits are in 4d94bc6
 
 ### Measure
 
@@ -838,7 +864,6 @@ claim-rules reaches the user's sessions.
   blocks drawn by the one-word report. Each other false cause still
   blocking, and each real claim cleared, is proposed as an inbox item,
   written on the user's yes
-  - blocked: self-audit-claims
   - blocked: the first block from a build carrying claim-rules; the after
     window opens with it
   - next: once `ele events --kind hook-block` shows a block whose
