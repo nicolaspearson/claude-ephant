@@ -3199,7 +3199,7 @@ auto-pilot that answers what the spec already settles.
     change and under two mutations; spec and docs/commands.md list it. Gate
     green but test-omp's intermittent timeout, shown at e899ec3 with omp/
     unchanged since
-- [ ] left-polish: the `ele run left` ruled refusal and the super-agent
+- [x] left-polish: the `ele run left` ruled refusal and the super-agent
       skill's ruled-line bullet read right and are covered
   - as of 2026-12-23: from the inbox (2026-12-23, four lines from the ele
     run left checkpoint re-review): the skill's bullet says "Tell them the
@@ -3207,10 +3207,53 @@ auto-pilot that answers what the spec already settles.
     `/clear`; the refusal reads "and 1 of them is … commit or discard them"
     for one path; it is built in `tabGate.held` while cmd/ele `unsettled`
     builds the other three; no test reaches its plural "of them are" branch
-  - done when the skill's bullet names a condition the coordinator can
-    check, such as once in this session, a one-path ruling's refusal says
-    "it", the ruled refusal is built in `unsettled`, and a two-path test
-    reaches the plural branch, each new or changed test having gone red once
+  - as of 2026-12-27 (premise check, at 7ff2851): all four hold. cmd/ele
+    `tabGate.held` replaces `unsettled`'s refusal with the ruled one when
+    `LeftRuled`, so `unsettled`'s empty return for a tab closed over an
+    outside commit must still win once the form moves. `changed` is
+    internal/run `Changed`, a count of `git status` lines under the ruled
+    pathspecs, not of ruled paths: a ruled directory with two changed files
+    reads "left src, and 2 of them are", and two ruled paths with one still
+    changed read "1 of them is … them". cmd/ele `pronoun` already gives
+    it/them. The ruled rows of cmd/ele `TestRunSpawnRefuses` and
+    `TestRunNextNamesTheItemOnceTheUserRulesAnEndedTabLeftNothing` each rule
+    one path. Two sibling skill bullets, step 4's misaligned-plan line and
+    step 5's package-holds line, also say "the first time". The super-agent
+    spec quotes the ruled template and says `unsettled` "gives the first
+    three"; both go stale with this item
+  - ruled 2026-12-27, on the premise check: the pronoun keys on the ruled
+    paths and the count stays status lines, worded "changed paths" as
+    `unsettled`'s other forms are; the two sibling "first time" bullets are
+    fixed here too
+  - asserted in the left-polish commit: cmd/ele `unsettled` builds the ruled
+    refusal, which reads "and it is still changed in <checkout>; commit or
+    discard it" for one ruled path (the run-next assertion and three
+    `TestRunSpawnRefuses` rows, red against the old "1 of them is … them")
+    and "<n> changed paths under them are" or "1 changed path under them is"
+    for several (two new rows, two and one still changed); a tab closed over
+    an outside commit still holds nothing, ruled or not (both subtests red
+    with the exemption mutated out); five `ele mutate` mutations of the new
+    branches each red on its test; the super-agent skill's three bullets say
+    "once in this session"; the spec's templates and "gives all four" match;
+    every CI check green
+  - done when the super-agent skill's three "first time" bullets (the ruled
+    line, step 4's misaligned-plan line, step 5's package-holds line) name a
+    condition the coordinator can check, such as once in this session; the
+    ruled refusal is built in cmd/ele `unsettled`, a tab closed over an
+    outside commit still holding nothing; one ruled path reads "and it is
+    still changed in <checkout>; commit or discard it" and several read "and
+    <n> changed paths under them are still in <checkout>; commit or discard
+    them"; the super-agent spec's quoted template and its "gives the first
+    three" line match; and a two-path test reaches the plural branch, each
+    new or changed test having gone red once
+- [ ] tab-left: `ele run status --tab <tab>` shows the tab's `ele run left`
+      ruling
+  - as of 2026-12-27: from the inbox (2026-12-27, from status-left's
+    checkpoint): cmd/ele `writeRunTab` does not show it, as of ce914f2; the
+    run-wide `ele run status` and the SessionStart block do
+  - done when a cmd/ele test, seen red, sees `ele run status --tab` print a
+    ruled tab's left paths, or that it left nothing, as the run-wide line
+    does, and the `run status` help text says so
 - [ ] close-gone-on: `ele run close` closes a tab gone on past its short
       commit and then stopped beside a never-ending launch it started, such
       as a dev server
@@ -3314,10 +3357,6 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-27, from status-left's checkpoint: `ele run status --tab <tab>`
-  (cmd/ele `writeRunTab`) does not show the tab's `ele run left` ruling, as
-  of ce914f2; the run-wide `ele run status` and the SessionStart block do
 
 ## Out of scope
 

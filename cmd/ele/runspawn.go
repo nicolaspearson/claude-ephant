@@ -380,7 +380,6 @@ func spawnRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	return 0
 }
 
-// denied are the deny globs of every plan the spec lists in the project's repository, each once.
 func (gate tabGate) denied(project string) []string {
 	deny := []string{}
 	for _, other := range gate.parsed.Plans {
@@ -467,12 +466,7 @@ func (gate tabGate) held(ctx context.Context, state ledger.State, checkout strin
 	if err != nil {
 		return err.Error()
 	}
-	refusal := unsettled(last, changed, checkout)
-	// The user has ruled already: asking again would ask at every wake.
-	if refusal != "" && last.LeftRuled {
-		return fmt.Sprintf("%s: the user ruled tab %s left %s, and %s still changed in %s; commit or discard them, or ele run left %s rules again", last.Item, last.ID, strings.Join(last.Left, ", "), plural(changed, "of them is", "of them are"), checkout, last.ID)
-	}
-	return refusal
+	return unsettled(last, changed, checkout)
 }
 
 // lockRun's state holds the ties last recorded; the plan files may have moved since.
@@ -592,17 +586,27 @@ func unsettled(last *ledger.Tab, changed int, checkout string) string {
 	if last == nil || changed == 0 {
 		return ""
 	}
-	// The coordinator matches this ending.
+	// The coordinator matches both endings.
 	wayPast := "or ele run left " + last.ID + " records what the tab left"
+	rulesAgain := "or ele run left " + last.ID + " rules again"
+	var refusal string
 	switch {
 	case last.CommittedShort() && !last.Committed():
-		return fmt.Sprintf("%s was committed short of done, and %s left uncommitted in %s; settle them first, %s", last.Item, plural(changed, "changed path is", "changed paths are"), checkout, wayPast)
+		refusal = fmt.Sprintf("%s was committed short of done, and %s left uncommitted in %s; settle them first, %s", last.Item, plural(changed, "changed path is", "changed paths are"), checkout, wayPast)
 	// A tab closed over a commit ele run commit did not make was closed on the user's word that its item is committed.
 	case last.State == ledger.TabClosed && last.CommittedOutside():
 	case last.Report != nil && !last.Committed():
-		return fmt.Sprintf("%s is reported and not committed in %s; commit it, %s", last.Item, checkout, wayPast)
+		refusal = fmt.Sprintf("%s is reported and not committed in %s; commit it, %s", last.Item, checkout, wayPast)
 	case last.State == ledger.TabGone:
-		return fmt.Sprintf("%s is dirty and tab %s, which worked there, is gone: %s; settle them first, %s", checkout, last.ID, plural(changed, "changed path", "changed paths"), wayPast)
+		refusal = fmt.Sprintf("%s is dirty and tab %s, which worked there, is gone: %s; settle them first, %s", checkout, last.ID, plural(changed, "changed path", "changed paths"), wayPast)
 	}
-	return ""
+	// The user has ruled already: asking again would ask at every wake.
+	if refusal == "" || !last.LeftRuled {
+		return refusal
+	}
+	ruled := fmt.Sprintf("%s: the user ruled tab %s left %s", last.Item, last.ID, strings.Join(last.Left, ", "))
+	if len(last.Left) == 1 {
+		return fmt.Sprintf("%s, and it is still changed in %s; commit or discard it, %s", ruled, checkout, rulesAgain)
+	}
+	return fmt.Sprintf("%s, and %s still in %s; commit or discard them, %s", ruled, plural(changed, "changed path under them is", "changed paths under them are"), checkout, rulesAgain)
 }

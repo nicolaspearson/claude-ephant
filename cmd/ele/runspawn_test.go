@@ -588,7 +588,7 @@ func TestRunNextNamesTheItemOnceTheUserRulesAnEndedTabLeftNothing(t *testing.T) 
 	writeFile(t, filepath.Join(gateway, "endpoint.go"), "package endpoint\n")
 	_, stderr, code = runSplit(t, "run", "left", "t1", "--", "endpoint.go")
 	require.Equal(t, 0, code, stderr)
-	require.Equal(t, "gateway/checkout-flow: add-endpoint: the user ruled tab t1 left endpoint.go, and 1 of them is still changed in "+gateway+"; commit or discard them, or ele run left t1 rules again\n", gatewayLine(t),
+	require.Equal(t, "gateway/checkout-flow: add-endpoint: the user ruled tab t1 left endpoint.go, and it is still changed in "+gateway+"; commit or discard it, or ele run left t1 rules again\n", gatewayLine(t),
 		"a path the tab left still holds the checkout, only it is counted, and the line asks for no second ruling")
 }
 
@@ -802,18 +802,25 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 	})
 
 	t.Run("over changed paths a tab closed on a commit ele run commit did not make left", func(t *testing.T) {
-		gateway, _, launcher := spawnFixture(t)
-		directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
-		spawn(t, "gateway/checkout-flow")
-		for _, event := range []ledger.Event{{Kind: ledger.EventReport, Text: "Added the endpoint."}, {Commit: "c1", Kind: ledger.EventCommit}, {Kind: ledger.EventClosed}} {
-			event.Tab = "t1"
-			require.NoError(t, ledger.Append(directory, event))
+		for name, ruled := range map[string][]string{"ruled to have left notes.txt": {"notes.txt"}, "with no ruling": nil} {
+			t.Run(name, func(t *testing.T) {
+				gateway, _, launcher := spawnFixture(t)
+				directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+				spawn(t, "gateway/checkout-flow")
+				for _, event := range []ledger.Event{{Kind: ledger.EventReport, Text: "Added the endpoint."}, {Commit: "c1", Kind: ledger.EventCommit}, {Kind: ledger.EventClosed}} {
+					event.Tab = "t1"
+					require.NoError(t, ledger.Append(directory, event))
+				}
+				writeFile(t, filepath.Join(gateway, "notes.txt"), "the user's own\n")
+				if ruled != nil {
+					require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventLeft, Paths: ruled, Tab: "t1"}))
+				}
+
+				spawn(t, "gateway/checkout-flow")
+
+				require.Len(t, launcher.opened, 2, "the user closed it on their word that the item is committed")
+			})
 		}
-		writeFile(t, filepath.Join(gateway, "notes.txt"), "the user's own\n")
-
-		spawn(t, "gateway/checkout-flow")
-
-		require.Len(t, launcher.opened, 2, "the user closed it on their word that the item is committed")
 	})
 
 	t.Run("where nothing in the checkout holds a second tab", func(t *testing.T) {
@@ -936,7 +943,36 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "a gone tab ruled to have left a path still changed beside another session's",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: add-endpoint: the user ruled tab t1 left left.go, and 1 of them is still changed in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
+				return "ele: add-endpoint: the user ruled tab t1 left left.go, and it is still changed in " + gateway + "; commit or discard it, or ele run left t1 rules again\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
+				writeFile(t, filepath.Join(gateway, "right.go"), "package right\n")
+				writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+				require.NoError(t, ledger.Append(ledger.Directory(os.Getenv("ELE_HOME"), runTestID), ledger.Event{Kind: ledger.EventLeft, Paths: []string{"left.go", "right.go"}, Tab: "t1"}))
+			},
+			name:   "a gone tab ruled to have left two paths still changed beside another session's",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint: the user ruled tab t1 left left.go, right.go, and 2 changed paths under them are still in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
+			},
+		},
+		{
+			arrange: func(t *testing.T, gateway string, _ string, _ *fakeLauncher) {
+				spawnTab(t)
+				gone(t, "t1")
+				writeFile(t, filepath.Join(gateway, "left.go"), "package left\n")
+				writeFile(t, filepath.Join(gateway, "hap-1.md"), "# Another session's draft\n")
+				require.NoError(t, ledger.Append(ledger.Directory(os.Getenv("ELE_HOME"), runTestID), ledger.Event{Kind: ledger.EventLeft, Paths: []string{"left.go", "right.go"}, Tab: "t1"}))
+			},
+			name:   "a gone tab ruled to have left two paths, one still changed beside another session's",
+			opened: 1,
+			stderr: func(gateway string) string {
+				return "ele: add-endpoint: the user ruled tab t1 left left.go, right.go, and 1 changed path under them is still in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
 			},
 		},
 		{
@@ -981,7 +1017,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "a reported tab ruled to have left a path still changed beside another session's",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: add-endpoint: the user ruled tab t1 left endpoint.go, and 1 of them is still changed in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
+				return "ele: add-endpoint: the user ruled tab t1 left endpoint.go, and it is still changed in " + gateway + "; commit or discard it, or ele run left t1 rules again\n"
 			},
 		},
 		{arrange: func(t *testing.T, _ string, _ string, _ *fakeLauncher) { spawnTab(t) }, name: "a second writing tab in a checkout", opened: 1, stderr: func(gateway string) string {
@@ -1002,7 +1038,7 @@ func TestRunSpawnRefuses(t *testing.T) {
 			name:   "a short-committed tab ruled to have left a path still changed beside another session's",
 			opened: 1,
 			stderr: func(gateway string) string {
-				return "ele: add-endpoint: the user ruled tab t1 left endpoint.go, and 1 of them is still changed in " + gateway + "; commit or discard them, or ele run left t1 rules again\n"
+				return "ele: add-endpoint: the user ruled tab t1 left endpoint.go, and it is still changed in " + gateway + "; commit or discard it, or ele run left t1 rules again\n"
 			},
 		},
 		{
