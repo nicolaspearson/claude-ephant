@@ -3315,6 +3315,10 @@ auto-pilot that answers what the spec already settles.
 
 ## Inbox
 
+- 2026-12-27, from status-left's checkpoint: `ele run status --tab <tab>`
+  (cmd/ele `writeRunTab`) does not show the tab's `ele run left` ruling, as
+  of ce914f2; the run-wide `ele run status` and the SessionStart block do
+
 ## Out of scope
 
 - omp tabs: `spawn` refuses omp; no omp-support action adds the tool-call
