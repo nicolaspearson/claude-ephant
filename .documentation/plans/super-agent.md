@@ -2951,6 +2951,49 @@ auto-pilot that answers what the spec already settles.
     lists has a `###` group, so no package or batch is exercised. Not
     checked: which next items will raise an ordinary question auto-pilot
     may answer, since `ele run next` refuses under omp
+  - as of 2026-12-27, read from the ledgers of the four runs since: three
+    console-2026-roadmap runs from adops.tech.docs (12-17 to 12-18, 12-18 to
+    12-22, and from 12-22, still live, 2 of its 296 tabs open and one gone)
+    and papi-grpc-management from hyve-marketing-console (from 12-22, still
+    live with no tab open), five or six repositories each. None meets the
+    done-when:
+    - no manual half: each switched to auto-pilot before its first spawn,
+      the 12-22 runs within a minute of starting
+    - auto-pilot gave none of the 284 answers to 288 questions: every
+      `answer` is `by: user` (internal/run `ByUser`, `ByAutoPilot`), so the
+      digest clause is again vacuous; 267 of the 284 picked the recommended
+      option. In-item questions went to the user too, such as the papi
+      run's on a drafted alert rule's gap; whether auto-pilot may answer
+      such a one is not judged
+    - no `/clear` mid-run: each ledger holds one `coordinator` session, and
+      every `coordinator-end` gives `prompt_input_exit`, none `clear`
+    - no held commit: no ledger holds a `hold` event
+    - alignment passes ran, 901 verdicts, 115 `misaligned`; whether one
+      showed in an `Alignment:` section is not checked
+    - every tab was closed in the 12-17, 12-18 and papi runs (141, 147 and
+      75)
+    - commits outside `ele run commit`: 8, 40, 74 and 2, each recorded
+      against a tab, among them CI release commits and batches sharing one
+      committer second, as a rebase leaves them; whether a rebase made them,
+      and which the user made by hand, is not checked
+    - not checked: what the user typed, pushes and `rex capture`, the start
+      from `/ele:spec` alone, `/context`
+  - as of 2026-12-27, premise check at abb8546: the installed ele, a
+    01ad21b+dirty build, and the plugin cache at 01ad21b carry every tick
+    of this plan and `ele run left`; nothing under cmd/, internal/ or
+    plugin/ changed since. An `Alignment:` section in `ele run queue` or
+    `ele run status` lists only plans due a pass or found misaligned, so a
+    pass whose verdicts all hold leaves no line (cmd/ele
+    `writeRunAlignment`, internal/run `State.Alignment`): the clause is seen
+    before the pass or after a misaligned verdict. `ele run queue` labels a
+    hand commit inside a live writing tab's range with the tab's item, so
+    only `ele run status --tab` tells a tab's own commit from one made
+    outside (internal/run `Cut`, `Commit.Outside`). `run_commits` is true
+    for the personal, hyve and bitgorilla owners
+  - next: a run with a manual half and a mid-run `/clear`, on items whose
+    questions auto-pilot may answer, and with a tab's commit held behind a
+    later run commit; why auto-pilot gave none of 284 answers is the first
+    thing to find
 - [ ] one-plan-run: `/ele:super-agent <plan>` runs a single plan in one
       repository without a spec, its items in fresh tabs one at a time,
       with the run's ledger, questions, auto-pilot, commits and push queue
@@ -3066,6 +3109,20 @@ auto-pilot that answers what the spec already settles.
     check, such as once in this session, a one-path ruling's refusal says
     "it", the ruled refusal is built in `unsettled`, and a two-path test
     reaches the plural branch, each new or changed test having gone red once
+- [ ] close-gone-on: `ele run close` closes a tab gone on past its short
+      commit and then stopped beside a never-ending launch it started, such
+      as a dev server
+  - as of 2026-12-27: from the inbox (2026-12-23, from /ele:dev of the
+    go-on boundary fix); such a tab reads `working (its own launch out)`, so
+    `ele run close` refuses it, leaving it to the user to close its window
+    once the 15m stale line flags it. cmd/ele `closeRun`'s `onTheirWord`
+    takes a writing tab that is idle and committed short or outside the
+    run, or one stopped beside its own launch only with an outside commit,
+    so one clause, `tab.Background && tab.CommittedShort()`, would close it
+  - done when a test of a tab gone on past its short commit, stopped beside
+    its own never-ending launch, sees `ele run close` close it, and
+    docs/commands.md's close paragraph says so, the test having gone red
+    once
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into
@@ -3076,15 +3133,6 @@ auto-pilot that answers what the spec already settles.
       .documentation/plans/super-agent.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-23, from /ele:dev of the t192 bad flag (go-on boundary fix): a tab
-  gone on past its short commit, stopped beside a never-ending launch it
-  started since (a dev server), now reads `working (its own launch out)`, so
-  `ele run close` refuses it: cmd/ele runspawn's onTheirWord takes idle, or
-  Background only with an outside commit. One clause,
-  `tab.Background && tab.CommittedShort()`, plus docs/commands.md's close
-  paragraph, would keep the user's way out; today such a tab leaves only
-  through the 15m stale line and closing its window.
 
 ## Out of scope
 
