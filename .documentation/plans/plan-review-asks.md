@@ -183,19 +183,36 @@ the next pass review the answer and lets the loop stop at pass 2.
   plan-audit, are included in both sets and judged apart. The plan-new-review
   eval gains a guard on the ordering. It runs with no question tool, so it
   guards the order and does not measure quality
-- Criteria, per pass against the baseline. Quality holds when no run that
+- Criteria. Quality, per pass against the baseline, holds when no run that
   stops at pass 2 leaves an unreviewed blocker or major fix or answer, and
   new blockers and majors per pass in passes 2 and later are no fewer than
-  the baseline's per pass. Passes are saved when mean passes per run fall
-  below the baseline's and at least half the after runs stop at pass 2.
-  audit-settled holds when re-raises per later pass fall below those of the
-  comparable baseline runs. The reason: a pass-3 fix is never reviewed under
-  either loop, and a run with fewer passes raises fewer findings per run, so
-  absolute or per-run criteria would fail a change that worked
+  the baseline's per pass. audit-settled holds when re-raises per later pass
+  fall below those of the comparable baseline runs. The reason for judging
+  these per pass: a pass-3 fix is never reviewed under either loop, and a
+  run with fewer passes raises fewer findings per run, so absolute or
+  per-run criteria would fail a change that worked. Passes are saved when no
+  after run runs pass 3 only because a user-only blocker or major is still
+  `open`: its pass 2 fixed none and applied no answer that changed the
+  draft. In the baseline, pr-skill and rex-live-check ran pass 3 that way.
+  This criterion is judged per run, since the new stop rule promises no such
+  run: an after run that is one is a loop defect, and the verdict proposes,
+  through the user, a fix to the loop as a new plan, whose done-when
+  re-measures the runs after the fix and proposes a revert where the defect
+  recurs. Mean passes per run are reported beside the baseline's 2.93, with
+  no verdict
   - rejected: quality judged outside the loop, by the first checkpoint over
     each started plan, because few baseline plans have had that checkpoint
-  - rejected: absolute criteria per run, because they propose reverting a
-    change that worked
+  - rejected: absolute criteria per run for quality and re-raises, because
+    they propose reverting a change that worked
+  - rejected: mean passes below the baseline's and at least half the after
+    runs stopping at pass 2, because pass 2 fixed a major in 11 of the 14
+    baseline runs, which forces pass 3 under the new stop rule too, so the
+    half could fail a change that worked
+  - rejected: at least half of the after runs whose pass 2 fixed no blocker
+    or major stopping at pass 2, because so few runs qualify that it may
+    reach no verdict by the cutoff
+  - rejected: mean passes below the baseline's alone, because with 5 after
+    runs a single stop at pass 2 passes it
 - This plan leaves `plugin/reference/asking.md` alone: the change is to when
   the loop asks, not how a round asks
 
@@ -423,10 +440,12 @@ the next pass review the answer and lets the loop stop at pass 2.
     `after:` four weeks past the release date
   - done when an after table sits beside the baseline, with a verdict on
     each criterion in Decisions: passes saved and quality for
-    loop-ask-rounds, re-raises for audit-settled. With
-    fewer than 3 after runs by the cutoff it reports no verdict and proposes
-    extending the cutoff. A failed criterion proposes, through the user,
-    reverting the item it points at
+    loop-ask-rounds, re-raises for audit-settled. With fewer than 3 after
+    runs by the cutoff it reports no verdict on quality or re-raises and
+    proposes extending the cutoff; a passes-saved defect is reported from
+    any run. A failed quality or re-raise criterion proposes, through the
+    user, reverting the item it points at; a failed passes-saved criterion
+    follows Decisions
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
