@@ -3246,14 +3246,40 @@ auto-pilot that answers what the spec already settles.
     them"; the super-agent spec's quoted template and its "gives the first
     three" line match; and a two-path test reaches the plural branch, each
     new or changed test having gone red once
-- [ ] tab-left: `ele run status --tab <tab>` shows the tab's `ele run left`
+- [x] tab-left: `ele run status --tab <tab>` shows the tab's `ele run left`
       ruling
   - as of 2026-12-27: from the inbox (2026-12-27, from status-left's
     checkpoint): cmd/ele `writeRunTab` does not show it, as of ce914f2; the
     run-wide `ele run status` and the SessionStart block do
-  - done when a cmd/ele test, seen red, sees `ele run status --tab` print a
-    ruled tab's left paths, or that it left nothing, as the run-wide line
-    does, and the `run status` help text says so
+  - as of 2026-12-27 (premise check, at b64b3b7): holds. cmd/ele
+    `writeRunTab` reads neither `Tab.Left` nor `Tab.LeftRuled`; cmd/ele
+    `writeRunSections`, which the SessionStart block also calls, appends
+    `, left <paths>` or `, left nothing` inline, with no shared helper.
+    `TestRunStatusPrintsEachTabFromTheLedgerAlone` covers the run-wide
+    wording, `TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions` the
+    `--tab` output. Neither half of cmd/ele `help.go`'s `"run status"` text
+    names the ruling, the run-wide half missing it since ce914f2; the spec's
+    `With --tab` sub-bullet and docs/commands.md's `status --tab` paragraph
+    list every field but it
+  - ruled 2026-12-27, on the premise check: `--tab` appends the ruling to
+    its headline in the run-wide line's words, one helper building both;
+    both halves of the help text name it
+  - asserted in the tab-left commit: `ele run status --tab` ends a ruled
+    tab's headline with `, left banner.md, web/banner.go` or
+    `, left nothing`, built by cmd/ele `leftRuling`, which the run-wide line
+    now calls too (two new
+    `TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions` cases, red
+    against the old headline; three `ele mutate` mutations of the helper and
+    its call each red); the run-wide wording still asserted unchanged; both
+    halves of `run status`'s help name the ruling; the spec's `With --tab`
+    sub-bullet and docs/commands.md's `status --tab` paragraph say so; every
+    CI check green
+  - done when a cmd/ele test, seen red, sees `ele run status --tab` end its
+    headline with a ruled tab's `, left <paths>` or `, left nothing`, in the
+    words the run-wide line uses, one helper building both; both halves of
+    the `run status` help text name the ruling; and the super-agent spec's
+    `With --tab` sub-bullet and docs/commands.md's `status --tab` paragraph
+    say so
 - [ ] close-gone-on: `ele run close` closes a tab gone on past its short
       commit and then stopped beside a never-ending launch it started, such
       as a dev server

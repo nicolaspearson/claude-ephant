@@ -1261,6 +1261,12 @@ func TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions(t *testing.T) {
 		ledger.Event{At: at, Item: "show-order", Kind: ledger.EventSpawn, Peer: peer + "t2", Plan: "notes/order-page", Tab: "t2", Writes: true},
 		ledger.Event{At: at, ID: "q3", Kind: ledger.EventQuestion, Tab: "t2", Text: "Another tab's?"},
 		ledger.Event{At: at, Item: "alignment", Kind: ledger.EventSpawn, Peer: peer + "t3", Plans: []string{"notes/order-page", "notes/search"}, Tab: "t3"},
+		ledger.Event{At: at, Item: "show-banner", Kind: ledger.EventSpawn, Peer: peer + "t4", Plan: "web/banner", Tab: "t4", Writes: true},
+		ledger.Event{At: at, Kind: ledger.EventGone, Reason: "other", Tab: "t4"},
+		ledger.Event{At: at, Kind: ledger.EventLeft, Paths: []string{"banner.md", "web/banner.go"}, Tab: "t4"},
+		ledger.Event{At: at, Item: "hide-banner", Kind: ledger.EventSpawn, Peer: peer + "t5", Plan: "web/banner", Tab: "t5", Writes: true},
+		ledger.Event{At: at, Kind: ledger.EventGone, Reason: "other", Tab: "t5"},
+		ledger.Event{At: at, Kind: ledger.EventLeft, Tab: "t5"},
 	)
 
 	tests := []struct {
@@ -1270,6 +1276,16 @@ func TestRunStatusTabPrintsATabsReportAndEachQuestionsOptions(t *testing.T) {
 		stdout string
 		tab    string
 	}{
+		{
+			name:   "a gone tab ruled to have left nothing",
+			stdout: "Tab t5 of run " + runTestID + ": web/banner hide-banner, gone, peer " + peer + "t5, left nothing.\n",
+			tab:    "t5",
+		},
+		{
+			name:   "a gone tab ruled to have left two paths",
+			stdout: "Tab t4 of run " + runTestID + ": web/banner show-banner, gone, peer " + peer + "t4, left banner.md, web/banner.go.\n",
+			tab:    "t4",
+		},
 		{
 			name: "a report, an answered question and an open one",
 			stdout: "Tab t1 of run " + runTestID + ": gateway/checkout-flow add-endpoint, working, peer " + peer + `t1.

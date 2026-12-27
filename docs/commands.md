@@ -289,18 +289,19 @@ again, so a dev server it left running does not keep it working. It is
 checkout git cannot read is named on stderr and the rest still printed.
 
 `status --tab <tab>` prints one tab instead, and records no commit: its plan,
-item, state and peer name; its report whole, under `Report:`, with its
-`Decisions:` and `Keep lines:`; under `Commits:` each commit recorded for
-it, one `ele run commit` did not make marked `(made outside ele run
-commit)`; a `Commit refused:` line with the reason where its last
-`ele run commit` was refused; and under `Questions:` each question the tab
-asked, with its answer or `open`, its `header:`, a `multi-select:` line where
-it lets you pick several, and an `option:` line for each option, in the order
-and the words the tab gave them, an option's description indented under it. It
-is what the coordinator reads to put a tab's question to you with the tab's
-own options, and to propose its keep lines as notes. A tab the run never had
-is refused, and so is `--tab` where several runs are live here and `--run`
-names none.
+item, state and peer name, then `left <paths>` or `left nothing` once
+`ele run left` has ruled on it, as `status` words it; its report whole, under
+`Report:`, with its `Decisions:` and `Keep lines:`; under `Commits:` each
+commit recorded for it, one `ele run commit` did not make marked
+`(made outside ele run commit)`; a `Commit refused:` line with the reason
+where its last `ele run commit` was refused; and under `Questions:` each
+question the tab asked, with its answer or `open`, its `header:`, a
+`multi-select:` line where it lets you pick several, and an `option:` line
+for each option, in the order and the words the tab gave them, an option's
+description indented under it. It is what the coordinator reads to put a
+tab's question to you with the tab's own options, and to propose its keep
+lines as notes. A tab the run never had is refused, and so is `--tab` where
+several runs are live here and `--run` names none.
 
 `wait` blocks until the run has something for its coordinator, prints it, one
 line each, and exits 0. It returns on what was recorded since the last `wait`

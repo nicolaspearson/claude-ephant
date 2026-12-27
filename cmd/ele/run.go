@@ -318,6 +318,13 @@ func launcherProfile(launcher string, defaultProfile string) string {
 	return profileDirectory
 }
 
+func leftRuling(tab ledger.Tab) string {
+	if !tab.LeftRuled {
+		return ""
+	}
+	return ", left " + cmp.Or(strings.Join(tab.Left, ", "), "nothing")
+}
+
 func liveRun(id string) (resolvedRun, error) {
 	dataDirectory, err := datadir.Path()
 	if err != nil {
@@ -952,9 +959,7 @@ func writeRunSections(out *strings.Builder, state ledger.State) error {
 		if tab.CommitRefused != "" {
 			fmt.Fprint(out, ", commit refused")
 		}
-		if tab.LeftRuled {
-			fmt.Fprintf(out, ", left %s", cmp.Or(strings.Join(tab.Left, ", "), "nothing"))
-		}
+		fmt.Fprint(out, leftRuling(tab))
 		for _, question := range state.Questions {
 			if question.Tab == tab.ID && question.Open() {
 				fmt.Fprintf(out, ", %s open", question.ID)
@@ -981,7 +986,7 @@ func writeRunSections(out *strings.Builder, state ledger.State) error {
 // Labels print as the ledger holds them, (Recommended) included: the coordinator relays them unchanged, and ele run
 // commit matches the picker's record against them.
 func writeRunTab(out *strings.Builder, resolved resolvedRun, tab ledger.Tab) {
-	fmt.Fprintf(out, "Tab %s of run %s: %s %s, %s, peer %s.\n", tab.ID, resolved.id, cmp.Or(tab.Plan, strings.Join(tab.Plans, ",")), tab.Item, tabState(tab), tab.Peer)
+	fmt.Fprintf(out, "Tab %s of run %s: %s %s, %s, peer %s%s.\n", tab.ID, resolved.id, cmp.Or(tab.Plan, strings.Join(tab.Plans, ",")), tab.Item, tabState(tab), tab.Peer, leftRuling(tab))
 	if tab.Report != nil {
 		fmt.Fprintf(out, "Report:\n%s\n", tab.Report.Text)
 		if len(tab.Report.Decisions) > 0 {
