@@ -1174,6 +1174,10 @@ func TestRunStatusPrintsEachTabFromTheLedgerAlone(t *testing.T) {
 		ledger.Event{At: at, Kind: ledger.EventStop, Tab: "t4"},
 		ledger.Event{At: at, Item: "add-banner", Kind: ledger.EventSpawn, Peer: peer + "t5", Plan: "notes/order-page", Tab: "t5", Writes: true},
 		ledger.Event{At: at, Kind: ledger.EventGone, Reason: "other", Tab: "t5"},
+		ledger.Event{At: at, Kind: ledger.EventLeft, Paths: []string{"banner.md", "web/banner.go"}, Tab: "t5"},
+		ledger.Event{At: at, Item: "drop-banner", Kind: ledger.EventSpawn, Peer: peer + "t6", Plan: "notes/order-page", Tab: "t6", Writes: true},
+		ledger.Event{At: at, Kind: ledger.EventGone, Reason: "other", Tab: "t6"},
+		ledger.Event{At: at, Kind: ledger.EventLeft, Tab: "t6"},
 		ledger.Event{At: at.Add(65 * time.Minute), From: "session abcdef12", Kind: ledger.EventNote, Text: "Staging is down until noon."},
 	)
 	headline := "Run " + runTestID + " of " + runRef + ": manual, 4 tabs live.\n"
@@ -1182,7 +1186,8 @@ func TestRunStatusPrintsEachTabFromTheLedgerAlone(t *testing.T) {
 - t2 notes/order-page show-order: working, peer ele-checkout-20261211-1-t2, 2 commits, 1 outside ele run commit, commit refused
 - t3 notes/order-page alignment: spawned, peer ele-checkout-20261211-1-t3
 - t4 gateway/checkout-flow fix-typo: stopped, peer ele-checkout-20261211-1-t4
-- t5 notes/order-page add-banner: gone, peer ele-checkout-20261211-1-t5
+- t5 notes/order-page add-banner: gone, peer ele-checkout-20261211-1-t5, left banner.md, web/banner.go
+- t6 notes/order-page drop-banner: gone, peer ele-checkout-20261211-1-t6, left nothing
 Notes:
 - 2026-12-11 10:05Z from session abcdef12: Staging is down until noon.
 `

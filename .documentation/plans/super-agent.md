@@ -3174,12 +3174,31 @@ auto-pilot that answers what the spec already settles.
     past the checkpoint's recorded paths, and sees exit 1, no commit, nothing
     staged and the refusal in the ledger, its stderr naming 204 dirty files
     and the cap of 200; red with the cap check mutated out
-- [ ] status-left: `ele run status` shows a tab's `ele run left` ruling
+- [x] status-left: `ele run status` shows a tab's `ele run left` ruling
   - as of 2026-12-23: from the inbox (2026-12-23, from /ele:dev ele run
     left); `Tab.Left` and `Tab.LeftRuled` are recorded, but neither the
     coordinator nor the user can see a ruling once it is made
   - done when `ele run status` shows a ruled tab's left paths, with a test
     that has gone red once
+  - as of 2026-12-27, premise check: holds. internal/run `Tab.Left` and
+    `Tab.LeftRuled` are set only by the `left` event in `(*State).apply`,
+    a later ruling replacing it; nothing clears them, since an ended tab
+    takes no other event. cmd/ele reads them only in `tabGate.held`, for
+    the gate and its ruled refusal, so a "left nothing" ruling, or one whose
+    paths were since committed, shows nowhere. `writeRunSections` prints
+    the Tabs lines for both `ele run status` and the SessionStart block,
+    each suffix only where it applies, so a new one leaves existing lines
+    as they are. `TestRunStatusPrintsEachTabFromTheLedgerAlone` already
+    seeds a gone writing tab, t5. A ruling holds any number of paths,
+    relative to the tab's checkout. Restated in
+    `.documentation/specs/super-agent.md`'s `ele run status` field list and
+    docs/commands.md's `ele run status` paragraph
+  - asserted in the status-left commit: `ele run status` prints `, left
+    <paths>` or `, left nothing` on a ruled tab's line, seen in
+    TestRunStatusPrintsEachTabFromTheLedgerAlone's t5 and t6, red before the
+    change and under two mutations; spec and docs/commands.md list it. Gate
+    green but test-omp's intermittent timeout, shown at e899ec3 with omp/
+    unchanged since
 - [ ] left-polish: the `ele run left` ruled refusal and the super-agent
       skill's ruled-line bullet read right and are covered
   - as of 2026-12-23: from the inbox (2026-12-23, four lines from the ele

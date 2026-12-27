@@ -952,6 +952,9 @@ func writeRunSections(out *strings.Builder, state ledger.State) error {
 		if tab.CommitRefused != "" {
 			fmt.Fprint(out, ", commit refused")
 		}
+		if tab.LeftRuled {
+			fmt.Fprintf(out, ", left %s", cmp.Or(strings.Join(tab.Left, ", "), "nothing"))
+		}
 		for _, question := range state.Questions {
 			if question.Tab == tab.ID && question.Open() {
 				fmt.Fprintf(out, ", %s open", question.ID)

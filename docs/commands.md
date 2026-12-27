@@ -263,7 +263,8 @@ recording `holds` or `misaligned` with `aligned` takes the tab's own run.
 where it is not `claude` and how it ended. Then it prints each tab with its
 plan, item, state, peer name, whether it reported, its commits, how many of
 them `ele run commit` did not make, `commit refused` where its last
-`ele run commit` was refused, and its open questions; each question with its
+`ele run commit` was refused, `left <paths>` or `left nothing` once
+`ele run left` has ruled on it, and its open questions; each question with its
 tab and its answer, or `open`, an answer
 the tab has not been given marked `undelivered`, and an auto-pilot answer
 marked `provisional`, `confirmed` or `overturned`; each action still open;
