@@ -481,12 +481,10 @@ the next pass review the answer and lets the loop stop at pass 2.
     the stop rule and the next pass, and carries the new stop rule;
     an answered finding's new settled.md line and a deferred one's are
     written, and a deferred one does not hold the stop rule; spec/SKILL.md, the
-    `convert` steps and the three docs agree with it; loop-eval's grader is
-    green under `task eval -- ./plugin --case plan-new-review` on a run
-    whose pass 1 raises the planted conflict as a blocker or major; a live
-    `/ele:plan new`, a live `/ele:spec new` and a live `/ele:spec plans` in a
-    Rex window, each on a draft whose pass 1 raises an `open` major, show the
-    major asked before pass 2's Audit; and `task check FORCE=1` and `task audit` pass
+    `convert` steps and the three docs agree with it; a live `/ele:plan new`,
+    a live `/ele:spec new` and a live `/ele:spec plans` in a Rex window, each
+    on a draft whose pass 1 raises an `open` major, show the major asked
+    before pass 2's Audit; and `task check FORCE=1` and `task audit` pass
   - as of 2026-12-27, premise check: plan/SKILL.md's Review loop still asks
     only in the paragraph starting "After pass 2, stop when no blocker or
     major is `open`", after the last pass; Verdicts lists `fixed`, `refuted`,
@@ -522,11 +520,24 @@ the next pass review the answer and lets the loop stop at pass 2.
     difference and stops on a blocking finding left unanswered in the end
     round, as step 3 does. `convert` steps 3 and 4, docs/plans.md, design.md
     and plan-practices.md agree. `task check FORCE=1` and `task audit` pass
-  - next: `task eval -- ./plugin --case plan-new-review` until a run's pass 1
-    raises the planted conflict as a blocker or major and the grader is
-    green; then a live `/ele:plan new`, `/ele:spec new` and `/ele:spec plans`
-    in a Rex window on the clone's plugin, each on a draft whose pass 1
-    raises an `open` major
+  - as of 2026-12-27, eval run 4 (claude 2.1.352, 1357 s, $5.22, the clone's
+    plugin after the text change): the grader was red, judge FAIL FAIL FAIL.
+    Step 1 dropped the last-line plant, citing requirement 3, so no finding
+    named it. The judge's trace read "[…872 messages elided…]" between the
+    second tool call and the final reply, so it could not see the order. The
+    session's final summary lists pass 1's three majors as one question,
+    which `wc` requirement 3 means, with the answer `LC_ALL=C` in pass 1's
+    row; pass 2's answer changed the draft and pass 3 ran; nothing was open
+    or deferred at the end. With the trace cut, nothing shows the question
+    asked before pass 2's Audit. Over four runs, step 1 dropped the plant
+    twice (run 1 on the earlier `--json` plant, and run 4) and settled it as
+    a Decision once (run 3), and the session answered it at Verdicts once
+    (run 2). The user ruled the eval clause dropped from the done-when,
+    leaving the live runs to show the order; the plant, the prompt and the
+    grader stay
+  - next: a live `/ele:plan new`, `/ele:spec new` and `/ele:spec plans` in a
+    Rex window on the clone's plugin, each on a draft whose pass 1 raises an
+    `open` major
 - [ ] audit-settled: give plan-audit's drafts mode a trailing
       `settled <path>`, as `drafts <path>... settled <path>`, in
       `plugin/skills/plan-audit/SKILL.md`'s argument hint, dispatch and Which
@@ -563,5 +574,12 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-27, from loop-ask-rounds' eval run 4: `claude plugin eval` (claude
+  2.1.352) gives an `llm` grader with `focus: trace` only the first two tool
+  calls, the final reply and each turn's result, "[…872 messages elided…]"
+  on a 1357 s run, so `asks-requirement-before-pass-2` cannot see what was
+  asked before pass 2 on a long run, and a green may rest on the final
+  summary alone
 
 ## Out of scope
