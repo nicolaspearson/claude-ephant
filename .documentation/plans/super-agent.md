@@ -3115,13 +3115,38 @@ auto-pilot that answers what the spec already settles.
     `CLAUDE_CONFIG_DIR`; cmd/ele `TestRunSpawnRefuses` is the table a test
     would join. Not checked: whether a first spawn's profile mismatch has
     been seen in a real run
-- [ ] run-comments: cmd/ele/run.go's doc comments on lockRun, reread,
+- [x] run-comments: cmd/ele/run.go's doc comments on lockRun, reread,
       resolveRun, tabRun, tabWritesIn and writeRunSections, which restate
       their code, are cut or carry a fact the code does not
   - as of 2026-12-19: from the inbox (2026-12-17, from the dev
     resume-profile checkpoint's density sweep, left out of that change)
   - done when each of the six is cut or carries such a fact, and a
     conventions-prose review passes cmd/ele/run.go
+  - as of 2026-12-27, premise check: all six are still in cmd/ele (package
+    main) under the same names, each with a doc comment. lockRun,
+    resolveRun, tabRun, tabWritesIn and writeRunSections mostly restate
+    their bodies. reread's "after a caller appended to it" is partly wrong:
+    lockRun calls it right after taking the lock, before any append, to see
+    other writers' appends. Facts a kept comment could carry: lockRun's
+    state passed in was read unlocked and may be stale; tabWritesIn's false
+    on an unreadable ledger reads as not shared to its one caller, the
+    checkpoint gate's `GateInput.Shared`. The file's other comments are
+    mostly absent or reason fragments that do not open with the name.
+    resolveRun's inline comment on the `runs/` id guard and
+    writeRunSections' on alignment before a plan's first commit carry facts
+    and stay. Outside the six, markEnded's, recordCommits' and
+    transcriptProfile's comments and waitRun's inline one also restate in
+    part, so the conventions-prose pass the done-when asks trims them too
+  - asserted in the run-comments commit: cmd/ele/run.go's six doc comments
+    read against their bodies and callers. reread, resolveRun, tabRun and
+    writeRunSections are cut; lockRun keeps that a state read before the
+    lock may be stale, tabWritesIn that an unreadable ledger reads as no
+    other writer. markEnded's, recordCommits', transcriptProfile's and
+    waitRun's comments are trimmed too. A conventions-prose review of the
+    whole file found four prose findings and its re-review four more; all
+    eight are fixed and a second re-review passes. The full checkpoint gate
+    green, test-omp included after an earlier round's timeout that an
+    export of e899ec3 repeated
 - [x] commit-cap: `ele run commit` in a checkout whose other sessions' dirty
       files pass the checkpoint path cap still commits the tab's own paths or
       refuses naming the cap

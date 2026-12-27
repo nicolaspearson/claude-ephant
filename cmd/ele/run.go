@@ -345,7 +345,7 @@ func liveTabs(state ledger.State) []string {
 	return live
 }
 
-// lockRun reads the run again under its lock, for a caller that appends what it decides from the state.
+// A state read before the lock may be stale, so a caller appending what it decides from the state reads it here.
 func lockRun(resolved resolvedRun) (resolvedRun, func(), error) {
 	unlock, err := ledger.Lock(resolved.directory)
 	if err != nil {
@@ -358,8 +358,8 @@ func lockRun(resolved resolvedRun) (resolvedRun, func(), error) {
 	return resolved, unlock, nil
 }
 
-// markEnded names a mark it could not leave on stderr and goes on: the run has ended all the same, and without its
-// mark it is only read again by each search for live runs.
+// A failed mark fails nothing: the ledger has ended the run, and unmarked it is only read again by each search for
+// live runs.
 func markEnded(resolved resolvedRun, stderr io.Writer) {
 	if err := ledger.MarkEnded(resolved.directory); err != nil {
 		fmt.Fprintf(stderr, "%s\n", redact.Redact("ele: "+err.Error()))
@@ -393,7 +393,7 @@ func oneLine(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// recordCommits names a checkout git cannot read on stderr and goes on: the caller still prints what the ledger holds.
+// What it cannot read or record stops no caller: each still prints what the ledger holds.
 func recordCommits(ctx context.Context, resolved resolvedRun, stderr io.Writer) {
 	if err := ledger.RecordCommits(ctx, resolved.directory, resolved.state); err != nil {
 		fmt.Fprintf(stderr, "%s\n", redact.Redact("ele: "+strings.ReplaceAll(err.Error(), "\n", "\nele: ")))
@@ -423,7 +423,6 @@ func reportRun(_ context.Context, args []string, stdout io.Writer, stderr io.Wri
 	return 0
 }
 
-// reread folds the run's ledger again, after a caller appended to it.
 func reread(resolved resolvedRun) (resolvedRun, error) {
 	events, err := ledger.Read(resolved.directory)
 	if err != nil {
@@ -433,8 +432,6 @@ func reread(resolved resolvedRun) (resolvedRun, error) {
 	return resolved, nil
 }
 
-// resolveRun takes --run, else the tab's own run, else the one live run started from this checkout; several is a
-// severalRuns error holding them.
 func resolveRun(dataDirectory string, named string) (resolvedRun, error) {
 	if id := cmp.Or(named, os.Getenv(runVariable)); id != "" {
 		resolved := resolvedRun{directory: ledger.Directory(dataDirectory, id), id: id}
@@ -736,7 +733,6 @@ func statusRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	return 0
 }
 
-// A tab's command runs only in the session its tab is bound to.
 func tabRun(subcommand string) (resolvedRun, ledger.Tab, error) {
 	notATab := fmt.Errorf("run %s is a run tab's; this session is not one", subcommand)
 	id := os.Getenv(runTabVariable)
@@ -764,8 +760,7 @@ func tabState(tab ledger.Tab) string {
 	return tab.State
 }
 
-// tabWritesIn is whether a live writing tab of a live run the session coordinates works in the checkout at root; where
-// the data directory or any ledger of a run not marked ended cannot be read, false.
+// An unreadable data directory or ledger reads as no other writer in the checkout.
 func tabWritesIn(session string, root string) bool {
 	dataDirectory, err := datadir.Path()
 	if err != nil {
@@ -782,7 +777,6 @@ func tabWritesIn(session string, root string) bool {
 	})
 }
 
-// Claude Code transcripts sit under <profile>/projects; "" where no ancestor is named projects.
 func transcriptProfile(transcript string) string {
 	for directory := filepath.Dir(transcript); directory != filepath.Dir(directory); directory = filepath.Dir(directory) {
 		if filepath.Base(directory) == "projects" {
@@ -824,7 +818,6 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 	if err := flags.Parse(args); err != nil || flags.NArg() > 0 {
 		return rejectCall(flags, err, stdout, stderr)
 	}
-	// A value that is no duration parses as none.
 	within, _ := time.ParseDuration(*limit)
 	if *limit != "" && within <= 0 {
 		fmt.Fprintf(stderr, "ele: --for takes a time like 90s or 10m, not %q\n", *limit)
@@ -856,7 +849,7 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 		}
 		appended := pass%5 == 0
 		if appended {
-			// ele run status names a checkout git cannot read; a wait goes on with the tabs it can.
+			// ele run status names what it cannot read or record; a wait goes on with the tabs it can.
 			_ = ledger.RecordCommits(ctx, resolved.directory, state)
 		}
 		for _, tab := range state.Tabs {
@@ -935,8 +928,6 @@ func writeRunNotes(out *strings.Builder, notes []ledger.Note) {
 	}
 }
 
-// writeRunSections prints the run's tabs, questions, open actions and owed alignment. Its error is why alignment
-// could not be read; the rest is printed all the same.
 func writeRunSections(out *strings.Builder, state ledger.State) error {
 	if len(state.Tabs) > 0 {
 		fmt.Fprintln(out, "Tabs:")
