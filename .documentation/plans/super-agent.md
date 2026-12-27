@@ -3280,7 +3280,7 @@ auto-pilot that answers what the spec already settles.
     the `run status` help text name the ruling; and the super-agent spec's
     `With --tab` sub-bullet and docs/commands.md's `status --tab` paragraph
     say so
-- [ ] close-gone-on: `ele run close` closes a tab gone on past its short
+- [x] close-gone-on: `ele run close` closes a tab gone on past its short
       commit and then stopped beside a never-ending launch it started, such
       as a dev server
   - as of 2026-12-27: from the inbox (2026-12-23, from /ele:dev of the
@@ -3290,10 +3290,30 @@ auto-pilot that answers what the spec already settles.
     takes a writing tab that is idle and committed short or outside the
     run, or one stopped beside its own launch only with an outside commit,
     so one clause, `tab.Background && tab.CommittedShort()`, would close it
+  - as of 2026-12-27: premise re-derived, holds. internal/run
+    `(*State).applyToTab` sets `WentOn` on the go-on prompt and leaves
+    `CommittedShort()` true; `StopOutcome` counts only launches since
+    `WentOn`, so `Background` is set; cmd/ele `tabState` prints `working
+    (its own launch out)`; internal/run
+    `TestStopOutcomeReadsALaunchOfATabGoneOnPastItsShortCommit` reaches the
+    state. The Awaiting refusal takes the new clause unchanged, the wait's
+    `closable` is untouched. A later non-short report makes
+    `CommittedShort()` false, so such a tab stays out. cmd/ele `help.go`'s
+    `run close` entry and the spec's "A fresh tab an item, closed when its
+    work is over." paragraph describe the same set and change with
+    docs/commands.md. Not checked: whether `rex window close` ends the
+    launch itself
   - done when a test of a tab gone on past its short commit, stopped beside
     its own never-ending launch, sees `ele run close` close it, and
     docs/commands.md's close paragraph says so, the test having gone red
     once
+  - asserted in the close-gone-on commit: cmd/ele
+    `TestRunCloseClosesATabGoneOnPastItsShortCommitStoppedBesideItsOwnLaunch`
+    drives `ele run status` and `ele run close` over a ledger of a tab sent on
+    past its short commit and stopped beside its own launch, status reading
+    `working (its own launch out)` and close closing it; red before the fix
+    and under `ele mutate`; docs/commands.md, `run close` help, the spec, the
+    super-agent skill's stale line and docs/super-agent.md say so
 - [x] auto-short-commits: under auto-pilot a tab commits work that ticks
       nothing, short of done or after its tick, with no picker yes
   - as of 2026-12-27: from the inbox (2026-12-27, from the user after the

@@ -418,13 +418,15 @@ For your own Git rule, if you want run tabs to commit: "Exception: in an ele run
   one. A tab stopped beside a command it started that never ends, such as a
   dev server, lands here too. Where it reported and the only commit since is
   one made outside the run, the coordinator asks whether that commit is its
-  item and closes the tab on your yes. Look at the tab's window, which
-  carries the name the coordinator gives you. A trust or login dialog there
-  is yours to answer, and the tab then starts. Closing the window of a tab
-  that had started records it gone, and its item can be opened again. A tab
-  that never started is not recorded gone when you close its window: it
-  leaves the run only through `ele run abort`, and a new
-  `/ele:super-agent <spec>` then starts from the items the plans have ticked
+  item and closes the tab on your yes. Where it committed short of done and
+  you sent it on, the coordinator asks again whether to close it and leave
+  the item. Look at the tab's window, which carries the name the coordinator
+  gives you. A trust or login dialog there is yours to answer, and the tab
+  then starts. Closing the window of a tab that had started records it gone,
+  and its item can be opened again. A tab that never started is not recorded
+  gone when you close its window: it leaves the run only through
+  `ele run abort`, and a new `/ele:super-agent <spec>` then starts from the
+  items the plans have ticked
 - **An answer a tab was not given.** After 5 minutes the coordinator sends
   the tab its prompt once more and tells you, naming the tab's window. It is
   told of this once for each answer, so look at the tab if it stays quiet

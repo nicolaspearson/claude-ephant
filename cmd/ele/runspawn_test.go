@@ -92,6 +92,41 @@ func TestRunAlignLeavesAPlanDeliveredMidRunOutOfStatus(t *testing.T) {
 	require.NotContains(t, stdout, "notes/order-page: due", "align records the ties status reads, the delivered plan in none")
 }
 
+func TestRunCloseClosesATabGoneOnPastItsShortCommitStoppedBesideItsOwnLaunch(t *testing.T) {
+	report := ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}
+	short := ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true, Subject: "feat: add the endpoint", Tab: "t1"}
+	onward := ledger.Event{Kind: ledger.EventPrompt, Tab: "t1"}
+	stopped := ledger.Event{Kind: ledger.EventStop, Tab: "t1"}
+	background := ledger.Event{Kind: ledger.EventBackground, Stopped: runStart, Tab: "t1"}
+
+	directory := seedTab(t, report, short, onward, stopped, background)
+	status, _, _ := runSplit(t, "run", "status")
+	require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: working (its own launch out), peer ")
+	stdout, stderr, code := runSplit(t, "run", "close", "t1")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Closed t1.\n", stdout, "a dev server started since it went on does not keep it from the user's close")
+	require.Equal(t, ledger.TabClosed, foldRun(t, directory).Tab("t1").State)
+
+	tests := []struct {
+		events []ledger.Event
+		name   string
+		stderr string
+	}{
+		{events: []ledger.Event{report, short, onward, stopped, background, {Kind: ledger.EventPrompt, Tab: "t1"}}, name: "back at work since", stderr: "ele: t1 is not reported, committed and idle\n"},
+		{events: []ledger.Event{report, short, onward, {ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Keep the server up?"}, stopped, background}, name: "owed an answer", stderr: "ele: t1 has a question whose answer it has not been given\n"},
+		{events: []ledger.Event{report, short, onward, {Kind: ledger.EventReport, Tab: "t1", Text: "Staging is up."}, stopped, background}, name: "reported done since, with no commit after", stderr: "ele: t1 is not reported, committed and idle\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory := seedTab(t, test.events...)
+			_, stderr, code := runSplit(t, "run", "close", "t1")
+			require.Equal(t, 1, code)
+			require.Equal(t, test.stderr, stderr)
+			require.True(t, foldRun(t, directory).Tab("t1").Live())
+		})
+	}
+}
+
 func TestRunCloseClosesATabStoppedBesideItsOwnLaunchWhereItWouldIdle(t *testing.T) {
 	report := ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}
 	outside := ledger.Event{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}

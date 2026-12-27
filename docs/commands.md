@@ -460,18 +460,18 @@ same way. A launcher naming no profile, such as plain `claude` or a wrapper,
 or one setting a relative directory, is not checked until a tab has started.
 
 `close` records the tab closed and closes its window. It takes a writing tab
-that is idle with its item reported and a commit by `ele run commit`
-recorded at or after its first report, a writing tab idle with its item
-committed short of done, a writing tab idle and reported whose checkout
-holds a commit since its report that `ele run commit` did not make, the
-same tab stopped beside an agent or command of its own still running, such
-as a dev server, and a read-only tab that is idle with a verdict recorded for
-each plan it was opened for; `wait` closes the first and the last by itself,
-and leaves the others to you. `close` is refused for any other tab, one gone
-back to work included, for one with a question whose answer it has not been
-given, for a tab that is not a live tab of the run, in a run tab and on a run
-that has ended, and fails where Rex does not close the window, the tab
-recorded closed all the same.
+that is idle with its item reported and a commit by `ele run commit` recorded
+at or after its first report; a writing tab idle with its item committed short
+of done; a writing tab idle and reported whose checkout holds a commit since
+its report that `ele run commit` did not make; either of the last two stopped
+beside an agent or command of its own still running, such as a dev server; and
+a read-only tab that is idle with a verdict recorded for each plan it was
+opened for. `wait` closes the first and the last by itself, and leaves the
+others to you. `close` is refused for any other tab, one gone back to work
+included, for one with a question whose answer it has not been given, for a
+tab that is not a live tab of the run, in a run tab and on a run that has
+ended, and fails where Rex does not close the window, the tab recorded closed
+all the same.
 
 `left` records, on your word, which changed paths an ended writing tab, closed
 or gone, left uncommitted in its checkout, each relative to that checkout;
