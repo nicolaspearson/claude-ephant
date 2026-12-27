@@ -464,6 +464,15 @@ reachable and as dependable under omp as under Claude Code.
 
 ## Inbox
 
+- 2026-12-27, from super-agent run-comments' checkpoint gate: `task test-omp`
+  is intermittent. omp/ele.test.ts "a new session gets ele's start block and
+  the user its message" timed out at 5000 ms with `sent` empty, ele's
+  `ele-session-start` message never sent, in two of three runs that day: once
+  in a full gate round, once in a clean `git archive` export of e899ec3 with
+  nothing else running; the third, a full round at a2a2e7b, passed 19 of 19.
+  A slow start or a race in it, not checked; CI's `test-omp` may flake on
+  main
+
 ## Out of scope
 
 - word clashes in skill text (ele's checkpoint and handoff against omp's
