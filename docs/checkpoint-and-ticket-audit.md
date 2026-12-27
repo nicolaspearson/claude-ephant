@@ -212,6 +212,11 @@ ele's agents are not listed, as in a session started before a plugin update,
 the audit launches `general-purpose` with the same brief at the explorer's
 effort, medium.
 
+Every question it asks you, the scope to approve, whether a repository's clone
+is current, a ruling to confirm, is a picker with its recommended answer first.
+Until your next typed message, its questions raise no
+[notes ask](notes-and-recall.md) of their own.
+
 Your rulings on its findings go in a ledger, `logs/ticket-audits.jsonl` in the
 data directory.
 A later audit of the same map raises a ruled finding again with your ruling

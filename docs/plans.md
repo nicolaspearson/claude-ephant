@@ -277,6 +277,13 @@ plan after time away, or when plans feel stuck. The checks it shares with
 an explorer subagent; the waits, inbox triage, candidates and closing checks
 stay in your session.
 
+Every proposal the audit puts to you is a picker with its recommended answer
+first. Inbox triage asks one question an item: its options are the recommended
+disposition and the three likeliest of the rest, and the question names the
+other three for you to give under Other. Until your next typed message, the
+audit's questions raise no [notes ask](notes-and-recall.md) of their own; its
+edits and other changes still do.
+
 In a read-only run tab, which [`ele run align`](commands.md#specs-and-runs)
 opens after another plan's commit, it is an alignment pass: it judges only
 whether each plan it was given still holds against that commit, asks nothing,
@@ -334,8 +341,9 @@ partially accepted one binds for the part it says is in force.
 
 Once the last action is the only one open and the inbox is empty, do the last
 action. It first runs `/ele:plan-audit close <path>`, which Claude can start
-itself, so the sort runs however the closing action is reached. It sorts each Decision into one of three kinds, shows you the sort
-with each fold drafted, and writes what you approve:
+itself, so the sort runs however the closing action is reached. It sorts each
+Decision into one of three kinds, asks you one picker question a Decision with
+its kind and fold drafted, and writes what you approve:
 
 - **Architectural**: hard to reverse, surprising without context, and the
   result of a real trade-off, all three. In a repository that keeps ADRs it is

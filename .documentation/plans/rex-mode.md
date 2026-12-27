@@ -30,14 +30,15 @@ the user.
 
 ## Context
 
-- As of 2026-12-08: the Rex docs (superlogical.com/rex/docs) say Rex sets
+- As of 2026-12-27: the Rex docs (superlogical.com/rex/docs) say Rex sets
   `REX_BLOCK`, `REX_SERVER`, `REX_BIN_DIR`, `BROWSER=rex-open` and, where
   safe, `TERM=xterm-rex` in its terminals; `TERM_PROGRAM` is undocumented.
-  Observed 2026-12-08 in a Rex pane: `REX_BLOCK`, `REX_SERVER`, `REX_BIN_DIR`
+  Observed 2026-12-27 in a Rex pane: `REX_BLOCK`, `REX_SERVER`, `REX_BIN_DIR`
   and `TERM_PROGRAM=rex` reach a Bash-tool command, and a Stop hook of a
-  headless `claude -p` started from one; a hook of the interactive session:
-  not checked. `TERM` is `xterm-256color` where the `xterm-rex` entry is not
-  installed
+  headless `claude -p` started from one; observed 2026-12-27 (Claude Code
+  2.1.352): Rex's SessionStart hook of an interactive session printed the
+  pane's `REX_BLOCK`. `TERM` is `xterm-256color` where the `xterm-rex` entry
+  is not installed
 - As of 2026-12-08: the Rex docs' Program Status Protocol (OSC 7501,
   `ESC ] 7501 ; key=value:... ST`) reports `idle`, `working`, `done`,
   `blocked` (kind `permission`, `question` or `auth`) and `error`, with
@@ -72,44 +73,48 @@ the user.
   Claude Code 2.1.332 as `working`, `blocked` kind `question` and `done` (no
   `msg`), owned by the `claude` process. Whether Claude Code writes OSC 7501
   or Rex derives it: not checked
-- As of 2026-12-08: plan, plan-audit, ticket-audit and checkpoint never name
-  the question tool (`reference/harness.md`: AskUserQuestion in Claude Code,
-  `ask` in omp; grep over their skill directories); plan asks numbered
-  prose rounds, the audits ask in prose, and checkpoint's
-  `references/PLAN.md` writes a tick "on approval" with no tool named. dev,
-  review, remember, wrap, setup and flag already ask through the question tool
-- As of 2026-12-08: of the other skills, recipe puts a whole drafted
+- As of 2026-12-27: plan, plan-audit (its `SKILL.md`, `references/CLOSE.md`
+  and `references/CANDIDATES.md`), ticket-audit and checkpoint
+  (`references/PLAN.md`, `references/RUN-TAB.md`) ask as
+  `plugin/reference/asking.md` says; dev, review, remember, wrap, grill,
+  spec, diagnose, pr, write-report and super-agent point at it too
+- As of 2026-12-27: of the other skills, recipe puts a whole drafted
   `SKILL.md` in its question and setup puts absolute-path commands in its
   options; both stay wide (Out of scope). recall asks one question in prose
-- As of 2026-12-08: review, pr and write-report put everything they show
+- As of 2026-12-27: review, pr and write-report put everything they show
   inside the AskUserQuestion call, their skill text giving as the reason that
   text printed before the call may not reach the user (observed on the
   iPhone by rex-probe); AskUserQuestion takes at most 4 questions a call and 2 to 4
   options a question, plus a typed Other
-- As of 2026-12-08: `.documentation/specs/stop-check.md` counts an
+- As of 2026-12-27: `.documentation/specs/stop-check.md` counts an
   AskUserQuestion call as work for the notes ask, except while a checkpoint or
-  a review runs, after a remember block or a proposal, and in a `/ele:plan`
-  run, the last two until the next prompt
-- As of 2026-12-08: the spec's Recall section gives the resume line a
+  a review runs, after a remember block or a proposal, and in a `/ele:grill`,
+  `/ele:plan`, `/ele:plan-audit`, `/ele:spec`, `/ele:super-agent` or
+  `/ele:ticket-audit` run (`cmd/ele` `planNames`), the last two until the next
+  prompt
+- As of 2026-12-27: the spec's Recall section gives the resume line a
   `CLAUDE_CONFIG_DIR='<profile directory>'` prefix for a profile other than
   `claude`; checkpoint and ticket-audit are specified in
   `.documentation/specs/checkpoint-and-ticket-audit.md`, review, pr and
   write-report in `review.md`, `pr.md` and `report.md` beside it
-- As of 2026-12-08: no option, flag or code in `cmd/`, `internal/` or
+- As of 2026-12-27: no option, flag or code in `cmd/`, `internal/` or
   `plugin/` sets a width, verbosity or terse output; write-report's WhatsApp
   and Slack references already turn tables into lists
-- As of 2026-12-08: `internal/config` declares every option in `Options`;
+- As of 2026-12-27: `internal/config` declares every option in `Options`;
   hooks read one in-process and skills with `ele config get <key>`, which an
   older `ele` answers with nothing on stdout; `ele config set` refuses inside
   a session (`CLAUDECODE` set); a change applies at the next hook
-- As of 2026-12-08: ele registers PreToolUse (matcher `Agent|Task`),
-  SessionStart, Stop, UserPromptSubmit and SessionEnd hooks in
-  `plugin/hooks/hooks.json`; none reads a terminal-identifying variable.
+- As of 2026-12-27: ele registers Notification (`permission_prompt`),
+  PermissionRequest, PostToolBatch, PreToolUse (`Agent|Task`,
+  `AskUserQuestion`, `Bash` and `Edit|MultiEdit|NotebookEdit|Write`),
+  SessionEnd, SessionStart, Stop and UserPromptSubmit hooks in
+  `plugin/hooks/hooks.json`; no hook reads a terminal-identifying variable,
+  and only `internal/run`'s launcher reads `REX_BIN_DIR`, to start run tabs.
   `cmd/ele` `writeSessionStart` splits the start block into model-only
   `additionalContext` and a user-shown `systemMessage`; notes and plan
   summaries are single unwrapped lines. The dated-candidates plan adds
   start-block lines (its candidate-display and review-nudge items)
-- As of 2026-12-08: recall builds its resume line as
+- As of 2026-12-27: recall builds its resume line as
   `cd '<abs path>' && claude --resume <uuid>` (`cmd/ele` recall output);
   `claude --resume <uuid>` alone is about 52 columns
 
@@ -431,6 +436,44 @@ the user.
       the rest under Other
   - as of 2026-12-22: the asking rules live in `plugin/reference/asking.md`;
     where this item's rule is general it edits that file
+  - as of 2026-12-27, premise check: plan-audit's `SKILL.md`,
+    `references/CLOSE.md` and ticket-audit's `SKILL.md` name neither
+    `asking.md` nor the question tool, and ask in prose: triage's "propose
+    one", Open questions' home, Closing's order, Close mode's sort approval,
+    ticket-audit's scope go, Questions and rulings and §8's quote-and-ask;
+    only plan-audit's `references/CANDIDATES.md` asks as `asking.md` says
+  - as of 2026-12-27, premise check: triage has seven dispositions (Delete,
+    Finding, Move to an action, Move to another plan's inbox, Plan candidate,
+    Out of scope, Leave), in plan-audit's Inbox triage section and
+    design.md's Plans section; plan's pickup step 5 triages by that section
+    under plan's own `## Asking`. `asking.md`'s Each call already holds
+    recommended first, at most four questions a call and four options a
+    question with the rest named for Other, so the item's general rule needs
+    no edit there; triage names its three likeliest
+  - as of 2026-12-27, premise check: `cmd/ele` `planNames` holds `ele:grill`,
+    `ele:plan`, `ele:spec` and `ele:super-agent`; an audit's questions are
+    exempt only inside one of those runs. Both audits are model-invoked, so a
+    Skill call starts them, as grill's
+    `TestRunStopCheckLeavesAModelInvokedGrillRunsRoundsOutOfNotes` covers;
+    `stop-check.md`'s "`/ele:grill` alone is model-invoked" turns false
+  - as of 2026-12-27, premise check: the five docs the done-when names
+    exist and none says the audits ask through a picker or raise no notes
+    ask; `docs/grill.md` and `docs/specs.md` carry the wording to follow
+  - as of 2026-12-27: the question tool still does not load in the eval
+    sandbox (`CONTRIBUTING.md`), so the two picker clauses need a live
+    session, as rex-ask-plan's did
+  - as of 2026-12-27: plan-audit's `SKILL.md` (every proposal and question
+    by `asking.md`; triage asks one question an item, the recommended
+    disposition and the three likeliest as options), `references/CLOSE.md`
+    (one question a Decision, `Approve` and `Change`) and ticket-audit's
+    `SKILL.md` ask through the question tool; `cmd/ele` `planNames` holds
+    both audits, asserted by `TestAdvance` rows and
+    `TestRunStopCheckLeavesAnAuditRunsQuestionsOutOfNotes`, each seen red with
+    the audit's name dropped; `stop-check.md`, design.md's Plans section,
+    `checkpoint-and-ticket-audit.md`'s Ticket-audit section,
+    `docs/checkpoint-and-ticket-audit.md` and `docs/plans.md` say so
+  - next: a live session in which a plan-audit run triages an inbox item and
+    a ticket-audit run asks a question, each through a picker
   - done when a plan-audit run triages an inbox item and a ticket-audit run
     asks a question, each through a picker; a stop-check test asserts a
     question asked during either run triggers no notes ask; and
@@ -460,6 +503,10 @@ the user.
     option; whether `REX_*` reach an interactive session's hook is not
     checked, and decides whether a hook can read the owner (rex-probe,
     2026-12-08)
+  - as of 2026-12-27, from rex-ask-audits' premise check: `REX_*` reach an
+    interactive session's hook, Rex's own SessionStart hook having printed
+    the pane's `REX_BLOCK` (Claude Code 2.1.352), so an ele hook can read the
+    block's owner; the width-following question is still open
   - as of 2026-12-08, from the inbox: weigh a per-pane `narrow_output`, the
     Rex action setting it for the tapped pane keyed by `REX_BLOCK`, in place
     of the machine-wide switch; it too needs `REX_*` to reach an interactive
@@ -574,9 +621,6 @@ the user.
 
 ## Inbox
 
-- 2026-12-08, from planning: an `ele rex setup` installing key-bar and palette
-  shortcuts for `/ele:wrap`, `/ele:checkpoint`, `/ele:flag bad`, `yes` and
-  `/clear`
 - 2026-12-09, from the rex-ask-plan live check, reopened from Out of scope:
   answering ele questions from the phone's palette through `rex do -e` with
   `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
@@ -594,3 +638,8 @@ the user.
 - rex-status-hook, an ele hook reporting working, blocked and done to Rex:
   Rex already shows Claude Code's, and a done message has no known channel
   (ruled 2026-12-08, from rex-probe)
+- an `ele rex setup` installing key-bar and palette shortcuts for
+  `/ele:wrap`, `/ele:checkpoint`, `/ele:flag bad`, `yes` and `/clear`: Rex
+  offers no key-bar route for an action, and the Decisions document palette
+  actions by hand in `docs/rex.md` rather than ship code writing `init.lua`
+  (ruled 2026-12-27, from the 2026-12-08 planning inbox)

@@ -44,7 +44,7 @@ var (
 	checkpointNames = []string{"checkpoint", "ele:checkpoint"}
 	// Drafts for the user, not notes: work before one stays pending.
 	draftNames    = []string{"ele:pr", "ele:recipe", "ele:write-report"}
-	planNames     = []string{"ele:grill", "ele:plan", "ele:spec", "ele:super-agent"}
+	planNames     = []string{"ele:grill", "ele:plan", "ele:plan-audit", "ele:spec", "ele:super-agent", "ele:ticket-audit"}
 	proposalNames = []string{"ele:handoff", "ele:remember", "ele:wrap"}
 	// A third of the Stop hook's 30s timeout: a scan killed by the timeout saves no offset, so every later stop would start it over.
 	scanBudget = 10 * time.Second
@@ -92,7 +92,7 @@ func continueWith(additionalContext string) stopFeedback {
 // proposal until the next prompt, are not work: counted, a proposal that writes nothing would ask again. A review's calls
 // are not work either, from its readers' launch across prompts until its log line: its turns end while readers run and at a Print it.
 // A planNames run's questions, from its typed command or Skill call until the next prompt, are not work: counted, every
-// round, and every question a run's coordinator relays, would end in a notes ask.
+// round, audit proposal and question a run's coordinator relays would end in a notes ask.
 func advance(state stopState, entries []transcript.Entry, events []dto.TranscriptEvent) stopState {
 	for _, entry := range entries {
 		switch {

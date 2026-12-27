@@ -20,7 +20,9 @@ ticket and the differences below. Then run this skill's own methods. § numbers
 below are `ticket-audit/SKILL.md`'s.
 
 Plan files are repository files: every fix is an edit made on approval, never a
-script. Notes go through the `ele:remember` skill's Propose section.
+script. Notes go through the `ele:remember` skill's Propose section. Every
+proposal the user rules, and every question, follows `reference/asking.md` in
+the plugin root, each with your recommended answer first.
 
 In a run tab that is read-only, as `ele run tab` prints where it exits 0, this
 is an alignment pass. Its opening prompt is `/ele:plan-audit <path>... run tab
@@ -130,7 +132,10 @@ Done when every wait in scope is listed with what ends it, or flagged.
 ## Inbox triage
 
 For each inbox item of every plan in scope, with its age from its leading date,
-propose one:
+propose one of the seven below, one question per item, `header` `inbox`: its
+text holds the item's words, its age and your reason; its options are the
+recommended disposition and the three likeliest of the rest, each naming its
+target where it has one.
 
 - **Delete**: an action already covers it, or it is done
 - **Finding**: it contradicts a decision; report it as contradicting that

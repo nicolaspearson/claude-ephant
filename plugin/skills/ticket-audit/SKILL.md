@@ -4,7 +4,10 @@ name: ticket-audit
 ---
 
 Tracker writes are the user's to run; §9 says how. Tool and path names follow
-`reference/harness.md` in the plugin root.
+`reference/harness.md` in the plugin root. Every question this skill puts to
+the user, a scope to approve and a ruling to confirm included, follows
+`reference/asking.md` in the plugin root, each with your recommended answer
+first.
 
 ## 0. What is already known
 
