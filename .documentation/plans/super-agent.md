@@ -113,13 +113,15 @@ auto-pilot that answers what the spec already settles.
   each question with a recommended answer and its readiness checklist requires
   no unresolved clarification; Claude Code's agent-teams docs say a message
   from another agent cannot answer a permission prompt
-- The two edits outside this repository are the user's: a scoped exception in
-  `~/.claude/CLAUDE.md`'s Git rule, which reads "read-only for you, with no
-  exceptions", for `ele run commit` in a run tab, which the user asked for in
-  the plan's rounds; and retiring the `rex-plan-fanout` recipe once
-  `/ele:super-agent` ships. Their guard judges a command by its leading
-  binary, so `ele run commit` passes it by design: the exception is the
-  user's rule, the commit's preconditions are ele's
+- The two edits outside this repository are the user's. One is a scoped
+  exception in `~/.claude/CLAUDE.md`'s Git rule for `ele run commit` in a run
+  tab, which the user asked for in the plan's rounds. As of 2026-12-27 the file
+  holds it, saying the command refuses unless exactly the tab's item is ticked:
+  already untrue of short, after-tick and `align-<n>` commits, and further from
+  true once auto-short-commits lands. The other is retiring the
+  `rex-plan-fanout` recipe once `/ele:super-agent` ships. Their guard judges a
+  command by its leading binary, so `ele run commit` passes it by design: the
+  exception is the user's rule, the commit's preconditions are ele's
 - On 2026-12-11, the code showed: cmd/ele `commandIsWork` and its shell scan
   read `git -C`, nested shells and unknown commands as work, which
   gate-sessions' read-commands item was to edit
@@ -2936,9 +2938,7 @@ auto-pilot that answers what the spec already settles.
       checked
     - the run is paused at the session-outcome-events staging step, on the
       user
-  - next: run both halves again on items where auto-pilot meets an
-    ordinary in-item question it may answer
-  - as of 2026-12-16, readiness for the rerun: the installed ele is
+  - as of 2026-12-16, readiness for a rerun: the installed ele is
     `v1.6.1-0.20261216081933-dffbdd0353ca+dirty` and the plugin cache
     dffbdd0, so tabs carry plan-groups, batch-pickup and packages;
     `run_commits` is true for all four owners. The run is live in
@@ -3169,15 +3169,19 @@ auto-pilot that answers what the spec already settles.
     commit work that ticks nothing" line; ruled 2026-12-27. Decision
     "Commit is the boundary" already reads this way
   - done when a cmd/ele run test, seen red, sees `ele run commit` under
-    auto-pilot commit a change that flips no box, from a short tab and from
-    one whose item is ticked, with no picker yes, while a tab that asked its
-    commit question (a tick resting on the user's evidence, ruling or
-    reword) and a control path still refuse without one, and with
-    auto-pilot off a no-tick commit still needs the yes; under auto-pilot
-    `plugin/skills/checkpoint/references/RUN-TAB.md` has a tab ask no
-    commit question for a short or after-tick change; and every spec, doc,
-    skill reference and help line stating the old rule states the new one:
-    the super-agent spec's auto-pilot and commit sections, the
+    auto-pilot commit a change that flips no box, from a short tab and from one
+    whose item is ticked, with no picker yes, while a tab that asked its commit
+    question (a tick, or a short or after-tick change, resting on the user's
+    evidence, ruling or reword) and a control path still refuse without one, and
+    with auto-pilot off a no-tick commit still needs the yes; under auto-pilot
+    `plugin/skills/checkpoint/references/RUN-TAB.md` has a tab ask no commit
+    question for a short or after-tick change, unless the change names a control
+    path or its work rests on the user's evidence, ruling or reword; the user
+    has reworded the tick clause of their Git rule's exception in
+    `~/.claude/CLAUDE.md` to allow every commit `ele run commit` makes once this
+    item lands, no-tick short, after-tick and `align-<n>` commits included; and
+    every spec, doc, skill reference and help line stating the old rule states
+    the new one: the super-agent spec's auto-pilot and commit sections, the
     checkpoint-and-ticket-audit spec and docs page, docs/super-agent.md,
     docs/commands.md, docs/plans.md, the super-agent skill's Judge and
     commit-question bullets, and cmd/ele `help.go`
@@ -3191,14 +3195,17 @@ auto-pilot that answers what the spec already settles.
     after. Packages already
     stop a run at a `###` group's end for the user's pass with its local
     test steps; no plan in the console spec had a group as of 2026-12-16
-  - done when `/ele:spec plans`, `/ele:plan new` and `/ele:plan convert`,
-    for a plan a super-agent run takes, write each item's done-when as
-    provable locally and gather its group's staging and production walks
-    into one item at the group's end, a plan already under way gets its
-    groups before a run takes it, and a run over such a plan reaches the
-    group's end with no walk question asked mid-group; who deploys, and
-    what "locally" means for an item needing a real upstream, are grilled
-    at pickup
+  - done when `/ele:spec plans`, `/ele:plan new` and `/ele:plan convert`, for a
+    plan a super-agent run takes, write each item's done-when as provable
+    locally and its items under `###` groups, one group for a plan with nothing
+    to walk, gathering each group's staging and production walks into one item
+    at its end; `/ele:spec plans` proposes the same groups and walk items for a
+    plan already under way; a cmd/ele test, seen red, sees `ele spec check
+    --run`, and so every `ele run spawn` and `next`, fail a spec listing a
+    started plan with an open item and no `###` group, with no flag or opt-out;
+    and a run over such a plan reaches the group's end with no walk question
+    asked mid-group; who deploys, and what "locally" means for an item needing a
+    real upstream, are grilled at pickup
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into
