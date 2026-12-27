@@ -55,9 +55,9 @@ edited:
 - `deliberate`, with why the plan keeps it
 - `open`, a question for you
 
-A later pass sees the earlier findings with their levels and verdicts, and
-raises one again only with new evidence. A finding against a requirement is
-always `open`: the loop never edits your requirements.
+From pass 2, the audit and each reviewer get the earlier findings with their
+levels and verdicts, and raise one again only with new evidence. A finding
+against a requirement is always `open`: the loop never edits your requirements.
 
 After passes 1 and 2, the loop asks you each open blocker or major straight
 away, showing that pass's findings and a diff of each draft from its first
@@ -295,11 +295,13 @@ starts. Give a plan file named `candidates` as `./candidates`. The default
 audit also groups every live candidate by theme and proposes a disposition for
 each due one.
 
-`/ele:plan-audit drafts <path>...` audits plans not yet started, for a review
-before `ele plan start`, adding every active plan itself; the review loop runs
-it on each pass. It reports each finding with a level, blocker, major or minor,
-and the line it rests on, and returns its questions in the report: it asks you
-nothing, edits no plan and records nothing in the audit ledger.
+`/ele:plan-audit drafts <path>... [settled <path>]` audits plans not yet
+started, for a review before `ele plan start`, adding every active plan itself;
+the review loop runs it on each pass, from pass 2 with `settled` and the file of
+earlier findings, which the audit raises again only with new evidence. It
+reports each finding with a level, blocker, major or minor, and the line it
+rests on, and returns its questions in the report: it asks you nothing, edits
+no plan and records nothing in the audit ledger.
 
 The `ele:plan-reviewer` agent reviews a draft plan before it starts, launched
 by the review loop on each pass. It never sees the session that wrote the

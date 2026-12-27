@@ -598,7 +598,7 @@ the next pass review the answer and lets the loop stop at pass 2.
     line; plan new (A1.3, after pass 1) and spec plans (A2.2, after pass 2)
     wrote `deferred` lines, and plan new's loop stopped after pass 2 with
     A1.3 deferred, as the dated lines above record
-- [ ] audit-settled: give plan-audit's drafts mode a trailing
+- [x] audit-settled: give plan-audit's drafts mode a trailing
       `settled <path>`, as `drafts <path>... settled <path>`, in
       `plugin/skills/plan-audit/SKILL.md`'s argument hint, dispatch and Which
       plans, so `drafts` stays first, as the eval's grader matches, and the
@@ -614,10 +614,47 @@ the next pass review the answer and lets the loop stop at pass 2.
     brief carries it with the pointer to the rule, `docs/plans.md`, `.documentation/specs/design.md` (review loop
     and Drafts mode) and `plugin/reference/plan-practices.md` (stable ids)
     agree, and `task check FORCE=1` and `task audit` pass
+  - as of 2026-12-27, premise check: the item's claims hold. plan-audit's
+    `argument-hint` reads `drafts <path>...`; its opening dispatch and
+    Which plans take every argument after `drafts` as a plan, so a trailing
+    `settled <path>` would reach `ele plan check` and §1's corpus as a
+    draft. DRAFTS.md's opening reads every path as a draft, its §2 brief
+    adds only DRAFTS.md's path to ticket-audit §2's, and it has no re-raise
+    rule; plan-audit holds no "settled". plan/reviewers/plan.md's Read
+    section ends with the bullet starting "Settled findings", spec.md's the
+    same. plan/SKILL.md's Review loop passes the settled file only in
+    Review; Audit and `convert` step 5 pass none. spec `plans` runs
+    `convert` whole, so it takes both changes by pointer; spec `new` runs no
+    plan-audit. `audit-skill-each-pass` and `asks-requirement-before-pass-2`
+    match args starting `drafts`, so a trailing `settled` still matches. No
+    Go code reads `argument-hint` or drafts args. The run-tab alignment
+    prompt is the one form where text after the paths ends the path list.
+    Restatements to edit: docs/plans.md The review loop and its plan-audit
+    `drafts` line, design.md's `convert` line, review-loop bullet and Drafts
+    mode bullet, plan-practices.md's stable-ids bullet
+  - asserted in the audit-settled commit: plan-audit's argument hint,
+    dispatch and Which plans take a trailing `settled <path>` after the
+    drafts, DRAFTS.md reads only the paths before it as drafts, carries the
+    file and plan/reviewers/plan.md's path into each subagent's brief and
+    points at that file's Settled findings bullet, and plan/SKILL.md's Audit
+    step from pass 2 and `convert` step 5 pass `settled <base>/settled.md`,
+    with docs/plans.md, design.md and plan-practices.md agreeing, read in the
+    skill text and the docs; `task check FORCE=1` (forced) and `task audit`
+    exited 0. No live loop has run with the new args
+- [ ] ask-diff: make the Review loop's Ask step and end round in
+      `plugin/skills/plan/SKILL.md` name a diff form a session holds: hold
+      the inline `diff -u`, or relax it
+  - as of 2026-12-27, from the inbox (2026-12-27, from loop-ask-rounds'
+    live runs): the three live runs' asks gave each draft's diff as a prose
+    summary, a shortened diff or a file path, never the inline `diff -u`.
+    rex-mode/rex-narrow-skills changes diffs only under `narrow_output`
+  - next: ask the user whether to hold or relax it
+  - done when the Ask step and end round name the form the user chose,
+    `docs/plans.md` and design.md agree, and a live `/ele:plan new` in a
+    Rex window shows the ask giving that form
 - [ ] loop-measure: measure the after set Decisions names, exactly as
       loop-baseline did, until 5 runs are in or 12 weeks past the release,
       whichever is first
-  - blocked: audit-settled; the change comes first
   - blocked: the release carrying loop-ask-rounds and audit-settled; the
     after runs need the change installed
   - next: once that release ships, delete the release `blocked:` line and add
@@ -634,10 +671,6 @@ the next pass review the answer and lets the loop stop at pass 2.
 
 ## Inbox
 
-- 2026-12-27, from loop-ask-rounds' live runs: the Review loop's asks gave
-  each draft's diff as a prose summary, a shortened diff or a file path,
-  never the inline `diff -u` the Ask step and end round name; make the
-  skill text hold or relax it
 - 2026-12-27, from loop-ask-rounds' eval run 4: `claude plugin eval` (claude
   2.1.352) gives an `llm` grader with `focus: trace` only the first two tool
   calls, the final reply and each turn's result, "[…872 messages elided…]"

@@ -1,5 +1,5 @@
 ---
-argument-hint: "[<path>... | candidates | drafts <path>... | close <path>]"
+argument-hint: "[<path>... | candidates | drafts <path>... [settled <path>] | close <path>]"
 description: Audit ele plans against the code and each other for stale premises, contradictions, waits nothing ends, inbox items to triage and plans ready to close; or, with candidates, give each due plan candidate a disposition. Use when about to pick up or close a plan, when plans feel stuck, or when asked for a plan audit; with close and a plan's path, when working its closing action; with candidates, when asked to review due plan candidates.
 name: plan-audit
 ---
@@ -9,7 +9,9 @@ alone. With `candidates` alone, read `references/CANDIDATES.md` and follow it
 alone; a plan file named `candidates` is given as `./candidates`, and
 `candidates` given with paths is asked about: which was meant. With `drafts`
 and paths, from `/ele:plan new` or `convert`, read `references/DRAFTS.md`, then
-go on below, running only the sections it names.
+go on below, running only the sections it names. There, a `settled` after the
+paths ends them: the path after it is the review loop's settled findings, never
+a plan.
 
 A plan audit runs ticket-audit's engine over plans. `<ticket-audit>` is
 `ticket-audit/SKILL.md` in the skills directory holding this skill's base
@@ -44,7 +46,8 @@ a flag. Done when each named plan has its verdict recorded.
 
 ## Which plans
 
-With paths, those plans. With none, every active plan of the repository:
+With paths, those plans, in drafts mode those before `settled`. With none,
+every active plan of the repository:
 
 ```sh
 ele plan list --project <name>

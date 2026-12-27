@@ -2,10 +2,17 @@
 
 § numbers below are `ticket-audit/SKILL.md`'s.
 
-With `drafts` and paths: the paths are unstarted drafts, audited for a review
-loop. It reports, asking the user nothing and changing nothing. In scope are
-the drafts and every active plan of the repository, listed by `ele plan list`
-run at its root.
+With `drafts` and paths: the paths before `settled`, or all of them where
+none follows, are unstarted drafts, audited for a review loop. It reports,
+asking the user nothing and changing nothing. In scope are the drafts and every
+active plan of the repository, listed by `ele plan list` run at its root.
+
+With `settled <path>`, from the loop's pass 2 on or `convert`'s re-audit, the
+path is the loop's settled findings, each line an id, level, verdict and
+reason. The audit and each subagent hold to the bullet starting "Settled
+findings" in the Read section of `plan/reviewers/plan.md`, in the skills
+directory holding `plan-audit/`, and raise a question again, whatever its
+settled line's verdict, only as that bullet allows a finding.
 
 Only these run:
 
@@ -17,7 +24,8 @@ Only these run:
     question
   - §2: launch the subagents with no scope to approve, the brief also
     carrying this file's absolute path, which a subagent reads after
-    `SKILL.md`
+    `SKILL.md`, and with `settled`, the settled file's absolute path and that
+    of `plan/reviewers/plan.md`
   - §3 over every open action of the drafts, the closing one included; §4 to
     §8 across every plan in scope, so a draft contradicting an active plan is
     found
