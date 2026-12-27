@@ -16,22 +16,23 @@ the user: they go up as one question, and on a yes the tab commits through
 Judge the item and word its tick, or its progress line, as
 `references/PLAN.md` says. Ask nothing here and write no tick yet.
 
-A tick that rests on what only the user gives is never assumed: §9's commit
-question asks for it, auto-pilot or not, saying what the tick rests on.
-That is evidence such as a check they run, `task test` green or a
-real-session run, or a ruling such as accepting a coverage gap. An
-acceptance or ruling the user gave counts only for the item and the question
-it answered: one given for another item is never carried over. A reword of
-the item that the tick needs accepted, its title, its done-when or a
-`## Context` line, goes in the same question, the old text beside the new,
-and is written only on `Commit`; without it, the item is judged as written.
+Work that rests on what only the user gives, its tick, its progress line or a
+change after its tick, is never assumed: §9's commit question asks for it,
+auto-pilot or not, saying what it rests on. That is evidence such as a check
+they run, `task test` green or a real-session run, or a ruling such as
+accepting a coverage gap. An acceptance or ruling the user gave counts only
+for the item and the question it answered: one given for another item is never
+carried over. A reword of the item that the tick needs accepted, its title,
+its done-when or a `## Context` line, goes in the same question, the old text
+beside the new, and is written only on `Commit`; without it, the item is
+judged as written.
 
 A progress line, for an item short of done, goes into the report below, run
-with `--short`, and up with the same question as a tick, which then commits
-the work done so far with the item left unticked. `ele run commit` takes a
-change that ticks nothing from a tab whose report is short; the coordinator
-then asks the user whether to close the tab and leave the item, or go on in
-it.
+with `--short`, and, where §9 asks, up with the same question as a tick, which
+then commits the work done so far with the item left unticked.
+`ele run commit` takes a change that ticks nothing from a tab whose report is
+short; the coordinator then asks the user whether to close the tab and leave
+the item, or go on in it.
 
 ## §9: one question
 
@@ -54,7 +55,7 @@ order:
    word after `item` in `ele run tab`'s line, with no plan path:
    `Commit proxy-client:`, and for an `align-<n>` tab `Commit align-<n>:`. It
    holds the tick line with its asserted line, or the progress line, the
-   subject and the paths, and, for a tick that rests on the user, what it
+   subject and the paths, and, for work that rests on the user, what it
    rests on, and any reword it needs accepted, old beside new, as §7 says.
    Its options are `Commit (Recommended)` and `Hold`.
 3. The call comes back refused, its reason starting
@@ -92,38 +93,36 @@ written.
 
 `ele run tab` prints the run's mode after the plan's path. Where it prints
 `auto-pilot`, the user has switched it on for the run and §9 asks no commit
-question for a change that ticks the item, unless the tick rests on the user
-or the change names a control path, as below. In this order:
+question for a change that ticks the item, nor for an item short of done or
+a change after the item's tick, unless the work rests on the user or the
+change names a control path, as below. In this order:
 
 1. Run `ele run report`, as in §9.
-2. Write the tick; an `align-<n>` tab's change has none, and its commit
-   flips no box. Run its `ele plan check`, and let §8 re-review the write,
-   as `references/PLAN.md` says. Finish §10 to §12, so the checkpoint's
-   record covers the plan file.
+2. Write the tick, or for an item short of done its progress line; an
+   `align-<n>` tab's change, or one after the item's tick, has neither, and
+   its commit flips no box. Run its `ele plan check`, and let §8 re-review
+   the write, as `references/PLAN.md` says. Finish §10 to §12, so the
+   checkpoint's record covers the plan file.
 3. Run `ele run commit --message "<subject>" -- <paths>` and print no
    command. A refusal from it is handled as the section A refused commit,
    below, says.
 
-A change that ticks nothing, an item short of done or one after the item's
-tick, still goes up as §9's question, auto-pilot or not: auto-pilot's grant
-covers an item judged done, and `ele run commit` refuses such a change
-without the user's yes. So does a tick that rests on the user's evidence or
-ruling, or wants a reword accepted, as §7 says: auto-pilot's grant does not
-cover what only the user can give. So does a change naming a control path,
-an agent's or CI's own configuration: a path with a `.claude`,
-`.claude-plugin`, `.github` or `.husky` component, a file under
-`.gitlab/ci/` ending `.yml`, or a file named `.gitlab-ci.yml`, `.mcp.json`,
+Work that rests on the user's evidence or ruling, or wants a reword accepted,
+as §7 says, still goes up as §9's question, auto-pilot or not: auto-pilot's
+grant does not cover what only the user can give. So does a change naming a
+control path, an agent's or CI's own configuration: a path with a `.claude`,
+`.claude-plugin`, `.github` or `.husky` component, a file under `.gitlab/ci/`
+ending `.yml`, or a file named `.gitlab-ci.yml`, `.mcp.json`,
 `.pre-commit-config.yaml`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md`,
 `GNUmakefile`, `Makefile`, `Taskfile.yml`, `Taskfile.yaml`,
 `Taskfile.<name>.yml` or `Taskfile.<name>.yaml`, at any depth and in any
-letter case. After step 1, ask §9's question from its step
-2 in place of writing the tick, so a `Hold` leaves none; `ele run commit`
-refuses such a change under auto-pilot without the user's yes. Once the tab
-has asked its commit question, `ele run commit` wants the user's own yes,
-and the coordinator answers no commit question by auto-pilot. An `align-<n>`
-tab's plan edit is the exception and commits as above. Read the mode again
-with `ele run tab` before step 2, not from an earlier turn: the user can
-switch it back. Under `manual`, §9's question is asked.
+letter case. After step 1, ask §9's question from its step 2 in place of
+writing the tick or progress line, so nothing is written before the answer;
+`ele run commit` refuses such a change under auto-pilot without the user's
+yes. Once the tab has asked its commit question, `ele run commit` wants the
+user's own yes, and the coordinator answers no commit question by auto-pilot.
+Read the mode again with `ele run tab` before step 2, not from an earlier
+turn: the user can switch it back. Under `manual`, §9's question is asked.
 
 §9 is done under auto-pilot when the report is recorded and the commit is
 made.
@@ -151,9 +150,8 @@ with `git`. What the refusal names decides the next step, auto-pilot or not:
   transcript says Commit to <item> since …`. Ask §9's question again, from
   its step 2, its text holding the refusal as printed after the subject and
   the paths, and commit on the answer. Under auto-pilot this refusal comes
-  only for a change that ticks nothing, a change naming a control path, a
-  tab that asked its commit question, or once the user has switched the mode
-  back.
+  only for a change naming a control path, a tab that asked its commit
+  question, or once the user has switched the mode back.
 - **Committed but not recorded.** The error holds `committed <sha> but
   could not record it`: git made the commit, and the run's next record of
   commits takes it as the tab's own. Do not commit again; stop as after a

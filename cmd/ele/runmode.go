@@ -24,13 +24,12 @@ import (
 const (
 	autoPilotOn = "auto-pilot on"
 	// gitRuleWording is shown to the user on a grant: ele reads no Git rule, so the exception is theirs to write.
-	gitRuleWording    = `For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, the plan ticks exactly the tab's item, or nothing where the item stops short or is already ticked, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."`
+	gitRuleWording    = `For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, the plan ticks exactly the tab's item, or nothing where the item stops short or is already ticked, or the tab is an align-<n> one editing the plan, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."`
 	superAgentCommand = "/ele:super-agent"
 )
 
 var errNoGrant = errors.New("auto-pilot is switched on only by the user's own prompt in the coordinator, " + superAgentCommand + " <spec> auto or " + autoPilotOn)
 
-// autoPilotMay is nil where auto-pilot may answer.
 func autoPilotMay(state ledger.State, asked ledger.Question, answer string, cite string) error {
 	labels := make([]string, len(asked.Options))
 	for at, option := range asked.Options {
@@ -150,7 +149,6 @@ func granted(state ledger.State) bool {
 	if !state.Coordinates(session) {
 		return false
 	}
-	// Where more than one file holds the session, the one last written is read.
 	var content []byte
 	var newest fs.FileInfo
 	for _, path := range sessionTranscripts(session) {

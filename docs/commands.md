@@ -1066,8 +1066,7 @@ line: for a read-only tab, and then, in this order:
   commit. A short commit does not close the tab: `wait` tells the
   coordinator, and `close` takes it
 - for a tab that has not recorded its report with `ele run report`
-- in either mode for a commit short of done or after the item's tick, or
-  while the run's mode is `manual`, unless you said yes: a picker answer that
+- while the run's mode is `manual`, unless you said yes: a picker answer that
   is one of the commit question's own options starting `Commit`, to a
   question holding `[<qid>` of the tab's commit question and the item's name,
   in the transcript of a session the run lists as a coordinator, written at
@@ -1086,16 +1085,16 @@ line: for a read-only tab, and then, in this order:
   report and its last commit through `ele run commit`, unless you said yes
   as above
 
-Under auto-pilot the yes is not needed for a commit that ticks the item: a
-commit short of done, or after the item's tick, still needs it, since
-auto-pilot's grant rests on the item being judged done. So does a tick that
-rests on evidence or a ruling only you give, such as a check you run or a
-gap you accept: the tab asks for it in its commit question, and having asked,
-it needs your yes. So does a change to a control path, which the tab asks
-about before writing its tick; the refusal stops a tab that does not. Where
-it is needed, it is read from the coordinator's transcript, a file of yours
-that a session's shell can write to, so the check stops a session that is
-mistaken, not one that forges an answer; a commit is local and can be undone.
+Under auto-pilot the yes is not needed for a commit that ticks the item, nor
+for one short of done or after the item's tick. It is needed for work that
+rests on evidence or a ruling only you give, such as a check you run or a gap
+you accept: the tab asks for it in its commit question, and having asked, it
+needs your yes. So does a change to a control path, which the tab asks about
+before writing its tick or progress line; the refusal stops a tab that does
+not. Where it is needed, it is read from the coordinator's transcript, a file
+of yours that a session's shell can write to, so the check stops a session
+that is mistaken, not one that forges an answer; a commit is local and can be
+undone.
 
 Before it commits, `run commit` records the commit it is about to make; where
 it cannot, it refuses and commits nothing. Where git's commit lands but

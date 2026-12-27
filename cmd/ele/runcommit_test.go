@@ -196,40 +196,79 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 	})
 
 	t.Run("a tab whose item is ticked, its alignment fix ticking nothing", func(t *testing.T) {
-		root, directory := commitTab(t, ticked("add-endpoint"))
-		t.Setenv("GIT_COMMITTER_DATE", "2026-12-11T10:06:00Z")
-		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
-		require.Equal(t, 0, code, stderr)
-
-		recheck(t, root, "endpoint.go", "package endpoint\n\n// Aligned.\n")
-		_, _, code = runSplit(t, "run", "commit", "--message", "fix(checkout): align the endpoint", "--", "endpoint.go")
+		_, directory := tickedAndCommitted(t)
+		_, _, code := runSplit(t, "run", "commit", "--message", "fix(checkout): align the endpoint", "--", "endpoint.go")
 		require.Equal(t, 1, code, "the first commit's yes is spent")
 		writeTranscript(t, "coordinator-one", pickerLines("toolu_02", commitQuery, "Commit (Recommended)", "2026-12-11T10:07:00.000Z")...)
-		_, stderr, code = runSplit(t, "run", "commit", "--message", "fix(checkout): align the endpoint", "--", "endpoint.go")
+		_, stderr, code := runSplit(t, "run", "commit", "--message", "fix(checkout): align the endpoint", "--", "endpoint.go")
 		require.Equal(t, 0, code, stderr, "a tab whose item is ticked may commit a change that ticks nothing, on a yes since its last commit")
 		require.Len(t, foldRun(t, directory).Tabs[0].Commits, 2)
 	})
 
-	t.Run("a tab reported short of done under auto-pilot", func(t *testing.T) {
-		_, directory := commitTab(t, strings.Replace(commitPlanOpen, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers; staging is next\n", 1))
-		require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
-		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}))
-		writeTranscript(t, "coordinator-one")
+	t.Run("a commit that ticks nothing", func(t *testing.T) {
+		kinds := []struct {
+			after string
+			name  string
+			paths []string
+			short bool
+			start func(t *testing.T) (string, string)
+		}{
+			{after: "its last commit", name: "after its tick", paths: []string{"endpoint.go"}, start: tickedAndCommitted},
+			{after: "its report", name: "short of done", paths: []string{"endpoint.go", commitPlan}, short: true, start: reportedShort},
+		}
+		for _, kind := range kinds {
+			noPicker := "and no picker answer in a coordinator's transcript says Commit to add-endpoint since " + kind.after + "\n"
+			for _, test := range []struct {
+				asked     bool
+				autoPilot bool
+				control   bool
+				name      string
+				stderr    string
+			}{
+				{autoPilot: true, name: "under auto-pilot, asking nothing since"},
+				{asked: true, autoPilot: true, name: "under auto-pilot, having asked its commit question", stderr: "ele: run commit: add-endpoint asked its commit question, so its commit needs the user's yes, auto-pilot or not, " + noPicker},
+				{autoPilot: true, control: true, name: "under auto-pilot, naming a control path", stderr: "ele: run commit: the change names an agent's or CI's own configuration, CLAUDE.md, which auto-pilot commits only on the user's yes, " + noPicker},
+				{name: "with auto-pilot off", stderr: "ele: run commit: auto-pilot is off, " + noPicker},
+			} {
+				t.Run(kind.name+", "+test.name, func(t *testing.T) {
+					root, directory := kind.start(t)
+					writeTranscript(t, "coordinator-one")
+					paths := append([]string{}, kind.paths...)
+					if test.autoPilot {
+						require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
+					}
+					if test.asked {
+						require.NoError(t, ledger.Append(directory, ledger.Event{
+							At: runStart.Add(7 * time.Minute), ID: "q2", Kind: ledger.EventQuestion, Options: []ledger.Option{{Label: "Commit (Recommended)"}, {Label: "Hold"}},
+							Recommended: "Commit (Recommended)", Tab: "t1", Text: "Commit add-endpoint: the work rests on your staging walk",
+						}))
+					}
+					if test.control {
+						recheck(t, root, "CLAUDE.md", "# Checkout\n")
+						paths = append(paths, "CLAUDE.md")
+					}
+					head := headOf(t, root)
 
-		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
-		require.Equal(t, 1, code)
-		require.Equal(t, "ele: run commit: a commit short of done needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr, "auto-pilot's grant covers a tick, not work committed with none")
-		refused(t, directory, "t1", stderr)
+					_, stderr, code := runSplit(t, append([]string{"run", "commit", "--message", "fix(checkout): carry the endpoint", "--"}, paths...)...)
 
-		writeTranscript(t, "coordinator-one", pickerLines("toolu_01", commitQuery, "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
-		_, stderr, code = runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
-		require.Equal(t, 0, code, stderr, "on the user's yes it commits")
-		require.True(t, foldRun(t, directory).Tabs[0].CommittedShort())
+					if test.stderr != "" {
+						require.Equal(t, 1, code)
+						require.Equal(t, test.stderr, stderr)
+						require.Equal(t, head, headOf(t, root), "a refused commit commits nothing")
+						refused(t, directory, "t1", stderr)
+						return
+					}
+					require.Equal(t, 0, code, stderr, "auto-pilot commits work that ticks nothing with no yes")
+					commits := foldRun(t, directory).Tabs[0].Commits
+					last := commits[len(commits)-1]
+					require.Equal(t, []any{ledger.ByRun, headOf(t, root), kind.short}, []any{last.By, last.SHA, last.Short})
+				})
+			}
+		}
 	})
 
 	t.Run("a tab reported short of done, its change ticking nothing", func(t *testing.T) {
-		root, directory := commitTab(t, strings.Replace(commitPlanOpen, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers; staging is next\n", 1))
-		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}))
+		root, directory := reportedShort(t)
 
 		stdout, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
 
@@ -239,20 +278,6 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 		require.Equal(t, []ledger.Commit{{At: runStart, By: ledger.ByRun, SHA: headOf(t, root), Short: true, Subject: commitSubject}}, tab.Commits)
 		require.False(t, tab.Committed(), "a short commit leaves the item unticked, so the tab is not done")
 		require.True(t, tab.CommittedShort())
-	})
-
-	t.Run("a second commit after the first, with no yes since", func(t *testing.T) {
-		root, directory := commitTab(t, ticked("add-endpoint"))
-		t.Setenv("GIT_COMMITTER_DATE", "2026-12-11T10:06:00Z")
-		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
-		require.Equal(t, 0, code, stderr)
-
-		recheck(t, root, "endpoint.go", "package endpoint\n\n// Aligned.\n")
-		_, stderr, code = runSplit(t, "run", "commit", "--message", "fix(checkout): align the endpoint", "--", "endpoint.go")
-		require.Equal(t, 1, code)
-		require.Equal(t, "ele: run commit: a commit after its tick needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its last commit\n", stderr, "one yes, one commit")
-		refused(t, directory, "t1", stderr)
-		require.Len(t, foldRun(t, directory).Tabs[0].Commits, 1)
 	})
 
 	t.Run("under auto-pilot, a tab that asked its commit question", func(t *testing.T) {
@@ -267,7 +292,7 @@ func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 
 		_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
 		require.Equal(t, 1, code)
-		require.Equal(t, "ele: run commit: add-endpoint asked its commit question, so its commit needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr, "a tab asks under auto-pilot only for a tick resting on the user")
+		require.Equal(t, "ele: run commit: add-endpoint asked its commit question, so its commit needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to add-endpoint since its report\n", stderr, "a tab asks under auto-pilot only for work resting on the user")
 		refused(t, directory, "t1", stderr)
 
 		writeTranscript(t, "coordinator-one", pickerLines("toolu_01", "[q2 gateway/checkout-flow add-endpoint] Commit add-endpoint: the tick rests on your task test green", "Commit (Recommended)", "2026-12-11T10:05:00.000Z")...)
@@ -639,7 +664,6 @@ func commitTab(t *testing.T, plan string) (string, string) {
 	return root, directory
 }
 
-// gitHook installs an executable hook in the repository, its script run by sh.
 func gitHook(t *testing.T, root string, name string, script string) {
 	t.Helper()
 	hook := filepath.Join(root, ".git", "hooks", name)
@@ -656,8 +680,28 @@ func refused(t *testing.T, directory string, tab string, stderr string) {
 	require.Equal(t, ledger.Event{At: events[len(events)-1].At, Kind: ledger.EventCommitRefused, Tab: tab, Text: reason}, events[len(events)-1])
 }
 
+// reportedShort is a tab whose item has a progress line and whose short report comes a minute after the fixture's
+// commit question, as for a tab that asked nothing since its report.
+func reportedShort(t *testing.T) (string, string) {
+	t.Helper()
+	root, directory := commitTab(t, strings.Replace(commitPlanOpen, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers; staging is next\n", 1))
+	require.NoError(t, ledger.Append(directory, ledger.Event{At: runStart.Add(time.Minute), Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}))
+	return root, directory
+}
+
 func ticked(item string) string {
 	return strings.Replace(commitPlanOpen, "- [ ] "+item, "- [x] "+item, 1)
+}
+
+// tickedAndCommitted commits the tab's tick on the fixture's yes, at 10:06, then checkpoints an alignment fix.
+func tickedAndCommitted(t *testing.T) (string, string) {
+	t.Helper()
+	root, directory := commitTab(t, ticked("add-endpoint"))
+	t.Setenv("GIT_COMMITTER_DATE", "2026-12-11T10:06:00Z")
+	_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+	require.Equal(t, 0, code, stderr)
+	recheck(t, root, "endpoint.go", "package endpoint\n\n// Aligned.\n")
+	return root, directory
 }
 
 // recheck writes the file and records a checkpoint over it, so a next commit of it is covered.

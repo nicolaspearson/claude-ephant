@@ -117,27 +117,28 @@ the commit's subject and its paths. Pick `Commit` and the tab writes the
 tick and makes the commit. You type no commit. An item short of done asks
 the same question holding its progress line, and `Commit` commits the work
 so far with the item left unticked; so does a change after the item's
-tick, such as an alignment fix. Both ask even on auto-pilot.
+tick, such as an alignment fix. On auto-pilot neither asks, as a finished
+item does not.
 
-A tick that rests on something only you can give, a check you run such as
-`task test` green, or a ruling such as accepting a coverage gap, asks too,
-even on auto-pilot: the commit question says what the tick rests on, and
-your `Commit` counts for that item alone. An acceptance you gave for one item
-is never taken for another. Where the tick needs a reword of the item
-accepted, the same question shows the old text beside the new, and the tab
-writes the reword only on `Commit`. The coordinator never answers a commit
-question for you, and never sends you to a tab's window to give evidence or a
-ruling.
+Work that rests on something only you can give, a check you run such as
+`task test` green or a ruling such as accepting a coverage gap, asks even on
+auto-pilot, whether it ticks the item or not: the commit question says what
+the work rests on, and your `Commit` counts for that item alone. An
+acceptance you gave for one item is never taken for another. Where the tick
+needs a reword of the item accepted, the same question shows the old text
+beside the new, and the tab writes the reword only on `Commit`. The
+coordinator never answers a commit question for you, and never sends you to a
+tab's window to give evidence or a ruling.
 
-A change to an agent's or CI's own configuration asks too, even on
-auto-pilot, before the tab writes its tick: a path with a `.claude`,
+A change to an agent's or CI's own configuration asks too, even on auto-pilot,
+before the tab writes its tick or progress line: a path with a `.claude`,
 `.claude-plugin`, `.github` or `.husky` folder or file in it, a `.yml` file
 anywhere under a `.gitlab/ci` folder, or a file named `.gitlab-ci.yml`,
 `.mcp.json`, `.pre-commit-config.yaml`, `AGENTS.md`, `CLAUDE.md`,
-`CLAUDE.local.md`, `GNUmakefile`, `Makefile`, `Taskfile.yml`,
-`Taskfile.yaml`, `Taskfile.<name>.yml` or `Taskfile.<name>.yaml`, in any
-folder and any letter case. Such a change sets the rules the next change is
-held to, so auto-pilot never commits it on its own.
+`CLAUDE.local.md`, `GNUmakefile`, `Makefile`, `Taskfile.yml`, `Taskfile.yaml`,
+`Taskfile.<name>.yml` or `Taskfile.<name>.yaml`, in any folder and any letter
+case. Such a change sets the rules the next change is held to, so auto-pilot
+never commits it on its own.
 
 Pick `Hold` and the tab writes a progress line and stops with nothing
 committed. Answer in your own words and the tab does what you said; where
@@ -162,9 +163,9 @@ and asks you to commit the tick.
 `ele run commit` checks your yes itself. It refuses unless
 [`run_commits`](#letting-tabs-commit) is on, the message is a conventional
 commit, the checkpoint's record covers the paths, the plan file ticks
-exactly the tab's item, the tab has reported, and, for a commit short of
-done or after the item's tick in either mode, for any commit with auto-pilot
-off, or, on auto-pilot, for a change to an agent's or CI's own configuration
+exactly the tab's item, or nothing for an item short of done or already
+ticked, the tab has reported, and, for any commit with auto-pilot off, or,
+on auto-pilot, for a change to an agent's or CI's own configuration
 or where the tab asked its commit question, the coordinator's own transcript
 shows you picked `Commit` for that item in the picker. An answer the
 coordinator only claims you gave is not enough.
@@ -185,9 +186,10 @@ auto-pilot on
 
 With it on, the coordinator may answer a tab's question for you, and a tab
 commits its item once its checkpoint passes, without the commit question,
-unless the commit stops short of done or comes after the item's tick, its
-tick rests on evidence or a ruling only you give or on a reword you must
-accept, or it changes an agent's or CI's own configuration.
+whether the commit ticks the item, stops short of done or comes after the
+item's tick, unless its work rests on evidence or a ruling only you give or
+on a reword you must accept, or it changes an agent's or CI's own
+configuration.
 
 The coordinator answers only with the option the tab marked recommended, or
 with another of the tab's options that a requirement or decision of the spec
@@ -352,7 +354,7 @@ yourself; ele reads no rules file. Each time auto-pilot is granted, `ele`
 prints this wording:
 
 ```text
-For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, the plan ticks exactly the tab's item, or nothing where the item stops short or is already ticked, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."
+For your own Git rule, if you want run tabs to commit: "Exception: in an ele run tab, where ELE_RUN is set, you may commit with ele run commit and nothing else. It refuses unless the change's checkpoint covers it, the message is a conventional commit, the plan ticks exactly the tab's item, or nothing where the item stops short or is already ticked, or the tab is an align-<n> one editing the plan, and I said yes in the coordinator or auto-pilot is on. Every other git write stays mine."
 ```
 
 ## What a run needs

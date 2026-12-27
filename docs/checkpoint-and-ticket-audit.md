@@ -71,16 +71,17 @@ Ask for one, or let Claude run it before saying the work is done. A run:
    line proposes `/clear` once you commit, with `/ele:handoff` first only
    where the change leaves work no plan line carries
 
-In a run tab, a session a [run](commands.md#specs-and-runs) opened for one plan
-item, the checkpoint prints no commit command: it records the item's report,
-and sends the tick and the commit up as one question for the run's coordinator
-to ask you. On your yes the tab writes the tick and commits the item itself,
-with [`ele run commit`](commands.md#used-by-the-skills-and-hooks). Under
-auto-pilot it asks no commit question: it reports, writes the tick and
-commits, unless the item stops short of done or is already ticked, the tick
-rests on evidence or a ruling only you give or on a reword you must accept,
-or the change names an agent's or CI's own configuration, such as `CLAUDE.md`
-or a `.github` workflow, which it asks about before writing the tick.
+In a run tab, a session a [run](commands.md#specs-and-runs) opened for one
+plan item, the checkpoint prints no commit command: it records the item's
+report, and sends the tick and the commit up as one question for the run's
+coordinator to ask you. On your yes the tab writes the tick and commits the
+item itself, with
+[`ele run commit`](commands.md#used-by-the-skills-and-hooks). Under auto-pilot
+it asks no commit question: it reports, writes the tick, or the progress line
+of an item short of done, and commits, unless the work rests on evidence or a
+ruling only you give or on a reword you must accept, or the change names an
+agent's or CI's own configuration, such as `CLAUDE.md` or a `.github`
+workflow, which it asks about before writing the tick or progress line.
 
 The conventions reviewer reads your `CLAUDE.md`, under `$CLAUDE_CONFIG_DIR` or
 `~/.claude`, and the repository's.

@@ -3191,6 +3191,21 @@ auto-pilot that answers what the spec already settles.
     commit rules 4 and 6, with rule 4's "rejected: letting auto-pilot
     commit work that ticks nothing" line; ruled 2026-12-27. Decision
     "Commit is the boundary" already reads this way
+  - as of 2026-12-27 (premise check, at 4844b38): confirmed. cmd/ele
+    `commitRun`'s switch refuses a `noTick` commit, from `tickRefusal`,
+    before it reads the mode, "auto-pilot or not"; the control-path
+    (`controlPath`) and `askedCommit` cases already refuse under auto-pilot
+    after it. `askedCommit` sees only that the tab asked a question opening
+    `Commit <item>` since its report or last run commit, not why.
+    `align-<n>` tabs already commit with no yes under auto-pilot. cmd/ele
+    `gitRuleWording` already words the new rule, less `align-<n>`. No
+    auto-pilot after-tick test exists; the `commitTab` fixture records its
+    commit question with the report, so a no-yes test appends a later report
+    (not checked by a run)
+  - as of 2026-12-27: `ele run commit`, its tests (seen red), RUN-TAB.md and
+    every spec, doc, skill and help line carry the new rule
+  - next: the user rewords their Git rule exception's tick clause in
+    `~/.claude/CLAUDE.md`; then tick
   - done when a cmd/ele run test, seen red, sees `ele run commit` under
     auto-pilot commit a change that flips no box, from a short tab and from one
     whose item is ticked, with no picker yes, while a tab that asked its commit
@@ -3229,6 +3244,13 @@ auto-pilot that answers what the spec already settles.
     and a run over such a plan reaches the group's end with no walk question
     asked mid-group; who deploys, and what "locally" means for an item needing a
     real upstream, are grilled at pickup
+- [ ] pending-comment: internal/run `RecordCommits`' doc comment names the
+      first commit without a `By` carrying the pending subject as the one
+      credited, as the code and the spec do
+  - as of 2026-12-27: from the inbox (2026-12-27, from the commit-after-write
+    checkpoint's re-review): the comment says the first commit carrying the
+    subject
+  - done when the comment says so and a conventions-prose review passes it
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/super-agent.md`, then what this plan built and its
       out-of-scope lines as `Not doing:` into
@@ -3251,3 +3273,9 @@ auto-pilot that answers what the spec already settles.
 - A cross-repository cycle check in `ele plan check`: only `ele spec check`,
   over a run's bounded set of plans, checks cycles (ruled 2026-12-11, from the
   plan's rounds)
+- The pending-subject match's limits: a commit-msg hook or a subject ending in
+  spaces defeats it, a crash between `commit-pending` and the git write leaves
+  a pending commit that could credit a later hand commit of the same subject,
+  and an older hand commit of that subject held with no `by` takes the credit
+  first; a defeated match reads as made outside, as every such commit did
+  before (ruled 2026-12-27, from the commit-after-write checkpoint)

@@ -25,8 +25,6 @@ const (
 	// The opening of a tab's commit question and of the option that says yes, as the checkpoint's run-tab steps word them.
 	commitAnswer   = "Commit"
 	commitQuestion = "Commit "
-	noTickAfter    = "after its tick"
-	noTickShort    = "short of done"
 )
 
 var controlPath = regexp.MustCompile(`(?i)(^|/)(\.(claude|claude-plugin|github|husky)(/|$)|(\.gitlab/ci/.*\.yml|\.gitlab-ci\.yml|\.mcp\.json|\.pre-commit-config\.yaml|AGENTS\.md|CLAUDE(\.local)?\.md|(GNU)?Makefile|Taskfile(\.[^/]+)?\.ya?ml)$)`)
@@ -102,14 +100,13 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	if len(uncovered) > 0 {
 		return refuse("the checkpoint's record does not cover %s as it stands; run the checkpoint over the change, then commit", strings.Join(uncovered, ", "))
 	}
-	refusal, noTick := tickRefusal(ctx, tab, paths)
+	refusal, shortOfDone := tickRefusal(ctx, tab, paths)
 	if refusal != "" {
 		return refuse("%s", refusal)
 	}
 	if tab.Report == nil {
 		return refuse("%s has not reported; run ele run report first", tab.Item)
 	}
-	// One yes, one commit: a tab's second commit needs the user's yes again.
 	since, after := tab.Report.At, "its report"
 	for _, commit := range tab.Commits {
 		if commit.By == ledger.ByRun && commit.At.After(since) {
@@ -118,20 +115,17 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	}
 	switch {
 	case saidCommit(resolved.state, tab, since):
-	// Auto-pilot's grant covers an item's tick, not work it commits with no tick.
-	case noTick != "":
-		return refuse("a commit %s needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to %s since %s", noTick, tab.Item, after)
 	case resolved.state.Mode != ledger.ModeAutoPilot:
 		return refuse("auto-pilot is off, and no picker answer in a coordinator's transcript says Commit to %s since %s", tab.Item, after)
 	case slices.ContainsFunc(paths, controlPath.MatchString):
 		controls := slices.DeleteFunc(slices.Clone(paths), func(named string) bool { return !controlPath.MatchString(named) })
 		return refuse("the change names an agent's or CI's own configuration, %s, which auto-pilot commits only on the user's yes, and no picker answer in a coordinator's transcript says Commit to %s since %s", strings.Join(controls, ", "), tab.Item, after)
-	// With no control path named, a tab under auto-pilot asks only where its tick rests on the user: evidence, a ruling or
+	// With no control path named, a tab under auto-pilot asks only where its work rests on the user: evidence, a ruling or
 	// a reword to accept.
 	case askedCommit(resolved.state, tab, since):
 		return refuse("%s asked its commit question, so its commit needs the user's yes, auto-pilot or not, and no picker answer in a coordinator's transcript says Commit to %s since %s", tab.Item, tab.Item, after)
 	}
-	if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventCommitPending, Short: noTick == noTickShort, Subject: *subject, Tab: tab.ID}); err != nil {
+	if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventCommitPending, Short: shortOfDone, Subject: *subject, Tab: tab.ID}); err != nil {
 		return refuse("%v", err)
 	}
 	sha, err := ledger.CommitPaths(ctx, tab.Checkout, *subject, paths)
@@ -143,7 +137,7 @@ func commitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	if err != nil {
 		failRun(stderr, fmt.Errorf("run commit: git could not read the commit's time, so it is recorded at the time of this call: %w", err))
 	}
-	if err = ledger.Append(resolved.directory, ledger.Event{At: at, By: ledger.ByRun, Checkout: tab.Checkout, Commit: sha, Kind: ledger.EventCommit, Short: noTick == noTickShort, Subject: *subject, Tab: tab.ID}); err != nil {
+	if err = ledger.Append(resolved.directory, ledger.Event{At: at, By: ledger.ByRun, Checkout: tab.Checkout, Commit: sha, Kind: ledger.EventCommit, Short: shortOfDone, Subject: *subject, Tab: tab.ID}); err != nil {
 		return failRun(stderr, fmt.Errorf("run commit: committed %s but could not record it; the run's next record of commits takes it as the tab's own, so do not commit it again: %w", short(sha), err))
 	}
 	fmt.Fprint(stdout, redact.Redact(fmt.Sprintf("Committed %s %s.\n", short(sha), *subject)))
@@ -208,19 +202,19 @@ func saidCommit(state ledger.State, tab ledger.Tab, since time.Time) bool {
 	return false
 }
 
-// tickRefusal is why the plan file does not allow the commit, empty where it does. noTick names a commit that ticks
-// nothing for a plan item: short of done, the item left unticked, or after its tick.
-func tickRefusal(ctx context.Context, tab ledger.Tab, paths []string) (refusal string, noTick string) {
+// tickRefusal is why the plan file does not allow the commit, empty where it does. shortOfDone: the commit ticks
+// nothing and the item is not ticked as last committed.
+func tickRefusal(ctx context.Context, tab ledger.Tab, paths []string) (refusal string, shortOfDone bool) {
 	if tab.Path == "" {
-		return fmt.Sprintf("tab %s names no plan file", tab.ID), ""
+		return fmt.Sprintf("tab %s names no plan file", tab.ID), false
 	}
 	committed, err := plan.Committed(ctx, tab.Checkout, tab.Path)
 	if err != nil {
-		return err.Error(), ""
+		return err.Error(), false
 	}
 	before, err := plan.Parse(committed)
 	if err != nil {
-		return fmt.Sprintf("%s as last committed: %v", tab.Path, err), ""
+		return fmt.Sprintf("%s as last committed: %v", tab.Path, err), false
 	}
 	// ele run align names a one-off tab's item align-<n>; a plan's own item of such a name is an item.
 	oneOff := strings.HasPrefix(tab.Item, alignOneOff) && !slices.ContainsFunc(before.Actions, func(item plan.Item) bool { return item.Name == tab.Item })
@@ -229,14 +223,14 @@ func tickRefusal(ctx context.Context, tab ledger.Tab, paths []string) (refusal s
 	content := committed
 	if slices.Contains(paths, tab.Path) {
 		if content, err = os.ReadFile(filepath.Join(tab.Checkout, filepath.FromSlash(tab.Path))); err != nil {
-			return err.Error(), ""
+			return err.Error(), false
 		}
 	} else if !untickedAllowed {
-		return fmt.Sprintf("the plan file %s is not among the paths; the tick rides in the item's commit", tab.Path), ""
+		return fmt.Sprintf("the plan file %s is not among the paths; the tick rides in the item's commit", tab.Path), false
 	}
 	now, err := plan.Parse(content)
 	if err != nil {
-		return fmt.Sprintf("%s: %v", tab.Path, err), ""
+		return fmt.Sprintf("%s: %v", tab.Path, err), false
 	}
 	flipped := flips(before, now)
 	ticks := "ticks " + strings.Join(flipped, ", ")
@@ -245,16 +239,13 @@ func tickRefusal(ctx context.Context, tab ledger.Tab, paths []string) (refusal s
 	}
 	switch {
 	case oneOff && len(flipped) > 0:
-		return fmt.Sprintf("%s %s, and %s is in no plan: its commit changes the plan and ticks no box", tab.Path, ticks, tab.Item), ""
+		return fmt.Sprintf("%s %s, and %s is in no plan: its commit changes the plan and ticks no box", tab.Path, ticks, tab.Item), false
 	case oneOff && bytes.Equal(committed, content):
-		return fmt.Sprintf("%s is as last committed, and %s's commit is its change to the plan", tab.Path, tab.Item), ""
+		return fmt.Sprintf("%s is as last committed, and %s's commit is its change to the plan", tab.Path, tab.Item), false
 	case untickedAllowed && len(flipped) == 0:
-		if done {
-			return "", noTickAfter
-		}
-		return "", noTickShort
+		return "", !done
 	case !oneOff && (len(flipped) != 1 || flipped[0] != tab.Item):
-		return fmt.Sprintf("%s %s; the commit ticks %s and flips no other box", tab.Path, ticks, tab.Item), ""
+		return fmt.Sprintf("%s %s; the commit ticks %s and flips no other box", tab.Path, ticks, tab.Item), false
 	}
-	return "", ""
+	return "", false
 }
