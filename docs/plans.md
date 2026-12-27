@@ -43,11 +43,12 @@ is asked without architects.
 
 ### The review loop
 
-Before you see a draft, it goes through 2 or 3 passes. Each pass audits the
-drafts with `/ele:plan-audit drafts` and has a fresh `ele:plan-reviewer` agent
-review each one (see [Auditing plans](#auditing-plans)). Every finding gets an
-id, such as `A1.2` from the audit or `R2.1` from a reviewer, and a verdict
-before anything is edited:
+Before you are asked to approve a draft, it goes through 2 or 3 passes. Each
+pass audits the drafts with `/ele:plan-audit drafts` and has a fresh
+`ele:plan-reviewer` agent review each one (see
+[Auditing plans](#auditing-plans)). Every finding gets an id, such as `A1.2`
+from the audit or `R2.1` from a reviewer, and a verdict before anything is
+edited:
 
 - `fixed`, with the revision that fixes it
 - `refuted`, with the evidence that it is wrong
@@ -56,12 +57,21 @@ before anything is edited:
 
 A later pass sees the earlier findings with their levels and verdicts, and
 raises one again only with new evidence. A finding against a requirement is
-always `open`: the loop never edits your requirements. The loop stops after
-pass 2 if no blocker or major is open and pass 2 fixed none of them;
-otherwise, so that fix is itself reviewed, it runs
-a third and last pass. Its questions then show you every finding with its id,
-level and verdict, minors listed without blocking, and a diff of each draft
-from its first version, and ask you the open ones.
+always `open`: the loop never edits your requirements.
+
+After passes 1 and 2, the loop asks you each open blocker or major straight
+away, showing that pass's findings and a diff of each draft from its first
+version, so the next pass reviews your answer. Each answer is recorded as
+the finding's latest verdict: `fixed` where it changed the draft,
+`deliberate` where you kept the text. One you leave unanswered is
+`deferred` and comes back at the end. The loop stops after pass 2 if no
+blocker or major is still open and pass 2 neither made a fix for one nor
+applied an answer that changed the draft; otherwise, so that change is itself
+reviewed, it runs a third and last pass. A deferred finding does not keep
+it running. Its last questions then show you every finding with its id,
+level and latest verdict, minors listed without blocking, and a diff of each
+draft from its first version, and ask you the deferred ones, the open
+minors and whatever pass 3 left open.
 
 To adopt a plan you wrote yourself:
 

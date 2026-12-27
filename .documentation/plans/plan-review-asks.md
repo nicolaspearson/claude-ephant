@@ -487,6 +487,46 @@ the next pass review the answer and lets the loop stop at pass 2.
     `/ele:plan new`, a live `/ele:spec new` and a live `/ele:spec plans` in a
     Rex window, each on a draft whose pass 1 raises an `open` major, show the
     major asked before pass 2's Audit; and `task check FORCE=1` and `task audit` pass
+  - as of 2026-12-27, premise check: plan/SKILL.md's Review loop still asks
+    only in the paragraph starting "After pass 2, stop when no blocker or
+    major is `open`", after the last pass; Verdicts lists `fixed`, `refuted`,
+    `deliberate` and `open`, no `deferred`, and settled.md has no latest-line
+    rule. Both reviewer files' Read section carry "raise one again only with
+    evidence that pass did not have" and say nothing of which line wins.
+    spec/SKILL.md's Following the plan skill takes the loop by pointer and
+    overrides only Audit (`ele spec check`), Review and Revise in `new`;
+    `plans` step 2 runs the loop "with none of the changes above for `new`".
+    `convert` step 3's "loop's summary" and step 4's "the loop's summary and
+    open questions" assume the late ask
+  - as of 2026-12-27: spec `new` step 3, the blocking-question stop, runs
+    before the loop, step 4; a deferred finding the user rules blocking in the
+    end round reaches step 3 only through step 5, "a question it then names as
+    blocking goes back to step 3", so spec/SKILL.md needs that path stated. No
+    text says an answer changing a `blocks:` line is the user's edit; Revise
+    only makes a finding against one `open`
+  - as of 2026-12-27, restatements to edit: `docs/plans.md` The review loop
+    ("2 or 3 passes", and "The loop stops after pass 2 if no blocker or major
+    is open"); design.md's Plans bullet starting "The review loop runs 2 to 3
+    passes"; plan-practices.md's Review, "what is open after the last going to
+    the user", and its stable-ids paragraph for the latest-line rule.
+    super-agent.md and `docs/specs.md` restate no timing. The eval's
+    `asks-requirement-before-pass-2` grader already reads right for the new
+    order. No Go test or lint reads the loop's wording; `internal/doclint`
+    fails only a cited path or identifier that does not exist
+  - as of 2026-12-27: plan/SKILL.md's Review loop has an Ask step after
+    passes 1 and 2 that asks the pass's `open` blockers and majors with the
+    findings table and diffs, applies each answer and appends a `fixed`,
+    `deliberate` or `deferred` line to settled.md. Each finding's latest line
+    is its verdict, and the new stop rule ignores `deferred`. Both reviewer
+    files say the latest line wins. spec/SKILL.md's `new` gains an Answers
+    difference and stops on a blocking finding left unanswered in the end
+    round, as step 3 does. `convert` steps 3 and 4, docs/plans.md, design.md
+    and plan-practices.md agree. `task check FORCE=1` and `task audit` pass
+  - next: `task eval -- ./plugin --case plan-new-review` until a run's pass 1
+    raises the planted conflict as a blocker or major and the grader is
+    green; then a live `/ele:plan new`, `/ele:spec new` and `/ele:spec plans`
+    in a Rex window on the clone's plugin, each on a draft whose pass 1
+    raises an `open` major
 - [ ] audit-settled: give plan-audit's drafts mode a trailing
       `settled <path>`, as `drafts <path>... settled <path>`, in
       `plugin/skills/plan-audit/SKILL.md`'s argument hint, dispatch and Which
@@ -523,14 +563,5 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-27, from loop-eval's eval runs: plan-new-review's
-  `audit-skill-each-pass` was red in runs 1 and 2. `ele ticket corpus`
-  refuses the draft as "not in a git repository", because `/usr/bin/git`
-  cannot run in the eval sandbox, which is why the scaffold runs no
-  `git init`; pass 2 then ran without the skill, retrying the corpus by
-  hand in run 2. In run 3 the session called the skill in both passes,
-  reading the draft directly once the corpus failed, and the grader was
-  green
 
 ## Out of scope

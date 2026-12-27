@@ -29,18 +29,19 @@ Every question this skill asks follows `reference/asking.md` in the plugin root.
 
 A question about what the user wants included carries its recommended answer first too, and none is asked open. A question the user leaves unanswered goes into `## Open questions` with a `blocks:` line naming each id its answer could change.
 
-In `new`, and only there, the Review loop differs in three steps:
+In `new`, and only there, the Review loop differs in four steps and its end round:
 
 - **Audit** is `ele spec check <path>` on the draft spec, each problem it prints a finding at the level blocker; the `ele:plan-audit` skill is not run, since no plan exists yet
 - **Review** launches one `ele:plan-reviewer` agent, briefed by absolute path only: `reviewers/spec.md` beside this file, the reviewer file to follow; the spec; the user's global instructions; the `CLAUDE.md` or `AGENTS.md` and the task files, such as `Taskfile.yml`, a `Makefile` or `package.json`, of each repository under `## Plans` whose checkout is known; each ADR Grounding found; `reference/plan-practices.md`; and from pass 2 the settled file
 - **Revise** runs `ele spec check <path>` in place of `ele plan check`. The loop never edits a requirement's words or its done-when, as it never edits a plan's `## Requirements`, and it never writes or edits a `blocks:` line: a finding against one is `open`, as one against a requirement is, since what a question blocks is the user's ruling
+- **Answers**, in Ask and the end round: one that changes a requirement, its done-when or a `blocks:` line is the user's edit. A finding the user leaves unanswered in the end round, a `deferred` one asked again included, goes into `## Open questions` with the `blocks:` line the user rules in that round; then `ele spec check <path>`, and where it names one as blocking, `new` stops as step 3 does on a question left unanswered
 
 ## new <name>
 
 1. Ground the rounds, then settle in rounds whatever the conversation has not already settled: the why; the requirements, each with its id and done-when; the decisions, each with its reason and `rejected:` lines; the plans, one a repository; which plans deliver each requirement; each repository's `deny:` lines or `deny: none`; the lockstep groups; and each open question with the ids its answer could change. Done when the user has confirmed the whole, or has left a question unanswered and said so
 2. Write `.documentation/specs/<name>.md` from `references/template.md`, with today's date, then run `ele spec check .documentation/specs/<name>.md`. Fix each problem that is the file's own, such as a missing id or a plan not written `<project>/<plan>`. Done when the command lists no problem but open questions that block
 3. An open question `ele spec check` names as blocking, `Q<n>: open and blocks <id>`, is asked in a round: answered, it leaves `## Open questions` and its answer goes where it belongs, a decision or a requirement the user rewords; or the user rules that it blocks nothing, and its line becomes `blocks: none; <the user's reason>`. Never write `blocks: none` yourself to pass the check. Where the user leaves one unanswered, stop here: say the spec is not finished, name each blocking question with the ids it blocks, and leave the file as a draft. `new` does not finish while one blocks. Done when `ele spec check <path>` prints `…: ready to plan.`
-4. Run the review loop over the file. Done when the loop's questions are answered
+4. Run the review loop over the file. Done when each of the loop's questions is answered or written as an open question, and `new` stopped where one blocks
 5. Propose the spec, the file in the question's text. Apply the user's changes and run `ele spec check` again after each; a question it then names as blocking goes back to step 3. Done when `ele spec check <path>` prints `…: ready to plan.` and the user has accepted the file
 
 ## plans <spec>

@@ -211,12 +211,14 @@ IEEE 1028's anomaly classes are paywalled and not used here.
   git
 - **A quality loop capped at 3 iterations, what still fails reported**
   (spec-kit `/specify`). Adopted in the plan skill's Review loop: 2 to 3
-  passes, what is open after the last going to the user
+  passes, an open blocker or major asked after passes 1 and 2 so the next
+  pass reviews the answer, what is open after the last going to the user
 - **Stable finding ids across reruns** (spec-kit `/analyze`). Adopted in the
   plan skill's Review loop: `A<pass>.<n>` and `R<pass>.<n>`, which a later
   pass's settled list carries with each finding's level and verdict, a
-  re-raised finding keeping its first id, and its level unless new evidence
-  changes it, so unchanged text cannot flip the gate
+  re-raised finding keeping its first id and, unless new evidence changes
+  them, its level and its latest verdict, the user's ruling included, so
+  unchanged text cannot flip the gate
 - **A findings cap**, 50 (spec-kit `/analyze`). Rejected: the pass cap bounds
   the loop, and a cap hides the findings past it
 - **Findings with location and a suggested fix** (BMAD). Adopted in
