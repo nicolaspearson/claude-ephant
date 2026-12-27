@@ -133,9 +133,9 @@ Done when every wait in scope is listed with what ends it, or flagged.
 
 For each inbox item of every plan in scope, with its age from its leading date,
 propose one of the seven below, one question per item, `header` `inbox`: its
-text holds the item's words, its age and your reason; its options are the
-recommended disposition and the three likeliest of the rest, each naming its
-target where it has one.
+text holds the item's words, its age, your reason and the other three
+dispositions, for Other; its options are the recommended disposition and the
+three likeliest of the rest, each naming its target where it has one.
 
 - **Delete**: an action already covers it, or it is done
 - **Finding**: it contradicts a decision; report it as contradicting that

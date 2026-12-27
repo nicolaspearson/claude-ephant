@@ -430,7 +430,7 @@ the user.
     blocked-reason question did not come up, the item having no blocker.
     Still to see: blocked-reason as a picker, and the table and diffs
     inside the review loop's call
-- [ ] rex-ask-audits: plan-audit's and ticket-audit's questions and inbox
+- [x] rex-ask-audits: plan-audit's and ticket-audit's questions and inbox
       triage ask through the question tool, recommended option first; triage's
       seven dispositions offer the recommended one and the three likeliest,
       the rest under Other
@@ -480,6 +480,17 @@ the user.
     `stop-check.md`, the spec's Plans section,
     `checkpoint-and-ticket-audit.md`'s Ticket-audit section,
     `docs/checkpoint-and-ticket-audit.md` and `docs/plans.md` say so
+  - asserted in the rex-ask-audits commit: live on 2026-12-27 (Claude Code
+    2.1.352, clone plugin and binary, in a Rex window on a throwaway repo),
+    `/ele:plan-audit` asked ticket-audit's scope and clone questions and its
+    own findings as pickers, recommended first, and triaged its inbox item as
+    a picker, `header` `inbox`, "Delete (Recommended) | Leave | Out of scope |
+    Move to an action", each recorded as answered; the Stop hook gave no
+    notes ask for the questions; `TestAdvance` rows and
+    `TestRunStopCheckLeavesAnAuditRunsQuestionsOutOfNotes` pass and went red
+    with each audit dropped from `planNames`; the five docs say so; the triage
+    question naming the other three dispositions for Other, restored after
+    that run, was not observed live
 - [ ] rex-ask-checkpoint: checkpoint asks for a tick or progress line through
       the question tool
   - as of 2026-12-22: the asking rules live in `plugin/reference/asking.md`;
@@ -608,9 +619,9 @@ the user.
 - [ ] rex-docs: `docs/rex.md`'s setup section (`rex skill setup`, folder
       trust, the option, the toggle, and that Rex shows Claude Code's status
       with no ele hook), and a link to the page from `README.md`
-  - blocked: rex-ask-audits, rex-ask-checkpoint, rex-ask-start,
-    rex-narrow-start, rex-narrow-skills, rex-narrow-toggle, rex-catchup,
-    rex-open; the page gathers what they built
+  - blocked: rex-ask-checkpoint, rex-ask-start, rex-narrow-start,
+    rex-narrow-skills, rex-narrow-toggle, rex-catchup, rex-open; the page
+    gathers what they built
   - done when `docs/rex.md` names each option, command and action this plan
     built, each checked against `ele <command> --help`, `README.md` links it,
     and `task lint-docs` passes
