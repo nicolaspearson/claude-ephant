@@ -191,10 +191,13 @@ func TestReadyToPlan(t *testing.T) {
 }
 
 func TestReadyToRun(t *testing.T) {
-	started := func(programme string, actions string) PlanState {
+	ungrouped := func(programme string, actions string) PlanState {
 		parsed, err := plan.Parse([]byte("---\nkind: plan\nprogramme: " + programme + "\n---\n## Actions\n" + actions))
 		require.NoError(t, err)
 		return PlanState{Parsed: parsed}
+	}
+	started := func(programme string, actions string) PlanState {
+		return ungrouped(programme, "### G\nTest.\n"+actions)
 	}
 	first, second := started(self, "- [ ] a: A\n"), started(self, "- [ ] b: B\n  blocked: g/p/a\n- [x] c: C\n  blocked: b\n")
 	tests := []struct {
@@ -222,6 +225,10 @@ func TestReadyToRun(t *testing.T) {
 			"g/p": started("g:specs/other.md", "- [ ] a: A\n"),
 			"n/q": second,
 		}},
+		{content: run, name: "a plan with an open item above its only group", problems: []Problem{{Line: 11, Text: "n/q: has an open item under no ### group; put its items under ### groups, any staging and production walk in a group of its own after the group it walks"}}, states: map[string]PlanState{
+			"g/p": first,
+			"n/q": ungrouped(self, "- [ ] b: B\n### Close\n- [ ] Close\n"),
+		}},
 		{content: run, name: "a plan with no programme", problems: []Problem{{Line: 11, Text: "n/q: has no programme: line; it must read programme: g:specs/s.md"}}, states: map[string]PlanState{
 			"g/p": first,
 			"n/q": started("", "- [ ] b: B\n"),
@@ -232,6 +239,14 @@ func TestReadyToRun(t *testing.T) {
 			"n/r": started(self, "- [ ] e: E\n"),
 		}},
 		{content: run, name: "a spec with none", states: map[string]PlanState{"g/p": first, "n/q": second}},
+		{content: run, name: "an ungrouped plan open only at its closing action", states: map[string]PlanState{
+			"g/p": first,
+			"n/q": ungrouped(self, "- [x] b: B\n- [ ] Close\n"),
+		}},
+		{content: run, name: "an ungrouped plan with an open item", problems: []Problem{{Line: 11, Text: "n/q: has an open item under no ### group; put its items under ### groups, any staging and production walk in a group of its own after the group it walks"}}, states: map[string]PlanState{
+			"g/p": first,
+			"n/q": ungrouped(self, "- [ ] b: B\n- [ ] Close\n"),
+		}},
 		{content: run, name: "an unresolved blocker", problems: []Problem{{Line: 11, Text: "n/q: b: blocker g/p/zz does not exist"}}, states: map[string]PlanState{
 			"g/p": first,
 			"n/q": {Blockers: []string{"b: blocker g/p/zz does not exist"}, Parsed: second.Parsed},

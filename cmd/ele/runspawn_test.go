@@ -506,6 +506,20 @@ func TestRunNextAndSpawnGoOnPastADeliveredPlan(t *testing.T) {
 	require.Equal(t, map[string][]string{"gateway/checkout-flow": nil}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Ties, "a delivered plan is tied to nothing, so no commit makes it due")
 }
 
+func TestRunNextAndSpawnRefuseAStartedPlanWithOpenItemsAndNoGroup(t *testing.T) {
+	gateway, _, launcher := spawnFixture(t)
+	writeFile(t, filepath.Join(gateway, "checkout-flow.md"), specGatewayPlan+"- [ ] Close\n")
+	notReady := "ele: " + specPath + " is not ready to run; ele spec check --run " + specPath + " lists why\n"
+
+	stdout, stderr, code := runSplit(t, "run", "next")
+	require.Equal(t, 1, code, stdout)
+	require.Equal(t, notReady, stderr)
+	stdout, stderr, code = runSplit(t, "run", "spawn", "gateway/checkout-flow")
+	require.Equal(t, 1, code, stdout)
+	require.Equal(t, notReady, stderr)
+	require.Empty(t, launcher.opened)
+}
+
 func TestRunNextAndSpawnStopAtAPackagesEndUntilItIsPassed(t *testing.T) {
 	gateway, notesRepository, _ := spawnFixture(t)
 	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
@@ -649,6 +663,87 @@ func TestRunNextNamesTheItemSpawnWouldTake(t *testing.T) {
 	require.Equal(t, 1, code)
 	require.Empty(t, stdout)
 	require.Equal(t, "ele: run next needs a Claude Code coordinator: the commit's yes is read from Claude Code's picker record and a tab is rung with SendMessage, and omp has neither\n", stderr)
+}
+
+func TestRunNextOwesAPassForAGroupOfSeveralItemsWithNoTestSteps(t *testing.T) {
+	gateway, _, _ := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	writeFile(t, filepath.Join(gateway, "checkout-flow.md"), "---\nkind: plan\nprogramme: gateway:.documentation/specs/checkout.md\n---\n## Actions\n### First\n- [x] add-endpoint: Add the endpoint\n- [x] add-route: Add the route\n### Second\nOpen the order page.\n- [ ] add-total: Show the total\n### Close\n- [ ] Close\n")
+	for _, event := range []ledger.Event{
+		{Checkout: gateway, Item: "add-route", Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
+		{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
+		{Kind: ledger.EventReport, Tab: "t1", Text: "Added the route."},
+		{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the route", Tab: "t1"},
+		{Kind: ledger.EventClosed, Tab: "t1"},
+	} {
+		require.NoError(t, ledger.Append(directory, event))
+	}
+
+	stdout, stderr, code := runSplit(t, "run", "next")
+
+	require.Equal(t, 0, code, stderr)
+	waits := "package First of gateway/checkout-flow waits on the user's pass; ele run passed gateway/checkout-flow First records it"
+	require.Equal(t, "gateway/checkout-flow: "+waits+"\nnotes/order-page: "+waits+"\nPackage First of gateway/checkout-flow, to test locally:\n", stdout, "only a one-item group with no test steps, such as a walk's, goes without a pass")
+}
+
+func TestRunNextOwesAPassForAOneItemGroupWithTestSteps(t *testing.T) {
+	gateway, _, _ := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	writeFile(t, filepath.Join(gateway, "checkout-flow.md"), "---\nkind: plan\nprogramme: gateway:.documentation/specs/checkout.md\n---\n## Actions\n### First\nRun the checkout locally.\n- [x] add-endpoint: Add the endpoint\n### Second\nOpen the order page.\n- [ ] add-total: Show the total\n### Close\n- [ ] Close\n")
+	for _, event := range []ledger.Event{
+		{Checkout: gateway, Item: "add-endpoint", Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
+		{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
+		{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."},
+		{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+		{Kind: ledger.EventClosed, Tab: "t1"},
+	} {
+		require.NoError(t, ledger.Append(directory, event))
+	}
+
+	stdout, stderr, code := runSplit(t, "run", "next")
+
+	require.Equal(t, 0, code, stderr)
+	waits := "package First of gateway/checkout-flow waits on the user's pass; ele run passed gateway/checkout-flow First records it"
+	require.Equal(t, "gateway/checkout-flow: "+waits+"\nnotes/order-page: "+waits+"\nPackage First of gateway/checkout-flow, to test locally:\n  Run the checkout locally.\n", stdout, "a one-item group with test steps keeps its stop")
+}
+
+func TestRunNextOwesNoPassForAOneItemGroupWithNoTestSteps(t *testing.T) {
+	gateway, _, _ := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	planFile := func(walk string) {
+		t.Helper()
+		writeFile(t, filepath.Join(gateway, "checkout-flow.md"), "---\nkind: plan\nprogramme: gateway:.documentation/specs/checkout.md\n---\n## Actions\n### First\nRun the checkout locally.\n- [x] add-endpoint: Add the endpoint\n- [x] add-route: Add the route\n### Walk First\n- ["+walk+"] walk-first: Walk the checkout on staging and production\n### Second\nOpen the order page.\n- [ ] add-total: Show the total\n### Close\n- [ ] Close\n")
+	}
+	committed := func(tab string, item string, commit string) {
+		t.Helper()
+		for _, event := range []ledger.Event{
+			{Checkout: gateway, Item: item, Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: tab, Window: "w-" + tab, Writes: true},
+			{Kind: ledger.EventBind, Session: "s-" + tab, Tab: tab},
+			{Kind: ledger.EventReport, Tab: tab, Text: "Did " + item + "."},
+			{By: ledger.ByRun, Commit: commit, Kind: ledger.EventCommit, Subject: "feat: " + item, Tab: tab},
+			{Kind: ledger.EventClosed, Tab: tab},
+		} {
+			require.NoError(t, ledger.Append(directory, event))
+		}
+	}
+	next := func(want string, message string) {
+		t.Helper()
+		stdout, stderr, code := runSplit(t, "run", "next")
+		require.Equal(t, 0, code, stderr)
+		require.Equal(t, want, stdout, message)
+	}
+	planFile(" ")
+	committed("t1", "add-route", "c1")
+	waits := "package First of gateway/checkout-flow waits on the user's pass; ele run passed gateway/checkout-flow First records it"
+	next("gateway/checkout-flow: "+waits+"\nnotes/order-page: "+waits+"\nPackage First of gateway/checkout-flow, to test locally:\n  Run the checkout locally.\n", "the walk waits on its group's pass")
+
+	_, stderr, code := runSplit(t, "run", "passed", "gateway/checkout-flow", "First")
+	require.Equal(t, 0, code, stderr)
+	next("gateway/checkout-flow: walk-first would take tab t2 in "+gateway+"\nnotes/order-page: notes/order-page is due an alignment pass after c1; ele run align opens it\n", "the walk's tab follows the pass")
+
+	planFile("x")
+	committed("t2", "walk-first", "c2")
+	next("gateway/checkout-flow: add-total would take tab t3 in "+gateway+"\nnotes/order-page: notes/order-page is due an alignment pass after c2; ele run align opens it\n", "a walk group's tick is its pass")
 }
 
 func TestRunSpawnClosesAWindowItsLaunchReturnedWithAnError(t *testing.T) {

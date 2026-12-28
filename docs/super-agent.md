@@ -242,7 +242,13 @@ starts no later group while an item of an earlier one is open, even a held
 one. Once every item of a group but the closing action is done, and the run
 committed one of them, no tab opens in any plan until you pass it, so the live
 tabs finish and nothing moves while you test. A group finished before the run
-started owes no pass.
+started owes no pass, and nor does a one-item group with no test steps, as a
+group holding only the walk of the group before it on staging and production
+is. That walk's tab opens once the group before it has passed and its push
+questions are asked; you deploy, the run recording it as a `deploy` action,
+and the walk item's tick on your evidence is its pass. Every plan a run takes
+has its open work under groups, as [the plan format](plans.md#the-format)
+says.
 
 When the last tab has finished, the coordinator asks about the queue, then
 shows the package's test steps, the lines under its `###` heading before its

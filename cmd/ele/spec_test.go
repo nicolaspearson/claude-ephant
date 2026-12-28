@@ -61,7 +61,7 @@ func TestRunSpecCheckAcceptsAnAdoptedProgramme(t *testing.T) {
 	t.Run("one plan naming no other repository's plan, the only plan of its own repository's spec", func(t *testing.T) {
 		home := recallFixture(t)
 		gateway := filepath.Join(home, "w", "corp", "gateway")
-		solo := "---\nkind: plan\n" + pointer + "---\n## Requirements\n1. The gateway takes a checkout\n## Actions\n- [ ] add-endpoint: Add the endpoint\n  - done when a call returns an order id\n- [ ] add-refunds: Add refunds\n  - done when a refund call returns\n  - blocked: add-endpoint\n"
+		solo := "---\nkind: plan\n" + pointer + "---\n## Requirements\n1. The gateway takes a checkout\n## Actions\n### Checkout\nCall the endpoint locally.\n- [ ] add-endpoint: Add the endpoint\n  - done when a call returns an order id\n- [ ] add-refunds: Add refunds\n  - done when a refund call returns\n  - blocked: add-endpoint\n"
 		startSpecPlan(t, gateway, ".documentation/plans/programme.md", solo)
 		writeFile(t, filepath.Join(gateway, adopted), "---\nkind: spec\ncreated: 2026-12-11\n---\n# Checkout\n## Requirements\n"+
 			"- R1: The gateway takes a checkout\n  - done when a call returns an order id\n  - plans: gateway/programme\n"+
@@ -143,6 +143,7 @@ func TestRunSpecCheckRunNamesWhatHoldsAReadySpec(t *testing.T) {
 		{name: "a lockstep member that does not exist", problem: "- line 18: lockstep release: notes/order-page/absent does not exist\n", spec: strings.Replace(specReady, "notes/order-page/show-order", "notes/order-page/absent", 1)},
 		{name: "a programme: pointing elsewhere", notesPlan: strings.Replace(specNotesPlan, "checkout.md", "other.md", 1), problem: "- line 15: notes/order-page: programme: is gateway:.documentation/specs/other.md, not gateway:.documentation/specs/checkout.md\n"},
 		{name: "a repository with no deny:", problem: "- line 15: notes: neither deny: lines nor deny: none\n", spec: strings.Replace(specReady, "  - deny: none\n", "", 1)},
+		{gatewayPlan: specGatewayPlan + "- [ ] Close\n", name: "a started plan with open items and no group", problem: "- line 13: gateway/checkout-flow: has an open item under no ### group; put its items under ### groups, any staging and production walk in a group of its own after the group it walks\n"},
 		{name: "an unresolved cross-plan blocked:", notesPlan: strings.Replace(specNotesPlan, "add-endpoint", "nope", 1), problem: "- line 15: notes/order-page: show-order: blocker gateway/checkout-flow/nope does not exist\n"},
 	}
 	for _, test := range tests {

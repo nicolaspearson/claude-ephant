@@ -508,7 +508,8 @@ func (gate tabGate) openTab(ctx context.Context, resolved resolvedRun, event led
 
 // owedPass is the first package, in the spec's plan order, that waits on the user's pass: a plan group whose items, but
 // the closing action, are done, one of them committed by this run, with no pass for those items since the run last
-// committed one of them. A group finished before the run owes none.
+// committed one of them. A group finished before the run owes none, nor does a one-item group with no test steps, such
+// as a walk's, whose item's tick on the user's evidence is its pass.
 func (gate tabGate) owedPass(state ledger.State) (owedPackage, bool) {
 	for _, listed := range gate.parsed.Plans {
 		started := gate.states[listed.Ref()]
@@ -517,6 +518,9 @@ func (gate tabGate) owedPass(state ledger.State) (owedPackage, bool) {
 		}
 		for _, group := range started.Parsed.Groups {
 			items, done := started.Parsed.GroupItems(group.Name)
+			if len(group.Steps) == 0 && len(items) == 1 {
+				continue
+			}
 			committed := slices.ContainsFunc(state.Tabs, func(tab ledger.Tab) bool {
 				return tab.Plan == listed.Ref() && slices.Contains(items, tab.Item) && tab.Committed()
 			})

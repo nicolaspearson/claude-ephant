@@ -75,9 +75,9 @@ func TestCheckSaysWhenAPlanIsReadyToClose(t *testing.T) {
 
 func TestCheckWarnsOnAGroupWithNoTestSteps(t *testing.T) {
 	now := time.Date(2026, 10, 21, 12, 0, 0, 0, time.Local)
-	parsed, err := Parse([]byte("---\nkind: plan\n---\n## Actions\n### One\n- [ ] a: A\n  done when it is\n### Two\nTest.\n- [ ] b: B\n  done when it is\n### Close\n- [ ] Close\n"))
+	parsed, err := Parse([]byte("---\nkind: plan\n---\n## Actions\n### One\n- [ ] a: A\n  done when it is\n- [ ] c: C\n  done when it is\n### Walk One\n- [ ] w: Walk staging and production\n  done when it is\n### Two\nTest.\n- [ ] b: B\n  done when it is\n### Close\n- [ ] Close\n"))
 	require.NoError(t, err)
-	require.Equal(t, []Warning{{Line: 5, Text: "group One has no test steps under its heading; write how to test it locally"}}, parsed.Resolve(now, nil).Check(now), "a last group holding only the closing action owes none")
+	require.Equal(t, []Warning{{Line: 5, Text: "group One has no test steps under its heading; write how to test it locally"}}, parsed.Resolve(now, nil).Check(now), "a single-item group, such as a walk's, and a last group holding only the closing action owe none")
 }
 
 func TestCheckWarnsOnAnActionOutsideAGroupOrInARepeatedOne(t *testing.T) {

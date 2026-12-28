@@ -176,11 +176,12 @@ line is malformed. With `--run`, a spec ready to plan is also
 checked ready to run: each plan started with its `programme:` naming the spec,
 each repository's `deny:` lines or `deny: none`, no cross-plan blocker that
 cannot resolve, no lockstep member that does not exist, no blocker cycle
-among its plans, and no started plan naming the spec without being listed.
-With no path it checks every `kind: spec` file under `.documentation/specs/`
-of the checkout. It prints each problem, with its line where it has one, and
-exits 1 when any spec has one, does not parse or cannot be read, so a gate can
-fail on it.
+among its plans, no started plan with an open action but the closing one
+under no `###` group, and no started plan naming the spec without being
+listed. With no path it checks every `kind: spec` file under
+`.documentation/specs/` of the checkout. It prints each problem, with its line
+where it has one, and exits 1 when any spec has one, does not parse or cannot
+be read, so a gate can fail on it.
 
 `show` prints a spec's counts, then each requirement with the plans it is
 assigned to, or `(no plan)`; with no path, the checkout's one spec, and with
@@ -423,7 +424,8 @@ take, the tab's id and the checkout, or why `spawn` would open none for it:
 
 After the plans, a package waiting on your pass is printed with its local test
 steps, the lines between its `###` heading and its first item. A group
-finished before the run owes no pass.
+finished before the run owes no pass, nor does a one-item group with no test
+steps, such as a staging and production walk's.
 
 `passed` records your pass of a package, named by its plan and its group's
 heading, once every item but the closing action is done. The pass holds the

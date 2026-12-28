@@ -574,8 +574,9 @@ func (p Plan) Check(now time.Time) []Warning {
 		}
 	}
 	for _, group := range p.Groups {
-		// A group holding no action but the closing one owes no pass: closing the plan is the user's.
-		if items, _ := p.GroupItems(group.Name); len(group.Steps) == 0 && len(items) > 0 {
+		// A group holding no action but the closing one owes no pass: closing the plan is the user's. A single-item group
+		// may be a walk's, whose tick on the user's evidence is its pass.
+		if items, _ := p.GroupItems(group.Name); len(group.Steps) == 0 && len(items) > 1 {
 			warnings = append(warnings, Warning{Line: group.Line, Text: fmt.Sprintf("group %s has no test steps under its heading; write how to test it locally", group.Name)})
 		}
 	}

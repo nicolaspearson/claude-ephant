@@ -148,7 +148,7 @@ Sync 1,000 transcripts with `time ele sync` and check it reports each one.
 - **Items** are `- [ ]` lines with an indented body. Each but the last leads
   with a short kebab-case name, written once and never changed, and carries a
   `done when` line saying what will be observable once it is done
-- **Groups**, optional, gather items worked together: a `###` heading inside
+- **Groups** gather items worked together: a `###` heading inside
   `## Actions` starts one, holding the items under it down to the next `###`
   or `##` heading, a deeper heading starting none. `ele plan show` follows the
   next item with each item of its group not yet done, in file order, a held
@@ -160,8 +160,16 @@ Sync 1,000 transcripts with `time ele sync` and check it reports each one.
   locally. A [run](super-agent.md#packages) treats each group as a package,
   stops once the run has finished one, and shows you these steps before asking
   whether it passed; `ele plan check` warns on a group without them, unless it
-  holds no action but the closing one. A spec's lockstep group is another
-  thing
+  holds no action but the closing one, or a single item. A spec's lockstep
+  group is another thing. Groups are optional in a plan you work by hand, and
+  required in one with a `programme:` line, which a run takes: `ele spec check
+  --run` refuses such a plan while an action but the closing one is open
+  under no group. There each item's done-when is provable locally, against the
+  local stack, a fake or a recorded fixture, and each group's staging and
+  production walks, a real upstream's check included, go in one item, in a
+  group of its own right after it, with no test steps: the run asks no pass
+  for that group, since you deploy and walk it and its item's tick on your
+  evidence is the pass. A plan with nothing to walk has one group
 - **`blocked:`** names the items an item waits on, in this plan,
   `<plan>/<name>` in another of the same project, or `<project>/<plan>/<name>`
   in another repository's plan, `<plan>` being that plan's file name without

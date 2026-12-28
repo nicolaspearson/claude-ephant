@@ -382,6 +382,9 @@ func (s Spec) ReadyToRun(self string, states map[string]PlanState, strays []stri
 			default:
 				add(listed.Line, "%s: programme: is %s, not %s", ref, state.Parsed.Programme, self)
 			}
+			if actions := state.Parsed.Actions; len(actions) > 0 && slices.ContainsFunc(actions[:len(actions)-1], func(action plan.Item) bool { return !action.Done && action.Group == "" }) {
+				add(listed.Line, "%s: has an open item under no ### group; put its items under ### groups, any staging and production walk in a group of its own after the group it walks", ref)
+			}
 		}
 		if !denied[listed.Project] && !undenied[listed.Project] {
 			undenied[listed.Project] = true

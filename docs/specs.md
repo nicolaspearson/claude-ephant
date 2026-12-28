@@ -147,6 +147,9 @@ problem, exiting 1:
   delivered and passes, and one closed with a named item undone is a problem
   naming them
 - a plan with no `programme:` line, or one naming another spec
+- a started plan with an action but the closing one open under no `###` group:
+  a run works a plan group by group, each group's walk in a group of its own
+  after it, as [the plan format](plans.md#the-format) says
 - a started plan in one of the spec's repositories whose `programme:` names
   this spec, which does not list it
 - a repository with neither `deny:` lines nor `deny: none`

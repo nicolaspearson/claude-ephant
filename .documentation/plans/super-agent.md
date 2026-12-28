@@ -296,6 +296,47 @@ auto-pilot that answers what the spec already settles.
   `checkpoint-and-ticket-audit.md`), and the docs page for what it ships, in
   the same change, each command checked against its `--help`;
   super-agent-skill writes the overview and the docs rows
+- A plan a run takes puts each group's staging and production walks in one
+  item, in a `###` group of its own right after the group it walks, so the
+  group's local pass and push questions come first, with no tab live, and
+  the walk tab spawns after them; the package and packages-in-order rules
+  already order it so
+  - rejected: the walk item last inside its group and left out of the
+    package as the closing action is, because it needs a marker cmd/ele's
+    `owedPass` and internal/plan `Plan.Check` must read
+  - rejected: the coordinator asking for the walk with no tab, because it
+    moves an item's tick out of a tab into the skill
+- A one-item group with no test steps owes no pass, and internal/plan
+  `Plan.Check`'s no-test-steps warning spares a single-item group, the walk
+  group's shape: the walk item's tick, on the user's evidence, is its pass. A
+  group of several items with no steps still owes one, since no run reads
+  internal/plan `Plan.Check`'s warning (narrowed 2026-12-28, at
+  batched-walks' checkpoint)
+  - rejected: every group with no steps owing no pass, because a plan whose
+    groups all lack steps would never stop for one
+  - rejected: a `walk-` name marker, because it adds a naming rule a check
+    must enforce
+  - rejected: a second pass for the walk group, because it asks the user to
+    confirm the walk twice
+- The user deploys for a walk, recorded with `ele run action add … deploy`;
+  no tab deploys, as the super-agent skill already rules and the user keeps
+  live infrastructure to themselves
+- An item needing a real upstream is proven locally against the repository's
+  local stack, a fake or a recorded fixture, and its real-upstream check
+  moves into its group's walk item
+  - rejected: the whole item moved to the walk, because it would tick on
+    code and unit tests alone
+  - rejected: a read-only call to a real upstream from the developer
+    machine, because "locally" then depends on each upstream's reach
+- `ele spec check --run` fails a started plan with an open action, but the
+  closing one, under no `###` group, not only one with no group at all, so
+  open items above a lone `### Close` are caught (ruled 2026-12-28, at
+  batched-walks' checkpoint)
+  - rejected: failing only a plan with no group, because a half-grouped
+    plan would run its ungrouped items with no package stop
+- A live walk tab of one plan delays another plan's pass and push questions
+  until it ends, as any live tab does; the super-agent spec says so (ruled
+  2026-12-28, at batched-walks' checkpoint)
 
 ## Actions
 
@@ -2807,8 +2848,6 @@ auto-pilot that answers what the spec already settles.
       and then on, with `run_commits` set and an installed ele and plugin
       holding this plan's work, the run including at least one held commit,
       one alignment pass and one `/clear` of the coordinator mid-run
-  - blocked: batched-walks; a rerun before it meets the same user-only
-    questions
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was
@@ -2824,7 +2863,9 @@ auto-pilot that answers what the spec already settles.
     picks that only accepted a recommendation is recorded; with it on every
     auto-pilot answer reached the digest; and the run was started from
     `/ele:spec` alone in the coordinating repository, which picked up the
-    spec and offered `/ele:super-agent <spec>` as the next step
+    spec and offered `/ele:super-agent <spec>` as the next step; and over
+    plans with `###` groups, a group's walk tab spawned only after that
+    group's pass and push questions, with no walk question asked mid-group
   - as of 2026-12-14: from the inbox (2026-12-13, from start-wording's and
     spec-pickup's ticks): `/ele:spec` alone has been checked by reading the
     skill only; with one spec it should take it unasked, with several ask
@@ -3365,7 +3406,7 @@ auto-pilot that answers what the spec already settles.
     checkpoint-and-ticket-audit spec and docs page, docs/super-agent.md,
     docs/commands.md, docs/plans.md, the super-agent skill's Judge and
     commit-question bullets, and cmd/ele `help.go`
-- [ ] batched-walks: a plan a super-agent run takes proves each item
+- [x] batched-walks: a plan a super-agent run takes proves each item
       locally and walks staging and production once, at its group's end
   - as of 2026-12-27: from the inbox (2026-12-27, from the user after the
     same run): done-whens needing a staging and production walk at many
@@ -3378,14 +3419,57 @@ auto-pilot that answers what the spec already settles.
   - done when `/ele:spec plans`, `/ele:plan new` and `/ele:plan convert`, for a
     plan a super-agent run takes, write each item's done-when as provable
     locally and its items under `###` groups, one group for a plan with nothing
-    to walk, gathering each group's staging and production walks into one item
-    at its end; `/ele:spec plans` proposes the same groups and walk items for a
-    plan already under way; a cmd/ele test, seen red, sees `ele spec check
-    --run`, and so every `ele run spawn` and `next`, fail a spec listing a
-    started plan with an open item and no `###` group, with no flag or opt-out;
-    and a run over such a plan reaches the group's end with no walk question
-    asked mid-group; who deploys, and what "locally" means for an item needing a
-    real upstream, are grilled at pickup
+    to walk, gathering each group's staging and production walks into one item,
+    in a `###` group of its own right after it; `/ele:spec plans` proposes the
+    same groups and walk items for a plan already under way; a cmd/ele test,
+    seen red, sees `ele spec check --run`, and so every `ele run spawn` and
+    `next`, fail a spec listing a started plan with an open item and no `###`
+    group, with no flag or opt-out; and a run over such a plan reaches the
+    group's end with no walk question asked mid-group, the walk tab spawning
+    only after the group's pass and push questions; the skills say the user
+    deploys, recorded with `ele run action add`, and an item needing a real
+    upstream is proven against a local stand-in, its real check moved into the
+    walk item
+  - as of 2026-12-28 (premise check, at 7e839f2): the package stop holds:
+    cmd/ele `tabGate.owedPass` owes a pass once every item of a group but the
+    closing action is done and one was committed in this run, `tabGate.free`
+    then refuses every plan, and `nextRun` prints the group's `Steps`. The
+    code asks nothing mid-group: the stall came from tabs whose done-whens
+    asked for a walk, a question auto-pilot keeps for the user as evidence
+    only they give (the super-agent skill's step 3)
+  - as of 2026-12-28: `ele spec check --run` (cmd/ele `checkSpec`,
+    `runProblems`, internal/spec `Spec.ReadyToRun`) has no group check and
+    no flag but `--run`; cmd/ele `openGate` runs the same gate for `next`,
+    `spawn`, `passed` and `ele run align`, so a new problem stops all four.
+    `PlanState.Parsed` already carries `Groups`; a delivered plan's
+    (`closedPlanState`) carries none, so the check skips delivered and
+    not-started states
+  - as of 2026-12-28: internal/plan `Plan.Check` warns on groups only once a
+    plan has one, and the plan skill's format bullet and template call a
+    group optional; no plan, spec or super-agent skill, docs page or spec
+    mentions staging, production or a walk
+  - as of 2026-12-28: cmd/ele fixtures `specGatewayPlan`, `specNotesPlan`,
+    `TestRunSpecCheckAcceptsAnAdoptedProgramme`'s inline plans and some run
+    spawn tests' plans are started, ungrouped and open, so the new check
+    fails them (count not checked)
+  - as of 2026-12-28 (inferred from the code, not run): a walk item inside
+    its group is one of the items `owedPass` waits on, so its tab would ask
+    for the walk before the package's local pass is asked, and the push
+    question asked at a package's end would wait on that live tab
+  - not checked: that no console-spec plan had a group (another repository)
+  - asserted in the batched-walks commit: at the unit boundary, cmd/ele
+    tests seen red show `ele spec check --run`, `ele run next` and `spawn`
+    refuse a started plan with an open item and no `###` group,
+    internal/spec `Spec.ReadyToRun`'s also one with an open item above its
+    only group, and `ele run next` owes no pass for a one-item group with no
+    test steps, while a one-item group with steps and a several-item one
+    with none keep theirs, offering a walk item only after its group's pass;
+    internal/plan `Plan.Check` spares a single-item group. In the skill text
+    only, not seen run: the plan and spec skills write and propose groups,
+    one for a plan with nothing to walk, locally provable done-whens, a real
+    upstream's check moved into the walk item, and walk groups, and the
+    super-agent skill has the user deploy, recorded with `ele run action
+    add`. No live run observed: two-repo-run's rerun is that check
 - [ ] pending-comment: internal/run `RecordCommits`' doc comment names the
       first commit without a `By` carrying the pending subject as the one
       credited, as the code and the spec do
