@@ -110,6 +110,12 @@ func TestParseEvents(t *testing.T) {
 			name:    "skill tool call",
 		},
 		{
+			entries: 1,
+			events:  []dto.TranscriptEvent{event(EventSkill, "ele:plan-audit", map[string]any{"args": "drafts " + strings.Repeat("/r/.documentation/plans/a-long-draft.md ", 10) + "settled /tmp/x/settled.md"})},
+			line:    `{"type":"assistant",` + base + `,"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"ele:plan-audit","args":"drafts  ` + strings.Repeat("/r/.documentation/plans/a-long-draft.md ", 10) + `settled /tmp/x/settled.md"}}]}}`,
+			name:    "skill tool call with args past the input limit",
+		},
+		{
 			entries: 0,
 			events:  []dto.TranscriptEvent{event(EventHookBlock, "Stop", map[string]any{"changed": []string{"a.go"}, "reason": "Files changed this turn, and no checkpoint was reported."})},
 			line:    `{"type":"attachment",` + base + `,"attachment":{"type":"hook_additional_context","hookEvent":"Stop","hookName":"Stop","content":["Files changed this turn, and no checkpoint was reported.\n\nChanged: a.go"]}}`,
@@ -235,7 +241,7 @@ func TestParseEventsNamesALaunchsSubagentAndEachCallsEffort(t *testing.T) {
 	launch := parse(`{"type":"assistant",` + base + `,"effort":"high","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":2},"content":[{"type":"tool_use","id":"toolu_1","name":"Agent","input":{"description":"Review","effort":"high","model":"opus","prompt":"go","subagent_type":"ele:checkpoint-reviewer"}}]}}`)
 	require.Len(t, launch, 2)
 	require.Equal(t, "high", launch[0].Attributes["effort"], "a call's effort is its line's")
-	require.Equal(t, map[string]any{"description": "Review", "effort": "high", "model": "opus", "toolUseId": "toolu_1"}, launch[1].Attributes)
+	require.Equal(t, map[string]any{"description": "Review", "effort": "high", "messageId": "m1", "model": "opus", "toolUseId": "toolu_1"}, launch[1].Attributes)
 
 	result := parse(`{"type":"user",` + base + `,"toolUseResult":{"agentId":"a1b2","resolvedModel":"claude-opus-5-5","status":"async_launched"},"message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Launched"}]}}`)
 	require.Equal(t, []dto.TranscriptEvent{{Attributes: map[string]any{"agentId": "a1b2", "resolvedModel": "claude-opus-5-5", "toolUseId": "toolu_1"}, Kind: EventLaunch, SessionID: "s1", Timestamp: "2026-10-15T10:00:00Z", UUID: "u1"}}, result)

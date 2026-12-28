@@ -59,6 +59,12 @@ From pass 2, the audit and each reviewer get the earlier findings with their
 levels and verdicts, and raise one again only with new evidence. A finding
 against a requirement is always `open`: the loop never edits your requirements.
 
+From pass 2, a hook holds each pass to its audit. In Claude Code,
+`ele plan audit-gate` refuses a pass's plan reviewers when the previous pass
+has no `ele:plan-audit` Skill call as `drafts … settled …` after it, and the
+session runs the audit and launches them again; see
+[Used by the skills and hooks](commands.md#used-by-the-skills-and-hooks).
+
 After passes 1 and 2, the loop asks you each open blocker or major straight
 away, showing that pass's findings and a diff of each draft from its first
 version, so the next pass reviews your answer. Each answer is recorded as

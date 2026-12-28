@@ -70,6 +70,7 @@ const usage = `usage:
   ele owner add-project [--move] [--move-to <owner>] [--no-sync] <name> <owner>
   ele owner remove-path [--move] [--move-to <owner>] [--no-sync] <dir>
   ele owner remove-project [--move] [--move-to <owner>] [--no-sync] <name>
+  ele plan audit-gate
   ele plan check [<path>]
   ele plan done [--owner <name>] [--project <name>] <path|id>...
   ele plan list [--all] [--owner <name>] [--project <name>]
@@ -153,14 +154,16 @@ var commands = map[string]func(ctx context.Context, args []string, stdout io.Wri
 	"edit-check": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 		return editCheck(ctx, args, os.Stdin, stdout, stderr)
 	},
-	"events":   events,
-	"flag":     flagCommand,
-	"forget":   forget,
-	"handoff":  handoffCommand,
-	"mine":     mine,
-	"mutate":   mutate,
-	"owner":    ownerCommand,
-	"plan":     planCommand,
+	"events":  events,
+	"flag":    flagCommand,
+	"forget":  forget,
+	"handoff": handoffCommand,
+	"mine":    mine,
+	"mutate":  mutate,
+	"owner":   ownerCommand,
+	"plan": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+		return planCommand(ctx, args, os.Stdin, stdout, stderr)
+	},
 	"recall":   recall,
 	"reindex":  reindex,
 	"remember": remember,

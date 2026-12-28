@@ -22,7 +22,11 @@ const (
 // line, or, sent with Chat in main session, quoted under an intro.
 var headsUpPrefixes = []string{"✦ Heads up ·", "Here is a note offered by a side agent:\n\n> Heads up ·"}
 
-const inputLimit = 300
+const (
+	// A review loop's plan-audit call names every draft before its settled file.
+	argsLimit  = 2000
+	inputLimit = 300
+)
 
 var cdPrefix = regexp.MustCompile(`^(\s*cd\s+("[^"]*"|'[^']*'|[^\s;&|]+)\s*(;|&&)\s*)+`)
 
@@ -218,11 +222,7 @@ func ToolLine(name string, input map[string]any) string {
 // Truncate collapses whitespace and cuts to 300 runes, redacting first: a token
 // the cut splits no longer matches a pattern.
 func Truncate(value string) string {
-	value = strings.Join(strings.Fields(redact.Redact(value)), " ")
-	if runes := []rune(value); len(runes) > inputLimit {
-		return string(runes[:inputLimit]) + "…"
-	}
-	return value
+	return truncateTo(value, inputLimit)
 }
 
 func harnessWritten(text string) bool {
@@ -246,6 +246,14 @@ func primaryInput(input map[string]any) string {
 		return ""
 	}
 	return Truncate(string(encoded))
+}
+
+func truncateTo(value string, limit int) string {
+	value = strings.Join(strings.Fields(redact.Redact(value)), " ")
+	if runes := []rune(value); len(runes) > limit {
+		return string(runes[:limit]) + "…"
+	}
+	return value
 }
 
 func with(base Entry, kind string, text string) Entry {

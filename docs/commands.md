@@ -744,6 +744,7 @@ each.
 | `ele checkpoint gate`, `ele checkpoint snapshot`, `ele checkpoint end` | Stop, UserPromptSubmit and SessionEnd hooks: the checkpoint gate |
 | `ele edit-check`                                | PostToolBatch hook: formats and lints the batch's edited files and checks their Go declaration order and Markdown wrap, for an owner with `edit_checks` set |
 | `ele subagent-model`                            | PreToolUse hook: an ele subagent's model from its `model_` option |
+| `ele plan audit-gate`                           | PreToolUse hook: refuses a plan reviewer's launch where the review loop's previous pass ran no `ele:plan-audit` with `settled` |
 | `ele run hook start`, `prompt`, `question`, `permission-request`, `permission`, `stop`, `end` | SessionStart, UserPromptSubmit, PreToolUse, PermissionRequest, Notification, Stop and SessionEnd hooks, in a run tab only: the run's ledger |
 | `ele run hook bash`, `edit`                     | PreToolUse hooks, in a run tab only: the guard on its Bash calls and its file edits |
 | `ele run report`                                | a run tab's session, before it stops               |
@@ -766,6 +767,7 @@ each.
 ele session-start [--no-sync]
 ele stop-check
 ele subagent-model
+ele plan audit-gate
 ele edit-check < <post-tool-batch-hook.json>
 ele edit-check stats [--owner <name>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--until <YYYY-MM-DD|Nd>]
 ele run hook bash < <pre-tool-use-hook.json>
@@ -824,6 +826,22 @@ input with that model, and nothing otherwise.
 It sets a model only on a launch naming none, but for `ele:review-reader` only
 on one naming a model, as `/ele:review`'s Conventions and Spec reviewers do;
 its Bugs reviewer follows the session's model.
+
+`plan audit-gate` is a second PreToolUse hook before a subagent launch. On an
+`ele:plan-reviewer` launch whose brief names `reviewers/plan.md`, it reads the
+session's transcript from its latest `/ele:plan` or `/ele:spec`, and refuses
+the launch where the previous pass of plan reviewers has no `ele:plan-audit`
+Skill call after it whose args start `drafts` and carry `settled`, the call
+the [review loop](plans.md#the-review-loop)'s Audit step makes from pass 2.
+A pass is one message's launches; a launch with no result naming its subagent,
+refused or not yet run, is none. plan-audit's own subagents, whose briefs name
+`reviewers/plan.md` from pass 2, are no pass, and a `general-purpose` stand-in
+is not gated. `/ele:spec new`'s reviewers, briefed with `reviewers/spec.md`,
+are never refused, since that loop runs no plan-audit. The refusal's reason
+names the call, and says a call made moments ago may not be in the transcript
+yet, so launching again passes. A hook that fails, or cannot read the
+transcript in 3 seconds, lets the launch go ahead. omp has no such gate: its
+spawn event carries neither the brief nor the transcript.
 
 `edit-check` is the PostToolBatch hook. For each file an Edit or Write call of
 the batch changed, in a repository whose owner has `edit_checks` set and whose

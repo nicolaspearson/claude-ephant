@@ -21,8 +21,11 @@ import (
 
 const activePlanMissing = "plan %[1]s is not in this checkout; switch to its branch, or ele plan done %[1]s closes it"
 
-func planCommand(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+func planCommand(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer, stderr io.Writer) int {
 	subcommands := map[string]func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int{
+		"audit-gate": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
+			return planAuditGate(ctx, args, stdin, stdout, stderr)
+		},
 		"check": checkPlan,
 		"done":  planDone,
 		"list":  listPlans,

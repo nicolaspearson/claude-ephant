@@ -215,6 +215,31 @@ the next pass review the answer and lets the loop stop at pass 2.
     runs a single stop at pass 2 passes it
 - This plan leaves `plugin/reference/asking.md` alone: the change is to when
   the loop asks, not how a round asks
+- audit-each-pass: a new PreToolUse `Agent|Task` hook entry,
+  `ele plan audit-gate`, refuses an `ele:plan-reviewer` launch whose brief
+  names `reviewers/plan.md`, when an earlier reviewer batch of the same loop
+  has no `ele:plan-audit` Skill call after it whose args start `drafts` and
+  carry `settled`. The reason: the skill text alone, "Invoke it afresh every
+  pass", failed live, and a refusal at the launch corrects the loop at the
+  moment of the miss. A loop runs from the latest `/ele:plan` or `/ele:spec`
+  command or Skill call, prompts included, since stop-check's `Planning`
+  flag ends at a typed prompt and would split one. spec new's reviewers,
+  briefed with `reviewers/spec.md`, run no plan-audit and are never refused.
+  The deny reason names the audit call to run and says to launch again if
+  it just ran, since Claude Code writes the transcript asynchronously; a
+  failing hook exits 1, so the launch goes ahead. Skill events gain an
+  `args` attribute. The gate is Claude Code's only: omp's
+  `before_subagent_spawn` carries no brief or transcript
+  - rejected: a Stop-time check in stop-check, because it fires once the
+    loop has ended and the draft is shown, when only a rerun helps
+  - rejected: a record the loop writes per pass and its next step reads,
+    because a session skipping the skill skips reading the record too
+  - rejected: a stricter plan-new-review grader alone, because it runs only
+    under `task eval` and never in a live loop
+  - rejected: any plan-audit Skill call counting as the audit, because the
+    live miss was settled.md going unused
+  - rejected: the check inside `ele subagent-model`, because that hook's one
+    job is the model and a deny would share its output
 
 ## Actions
 
@@ -734,25 +759,79 @@ the next pass review the answer and lets the loop stop at pass 2.
     and 2. plan/SKILL.md's Audit step already says "Invoke it afresh every
     pass", so the text is not the gap; loop-measure counts such a run as
     not showing the new loop
-  - next: grill at pickup what catches it (a hook check on the review loop,
-    or a record the loop writes per pass that its next step reads)
+  - as of 2026-12-28: grilled; Decisions holds the design, a PreToolUse
+    `ele plan audit-gate` refusing the launch
+  - as of 2026-12-28, premise check: the claims hold. plan/SKILL.md's Audit
+    step still says "Invoke it afresh every pass", passing
+    `settled <base>/settled.md` from pass 2; a pass's Review launches one
+    `ele:plan-reviewer` a draft in one message. spec new's Audit is
+    `ele spec check` with no plan-audit, its reviewers briefed with
+    `reviewers/spec.md`; spec plans runs plan's loop, plan-audit included,
+    so a check skips spec new and holds for spec plans. The miss is
+    intermittent: ask-diff's second and third live runs called plan-audit
+    with `settled` in pass 2
+  - as of 2026-12-28, what exists: the eval grader `audit-skill-each-pass`
+    counts plan-audit Skill calls whose args start `drafts` per run
+    (`min: 2`), never against reviewer launches, and runs only under
+    `task eval`, which no gate runs; it went red in loop-eval's runs 1 and
+    2. No hook inspects a Skill call or a plan-reviewer launch. Seams: the
+    PreToolUse `Agent|Task` hook `ele subagent-model` runs before every
+    launch, reading only `tool_input`; stop-check's `advance` keeps a
+    per-session `Planning` flag from an `ele:plan` or `ele:spec` command or
+    skill until the next prompt; `transcript.Reviewers` tags a launch's
+    reviewer file, `plan` or `spec`; `runhook.go` already writes a
+    PreToolUse deny with a reason. `transcript.lineEvents` builds a Skill
+    event with no attributes, so its args, `drafts` or `settled`, are not
+    kept. `ele events --during ele:plan` does not span a loop, since the
+    first plan-audit Skill call opens a new window. Not checked: whether
+    PreToolUse input for `Agent` carries `transcript_path`, whether a denied
+    launch still shows as an `Agent` tool_use, and whether
+    `claude plugin eval` loads the plugin's hooks
+  - as of 2026-12-28, from the inbox (2026-12-28, from a plan audit):
+    ask-diff was ticked with its done-when's live run not yet on the final
+    wording, so this item's live `/ele:plan new` run also reads whether a
+    round's diff is every hunk of the draft's `diff -u` in a fenced block,
+    unchanged lines cut to `...`, then its path
+  - as of 2026-12-28: `ele plan audit-gate`, a PreToolUse `Agent|Task` hook,
+    refuses an `ele:plan-reviewer` launch whose brief names
+    `reviewers/plan.md` where the loop's previous pass has no plan-audit
+    Skill call after it whose args start `drafts` and carry `settled`. Skill
+    events carry `args` and Agent events `messageId`, which raised the index
+    version to 20. TestPlanAuditGateRefusesAPassWhoseAuditIsMissing's refuse
+    and pass rules each went red under mutation, the done-when's test half;
+    its typed-answer case pins an absence and went red only beside the deny
+    mutants. plan-audit's Drafts mode briefs its subagents with
+    `plan/reviewers/plan.md` from pass 2, so the gate counts the subagent
+    type too. The what-exists line above no longer holds where it says no hook
+    inspects a Skill call, that Skill events carry no attributes, or that
+    `transcript_path` in PreToolUse input is not checked (the hooks docs list
+    it; a live check is still owed)
+  - next: `task install`, then a live `/ele:plan new` in a Rex window with the
+    clone's plugin, checking one plan-audit Skill call per pass, `settled`
+    from pass 2, no refusal of a correctly audited pass, and the round diff in
+    ask-diff's final form; `task upgrade` puts the release back
   - done when a test, seen red, fails a review loop pass from pass 2 on that
     ran no `ele:plan-audit` Skill call, and a live `/ele:plan new` run shows
     one Skill call per pass
+- [ ] draft-code-read: settle whether the review loop reads the code a draft
+      would change before `ele plan start`, through a checkpoint's bugs
+      reviewer over the draft or the plan reviewer reading that code
+  - as of 2026-12-28, from the inbox (2026-12-28, from a plan audit, a
+    question open since 2026-11-13): both plans drafted on 2026-11-13 passed
+    `/ele:plan new`'s review loop and still had real defects a checkpoint
+    over the plan file found: a live third "Plan candidate," prefix form,
+    and a single-source move that would drop wrap's and recipe's own Ask
+    rules and break two evals
+  - next: grill which of the two, or neither; a change to what the reviewer
+    reads lands inside loop-measure's after set, so weigh whether it waits
+    for loop-measure or is judged apart there
+  - done when the user has ruled between a bugs reviewer over the draft, the
+    plan reviewer reading the code, or neither, and a ruling for a change
+    has it in `plugin/skills/plan/SKILL.md` or
+    `plugin/skills/plan/reviewers/plan.md`, with docs/plans.md and design.md
+    agreeing
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-28, from a plan audit: ask-diff is ticked with its done-when's
-  live `/ele:plan new` in a Rex window not yet run on the final wording;
-  one live run on it, or loop-measure's first after run, shows whether the
-  ask gives the diff in the final form
-- 2026-12-28, from a plan audit, an open question of 2026-11-13: both plans
-  drafted that day passed `/ele:plan new`'s review loop and still had real
-  defects a checkpoint over the plan file found (a live third "Plan
-  candidate," prefix form, and a single-source move that would drop wrap's
-  and recipe's own Ask rules and break two evals); should the loop run a
-  checkpoint's bugs reviewer over the draft before `ele plan start`, or
-  should the plan reviewer read the code the draft would change?
 
 ## Out of scope

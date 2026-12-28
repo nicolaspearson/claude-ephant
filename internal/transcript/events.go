@@ -40,7 +40,7 @@ var (
 	reviewerFile = regexp.MustCompile(`reviewers/([a-z-]+)\.md`)
 )
 
-// Reviewers names the checkpoint reviewer files an agent prompt sends its agent to, sorted, each once.
+// Reviewers names the reviewer files an agent prompt sends its agent to, sorted, each once.
 func Reviewers(prompt string) []string {
 	var reviewers []string
 	for _, match := range reviewerFile.FindAllStringSubmatch(prompt, -1) {
@@ -65,7 +65,7 @@ func StopContext(attachmentType string, hookEvent string, content json.RawMessag
 }
 
 // An omp task names its subagent at launch, as agentId; a Claude Code launch's result names it later.
-func agentAttributes(id string, input map[string]any) map[string]any {
+func agentAttributes(id string, message string, input map[string]any) map[string]any {
 	attributes := map[string]any{}
 	if description, _ := input["description"].(string); description != "" {
 		attributes["description"] = Truncate(description)
@@ -80,6 +80,9 @@ func agentAttributes(id string, input map[string]any) map[string]any {
 	}
 	if id != "" {
 		attributes["toolUseId"] = id
+	}
+	if message != "" {
+		attributes["messageId"] = message
 	}
 	// A translated line's numbers decode as float64.
 	if index, ok := input["taskIndex"].(float64); ok {
@@ -256,10 +259,10 @@ func lineEvents(parsed line, text string, blocks []block) []dto.TranscriptEvent 
 		switch block.Name {
 		case "Skill":
 			if skill, _ := block.Input["skill"].(string); skill != "" {
-				events = append(events, event(EventSkill, skill, nil))
+				events = append(events, event(EventSkill, skill, skillAttributes(block.Input)))
 			}
 		case "Agent", "Task":
-			events = append(events, event(EventAgent, agentType(block.Input), agentAttributes(block.ID, block.Input)))
+			events = append(events, event(EventAgent, agentType(block.Input), agentAttributes(block.ID, parsed.Message.ID, block.Input)))
 		}
 	}
 	return events
@@ -281,6 +284,14 @@ func resultText(content json.RawMessage) string {
 		}
 	}
 	return strings.Join(texts, "\n")
+}
+
+func skillAttributes(input map[string]any) map[string]any {
+	args, _ := input["args"].(string)
+	if strings.TrimSpace(args) == "" {
+		return nil
+	}
+	return map[string]any{"args": truncateTo(args, argsLimit)}
 }
 
 // A response is written one line per content block, each with its usage, so the message id keys it.
