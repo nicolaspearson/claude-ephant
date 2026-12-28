@@ -1604,11 +1604,8 @@ quality held."
     into a checkpoint; each that ships inside the window is named among the
     reasons outside this plan, unchecked whether the counts include
     plan-review launches
-  - as of 2026-12-23: log-vocabulary, the last blocker, ticked in afddb6b,
-    which no release carries: the installed ele is v1.9.0, released before
-    it and refusing its version-4 log records. The window has not opened, so
-    nothing was measured, and the item's claims about code were not
-    re-derived: that waits for the pickup after the window closes
+  - as of 2026-12-23: the item's claims about code were not re-derived: that
+    waits for the pickup after the window closes
   - ruled by the user, 2026-12-18: `edit_checks` has been on for the personal
     owner since 2026-12-18, so sessions in the window may carry edit-check
     hints; it is named among the reasons outside this plan for what moved,

@@ -130,9 +130,10 @@ burn less time and fewer tokens, with no drop in quality."
     written a fourth time, in grill
   - rejected: no shared file, because dev keeps its two gaps
 - The asking file lands before rex-mode's rex-ask-audits, rex-ask-checkpoint
-  and rex-ask-start, so those edit one file where their rule is general. Each
-  of the three takes `blocked: matt-pocock-port/asking-reference`, written on
-  the user's approval when this plan starts
+  and rex-ask-start, so those edit one file where their rule is general. It
+  landed in 3f334bf, and 63ed7b8 turned each blocked line into a dated line
+  naming `plugin/reference/asking.md`; rex-ask-checkpoint was since ruled
+  out of scope (2026-12-28)
 - `/ele:grill` is model-invoked and asks through the question tool, the
   recommended answer first and Other for a typed one, as every ele skill asks.
   The source asks in plain chat on purpose; ele departs from it because chat

@@ -173,10 +173,16 @@ blocks again once the change has run for a month.
   block, listed under claim-rules with the user's ruling, since a real claim
   let through reports unreviewed work as done, worse than a session arguing
   with the gate. A hand-written real claim with a marker's word in its own
-  clause, "The fix you asked for before lunch is complete.", passes, a
-  known miss listed under claim-rules: no pattern tells it from the corpus
-  lines its marker clears, and no real reply among the 166 blocks has its
-  shape (ruled 2026-12-26, at claim-rules' checkpoint)
+  clause passes, a known miss: no pattern tells it from the corpus lines
+  its marker clears, and no real reply among the 166 blocks has the
+  before-lunch shape. The known misses are the corpus's five `missed` rows:
+  hand-miss-after ("After all the edits it's ready to commit."),
+  hand-miss-before ("The fix you asked for before lunch is complete."),
+  hand-miss-which ("I refactored the parser, which is now done."),
+  hand-miss-how ("The fix for how dates parse is complete.") and
+  hand-miss-what ("I think what you asked for is complete.") (ruled
+  2026-12-26, at claim-rules' checkpoint; how and what kept as misses,
+  ruled 2026-12-28)
   - rejected: the conditional and "which" markers dropped, because 9 of the
     11 false lines the rules clear would keep blocking
   - rejected: only "after", "before" and "which" dropped, because "when we
@@ -253,9 +259,9 @@ blocks again once the change has run for a month.
     - rejected: ele's hook log, because its format is shared with the
       user's own hooks, it sits outside the data directory's backup, cuts
       its target to 120 runes unredacted, and has no field for a cause
-  - Only a reply the gate weighs and passes leaves records, one per cleared
-    line, each naming every distinct cause that cleared a phrase on it: a
-    claim the rules let through exists only in a passed turn, and
+  - Only a reply the gate weighs and finds no claim in leaves records, one
+    per cleared line, each naming every distinct cause that cleared a phrase
+    on it: a claim the rules let through exists only in a passed turn, and
     `claimsDone` keeps its stop at the first claiming line (ruled
     2026-12-26, at claim-cleared's premise check)
     - rejected: every weighed reply, because a blocked turn's cleared lines
@@ -307,8 +313,9 @@ blocks again once the change has run for a month.
   directory
 - Not waiting on checkpoint-cost's cost-after: that overlap and
   edit-time-checks' trial window's are in Context, and flagged to the user
-  in the reply that started this plan; neither plan holds a line for them
-  yet
+  in the reply that started this plan; each plan names claim-rules among
+  the reasons outside it, under checkpoint-cost/cost-after and
+  edit-time-checks/edit-trial-result
 
 ## Actions
 
@@ -712,10 +719,11 @@ has a checkpoint." holds no block saying "no checkpoint was reported".
     all 153 real replies and clear 11 of the 13 false ones
 - [x] claim-cleared: the record of cleared lines and the command listing
   it, as Decisions says: `logs/gate-cleared.jsonl` in the data directory, a
-  line per passed reply's cleared line, listed by `ele checkpoint cleared`.
-  The same change updates the spec's done-claim bullet, design.md's
-  data-directory tree, docs/data-and-privacy.md's account of what ele
-  stores, and the command's page under docs/
+  line per cleared line of a reply the gate weighs and finds no claim in,
+  listed by `ele checkpoint cleared`. The same change updates the spec's
+  done-claim bullet, design.md's data-directory tree,
+  docs/data-and-privacy.md's account of what ele stores, and the command's
+  page under docs/
   - done when a cmd/ele gate hook test asserts a reply whose only done
     phrase a new rule clears passes and leaves a record naming the line,
     redacted and cut, and its cause; the listing command prints it within
@@ -864,11 +872,13 @@ claim-rules reaches the user's sessions.
   blocks drawn by the one-word report. Each other false cause still
   blocking, and each real claim cleared, is proposed as an inbox item,
   written on the user's yes
-  - blocked: the first block from a build carrying claim-rules; the after
-    window opens with it
-  - next: once `ele events --kind hook-block` shows a block whose
-    `eleVersion` carries claim-rules, as Decisions judges it, delete the
-    prose `blocked:` line and add `after:` 30 days past that block's date
+  - after: 2027-01-25
+  - as of 2026-12-28: the after window opened on 2026-12-26 at 11:07Z, with
+    the first block from `v1.10.1-0.20261226110444-b5042a7462d6`, a
+    pseudo-version of claim-rules' own commit and not `+dirty` (a notes-ask
+    block; its first checkpoint-gate block followed at 11:08Z), read from
+    `ele events --kind hook-block --since 2026-12-26`; the window runs 30
+    days to 2027-01-25
   - done when both windows' counts per cause and `reply` events per day sit
     side by side under this item, and each cleared line judged real is
     listed by project, date and its de-identified words with the user's

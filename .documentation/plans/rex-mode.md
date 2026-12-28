@@ -112,8 +112,8 @@ the user.
   and only `internal/run`'s launcher reads `REX_BIN_DIR`, to start run tabs.
   `cmd/ele` `writeSessionStart` splits the start block into model-only
   `additionalContext` and a user-shown `systemMessage`; notes and plan
-  summaries are single unwrapped lines. The dated-candidates plan adds
-  start-block lines (its candidate-display and review-nudge items)
+  summaries are single unwrapped lines. Due candidates and the review nudge
+  (a4cdb86) print start-block lines too
 - As of 2026-12-27: recall builds its resume line as
   `cd '<abs path>' && claude --resume <uuid>` (`cmd/ele` recall output);
   `claude --resume <uuid>` alone is about 52 columns
@@ -171,20 +171,20 @@ the user.
   `rex-docs` adds only the setup section and the `README.md` link
 - The probe runs first, and work resting on an unchecked Rex fact waits for
   it. Each negative answer is put to the user at the probe's tick, with its
-  fallback: `REX_*` not reaching hooks makes `status_signals` default false,
-  gated on the option alone, and gates `rex open` on `rex` being callable; OSC 7501 not deliverable from a hook moves
-  `rex-status-hook` to `rex api`, or to Out of scope where that fails too;
-  `rex open` landing on the Mac moves `rex-open` to Out of scope; Rex already
-  reporting Claude Code's status moves `rex-status-hook` to Out of scope;
-  `rex` not callable from a Bash-tool command calls it as
-  `$REX_BIN_DIR/rex`, or moves `rex-open` to Out of scope; no hook event
-  firing when Claude Code waits drops `blocked` and keeps `working` and
-  `done`; nothing in the Stop input for a message sends `done` without one;
-  iOS running no custom action leaves `rex-narrow-toggle` as documented
-  `ele config set` steps in a second pane; iOS rendering AskUserQuestion
-  badly keeps the ask items, which serve the desktop too, and records the
-  limit in `docs/rex.md`. Any other negative answer moves the items resting
-  on it to Out of scope on the user's word
+  fallback: `REX_*` not reaching hooks gates `rex open` on `rex` being
+  callable; OSC 7501 not deliverable from a hook moves `rex-status-hook`
+  to `rex api`, or to Out of scope where that fails too; `rex open` landing
+  on the Mac moves `rex-open` to Out of scope; Rex already reporting Claude
+  Code's status moves `rex-status-hook` to Out of scope; `rex` not callable
+  from a Bash-tool command calls it as `$REX_BIN_DIR/rex`, or moves
+  `rex-open` to Out of scope; no hook event firing when Claude Code waits
+  drops `blocked` and keeps `working` and `done`; nothing in the Stop input
+  for a message sends `done` without one; iOS running no custom action
+  leaves `rex-narrow-toggle` as documented `ele config set` steps in a
+  second pane; iOS rendering AskUserQuestion badly keeps the ask items,
+  which serve the desktop too, and records the limit in `docs/rex.md`. Any
+  other negative answer moves the items resting on it to Out of scope on
+  the user's word
 
 ## Actions
 
@@ -491,13 +491,6 @@ the user.
     with each audit dropped from `planNames`; the five docs say so; the triage
     question naming the other three dispositions for Other, restored after
     that run, was not observed live
-- [ ] rex-ask-checkpoint: checkpoint asks for a tick or progress line through
-      the question tool
-  - as of 2026-12-22: the asking rules live in `plugin/reference/asking.md`;
-    where this item's rule is general it edits that file
-  - done when a checkpoint that proposes a tick shows it as a picker, and
-    `checkpoint-and-ticket-audit.md`'s Checkpoint section, the spec's Plans
-    section and `docs/checkpoint-and-ticket-audit.md` say so
 - [ ] rex-ask-start: the start block's instructions to ask the user (which
       handoff or plan to pick up, which reminders are done) and recall's
       question about other owners name the question tool
@@ -511,8 +504,7 @@ the user.
       `docs/data-and-privacy.md` and `README.md` in the same change
   - next: settle whether `narrow_output` follows the pane's width, read from
     the block's owner and size through `$REX_BIN_DIR/rex`, before adding the
-    option; whether `REX_*` reach an interactive session's hook is not
-    checked, and decides whether a hook can read the owner (rex-probe,
+    option; a hook can read the owner, as the line below says (rex-probe,
     2026-12-08)
   - as of 2026-12-27, from rex-ask-audits' premise check: `REX_*` reach an
     interactive session's hook, Rex's own SessionStart hook having printed
@@ -527,7 +519,7 @@ the user.
     `docs/data-and-privacy.md`'s Options and `README.md`'s Options each name
     it
 - [ ] rex-narrow-start: under `narrow_output`, the user-shown start block,
-      the dated-candidates plan's lines included, and stop-check's
+      the due-candidate and review-nudge lines included, and stop-check's
       user-shown size hint fit the width constant, and both carry the
       "narrow output on" marker
   - blocked: rex-options; needs the option
@@ -616,11 +608,25 @@ the user.
     rex-live-check)
   - done when that phone run's two picks each match the answer recorded, or
     a mismatch is reproduced and written under the item
+- [ ] rex-palette-pick: a question ele asks under Rex can be answered from
+      Rex for iOS's palette by a tap, through `rex do -e` with `rex.ui.pick`,
+      outside the pane, since a tap on the in-pane picker opens the keyboard
+      and Enter then picks the recommended option
+  - as of 2026-12-28: from the inbox (2026-12-09, from the rex-ask-plan live
+    check, reopened from Out of scope)
+  - blocked: rex-picker-recheck
+  - done when, on the phone, a question ele asks is answered by tapping an
+    option in the palette without the keyboard opening, the answer recorded
+    matches the tap, and the run is written under this item; the item names
+    which questions take the palette route, and `plugin/reference/asking.md`
+    ("every question goes through the question tool") and stop-check's
+    counting of a question change to match, stop-check's with a test seen
+    red
 - [ ] rex-docs: `docs/rex.md`'s setup section (`rex skill setup`, folder
       trust, the option, the toggle, and that Rex shows Claude Code's status
       with no ele hook), and a link to the page from `README.md`
-  - blocked: rex-ask-checkpoint, rex-ask-start, rex-narrow-start,
-    rex-narrow-skills, rex-narrow-toggle, rex-catchup, rex-open; the page
+  - blocked: rex-ask-start, rex-narrow-start, rex-narrow-skills,
+    rex-narrow-toggle, rex-catchup, rex-open, rex-palette-pick; the page
     gathers what they built
   - done when `docs/rex.md` names each option, command and action this plan
     built, each checked against `ele <command> --help`, `README.md` links it,
@@ -632,14 +638,13 @@ the user.
 
 ## Inbox
 
-- 2026-12-09, from the rex-ask-plan live check, reopened from Out of scope:
-  answering ele questions from the phone's palette through `rex do -e` with
-  `rex.ui.pick`, outside the pane, since a palette action runs on a tap while
-  a tap on the in-pane picker opens the keyboard (Enter then picks the
-  recommended option)
-
 ## Out of scope
 
+- rex-ask-checkpoint, checkpoint asking each tick through the question tool:
+  ticks and progress lines already ask through `plugin/reference/asking.md`
+  (checkpoint's `references/PLAN.md`), and ele-direction D3, decided
+  2026-12-28, replaces asking each tick with a list the user can veto
+  (ruled 2026-12-28, at the plan audit)
 - recipe's and setup's wide questions: their width is the content itself, a
   drafted skill or an absolute path (ruled 2026-12-08, from the plan review)
 - a width per device or per terminal: one constant fits the probed phone, and

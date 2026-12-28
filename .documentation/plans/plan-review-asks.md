@@ -710,8 +710,9 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] loop-measure: measure the after set Decisions names, exactly as
       loop-baseline did, until 5 runs are in or 12 weeks past the release,
       whichever is first
-  - blocked: the release carrying loop-ask-rounds and audit-settled; the
-    after runs need the change installed
+  - blocked: the release carrying loop-ask-rounds and audit-settled and
+    ask-diff and audit-each-pass; the after runs need the change installed,
+    and each run enforced alike
   - next: once that release ships, delete the release `blocked:` line and add
     `after:` four weeks past the release date
   - done when an after table sits beside the baseline, with a verdict on
@@ -722,22 +723,36 @@ the next pass review the answer and lets the loop stop at pass 2.
     any run. A failed quality or re-raise criterion proposes, through the
     user, reverting the item it points at; a failed passes-saved criterion
     follows Decisions
+- [ ] audit-each-pass: a review loop pass from pass 2 on that runs no
+      `ele:plan-audit` Skill call is caught by something that runs, not by
+      the skill text alone
+  - as of 2026-12-28: from the inbox (2026-12-27, from ask-diff's first live
+    run): pass 2's audit never called the `ele:plan-audit` skill; the Skill
+    tool ran once, in pass 1, as `drafts <path>`, and pass 2 launched six
+    audit explorers by hand, their briefs carrying no settled file, so
+    audit-settled's `settled` argument went unused, as in loop-eval's runs 1
+    and 2. plan/SKILL.md's Audit step already says "Invoke it afresh every
+    pass", so the text is not the gap; loop-measure counts such a run as
+    not showing the new loop
+  - next: grill at pickup what catches it (a hook check on the review loop,
+    or a record the loop writes per pass that its next step reads)
+  - done when a test, seen red, fails a review loop pass from pass 2 on that
+    ran no `ele:plan-audit` Skill call, and a live `/ele:plan new` run shows
+    one Skill call per pass
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
 
-- 2026-12-27, from ask-diff's first live run: pass 2's audit never called the
-  `ele:plan-audit` skill; the Skill tool ran once, in pass 1, as `drafts
-  <path>`, and pass 2 launched six audit explorers by hand, their briefs
-  carrying no settled file. So audit-settled's `settled` argument went
-  unused and the Audit step's "invoke it afresh every pass" was broken, as
-  in loop-eval's runs 1 and 2; loop-measure counts such a run as not
-  showing the new loop
-- 2026-12-27, from loop-ask-rounds' eval run 4: `claude plugin eval` (claude
-  2.1.352) gives an `llm` grader with `focus: trace` only the first two tool
-  calls, the final reply and each turn's result, "[…872 messages elided…]"
-  on a 1357 s run, so `asks-requirement-before-pass-2` cannot see what was
-  asked before pass 2 on a long run, and a green may rest on the final
-  summary alone
+- 2026-12-28, from a plan audit: ask-diff is ticked with its done-when's
+  live `/ele:plan new` in a Rex window not yet run on the final wording;
+  one live run on it, or loop-measure's first after run, shows whether the
+  ask gives the diff in the final form
+- 2026-12-28, from a plan audit, an open question of 2026-11-13: both plans
+  drafted that day passed `/ele:plan new`'s review loop and still had real
+  defects a checkpoint over the plan file found (a live third "Plan
+  candidate," prefix form, and a single-source move that would drop wrap's
+  and recipe's own Ask rules and break two evals); should the loop run a
+  checkpoint's bugs reviewer over the draft before `ele plan start`, or
+  should the plan reviewer read the code the draft would change?
 
 ## Out of scope

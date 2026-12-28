@@ -388,22 +388,47 @@ reachable and as dependable under omp as under Claude Code.
       an omp shell, each with and without `ELE_HARNESS` set from the
       extension's `session_start`, and record the env each harness's tool
       shells see (`CLAUDE_CODE_SESSION_ID`, `PI_SESSION_ID`, `OMPCODE`,
-      `CLAUDECODE`, `OMP_BASH_SESSION`, `PI_TOOL_CALL_ID`, `ELE_HARNESS`)
+      `CLAUDECODE`, `OMP_BASH_SESSION`, `PI_TOOL_CALL_ID`, `ELE_HARNESS`,
+      and `PI_SESSION_FILE` and `CLAUDE_CONFIG_DIR`, which internal/profile
+      reads for the profile harness-pick's done-when checks)
+  - as of 2026-12-28: `ele.ts` sets `ELE_HARNESS` only on its own subprocess
+    env, never `process.env`, so the "with" runs need a throwaway extension
+    variant
   - done when the env of each run is written under this item as dated
     lines, and the user has approved a harness-detection Decision that
     tells apart Claude Code alone, omp alone, omp inside Claude Code and
     Claude Code inside omp, or has ruled a case out of scope
 - [ ] harness-pick: build the harness-detection Decision in
-      `internal/harness` and `ele.ts`, with design.md's Owners section
-      updated
+      `internal/harness` and `ele.ts`, and the harness descriptor with
+      capability flags that `.documentation/specs/ele-direction.md` D9 and
+      D15 name, replacing cmd/ele's harness branch sites and its direct
+      `CLAUDE_*` reads, with design.md's Owners section updated
+  - as of 2026-12-28: 11 harness branch sites in cmd/ele (context, planset,
+    recall, runmode, runspawn, sessionstart, status, stopcheck) and direct
+    `CLAUDE_CONFIG_DIR` or `CLAUDECODE` reads in checkpoint, run, profile and
+    config; no descriptor exists. Ruled at the plan audit: harness-pick
+    builds the descriptor, as the D9 decision says, and harness-contracts
+    builds on it
   - blocked: nesting-probe
   - done when `task check FORCE=1` passes with a test per case the Decision
-    covers, each seen red; and live, with `ELE_HOME` a throwaway directory,
+    covers, each seen red; a cmd/ele test, seen red, that no cmd/ele code
+    outside the descriptor branches on the harness or reads `CLAUDE_*` or
+    `CLAUDECODE` from the environment, a command string that sets one not
+    counting as a read; and live, with `ELE_HOME` a throwaway directory,
     `ele remember --kind fact` run from the inner harness's shell files that
     harness's session id and profile, in each nesting the Decision covers
 - [ ] async-results: translate omp's `async-result` custom message in
       `internal/transcript` `customMessage` as the agents' hand-back, with
       design.md's Transcripts and Mining updated
+  - blocked: the trim plan's cut of `ele mine` and `internal/mining`
+    (ele-direction D8), after which the user rewords this done-when (D14)
+  - as of 2026-12-28: of 71 `async-result` lines in omp's session files, 50
+    hand back a background `bash` job, 20 a `task` and 1 an `eval`, so the
+    translation filters `details.jobs[].type == "task"`; mining matches a
+    hand-back by its launch's tool-use id or a tool result's `agentId`,
+    while omp's notice names the task and one omp `task` call becomes
+    several `Agent` blocks sharing one call id, so a digest needs omp task
+    names mapped to their launches first
   - done when a test over a hand-written omp transcript fixture, in the
     shape of omp's lines and holding no real session text, with an async
     launch and its `async-result`, passes, seen red; and an omp checkpoint
@@ -420,6 +445,13 @@ reachable and as dependable under omp as under Claude Code.
     `PI_SESSION_ID`, not the `session_stop` event's id, which omp 19.4.9
     replaces with a fresh UUID on a context reset (read from its bundle, not
     seen live), and say which id `--replay` matches its Stops against
+  - next: grill at pickup what records a Stop: ele events are derived from
+    transcripts at sync and no hook writes one, and `ele stop-check`
+    already runs on every omp Stop, so the binary could record it with no
+    `ele.ts` change; and whether replay reads omp subagent edits from
+    `<stem>/*.jsonl` as the live hook does (cmd/ele `stopreplay.go` reads
+    only `subagents/agent-*.jsonl.gz`), without which it cannot agree with
+    the hook on every Stop (premise check, 2026-12-28)
   - done when `task check FORCE=1` passes with tests, seen red, for the
     logged Stop and for replay reading it; and `--replay` over omp sessions
     made after the change, under the live-check Decision, agrees with the
@@ -430,6 +462,12 @@ reachable and as dependable under omp as under Claude Code.
       `docs/commands.md` for any new command, updated; design.md records
       that omp's `snapcompact` and `handoff` methods, `/handoff` among them,
       ignore it
+  - next: grill at pickup what tells the command the handoff this session
+    took up: `notes.MarkShown` stores only a time, with no session, so it
+    needs a record linking a session to a handoff (a change to design.md's
+    Session handoff, which the compaction Decision keeps unchanged) or a
+    reading of the `ele-session-start` message in the compacting messages
+    (premise check, 2026-12-28)
   - done when `task check FORCE=1` passes with the new tests seen red, and
     in a live omp session per the live-check Decision, started on a handoff
     written for it and with an active plan, a `/compact` gives a summary
@@ -442,6 +480,14 @@ reachable and as dependable under omp as under Claude Code.
       steps; `ele:checkpoint` and pickup propose one progress line from
       them; design.md's Plans and `docs/plans.md` say how to set
       `todo.backend`
+  - after: 2027-01-07
+  - as of 2026-12-28: the checkpoint's progress-line proposal changes the
+    checkpoint's flow, so it waits past cost-after and edit-trial-result's
+    windows (ele-direction D12); D1 has progress lines written only through
+    `ele plan progress`, not built yet
+  - next: grill at pickup what records "the picked-up item": `ele plan` has
+    no pickup command and nothing outside a run tab marks an item picked up
+    (premise check, 2026-12-28)
   - done when `task check FORCE=1` passes with tests, seen red, that the
     backend registers no `apply`, records nothing with no pickup in hand,
     and records a completed step against the picked-up item; and in a live
@@ -457,6 +503,21 @@ reachable and as dependable under omp as under Claude Code.
     item, the `ask` form showing the options in order with the answer
     reaching the skill, and a path that fails fixed in this item or written
     to the Inbox, dated
+- [ ] test-omp-flake: `task test-omp`'s start-block test, omp/ele.test.ts "a
+      new session gets ele's start block and the user its message", passes
+      reliably from an agent session
+  - as of 2026-12-28: from the inbox (2026-12-27, from super-agent
+    run-comments' checkpoint gate): it timed out at 5000 ms with `sent`
+    empty, ele's `ele-session-start` message never sent, in two of three
+    runs that day, once in a full gate round and once in a clean `git
+    archive` export of e899ec3 with nothing else running; the third, a full
+    round at a2a2e7b, passed 19 of 19. An earlier timeout was put down to
+    load (load average about 8.5, 2026-12-18), which the clean export run
+    does not fit
+  - done when a loop that goes red on the timeout shows its cause, written
+    here; the cause is fixed, or the limit raised with the cause named in
+    the test; and ten consecutive `task test-omp` runs from an agent session
+    pass
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/omp-support.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan
@@ -464,14 +525,10 @@ reachable and as dependable under omp as under Claude Code.
 
 ## Inbox
 
-- 2026-12-27, from super-agent run-comments' checkpoint gate: `task test-omp`
-  is intermittent. omp/ele.test.ts "a new session gets ele's start block and
-  the user its message" timed out at 5000 ms with `sent` empty, ele's
-  `ele-session-start` message never sent, in two of three runs that day: once
-  in a full gate round, once in a clean `git archive` export of e899ec3 with
-  nothing else running; the third, a full round at a2a2e7b, passed 19 of 19.
-  A slow start or a race in it, not checked; CI's `test-omp` may flake on
-  main
+- 2026-12-28, from a plan audit, an open question of 2026-12-17 (omp
+  19.6.1): on ele's omp inherit path a session model id holding a colon, a
+  Bedrock id ending `-v1:0`, becomes `provider/id:0:high`; how omp parses
+  that suffix is not checked
 
 ## Out of scope
 

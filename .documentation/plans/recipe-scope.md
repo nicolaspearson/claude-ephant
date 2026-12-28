@@ -81,14 +81,18 @@ repository and fits the start block to the limit in every project.
   link is `<root>/.claude/skills/<name>` pointing outside the repository, from
   the root, a subdirectory or a linked worktree, and whether omp reads a
   repository's `.claude/skills`; skill-link-probe checks it
-- As of 2026-12-15: cmd/ele `writeSessionStart` prints handoffs, plans, spec,
-  run, reminders and due candidates before the notes, and only `writeNotes`
-  takes the room left of `blockBudget` (9,500 UTF-16 units). Some of those
-  sections have caps of their own: due candidates show 3 then a count
-  (`candidateSection`), a lone plan's body `planBodyBudget` and each run's
-  body `runBodyBudget` (2,000 bytes each); handoffs, the list of several
-  plans, reminders and the number of runs have none, and a lone handoff is
-  marked shown when printed (`handoffSection`). Inline start blocks measured
+- As of 2026-12-28: since 0066e46 (2026-12-18, outside this plan) cmd/ele
+  `writeSessionStart` fits every section to a room inside `blockBudget`
+  (9,500 UTF-16 units): `planRoom`, `specRoom`, `runRoom`, `reminderRoom`
+  and `candidateRoom`, with `notesFloor` held back for the notes and the
+  handoffs taking what is left; `fitList` prints whole entries, then a
+  count and the listing command, and a lone handoff too long for its room
+  is listed and not marked shown (`handoffSection`); the user's copy drops
+  its colour past the budget (`userMessage`). design.md's SessionStart
+  injection describes it
+- As of 2026-12-15, before 0066e46: only `writeNotes` took the room left of
+  `blockBudget`; handoffs, several plans, reminders and runs had no cap, and
+  a lone handoff was marked shown when printed. Inline start blocks measured
   8,546 to 9,441 characters in six sessions across five projects; in
   hyve-acquisition-gateway-api they reached 16,576 to 31,377 (up to 17
   handoffs at 15,433 characters, 15 plans, 8,399 of reminders), and Claude
@@ -171,35 +175,18 @@ repository and fits the start block to the limit in every project.
   fits the budget. Should a cap still leave recipes listed by name only, the
   recipe items stop for the user's ruling, since the budget is shared with
   skills ele does not control; start-block-budget does not wait
-- The start block fits by one budget over every section, overturning the
-  spec's rulings that reminders sit outside the notes budget (Reminders),
-  that handoffs list in full (Session handoff), and that a plan's lines are
-  uncut by the notes budget (Plans): what was dropped is no longer silent but
-  a count and the command that lists it. The budget holds both copies, the
-  model's `additionalContext` and the user's `systemMessage` with its ANSI
-  codes, and the lines `sessionStart` writes before the block (the compaction
-  line, the move notice, a failed background sync); as of 2026-12-15, not
-  checked, whether Claude Code saves an oversized `systemMessage` to a file
-  or measures each field apart. One cut serves both copies, so each lists the
-  same entries. The lines telling the session what to do (ask before
-  starting, ask which handoff, the reminders' and candidates' instructions, a
-  coordinator's way back to `/ele:super-agent`), the candidate count line and
-  the review nudge dated-candidates adds inside the reminders section are
-  reserved first and never cut. Sections then keep their order and their own
-  caps (a lone plan's body, each run's body, candidates' 3 and their count);
-  each section first gets a floor, its first entry in its own order, so due
-  reminders and the next plan item still show while handoffs pile up; then
-  each takes what more it needs while room remains, the notes last, and a
-  section
-  that would pass the room prints what fits in its own order (handoffs and
-  several plans newest first, reminders soonest due, candidates oldest
-  first, runs as listed), then how many it left out and its listing command
-  (`ele handoff list`, `ele plan list`, `ele reminder list`,
-  `ele run status`, `ele context` for notes; the spec section, paths only, a
-  count). A handoff body prints whole or not at all, and one left out is not
-  marked shown
-  - rejected: a fixed cap per section, because several full sections together
-    can still pass the limit
+- The start block fits by one budget split into a fixed room per section,
+  as 0066e46 built and design.md's SessionStart injection holds: each
+  section prints what fits in its room in its own order, then how many it
+  left out and its listing command, the notes keep their floor, and the
+  handoffs take what is left. A handoff body prints whole or not at all,
+  and one left out is not marked shown. The model's and the user's copy
+  both stay within the budget; Claude Code previews each hook output field
+  apart past 10,000 characters (as of 2026-12-18, Claude Code 2.1.345)
+  (ruled 2026-12-28, at the plan audit, over this plan's earlier floor-then-
+  fill design)
+  - rejected: floors then fill over one shared budget, the earlier design,
+    because the rooms already shipped with tests and fit the block
   - rejected: cutting a handoff's body and keeping it pending, because the
     user writes a handoff to be read whole
 
@@ -292,22 +279,23 @@ repository and fits the start block to the limit in every project.
   - blocked: recipe-desc-measure
 - [ ] start-block-budget: ele's start block fits Claude Code's hook output
       limit whatever its sections hold
+  - as of 2026-12-28: 0066e46 built the rooms with
+    `TestWriteSessionStartFitsEverySectionToTheBlock` (7 handoffs),
+    `TestWriteSessionStartFitsHandoffsToTheRoomLeft` and
+    `TestHandoffSectionListsALoneHandoffTooLongToShowOnce`; what is left is
+    below. The review nudge landed in a4cdb86 inside `reminderRoom`
   - done when a cmd/ele test, seen red, has `writeSessionStart` keep both the
     model's and the user's copy within `blockBudget` given 17 handoffs, 15
     plans, several live runs, spec lines, 8,400 characters of reminders, due
-    candidates and open questions together, and again given one lone handoff
-    larger than the room, each section keeping its floor, each section past
-    the room printing what fits in
-    its own order, how many it left out and its listing command, the reserved
-    lines kept, no handoff body cut and none left out marked shown; a fresh
-    session in hyve-acquisition-gateway-api on the built binary gets both
-    copies inline, their sizes and each section's size dated here; and the
-    design spec's SessionStart injection, Reminders, Session handoff and Plans
-    sections and docs/handoffs-and-reminders.md describe the one budget
-  - after: 2026-12-21
-  - as of 2026-12-15: dated-candidates/review-nudge, rex-mode/rex-narrow-start
-    and rex-mode/rex-ask-start also change the start block; whichever lands
-    later fits the others' lines inside the budget
+    candidates and open questions together, and again, through
+    `writeSessionStart`, given one lone handoff larger than its room, listed
+    and not marked shown; a fresh session in hyve-acquisition-gateway-api on
+    the built binary gets both copies inline, their sizes and each section's
+    size dated here; and design.md's SessionStart injection and
+    docs/handoffs-and-reminders.md still describe the rooms
+  - as of 2026-12-15: rex-mode/rex-narrow-start and rex-mode/rex-ask-start
+    also change the start block; whichever lands later fits the others'
+    lines inside its room
 - [ ] Fold each Decision through
       `/ele:plan-audit close .documentation/plans/recipe-scope.md`, then what
       this plan built and its out-of-scope lines as `Not doing:` into the

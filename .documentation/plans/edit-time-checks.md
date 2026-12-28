@@ -325,16 +325,15 @@ The code and the tools:
   input, and that path's cost is measured under a limit the user sets before
   the `hooks.json` entry lands: the process started after every batch is the
   cost gate-sessions would not pay unmeasured
-- The trial starts after checkpoint-cost's cost-after has read its 14 days, so
-  neither plan's change moves the other's numbers. The baseline is the 14 days
-  before the option is turned on; both windows are read by one command, over
-  the repositories the hint log shows the hook ran in during the trial. The
-  2026-12-16 reading above is the earlier, rougher one
-  - as of 2026-12-18: the option went on for the personal owner that day,
-    before cost-after has read its 14 days, so this ordering no longer holds
-    and cost-after's window may hold hinted sessions; ruled by the user that
-    day: cost-after names the option among the reasons outside its plan for
-    what moved, and those sessions stay in
+- The trial runs from 2026-12-18, when the option went on for the personal
+  owner, overlapping checkpoint-cost's cost-after window rather than following
+  it; cost-after names the option among the reasons outside its plan for what
+  moved, and those sessions stay in (ruled by the user 2026-12-18, written
+  under checkpoint-cost/cost-after). The baseline is the 14 days before the
+  option is turned on; both windows are read by one command. The 2026-12-16
+  reading above is the earlier, rougher one
+  - rejected: starting the trial after cost-after's 14 days, the first
+    ordering, because the option went on before cost-after's window opened
   - as of 2026-12-26: the hyve owner has the option too, in effect since
     2026-12-18; ruled by the user that day, the trial reads the repositories
     edit-trial-start names, not every repository the hint log shows
@@ -1207,18 +1206,24 @@ The code and the tools:
     hint in a real omp session, and design.md's Integration names the handler;
     or the user has ruled the hook retired and this item is moved to Out of
     scope
+- [ ] ci-form-advice: the checkpoint skill's `references/CI.md` tells a
+      session to store a type-checking linter (staticcheck, `go vet`) in
+      its package form, never a file form, and to leave out a linter CI
+      runs with `allow_failure` or at warning level
+  - as of 2026-12-28: from the inbox (2026-12-26, from edit-trial-start's
+    hyve comparison): CI.md led a session to store a staticcheck file form,
+    which compiles one file alone and reports a sibling's identifiers
+    undefined, and says nothing of linters CI does not fail on, whose hints
+    flag what CI never fails on
+  - blocked: edit-trial-result; the trial may retire the lint check
+  - done when CI.md states both rules, and a fresh `ele checkpoint ci` in
+    the hyve repository that stored the file form stores the package form
 - [ ] Fold each Decision through `/ele:plan-audit close
       .documentation/plans/edit-time-checks.md`, then what this plan built and
       its out-of-scope lines as `Not doing:` into the spec, run `ele plan done
       .documentation/plans/edit-time-checks.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-26, from edit-trial-start's hyve comparison: the checkpoint skill's
-  `references/CI.md` led a session to store a staticcheck file form, which
-  compiles one file alone and reports a sibling's identifiers undefined, and
-  says nothing of linters CI runs with `allow_failure` or at warning level,
-  each hinting what CI never fails on
 
 ## Out of scope
 
