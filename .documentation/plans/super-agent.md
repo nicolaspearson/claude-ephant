@@ -3488,6 +3488,14 @@ auto-pilot that answers what the spec already settles.
 
 ## Inbox
 
+- 2026-12-28, from a plan candidate review: make ele run tabs under
+  auto-pilot commit in the same turn as their report, or let the coordinator
+  ring a reported, uncommitted tab with a commit nudge, because in the
+  Console 2026 run most tabs stopped between report and `ele run commit` and
+  the user had to commit each by hand in its window, which stalled checkouts
+  and alignment; that breaks `two-repo-run`'s done-when, under which the
+  user types no commit
+
 ## Out of scope
 
 - omp tabs: `spawn` refuses omp; no omp-support action adds the tool-call
