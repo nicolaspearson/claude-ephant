@@ -25,6 +25,30 @@ Twelve pickup sessions, covering 24 item cycles from 2026-12-23 to 2026-12-27, t
 
 Plan-file edits took 5% of agent time, although a cycle makes 15.8 of them. The checkpoint that writes a tick runs a median 8.3 minutes to the tick question, then the user takes a median 3.5 minutes to answer. Another 7.9 minutes run from the answer to the log.
 
+How it was measured, so a later run can repeat it:
+
+- **Sessions:** every main transcript of claude-ephant started 2026-12-23 to 2026-12-27 with a typed `/ele:plan` that had no `new`, `convert` or `run tab` argument and ran at least one `ele checkpoint log`, excluding sessions still live while measuring. A cycle runs from a typed `/ele:plan` to the next typed `/ele:` command other than `/ele:checkpoint`, and only cycles reaching a checkpoint count: 24 cycles in 12 sessions.
+- **Agent time:** each gap between main-thread timestamps gets one label. A gap with a question pending is ask wait. A gap ending at a typed prompt, or after a turn end, is idle. A gap with a tool pending is that tool's execution. A gap ending at a subagent's notification while the main thread waits is agent wait. Anything else is model generation, charged to the tool call it produced. Ask wait and idle are left out.
+- **Phases:** run in order, each marker counting only from the phases named here, so pickup's own `ele plan show` starts no tick phase. Premise starts only from pickup, work only from pickup or premise, tick only from first review, re-review only from first review or tick, close only from first review, tick or re-review; a first-review marker after the log starts a new first review, and a typed `/ele:checkpoint` starts one from any phase. Two markers go back during close: a plan-file edit returns to tick, a re-review launch to re-review. The markers:
+  - pickup: the typed `/ele:plan`;
+  - premise: the first explorer launch;
+  - work: the first edit to a non-plan file, or a test;
+  - first review: the checkpoint skill, `ele checkpoint scope` or `freeze --start`;
+  - tick: `ele plan list` or `show`, `ele run tab`, or a tick question;
+  - re-review: `ele checkpoint hash`, a second freeze or a re-review launch;
+  - close: `ele checkpoint commits` or `record`, or `ele run report`;
+  - after: `ele checkpoint log`.
+- **Corrections:** shell runs inside checkpoint phases, such as the live runs a done-when asks for, count as work. Subagent transcripts' own timestamps were unreliable as durations, so agent time comes from the main thread's waits. Waits are counted whole in each session, not divided between sessions run in parallel.
+
+The baseline's median minutes per cycle, by phase: pickup 0.9, premise 2.7, work 4.8, first review 6.4, tick 0.3, re-review 7.3, close 0.5, after 0.6.
+
+Section 2's two run baselines:
+
+- **Plan-only commits:** `git log --since=60.days --no-merges --name-only`, run on 2026-12-27, in each checkout a run ledger's `spawn` event names, 10 repositories; a commit is plan-only when every path it changes is under `.documentation/plans/`.
+- **Alignment tabs:** every `spawn` event the run ledgers held, 2026-12-12 to 2026-12-27; one carrying a `plans` key counts as an alignment tab, any other as an item tab.
+
+A re-run counts the same things from the release's date: the commits since it and the spawn events since it.
+
 ### 2. ele's own machinery produces much of the docs work
 
 - **Plan-only commits:** across the 10 repositories super-agent runs touch, 803 of 2,025 non-merge commits (40%) changed only `.documentation/plans/`. Of the 615 commits run tabs made, 329 (53%) were plan-only.
