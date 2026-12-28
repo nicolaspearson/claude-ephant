@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.11.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.10.0...v1.11.0) (2026-12-28)
+
+
+### Features
+
+* **audit:** plan-audit and ticket-audit ask through the question tool and raise no notes ask; rex-mode logs rex-ask-audits progress ([ed49bbc](https://github.com/nicolaspearson/claude-ephant/commit/ed49bbc89ecbeb38d9868d675ccb4c3006c5b22c))
+* **checkpoint:** ele checkpoint stats --classes counts the mechanical classes, --project keeps one project, and log writes each gate finding's kind ([524c949](https://github.com/nicolaspearson/claude-ephant/commit/524c949fdf1feed41ea2bd1dfe785970e1a25d99))
+* **checkpoint:** the gate clears done words that claim nothing, and reads git -C commits and one-word reports ([b5042a7](https://github.com/nicolaspearson/claude-ephant/commit/b5042a7462d6cd30e3688e32d6e5d5b96a04af3a))
+* **checkpoint:** the gate records each line it cleared in a reply with no claim, and ele checkpoint cleared lists them ([e093e34](https://github.com/nicolaspearson/claude-ephant/commit/e093e34dcba7351bd45c101fd81d61eaaedc7112))
+* **checkpoint:** the gate's block names the line it read as a done claim, recorded on hook-block as claimLine ([357a5dd](https://github.com/nicolaspearson/claude-ephant/commit/357a5dd86f5f1efd66e36cbe17af7b791cf0a548))
+* **forget:** a forget that brings back a plan candidate says a finished one closes with a Done: decision; plan-audit and remember name the Done: form; dated-candidates candidate-close ([01ad21b](https://github.com/nicolaspearson/claude-ephant/commit/01ad21b9a7e91110c49d0b26b991ab8186178017))
+* **plan-audit:** drafts mode takes the loop's settled findings, passed by the Audit step from pass 2 and convert's re-audit ([a2a2e7b](https://github.com/nicolaspearson/claude-ephant/commit/a2a2e7b08255a1e575deba7f7c232b0aeaaf5bf0))
+* **plan:** ele plan audit-gate refuses a review loop's plan reviewers when the previous pass ran no plan-audit drafts call with settled; plan-review-asks logs audit-each-pass progress and adds draft-code-read ([c01d286](https://github.com/nicolaspearson/claude-ephant/commit/c01d286b221002bbfd3d58886a0c0b3c561106cb))
+* **plan:** the review loop asks open blockers and majors after passes 1 and 2, the latest settled line wins, and a deferred finding holds no pass ([d56d7fb](https://github.com/nicolaspearson/claude-ephant/commit/d56d7fb9a5043e002ea835e5166f123df942df24))
+* **plan:** the review loop's rounds show each draft's diff as its hunks with unchanged lines cut, then the diff's path ([7ff2851](https://github.com/nicolaspearson/claude-ephant/commit/7ff28516d8e754ff38d97968dbd522f33ac70acb))
+* **run:** ele run close closes a tab gone on past its short commit and stopped beside its own launch; the coordinator offers it; super-agent ticks close-gone-on ([b8af02b](https://github.com/nicolaspearson/claude-ephant/commit/b8af02b3329802000bfe70b55e8d1e33ed7305c6))
+* **run:** ele run status --tab shows a tab's ele run left ruling; run status help names it; super-agent ticks tab-left ([76b0295](https://github.com/nicolaspearson/claude-ephant/commit/76b02955b2b43a8e8571d978bf16c6c900295b0f))
+* **run:** ele run status shows a tab's ele run left ruling; super-agent ticks status-left ([ce914f2](https://github.com/nicolaspearson/claude-ephant/commit/ce914f2ee264973df1976b6d0362f23a17578dda))
+* **run:** ele spec check --run refuses a plan's open item under no group, a one-item group with no test steps owes no pass, and the plan and spec skills write walk groups; super-agent ticks batched-walks ([ff04c05](https://github.com/nicolaspearson/claude-ephant/commit/ff04c05da7f8dc1b83f4ea37c6feee5abe3196be))
+* **run:** under auto-pilot a tab commits work short of done or after its tick with no yes ([697d977](https://github.com/nicolaspearson/claude-ephant/commit/697d977a0bfa09687458dc54837a76ec31f97587))
+* **self-audit:** the skill gives every gate block the cause of the line it fired on, bounds its window by an end day, and reads replies and cleared lines ([4d94bc6](https://github.com/nicolaspearson/claude-ephant/commit/4d94bc610c06a4010053a29b7c5f485150893db3))
+* **sessionstart:** the owner's candidate review nudge carries due plan candidate counts per project, shows first and with reminders off; dated-candidates review-nudge ([a4cdb86](https://github.com/nicolaspearson/claude-ephant/commit/a4cdb86676b71696748b9f487a1e1a6e800cc534))
+
+
+### Bug Fixes
+
+* **checkpoint:** ele checkpoint stats --project counts only that project's temp-directory runs, and the unreadable line says it covers the whole log ([4982b52](https://github.com/nicolaspearson/claude-ephant/commit/4982b5208bcf77961aefdde24495800760dfdb51))
+* **plan-audit:** triage names the other three dispositions for Other; rex-mode ticks rex-ask-audits ([961f47f](https://github.com/nicolaspearson/claude-ephant/commit/961f47f943ef9bd6c66bf91d4707d90be3b51efe))
+* **run:** keep a run commit as the tab's own when its time read or event append fails ([377fb0e](https://github.com/nicolaspearson/claude-ephant/commit/377fb0e976c8a89743c293447853ef6b88f57554))
+* **run:** read a tab gone on past its short commit as working beside a launch it started since ([2fd995f](https://github.com/nicolaspearson/claude-ephant/commit/2fd995f2d459bfb285a9f0c79061b5f292120828))
+* **run:** refuse a commit in a checkout past the checkpoint's path cap, naming the count and the cap ([04cbaa5](https://github.com/nicolaspearson/claude-ephant/commit/04cbaa53e67e4b03cf0150179133984b674562d3))
+* **run:** the ele run left ruled refusal says it for one path and is built in unsettled; super-agent says once in this session; super-agent ticks left-polish ([b64b3b7](https://github.com/nicolaspearson/claude-ephant/commit/b64b3b782c27ab4a8f281680927a3ca76b375a06))
+
 ## [1.10.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.9.0...v1.10.0) (2026-12-23)
 
 
