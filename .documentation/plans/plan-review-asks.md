@@ -806,6 +806,24 @@ the next pass review the answer and lets the loop stop at pass 2.
     inspects a Skill call, that Skill events carry no attributes, or that
     `transcript_path` in PreToolUse input is not checked (the hooks docs list
     it; a live check is still owed)
+  - as of 2026-12-28, premise check at c01d286: the claims hold. `cmd/ele`
+    `auditGateReason` and `plan audit-gate`'s help name the rule; hooks.json
+    runs `ELE_HARNESS=claude ele plan audit-gate || exit 1` on `Agent|Task`;
+    `index.Version` is "20"; TestPlanAuditGateRefusesAPassWhoseAuditIsMissing
+    and TestPlanAuditGateFailsOnInputItCannotRead exist. A transcript unread
+    in 3 seconds prints nothing, so the launch runs: a live run seeing no
+    refusal proves nothing alone, only a pass with its Skill call does. The
+    `audit-skill-each-pass` grader is
+    `plugin/evals/plan-new-review/graders/audit-skill-each-pass.md`
+  - after: 2026-12-29 14:00Z
+  - as of 2026-12-28: live run held until the weekly limit resets, the
+    session's banner showing 89% used. Stage the repo by copying
+    `plugin/evals/plan-new-review/scaffold.sh`'s files only, from
+    `cat > go.mod` on: run whole it overwrites the real data directory's
+    owner-map.json and config.json. Prompt: the case's, minus its
+    AskUserQuestion sentence, answering each picker with its first option.
+    The session starts in auto mode, where an `ele:` agent launch may get no
+    verdict, since `ele subagent-model` rewrites its input after review
   - next: `task install`, then a live `/ele:plan new` in a Rex window with the
     clone's plugin, checking one plan-audit Skill call per pass, `settled`
     from pass 2, no refusal of a correctly audited pass, and the round diff in
