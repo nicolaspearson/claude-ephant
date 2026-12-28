@@ -3495,6 +3495,20 @@ auto-pilot that answers what the spec already settles.
   the user had to commit each by hand in its window, which stalled checkouts
   and alignment; that breaks `two-repo-run`'s done-when, under which the
   user types no commit
+- 2026-12-28, from a coordinator's resume report: make `ele run mode`
+  skip the Git-rule exception wording on an auto-pilot grant when a rules
+  file `ele checkpoint conventions` finds already names `ele run commit`,
+  because it prints on every grant, resumes included, the super-agent skill
+  relays it as printed, and the user's global CLAUDE.md already holds it, so
+  each resume repeats a rule already written; `docs/super-agent.md` says ele
+  reads no rules file, which `ele checkpoint conventions` now does, and the
+  spec `.documentation/specs/super-agent.md`, in its paragraph The wording,
+  rules it out because prose in a rules file is no switch a binary reads,
+  the file differs by profile, and another user may hold no such rule,
+  though `ele run spawn` and `ele run align` now refuse a tab on another
+  profile where the launcher names one or a started tab shows one; settle which
+  rules files to read, the global one or each plan checkout's too, since
+  tabs load their own repository's
 
 ## Out of scope
 
