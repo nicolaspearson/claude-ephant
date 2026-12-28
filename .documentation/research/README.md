@@ -17,6 +17,16 @@ re-check a claim before building on it.
 - [synthesis.md](synthesis.md): a second pass over the three, with verdicts
   on their load-bearing claims, what they missed, where they conflict, one
   ranked list and their open questions merged.
+- [ele-improvements.md](ele-improvements.md): where ele's experience,
+  feature set and performance could improve, read against Claude Code's
+  current hook, skill, plugin, memory and agent-team features.
+- [harness-landscape.md](harness-landscape.md): the extension points of
+  Claude Code, omp, Codex CLI, Gemini CLI and OpenCode, which are shared
+  standards, and what OpenAI's and Anthropic's prompting guides say about
+  following long procedures.
+- [ele-direction.md](ele-direction.md): the item lifecycle timed, complexity
+  against value and harness coupling, the pattern under them, and eleven
+  decisions with options and recommendations.
 
 ## Sources
 
