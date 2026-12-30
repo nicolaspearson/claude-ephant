@@ -420,8 +420,9 @@ reachable and as dependable under omp as under Claude Code.
 - [ ] async-results: translate omp's `async-result` custom message in
       `internal/transcript` `customMessage` as the agents' hand-back, with
       design.md's Transcripts and Mining updated
-  - blocked: the trim plan's cut of `ele mine` and `internal/mining`
-    (ele-direction D8), after which the user rewords this done-when (D14)
+  - blocked: trim/cuts
+  - once trim/cuts lands, the user rewords this done-when (ele-direction
+    D14)
   - as of 2026-12-28: of 71 `async-result` lines in omp's session files, 50
     hand back a background `bash` job, 20 a `task` and 1 an `eval`, so the
     translation filters `details.jobs[].type == "task"`; mining matches a
@@ -480,6 +481,7 @@ reachable and as dependable under omp as under Claude Code.
       steps; `ele:checkpoint` and pickup propose one progress line from
       them; design.md's Plans and `docs/plans.md` say how to set
       `todo.backend`
+  - blocked: plan-status/veto-list
   - after: 2027-01-07
   - as of 2026-12-28: the checkpoint's progress-line proposal changes the
     checkpoint's flow, so it waits past cost-after and edit-trial-result's

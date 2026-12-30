@@ -1,0 +1,345 @@
+---
+kind: plan
+created: 2026-12-30
+spec: .documentation/specs/super-agent.md
+programme: claude-ephant:.documentation/specs/ele-direction.md
+---
+
+# run-dispatch
+
+## Why
+
+Super-agent runs opened 1,133 alignment tabs against 306 item tabs as of
+2026-12-27, and 92% of the verdicts were holds; the coordinator reloads a
+Judge of about 2,210 words on every wake, and the run family's fix rate was
+41%. This plan moves dispatch into the binary, `ele run wait` printing each
+event's next `ele run` command and the message for the user, with
+auto-pilot's eligibility as tested code; runs alignment only at boundaries;
+replays the recorded verdicts to measure a pre-filter that records holds
+without a session; and builds that pre-filter only on the user's ruling.
+
+## Requirements
+
+- R3: super-agent spends its sessions on outcomes, not on re-reading plans
+  - done when a live run records holds without opening a tab for a commit
+    that touches nothing a tied plan cites, opens alignment only at
+    boundaries, and `ele run wait` prints each event's next `ele run`
+    command and message for the user; the replay of the recorded verdicts
+    has its hit rate, and how many of the 184 misaligned verdicts the rule
+    would have held, written in the plan, and the user ruled on building
+    the pre-filter with both in hand
+
+## Context
+
+- As of 2026-12-30: cmd/ele `waitRun` prints internal/run `Attention`'s
+  lines, one per event kind (`misaligned:`, `commit:`, `refused:`,
+  `gone:`, `permission:`, `question`, `report from`) and per tab condition
+  (`stale:`, `idle:`), plus `closed:` lines and a `Notes:` block. No line
+  carries a next `ele run` command or a message for the user. Some kinds
+  have no `ele run` step: a `permission:` line is the user's to answer in
+  the tab, and `gone:` and the stale lines end in a question to the user
+- As of 2026-12-30: the Judge is `plugin/skills/super-agent/SKILL.md`
+  `## 3. Judge`, about 2,213 words of the skill's 6,362. Its auto-pilot
+  eligibility is a paragraph and nine bullets there; cmd/ele `autoPilotMay`
+  already refuses a commit question, a multi-select, an answer without a
+  recommendation or `--cite`, a non-recommended answer without `--cite`, an
+  answer no option holds, a `--cite` naming no requirement or decision, and
+  any answer once the spec's hash differs from `ModeHash`. Prose only: the
+  bullets on push or deploy, evidence, a refused commit, staying inside the
+  item, ambiguity, a question asking leave to skip a test, gate or review,
+  and that no timeout, error or silence is an answer
+- As of 2026-12-30: alignment is per commit. internal/run `State.Alignment`
+  with `State.Overtook` makes a tied plan due on any landed commit until a
+  holds or ruled verdict answers for it, a verdict answering for every
+  commit recorded before it; cmd/ele `alignRun` opens a read-only tab per
+  checkout for a due plan and an `align-<n>` tab for a misaligned one;
+  `SKILL.md` `## 4. Align` runs `ele run align` at every wake. Readers of
+  `due` beside `alignRun`: cmd/ele `free`'s refusal, runhook's misaligned
+  delivery, `ele run status`'s Alignment section and `ele run queue`
+  through `owedAlignments`, `alignedRun`'s ruled path, which refuses a
+  plan not due and takes its commit from what is owed, and `Attention`'s
+  `misaligned:` line; `alignedRun` reads `State.Overtook` too. cmd/ele
+  `doneRun` checks no alignment, and `alignRun` refuses an ended run
+  (`liveRun`). internal/run parses no plan file:
+  cmd/ele records ties as an `EventTies` event (`planTies`, `recordTies`),
+  and internal/run `Landed` keeps only checkout, plan and sha
+- As of 2026-12-30: cmd/ele `alignedRun` appends an `EventAligned` event
+  with `Plan`, `Verdict` (`VerdictHolds`, `VerdictMisaligned`,
+  `VerdictRuled`), `Text`, `Commit`, `Checkout` (the judging tab's, or the
+  plan's for a ruling), `Path`
+  and `Hash` to `<data>/runs/<id>/events.jsonl` (internal/run `ledgerName`,
+  `Directory`). A commit event holds its sha, subject and checkout but no
+  paths. The counts 2,189 and 184 are the spec's, as of 2026-12-27; not
+  checked here
+- As of 2026-12-30: `.documentation/specs/super-agent.md` has no
+  `## Alignment` heading: alignment is the `**Alignment.**` paragraph under
+  `## Push queue`, ending "Nothing narrower is safe to derive: which of the
+  tied plans a commit touches is what the pass is for". internal/doclint
+  `Code` extracts paths and `pkg.Ident` citations from docs and specs
+
+## Decisions
+
+- D6: `ele run align` records holds without a session when a commit
+  touches nothing the plan cites: paths, `blocked:` targets, identifiers.
+  Alignment runs only at boundaries: when an item other plans wait on is
+  ticked, once per batch, or when `ele run done` is tried. The pre-filter
+  is built only once a replay of the 2,189 recorded verdicts has measured
+  its hit rate and how many of the 184 misaligned it would have held, and
+  the user has ruled on building it.
+  Reason: 92% of verdicts were holds, and fixing misalignments fed more
+  plan commits
+  - rejected: the super-agent spec's Alignment rule, "Nothing narrower is
+    safe to derive", and that only a read-only session records a verdict,
+    because the verdicts show most passes were derivable
+  - rejected: dropping alignment tabs, because drift between plans would
+    go unseen until pickup
+- D7: super-agent's Judge dispatch moves into the binary. `ele run wait`
+  prints each event's next `ele run` command and the message for the user,
+  and the auto-pilot eligibility rule becomes tested code. The skill keeps
+  only judgement calls. Reason: the run family's fix rate was 41% (30 of 73
+  commits) as of 2026-12-27, the Judge is about 2,210 words loaded on every
+  coordinator wake, and dispatch in the binary is a prerequisite for a
+  coordinator that is not Claude
+  - rejected: keeping the prose Judge, because its drift shows in that fix
+    rate
+- D13: run-dispatch's D7 and D6 items come before super-agent/two-repo-run
+  runs again. When this spec's plans are started, `/ele:spec plans`
+  proposes a `blocked:` line on two-repo-run naming those run-dispatch
+  items, written on the user's approval. The user rewords the super-agent
+  plan's Requirement 11 and two-repo-run's done-when when D6 lands. Reason:
+  a run before them tests a dispatch and an alignment rule about to change
+  - rejected: finishing super-agent's open items first, because their tests
+    of the prose Judge and per-commit alignment would go stale
+- D17: each item's done-when asserts behaviour at a boundary. The
+  programme's time effect is measured once, at R7, by the method
+  `.documentation/research/ele-direction.md` records; no new measuring
+  command is built. Reason: D8 moves self-measurement out of plan work, and
+  none of the outcome measures has an ele command today
+  - rejected: building measuring commands (a paths field in the checkpoint
+    log, a fix-kind field, a run statistics command), because
+    self-measuring code is what D8 trims
+- D20: each item updates the spec, the `docs/` page and any
+  `plugin/reference/` file that describe its behaviour in the same change,
+  each command or flag checked against `ele <command> --help`, as the
+  repository's CLAUDE.md requires; each plan under `## Plans` names its
+  pages, which the plan's draft carries into the items that change them.
+  Each plan's last item reads its pages, and `docs/` for any command it
+  changes, against a release carrying it, and lists the pages read and
+  fixed in the plan, catching a page an item missed; plan-status's read is
+  R7's, over R1 to R3. Reason: the same-change rule holds only where an
+  item knows which pages describe its behaviour
+  - rejected: a documentation item at the end of the programme, because
+    the docs would describe replaced behaviour for as long as D12 and
+    harness-pick hold items back, and items would leave their own updates
+    to it
+- This plan's pages, from the spec's Plans line:
+  `.documentation/specs/super-agent.md`, `docs/commands.md`,
+  `docs/plans.md`, `docs/super-agent.md`
+- A batch is a plan group: alignment runs when a group's last item is
+  ticked, and for a plan without groups when every action but the closing
+  one is ticked (ruled 2026-12-30, at the convert). Super-agent already
+  treats a group as a package and stops at its end for the user's pass. The
+  run's end is a boundary too, so no commit goes unaligned: `ele run done`
+  refuses while a tied plan has commits no verdict answers for, recording
+  that the end was tried so `ele run align` opens their passes, and an
+  abort leaves them listed in `ele run status --run <id>`. A plan whose
+  misaligned verdict stands stays due between boundaries, so the user can
+  rule it at any time (ruled 2026-12-30, in the review loop)
+  - rejected: once per `ele run wait` wake, because a busy run wakes often
+    and the count would stay near today's
+  - rejected: at each push-queue flush, because a run that pushes rarely
+    would drift unseen
+- A pass at a boundary answers for every commit landed for the plan since
+  its last answering verdict, and its prompt and plan-audit's alignment
+  text name that range, not the last commit alone. A run whose ledger
+  predates the change has its unanswered commits fall due at the first
+  boundary once `ele run align` or `spawn` records the group and waited-on
+  events
+- The pre-filter judges at a boundary, over every commit a verdict there
+  would answer for: those landed for tied plans since the plan's last
+  answering verdict. It records holds only when none of them touches what
+  the plan cites, as the plan stood at each commit. An identifier is what
+  internal/doclint `Code` would extract. `Code` reads only Go under `cmd/`
+  and `internal/` and errors where either is missing, so a checkout where
+  `Code` errors, or a plan with a backticked identifier-shaped span `Code`
+  does not read, is not pre-filtered: its tab opens. The replay measures
+  the same rule, from a script outside the repository, as D17 has no
+  command built for it
+- A coordinator meeting an older `ele` knows it by a wait line with no
+  message under it, since every line prints one after judge-dispatch and a
+  message-only line such as `permission:` prints no command by design; the
+  skill names the upgrade and stops. It raises no plugin minimum:
+  trim's handshake covers hook calls only, and the skill's own Bash `ele`
+  carries no handshake variable (ruled 2026-12-30, in the review loop)
+
+## Actions
+
+### Dispatch and boundaries
+
+Run `go test -count=1 ./internal/run/... ./cmd/ele/...`. With `dist/ele`
+from `task build`, load a fixture ledger, with no end event, into a
+scratch `ELE_HOME` and run `dist/ele run wait --for 1s`: each line prints
+its message, and its next `ele run` command where it has one. Feed the
+ledger a commit ticking no waited-on item and ending no group, then one
+ticking a waited-on item, then a group's last tick: `dist/ele run status`
+shows no plan due, the waiting plans due, the tied plans due; `dist/ele
+run done` then refuses while a plan has unanswered commits, and
+`dist/ele run align` after it opens each such plan's pass.
+
+- [ ] judge-dispatch: `ele run wait` prints, under each line, the message
+      for the user and the next `ele run` command where the line has one,
+      and cmd/ele `autoPilotMay` takes each eligibility bullet a rule can
+      decide; the Judge keeps only the judgement calls, each named
+  - The skill meets an older `ele` as this plan's older-`ele` decision
+    says; `ele run status` prints each open line's message and next
+    command too, so a coordinator resuming after `/clear` reads them there
+  - Pages: `plugin/skills/super-agent/SKILL.md` `## 1. Start or resume`,
+    `## 2. Wait` and `## 3. Judge`, `.documentation/specs/super-agent.md`
+    Tab hooks,
+    Coordinator, Auto-pilot and In the plugin, `docs/commands.md`
+    (`ele run wait`, `ele run answer`), `docs/super-agent.md`
+  - done when `task check FORCE=1` and `task audit` pass with a test per
+    line kind `Attention` prints, tab conditions, `closed:` lines and the
+    `Notes:` block included, each seen red, that `ele run wait` prints its
+    message and its next command where it has one, a test, seen red, that
+    `ele run status` prints the same for each open line, and a test per
+    eligibility rule moved into `autoPilotMay`,
+    each seen red; the plan lists each line kind as command printed,
+    message only or judgement kept, and each of the nine eligibility
+    bullets as moved or kept, with the reason for each kept; the Judge
+    section holds no dispatch an event's printed command already gives,
+    and the skill names a wait line with no message as an older `ele`; and
+    the pages listed describe it
+- [ ] boundary-align: a tied plan falls due only when an item other plans
+      wait on is ticked, a batch ends or `ele run done` is tried, and
+      `ele run align` runs at those boundaries over the commits each pass
+      answers for, `ele run wait` printing it as the next command only
+      there
+  - cmd/ele records the items other plans wait on and each group's items
+    as ledger events, as it records ties, since internal/run parses no
+    plan; internal/run `Landed` gains the committing tab's item and whether
+    the commit was short of done, set in `Fold`'s first commit event and
+    updated by its held-commit branch when `ele run commit`'s event comes
+    after the commit was recorded, so a short commit or an `align-<n>`
+    commit ticks nothing; `State.Alignment` and `State.Overtook` change,
+    and every reader of `due` follows (`alignRun`, `free`, runhook,
+    `owedAlignments` for `ele run status` and `ele run queue`,
+    `alignedRun`'s ruled path and its `Overtook` read, `Attention`);
+    `ele run done` refuses as this plan's batch decision says; the super-agent
+    spec's `**Alignment.**` paragraph is rewritten, its "Nothing narrower is
+    safe to derive" sentence gone
+  - Pages: `plugin/skills/super-agent/SKILL.md` `## 4. Align` and
+    `## 8. End`, `plugin/skills/plan-audit/SKILL.md` (the alignment pass's
+    range), `.documentation/specs/super-agent.md` Push queue, Run ledger
+    and In the plugin, `docs/commands.md` (Specs and runs, `ele run done`),
+    `docs/plans.md` (groups as alignment boundaries), `docs/super-agent.md`
+  - blocked: judge-dispatch
+  - done when `task check FORCE=1` and `task audit` pass with tests, each
+    seen red, that a commit ticking no waited-on item and ending no batch
+    makes no plan due, a short commit on a waited-on item makes none due,
+    a tick of a waited-on item makes each waiting plan due, a group's last
+    tick makes the tied plans due, the last open action of an ungrouped
+    plan's ticking does the same, a short commit recorded before its
+    `ele run commit` event ticks nothing, `ele run done` refuses while a
+    plan has unanswered commits and `ele run align` then opens each such
+    plan's pass, `ele run aligned … ruled` between boundaries is refused
+    for a plan with no standing misaligned verdict and accepted for one
+    whose misaligned verdict stands, `ele run wait` prints `ele run align`
+    under a boundary `commit:` line, a `misaligned:` line and a `closed:`
+    line and under no other `commit:` line, a pass's prompt names the
+    range of commits it answers for, and a ledger written before the change
+    folds with its unanswered commits due at the first boundary; the
+    spec's Alignment paragraph no
+    longer says nothing narrower is safe to derive; the pages listed
+    describe it; and the user has reworded the super-agent plan's
+    Requirement 11 and two-repo-run's done-when (D13)
+
+### Replay
+
+- [ ] verdict-replay: replay the recorded alignment verdicts against the
+      reference pre-filter, as this plan's pre-filter decision words it,
+      and bring the figures to the user for a ruling on building it
+  - From a script in the session scratchpad over
+    `<data>/runs/*/events.jsonl`, diffing each commit a verdict answered
+    for in the commit event's checkout, against the plan as of that commit;
+    nothing is added to the repository. The script matches identifiers by
+    a copy of internal/doclint `Code`'s rule, since a script outside the
+    module cannot import it; a verdict whose checkout makes `Code` error,
+    or whose plan holds an identifier-shaped span `Code` does not read,
+    counts as unreplayable. The hit rate is the share of the recorded holds
+    verdicts the rule would have recorded without a session. The recorded
+    verdicts answered for the commits landed before each tab opened,
+    usually fewer than a group's batch the rule will judge, so the hit rate
+    is an upper bound
+  - done when the replay's verdict count, its hit rate with the upper-bound
+    caveat beside it, how many of the misaligned verdicts the rule would
+    have recorded as holds, what was observed in them, with the full list
+    by commit and plan shown to the user from the scratchpad, how many
+    verdicts and how many of the misaligned could not be replayed, and the
+    rule as replayed (how a path, a `blocked:` target and an identifier are
+    matched) are written here, dated, and the user has ruled on building
+    the pre-filter with them in hand
+
+### Pre-filter
+
+Run `go test -count=1 ./cmd/ele/... ./internal/run/...`. With `dist/ele`,
+feed a scratch ledger a batch whose commits touch none of a tied plan's
+paths, `blocked:` targets or identifiers, then a batch where only an
+earlier commit touches a cited path: `dist/ele run align` records holds
+with no tab for the first and opens the tab for the second.
+
+- [ ] align-prefilter: at a boundary, `ele run align` records a holds
+      verdict without opening a tab when no commit it answers for touches
+      anything a tied plan cites, by the rule verdict-replay wrote
+  - A ruling against building it moves this item to Out of scope, drops it
+    from dispatch-live's `blocked:` line and dispatch-live's first clause
+    and from skill-budget/word-budget's `blocked:` line, and leaves R3's
+    first clause to the user to reword
+  - Pages: `plugin/skills/super-agent/SKILL.md` `## 4. Align` (what the
+    coordinator does with a holds recorded with no tab),
+    `.documentation/specs/super-agent.md` Push queue, Run ledger and In the
+    plugin, `docs/commands.md`, `docs/super-agent.md`
+  - blocked: verdict-replay, boundary-align
+  - done when `task check FORCE=1` and `task audit` pass with tests, each
+    seen red, that a batch touching none of a plan's paths, `blocked:`
+    targets or identifiers records holds with no tab, a batch whose
+    earlier commit touches a cited path while its boundary commit does not
+    opens the tab, a checkout where `Code` errors opens the tab, and a plan
+    with an identifier-shaped span `Code` does not read opens the tab; the
+    pages listed describe it; and the user has reworded the
+    super-agent plan's Decision that an alignment pass runs in a read-only
+    tab of its own
+
+### Dispatch, live
+
+- [ ] dispatch-live: a live super-agent run, with the clone's plugin and
+      build installed by the user, the coordinator loading the clone's
+      plugin, shows R3
+  - blocked: boundary-align, align-prefilter
+  - done when, in one live run over a spec the user names with two tied
+    plans in a checkout `Code` reads, read back from its ledger and the
+    coordinator's transcript, a batch touching nothing a tied plan cites
+    recorded holds with no tab opened, at least one alignment pass opened
+    at a boundary and none elsewhere, and `ele run wait` printed each
+    recorded event's message and its next command where it has one
+
+### Docs read
+
+- [ ] dispatch-docs-read: read this plan's pages, and `docs/commands.md`
+      for every `ele run` command the items changed (`wait`, `align`,
+      `aligned`, `answer`, `done`, `status`, `queue`), against a release
+      carrying dispatch-live's build, and fix each page an item missed
+  - blocked: dispatch-live
+  - done when the release read and the pages read and fixed are listed here
+
+### Close
+
+- [ ] Fold each Decision through
+      `/ele:plan-audit close .documentation/plans/run-dispatch.md`, then
+      what this plan built and its out-of-scope lines as `Not doing:` into
+      the spec, run `ele plan done .documentation/plans/run-dispatch.md`,
+      and delete this plan
+
+## Inbox
+
+## Out of scope

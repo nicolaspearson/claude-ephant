@@ -2848,6 +2848,7 @@ auto-pilot that answers what the spec already settles.
       and then on, with `run_commits` set and an installed ele and plugin
       holding this plan's work, the run including at least one held commit,
       one alignment pass and one `/clear` of the coordinator mid-run
+  - blocked: run-dispatch/judge-dispatch, run-dispatch/boundary-align
   - done when, read from the coordinator's and the tabs' transcripts, in both
     halves the user typed none of Requirement 10's prompts and no commit,
     no tab or coordinator ran a push or `rex capture`, each push command was

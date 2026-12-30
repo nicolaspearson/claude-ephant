@@ -1682,7 +1682,9 @@ quality held."
   (ruled 2026-12-16, from the research's merged questions)
 - Dropping the re-review or thinning review on small diffs: not on the
   evidence so far, a confirmed blocker or defect having come from 8% of small
-  re-reviews (ruled 2026-12-16, from the research)
+  re-reviews, wording-only fixes aside, which ele-direction's D4 drops and
+  rereview-scope builds (ruled 2026-12-16, from the research; narrowed
+  2026-12-30, from ele-direction's D4)
 - Stats share mode, check names printed without package paths: no effect on
   cost or exactness (ruled 2026-12-16, from the planning rounds)
 - A correction skill built on the category list: to be taken up once
