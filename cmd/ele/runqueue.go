@@ -86,7 +86,7 @@ func alignRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 	if err != nil {
 		return failRun(stderr, err)
 	}
-	// A commit made since the last status or wait is not in the ledger yet, and it is what makes a plan due.
+	// Commits made since the last status or wait are not in the ledger yet, and a boundary among them is what makes a plan due.
 	_ = ledger.RecordCommits(ctx, gate.directory, gate.state)
 	// Held from reading what is due to the last spawn event, so two aligns at once open no tab twice.
 	locked, unlock, err := gate.lock()
@@ -163,11 +163,10 @@ func alignRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wr
 		for at, owed := range one.due {
 			refs[at], named[at] = owed.ref, owed.ref+" is "+one.paths[at]
 		}
-		project, _, _ := strings.Cut(one.latest.From, "/")
-		// The tab is told where the commit is and each plan's ref: nothing it can run prints another project's checkout,
+		// The tab is told where each commit is and each plan's ref: nothing it can run prints another project's checkout,
 		// and ele run aligned takes the ref as the spec lists it.
-		prompt := fmt.Sprintf("/ele:plan-audit %s run tab %s of run %s: after commit %s in %s (%s), say whether each plan still holds: %s.",
-			strings.Join(one.paths, " "), tab, gate.id, short(one.latest.Commit), project, one.latest.Checkout, strings.Join(named, ", "))
+		prompt := fmt.Sprintf("/ele:plan-audit %s run tab %s of run %s: after %s, say whether each plan still holds: %s.",
+			strings.Join(one.paths, " "), tab, gate.id, passRange(locked.state.Landed, one.due), strings.Join(named, ", "))
 		opened, openErr := gate.openTab(ctx, locked, ledger.Event{Checkout: one.checkout, Deny: gate.denied(one.project), Item: alignItem, Landed: landed, Paths: one.paths, Plans: refs, Tab: tab}, prompt)
 		if openErr != nil {
 			return finish(openErr)
@@ -275,7 +274,7 @@ func alignedRun(_ context.Context, args []string, stdout io.Writer, stderr io.Wr
 		if !is {
 			return failRun(stderr, fmt.Errorf("%s is not due an alignment pass", ref))
 		}
-		event.Commit = owed.Commit
+		event.Commit, event.Landed = owed.Commit, owed.Ruled()
 		event.Checkout, event.Path = placedPlan(resolved.state, ref)
 	} else if at := resolved.state.Overtook(ref, opened); at >= 0 {
 		// A tab answers for the commit it was opened after, whatever has landed while it read.
@@ -423,6 +422,44 @@ func placedPlan(state ledger.State, ref string) (checkout string, path string) {
 		}
 	}
 	return "", ""
+}
+
+// passRange names the commits a pass over these plans answers for, in the order recorded, a checkout's together.
+func passRange(landed []ledger.Landed, owedPlans []owedAlignment) string {
+	answers := map[string]bool{}
+	for _, owed := range owedPlans {
+		for _, one := range owed.Range {
+			answers[one.SHA] = true
+		}
+	}
+	type checkoutCommits struct {
+		checkout string
+		project  string
+		shas     []string
+	}
+	var places []checkoutCommits
+	count := 0
+	for _, one := range landed {
+		if !answers[one.SHA] {
+			continue
+		}
+		answers[one.SHA] = false
+		at := slices.IndexFunc(places, func(place checkoutCommits) bool { return place.checkout == one.Checkout })
+		if at < 0 {
+			project, _, _ := strings.Cut(one.Plan, "/")
+			at, places = len(places), append(places, checkoutCommits{checkout: one.Checkout, project: project})
+		}
+		places[at].shas, count = append(places[at].shas, short(one.SHA)), count+1
+	}
+	named := make([]string, len(places))
+	for at, place := range places {
+		named[at] = fmt.Sprintf("%s in %s (%s)", strings.Join(place.shas, ", "), place.project, place.checkout)
+	}
+	word := "commits"
+	if count == 1 {
+		word = "commit"
+	}
+	return word + " " + strings.Join(named, "; ")
 }
 
 func planRefs(parsed spec.Spec) []string {

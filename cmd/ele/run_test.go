@@ -1441,6 +1441,29 @@ func TestRunWaitClosesAFinishedTabAndNoOther(t *testing.T) {
 	require.Len(t, launcher.closed, 2, "a tab is closed once")
 }
 
+func TestRunWaitNamesAlignUnderABoundaryAndAClosedLineWhileAPlanIsDue(t *testing.T) {
+	gateway, _, launcher := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	spawnTab(t)
+	require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}))
+	commit := boundaryIn(t, "t1", gateway, "endpoint.go", "feat: add the endpoint")
+	_, stderr, code := runSplit(t, "run", "status")
+	require.Equal(t, 0, code, stderr)
+	for _, event := range []ledger.Event{{Kind: ledger.EventStop, Tab: "t1"}, {Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"}} {
+		require.NoError(t, ledger.Append(directory, event))
+	}
+
+	stdout, stderr, code := shortWait(t, "--for", "2s")
+
+	require.Equal(t, 0, code, stderr)
+	align := waitNext("ele run align --run " + runTestID)
+	require.Contains(t, stdout, "commit: t1 "+commit[:7]+" feat: add the endpoint (a boundary)\n"+
+		waitTell("Tab t1's commit "+commit[:7]+" landed: feat: add the endpoint. It waits in the push queue. It ticks an item another plan waits on or ends its batch, so each plan tied to it is due an alignment pass.")+align)
+	require.Contains(t, stdout, "closed: t1 (gateway/checkout-flow add-endpoint)\n"+
+		waitTell("Tab t1's item gateway/checkout-flow add-endpoint is reported and committed, and its window is closed. A plan is due an alignment pass, which opens before that plan's next item.")+align)
+	require.Len(t, launcher.closed, 1)
+}
+
 func TestRunWaitClosesNoTabOnACommitEleRunCommitDidNotMake(t *testing.T) {
 	outside := ledger.Event{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}
 	told := "report from t1 (gateway/checkout-flow add-endpoint): Added the endpoint.\ncommit: t1 abc1234 feat: add the endpoint (made outside ele run commit)\nidle: t1 is idle, reported and not committed\n"
@@ -1704,6 +1727,9 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 	answer := ledger.Event{Answer: "Tea", By: "user", ID: "q1", Kind: ledger.EventAnswer}
 	asked := "question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\n" + waitTell("[q1 gateway/checkout-flow add-endpoint] Tea?") + waitNext("ele run answer --run "+runTestID+` q1 -- "<label>"`)
 	landed := "commit: t1 abc1234 feat: add the endpoint\n" + waitTell("Tab t1's commit abc1234 landed: feat: add the endpoint. It waits in the push queue.")
+	boundaryTell := " It ticks an item another plan waits on or ends its batch, so each plan tied to it is due an alignment pass."
+	boundary := "commit: t1 abc1234 feat: add the endpoint (a boundary)\n" + waitTell("Tab t1's commit abc1234 landed: feat: add the endpoint. It waits in the push queue."+boundaryTell) + waitNext("ele run align --run "+runTestID)
+	misaligned := "misaligned: notes/order-page, by t2: The page reads a field the endpoint dropped.\n" + waitTell("Tab t2 found notes/order-page misaligned: The page reads a field the endpoint dropped.") + waitNext("ele run align --run "+runTestID)
 	silent := "stale: t1 has recorded nothing for 15m while working\n" + waitTell(tabOneWindow+" has recorded nothing for 15 minutes while working: it may be dead, or idle while a command it started, such as a dev server, keeps running; look at that window.")
 	tests := []struct {
 		after  time.Duration
@@ -1711,6 +1737,15 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 		name   string
 		stdout string
 	}{
+		{events: []ledger.Event{{Boundary: true, By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a boundary ele run commit made", stdout: boundary},
+		{
+			events: []ledger.Event{
+				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+				{Boundary: true, By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
+			},
+			name:   "a boundary recorded with nobody, then as ele run commit's",
+			stdout: boundary,
+		},
 		{after: 2*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventCleared, Tab: "t1"}}, name: "a cleared tab with no successor past its time", stdout: "stale: t1 has not bound within 2m of its /clear\n" + waitTell(tabOneWindow+" has not started its session within 2 minutes of its /clear: a trust or login dialog there is yours to answer.")},
 		{events: []ledger.Event{{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit did not make", stdout: "commit: t1 abc1234 feat: add the endpoint (made outside ele run commit)\n" + waitTell("Commit abc1234 in tab t1's checkout was made outside the run, not by the tab: feat: add the endpoint.")},
 		{events: []ledger.Event{{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit made", stdout: landed},
@@ -1752,22 +1787,33 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 		{events: []ledger.Event{{Kind: ledger.EventGone, Tab: "t1"}}, name: "a gone tab that gave no reason", stdout: "gone: t1 (no reason given)\n" + waitTell("Tab t1's session ended before its item gateway/checkout-flow add-endpoint was closed.")},
 		{
 			events: []ledger.Event{
-				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
+				{Boundary: true, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
 				{Item: "alignment", Kind: ledger.EventSpawn, Landed: 1, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
 				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Text: "The page reads a field the endpoint dropped.", Verdict: ledger.VerdictMisaligned},
 			},
 			name:   "a misaligned verdict",
-			stdout: "misaligned: notes/order-page, by t2: The page reads a field the endpoint dropped.\n" + waitTell("Tab t2 found notes/order-page misaligned: The page reads a field the endpoint dropped.") + waitNext("ele run align --run "+runTestID),
+			stdout: misaligned,
 		},
 		{
 			events: []ledger.Event{
-				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
+				{Boundary: true, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
+				{Item: "alignment", Kind: ledger.EventSpawn, Landed: 1, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
+				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Text: "The page reads a field the endpoint dropped.", Verdict: ledger.VerdictMisaligned},
+				{Boundary: true, By: ledger.ByRun, Commit: "fed9876cba5432", Kind: ledger.EventCommit, Subject: "fix: keep the field", Tab: "t1"},
+			},
+			name: "a misaligned verdict a later boundary passed",
+			stdout: "commit: t1 fed9876 fix: keep the field (a boundary)\n" + waitTell("Tab t1's commit fed9876 landed: fix: keep the field. It waits in the push queue."+boundaryTell) +
+				waitNext("ele run align --run "+runTestID),
+		},
+		{
+			events: []ledger.Event{
+				{Boundary: true, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
 				{Item: "alignment", Kind: ledger.EventSpawn, Landed: 1, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
 				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Text: "The page reads a field the endpoint dropped.", Verdict: ledger.VerdictMisaligned},
 				{By: ledger.ByRun, Commit: "fed9876cba5432", Kind: ledger.EventCommit, Subject: "fix: keep the field", Tab: "t1"},
 			},
-			name:   "a misaligned verdict a later commit passed",
-			stdout: "commit: t1 fed9876 fix: keep the field\n" + waitTell("Tab t1's commit fed9876 landed: fix: keep the field. It waits in the push queue."),
+			name:   "a misaligned verdict standing past a later commit short of a boundary",
+			stdout: misaligned + "commit: t1 fed9876 fix: keep the field\n" + waitTell("Tab t1's commit fed9876 landed: fix: keep the field. It waits in the push queue."),
 		},
 		{events: []ledger.Event{{Kind: ledger.EventPermission, Tab: "t1", Text: "Claude needs your permission to use Bash"}}, name: "a permission wait", stdout: "permission: t1 waits on a permission prompt: Claude needs your permission to use Bash\n" + waitTell(tabOneWindow+" waits on a permission prompt: Claude needs your permission to use Bash. You answer it in that window; Claude cannot answer it for you.")},
 		{events: []ledger.Event{question}, name: "a question", stdout: asked},

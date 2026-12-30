@@ -26,12 +26,13 @@ the plugin root, each with your recommended answer first.
 
 In a run tab that is read-only, as `ele run tab` prints where it exits 0, this
 is an alignment pass. Its opening prompt is `/ele:plan-audit <path>... run tab
-<tab> of run <id>: after commit <sha> in <project> (<checkout>), say whether
-each plan still holds: <project>/<plan> is <path>, ...`, and everything after
-the paths is that brief. Judge only whether each named plan's premises and
-items still hold against the commit named, read in the checkout the brief
-gives with `git -C <checkout> show <sha>`: run Which plans and Ticket-audit's
-sections for those plans, launching the subagents with no scope to approve,
+<tab> of run <id>: after commits <sha>, <sha> in <project> (<checkout>); <sha>
+in <project> (<checkout>), say whether each plan still holds:
+<project>/<plan> is <path>, ...`, `commit` where it names one, and everything
+after the paths is that brief. Judge only whether each named plan's premises
+and items still hold against every commit named, each read in the checkout
+the brief gives beside it with `git -C <checkout> show <sha>`: run Which
+plans and Ticket-audit's sections for those plans, launching the subagents with no scope to approve,
 and none of this skill's sections from Waits nothing ends onward. Ask nothing
 and edit nothing. Write nothing inside the checkout: the audit's scratch
 directory, and so `ele ticket corpus --out`, goes under the session

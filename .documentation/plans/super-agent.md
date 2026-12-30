@@ -52,7 +52,9 @@ auto-pilot that answers what the spec already settles.
     pulls, under auto-pilot rubber-stamping recommendations, session ids,
     typing commits, "not pushing yet", pasting notes in, asking for an
     alignment pass
-11. After a commit, every other plan in the run is re-checked for alignment
+11. At each boundary (a tick of an item another plan waits on, a batch's
+    last tick, or the run's end), every plan tied to the committing plan is
+    re-checked for alignment against the commits since it was last checked
 12. Held commits and lockstep deploys across repositories are tracked; the
     queue names, per repository, the commits safe to push in the order the
     user set with hold and release, and prints the push command that carries
@@ -2855,9 +2857,9 @@ auto-pilot that answers what the spec already settles.
     shown only after the user's yes in the coordinator's picker and the
     user's push of it carried only the pushable commits, every tab was
     closed without the user asking, a held commit appeared in `ele run
-    queue` and an alignment pass in its or `ele run status`'s `Alignment:`
-    section, the run went on after the coordinator's `/clear` with no
-    question re-asked, and the coordinator's context, read with `/context`
+    queue` and an alignment pass, opened at a boundary and at no commit
+    short of one, in its or `ele run status`'s `Alignment:` section, the
+    run went on after the coordinator's `/clear` with no question re-asked, and the coordinator's context, read with `/context`
     before its `/clear` and at the end, is recorded; with auto-pilot off
     every question, commit included, reached the coordinator's picker, and
     the count of

@@ -252,7 +252,7 @@ func openGate(ctx context.Context, subcommand string, id string) (tabGate, error
 			}
 		}
 	}
-	gate.state.Ties = planTies(gate.parsed, gate.states)
+	gate.state.Ties, gate.state.Waits = planTies(gate.parsed, gate.states), planWaits(gate.parsed, gate.states)
 	return gate, nil
 }
 
@@ -336,6 +336,28 @@ func planTies(parsed spec.Spec, states map[string]spec.PlanState) map[string][]s
 	return ties
 }
 
+// Open items only: a done item waits on nothing, though its blocked: line still ties.
+func planWaits(parsed spec.Spec, states map[string]spec.PlanState) map[string][]string {
+	waits := map[string][]string{}
+	for _, one := range parsed.Plans {
+		for _, item := range states[one.Ref()].Parsed.Actions {
+			if item.Done {
+				continue
+			}
+			for _, edge := range item.Edges {
+				ref := cmp.Or(edge.Project, one.Project) + "/" + cmp.Or(edge.Plan, one.Name)
+				if ref != one.Ref() && !slices.Contains(waits[ref], edge.Name) {
+					waits[ref] = append(waits[ref], edge.Name)
+				}
+			}
+		}
+	}
+	for ref := range waits {
+		slices.Sort(waits[ref])
+	}
+	return waits
+}
+
 func spawnRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 	flags := newFlagSet("run spawn", stderr)
 	id := flags.String("run", "", "the run to open the tab in, instead of this checkout's one live run")
@@ -410,7 +432,7 @@ func (gate tabGate) free(ctx context.Context, state ledger.State, listed spec.Pl
 	if refusal = gate.held(ctx, state, opening.checkout); refusal != "" {
 		return opening, refusal, ""
 	}
-	// A plan another plan's commit may have overtaken takes no new item until a read-only tab says it still holds, its
+	// A plan another plan's boundary commit may have overtaken takes no new item until a read-only tab says it still holds, its
 	// plan file is edited after a misaligned finding, or the user rules.
 	if owed, is := due(state, listed.Ref()); is && owed.Verdict != nil {
 		return opening, fmt.Sprintf("%s is misaligned: %s; its plan changes or the user rules first", listed.Ref(), owed.Verdict.Text), ""
@@ -472,7 +494,7 @@ func (gate tabGate) held(ctx context.Context, state ledger.State, checkout strin
 // lockRun's state holds the ties last recorded; the plan files may have moved since.
 func (gate tabGate) lock() (resolvedRun, func(), error) {
 	locked, unlock, err := lockRun(gate.resolvedRun)
-	locked.state.Ties = gate.state.Ties
+	locked.state.Ties, locked.state.Waits = gate.state.Ties, gate.state.Waits
 	return locked, unlock, err
 }
 
@@ -538,10 +560,11 @@ func (gate tabGate) recordTies(locked resolvedRun) error {
 	if err != nil {
 		return err
 	}
-	if maps.EqualFunc(gate.state.Ties, ledger.Fold(events).Ties, slices.Equal) {
+	recorded := ledger.Fold(events)
+	if maps.EqualFunc(gate.state.Ties, recorded.Ties, slices.Equal) && maps.EqualFunc(gate.state.Waits, recorded.Waits, slices.Equal) {
 		return nil
 	}
-	return ledger.Append(locked.directory, ledger.Event{Kind: ledger.EventTies, Ties: gate.state.Ties})
+	return ledger.Append(locked.directory, ledger.Event{Kind: ledger.EventTies, Ties: gate.state.Ties, Waits: gate.state.Waits})
 }
 
 // tabLaunch builds a tab's launch: the run's launcher, named for SendMessage, under the run's variables and the git

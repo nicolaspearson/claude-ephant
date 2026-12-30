@@ -183,7 +183,7 @@ func TestRunAlignRefusesATabOnAnotherProfileThanTheCoordinators(t *testing.T) {
 	require.NoError(t, ledger.Append(directory, ledger.Event{
 		Base: headOf(t, notesRepository), Checkout: notesRepository, Item: "show-order", Kind: ledger.EventSpawn, Path: "order-page.md", Plan: "notes/order-page", Tab: "t1", Writes: true,
 	}))
-	commitIn(t, notesRepository, "order.go", "feat: show the order")
+	boundaryIn(t, "t1", notesRepository, "order.go", "feat: show the order")
 
 	stdout, stderr, code := runSplit(t, "run", "align")
 
@@ -205,9 +205,9 @@ func TestRunAlignWaitsForAReadOnlyTabThatCannotClearThePlan(t *testing.T) {
 	t.Run("one opened before the commit", func(t *testing.T) {
 		gateway, notesRepository, launcher := spawnFixture(t)
 		spawnTab(t)
-		commitIn(t, gateway, "endpoint.go", "feat: add the endpoint")
+		boundaryIn(t, "t1", gateway, "endpoint.go", "feat: add the endpoint")
 		require.Contains(t, align(t), "Opened t2, read-only, to judge notes/order-page in "+notesRepository)
-		commitIn(t, gateway, "endpoint_test.go", "test: cover the endpoint")
+		boundaryIn(t, "t1", gateway, "endpoint_test.go", "test: cover the endpoint")
 
 		require.Equal(t, "notes/order-page: waits for tab t2, reading in "+notesRepository+", to close\n", align(t), "its verdict answers for the first commit alone")
 		require.Len(t, launcher.opened, 2)
@@ -216,7 +216,7 @@ func TestRunAlignWaitsForAReadOnlyTabThatCannotClearThePlan(t *testing.T) {
 	t.Run("one opened to judge another plan", func(t *testing.T) {
 		gateway, notesRepository, launcher := spawnFixture(t)
 		spawnTab(t)
-		commitIn(t, gateway, "endpoint.go", "feat: add the endpoint")
+		boundaryIn(t, "t1", gateway, "endpoint.go", "feat: add the endpoint")
 		_, stderr, code := runSplit(t, "run", "status")
 		require.Equal(t, 0, code, stderr)
 		require.NoError(t, ledger.Append(ledger.Directory(os.Getenv("ELE_HOME"), runTestID), ledger.Event{
@@ -232,11 +232,11 @@ func TestRunAlignedAnswersForTheCommitItsTabWasOpenedAfter(t *testing.T) {
 	gateway, _, _ := spawnFixture(t)
 	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
 	spawnTab(t)
-	first := commitIn(t, gateway, "endpoint.go", "feat: add the endpoint")
+	first := boundaryIn(t, "t1", gateway, "endpoint.go", "feat: add the endpoint")
 	_, stderr, code := runSplit(t, "run", "align")
 	require.Equal(t, 0, code, stderr)
 	require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "s2", Tab: "t2"}))
-	second := commitIn(t, gateway, "endpoint_test.go", "test: cover the endpoint")
+	second := boundaryIn(t, "t1", gateway, "endpoint_test.go", "test: cover the endpoint")
 	_, stderr, code = runSplit(t, "run", "status")
 	require.Equal(t, 0, code, stderr)
 
@@ -305,16 +305,21 @@ func TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict(t *testing.T
 	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
 	peer := "ele-" + runTestID + "-t2"
 	spawnTab(t)
-	first := commitIn(t, gateway, "endpoint.go", "feat: add the endpoint")
 	command := func(args ...string) (string, string) {
 		t.Helper()
 		stdout, stderr, _ := runSplit(t, append([]string{"run"}, args...)...)
 		return stdout, stderr
 	}
+	early := commitIn(t, gateway, "start.go", "feat: start the endpoint")
+	stdout, _ := command("status")
+	require.NotContains(t, stdout, "Alignment:", "a commit that ends no batch and ticks no waited-on item makes no plan due")
+	stdout, _ = command("align")
+	require.Equal(t, "Nothing is due.\n", stdout)
+	first := boundaryIn(t, "t1", gateway, "endpoint.go", "feat: add the endpoint")
 	due := "ele: notes/order-page is due an alignment pass after " + first[:7] + "; ele run align opens it\n"
 
-	stdout, _ := command("status")
-	require.Equal(t, "Run "+runTestID+" of "+runRef+": manual, 1 tab live.\nTabs:\n- t1 gateway/checkout-flow add-endpoint: spawned, peer ele-"+runTestID+"-t1, 1 commit, 1 outside ele run commit\n"+
+	stdout, _ = command("status")
+	require.Equal(t, "Run "+runTestID+" of "+runRef+": manual, 1 tab live.\nTabs:\n- t1 gateway/checkout-flow add-endpoint: spawned, peer ele-"+runTestID+"-t1, 2 commits, 1 outside ele run commit\n"+
 		"Alignment:\n- notes/order-page: due after "+first[:7]+"\n", stdout, "the plan that committed is not due, every other plan of the spec is")
 	_, stderr := command("spawn", "notes/order-page")
 	require.Equal(t, due, stderr)
@@ -327,7 +332,7 @@ func TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict(t *testing.T
 	require.Equal(t, "Opened t2, read-only, to judge notes/order-page in "+notesRepository+" after "+first[:7]+": peer "+peer+".\n", stdout)
 	require.Len(t, launcher.opened, 2)
 	require.Equal(t, ledger.Launch{
-		Arguments: []string{"claude", "-n", peer, "--", "/ele:plan-audit order-page.md run tab t2 of run " + runTestID + ": after commit " + first[:7] + " in gateway (" + gateway + "), say whether each plan still holds: notes/order-page is order-page.md."},
+		Arguments: []string{"claude", "-n", peer, "--", "/ele:plan-audit order-page.md run tab t2 of run " + runTestID + ": after commits " + early[:7] + ", " + first[:7] + " in gateway (" + gateway + "), say whether each plan still holds: notes/order-page is order-page.md."},
 		Directory: notesRepository,
 		Environment: []string{
 			"ELE_RUN=" + runTestID, "ELE_RUN_TAB=t2", "ELE_RUN_DENY=[]", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url.ele-run-no-push://.pushInsteadOf", "GIT_CONFIG_VALUE_0=",
@@ -338,7 +343,7 @@ func TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict(t *testing.T
 	tab := foldRun(t, directory).Tab("t2")
 	require.Equal(t, []string{notesRepository, "alignment", "order-page.md", "notes/order-page"}, []string{tab.Checkout, tab.Item, strings.Join(tab.Paths, " "), strings.Join(tab.Plans, " ")})
 	require.False(t, tab.Writes)
-	require.Equal(t, 1, tab.Landed, "the one commit recorded when align chose to open it")
+	require.Equal(t, 2, tab.Landed, "the two commits recorded when align chose to open it")
 
 	stdout, _ = command("align")
 	require.Equal(t, "notes/order-page: tab t2 is reading in "+notesRepository+"\n", stdout)
@@ -354,7 +359,7 @@ func TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict(t *testing.T
 	leaveRunTab(t)
 	hash := sha256.Sum256([]byte(specNotesPlan))
 	require.Equal(t, []ledger.Verdict{{
-		At: runStart, Checkout: notesRepository, Commit: first, Hash: hex.EncodeToString(hash[:]), ID: "v1", Path: "order-page.md", Plan: "notes/order-page", Since: 1, Tab: "t2", Verdict: ledger.VerdictHolds,
+		At: runStart, Checkout: notesRepository, Commit: first, Hash: hex.EncodeToString(hash[:]), ID: "v1", Path: "order-page.md", Plan: "notes/order-page", Since: 2, Tab: "t2", Verdict: ledger.VerdictHolds,
 	}}, foldRun(t, directory).Verdicts)
 
 	stdout, _ = command("status")
@@ -364,9 +369,72 @@ func TestRunAlignmentIsDueAfterAnotherPlansCommitUntilAHoldsVerdict(t *testing.T
 	_, stderr = command("spawn", "notes/order-page")
 	require.Equal(t, "ele: notes/order-page: every open item is blocked\n", stderr, "what refuses the spawn is the plan's own state again")
 
-	second := commitIn(t, gateway, "endpoint_test.go", "test: cover the endpoint")
+	second := boundaryIn(t, "t1", gateway, "endpoint_test.go", "test: cover the endpoint")
 	stdout, _ = command("status")
-	require.Contains(t, stdout, "Alignment:\n- notes/order-page: due after "+second[:7]+"\n", "a later commit makes it due again")
+	require.Contains(t, stdout, "Alignment:\n- notes/order-page: due after "+second[:7]+"\n", "a later boundary makes it due again")
+}
+
+func TestRunDoneRefusesWhileACommitHasNoVerdictAndAlignThenOpensItsPass(t *testing.T) {
+	gateway, notesRepository, launcher := spawnFixture(t)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	spawnTab(t)
+	early := commitIn(t, gateway, "start.go", "feat: start the endpoint")
+	command := func(args ...string) (string, string, int) {
+		t.Helper()
+		return runSplit(t, append([]string{"run"}, args...)...)
+	}
+	_, stderr, code := command("status")
+	require.Equal(t, 0, code, stderr)
+	require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventClosed, Tab: "t1"}))
+	stdout, _, _ := command("align")
+	require.Equal(t, "Nothing is due.\n", stdout, "between boundaries")
+	_, stderr, code = command("aligned", "notes/order-page", "ruled")
+	require.Equal(t, 1, code)
+	require.Equal(t, "ele: notes/order-page is not due an alignment pass\n", stderr, "a ruling between boundaries with no misaligned verdict standing")
+
+	stdout, stderr, code = command("done")
+
+	require.Equal(t, 1, code, stdout)
+	require.Equal(t, "ele: run "+runTestID+" has commits no alignment verdict answers for, tied to notes/order-page; ele run align --run "+runTestID+" opens their passes\n", stderr)
+	state := foldRun(t, directory)
+	require.True(t, state.Live())
+	require.Equal(t, 1, state.EndTried)
+
+	stdout, stderr, code = command("align")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Opened t2, read-only, to judge notes/order-page in "+notesRepository+" after "+early[:7]+": peer ele-"+runTestID+"-t2.\n", stdout)
+	prompt := launcher.opened[len(launcher.opened)-1].Arguments
+	require.True(t, strings.HasSuffix(prompt[len(prompt)-1], ": after commit "+early[:7]+" in gateway ("+gateway+"), say whether each plan still holds: notes/order-page is order-page.md."), prompt[len(prompt)-1])
+	require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventBind, Session: "s2", Tab: "t2"}))
+	inRunTab(t, "t2", "s2")
+	_, stderr, code = command("aligned", "notes/order-page", "holds")
+	require.Equal(t, 0, code, stderr)
+	leaveRunTab(t)
+	require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventClosed, Tab: "t2"}))
+
+	stdout, stderr, code = command("done")
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Run "+runTestID+" is done.\n", stdout)
+}
+
+func TestRunAlignedRuledTakesAStandingMisalignedVerdictBetweenBoundaries(t *testing.T) {
+	_, notesRepository, _, _ := misalignedGateway(t, false)
+	commitIn(t, notesRepository, "order_test.go", "test: cover the order")
+	stdout, stderr, code := runSplit(t, "run", "status")
+	require.Equal(t, 0, code, stderr)
+	require.Contains(t, stdout, "- gateway/checkout-flow: misaligned: "+misalignedFinding+"\n", "a commit short of a boundary leaves the verdict standing")
+
+	stdout, stderr, code = runSplit(t, "run", "aligned", "gateway/checkout-flow", "ruled")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Recorded gateway/checkout-flow ruled for run "+runTestID+".\n", stdout)
+	directory := ledger.Directory(os.Getenv("ELE_HOME"), runTestID)
+	for _, tab := range []string{"t1", "t2"} {
+		require.NoError(t, ledger.Append(directory, ledger.Event{Kind: ledger.EventClosed, Tab: tab}))
+	}
+	_, stderr, code = runSplit(t, "run", "done")
+	require.Equal(t, 1, code)
+	require.Contains(t, stderr, "tied to gateway/checkout-flow;", "the ruling answers for nothing past the boundary it was given at")
 }
 
 func TestRunHoldAndReleaseRefuse(t *testing.T) {
@@ -461,8 +529,7 @@ func TestRunQueueCutsThePushablePrefixAtAHeldCommit(t *testing.T) {
 		return "Queue for run " + runTestID + ":\ngateway (" + gateway + "), " + branch + " to origin/" + branch + ": 3 unpushed, " + pushable + " pushable.\n" +
 			"  " + first[:7] + " feat: add the endpoint  add-endpoint\n" +
 			"  " + second[:7] + " test: cover the endpoint  add-endpoint" + held + "\n" +
-			"  " + third[:7] + " docs: describe the endpoint  add-endpoint\n" + push +
-			"Alignment:\n- notes/order-page: due after " + third[:7] + "\n"
+			"  " + third[:7] + " docs: describe the endpoint  add-endpoint\n" + push
 	}
 	push := func(sha string) string {
 		return "  push: git -C " + shellWord(gateway) + " push origin " + sha + ":refs/heads/" + branch + "\n"
@@ -506,15 +573,14 @@ func TestRunQueueHoldsALockstepGroupUntilEveryMemberIsPushable(t *testing.T) {
 	}
 	header := "Queue for run " + runTestID + ":\n"
 
-	require.Equal(t, header+gatewayQueue("0", waits, false)+"Alignment:\n- notes/order-page: due after "+endpoint[:7]+"\n", command("queue", "--push"),
+	require.Equal(t, header+gatewayQueue("0", waits, false), command("queue", "--push"),
 		"a member with no commit holds the group, and no push is offered")
 
 	base := headOf(t, notesRepository)
 	require.NoError(t, ledger.Append(directory, ledger.Event{Base: base, Checkout: notesRepository, Item: "show-order", Kind: ledger.EventSpawn, Path: "order-page.md", Plan: "notes/order-page", Tab: "t2", Writes: true}))
 	require.Contains(t, command("queue"), "notes: no upstream, so nothing is queued\n")
 	order := commitIn(t, notesRepository, "order.go", "feat: show the order")
-	alignment := "Alignment:\n- gateway/checkout-flow: due after " + order[:7] + "\n- notes/order-page: due after " + endpoint[:7] + "\n"
-	require.Equal(t, header+gatewayQueue("0", waits, false)+"notes: no upstream, so nothing is queued\n"+alignment, command("queue", "--push"),
+	require.Equal(t, header+gatewayQueue("0", waits, false)+"notes: no upstream, so nothing is queued\n", command("queue", "--push"),
 		"a member committed where no upstream takes it holds the group: the other half goes out with it or not at all")
 	notesBranch := track(t, notesRepository, base)
 	notesQueue := func(pushable string, note string, push bool) string {
@@ -525,10 +591,10 @@ func TestRunQueueHoldsALockstepGroupUntilEveryMemberIsPushable(t *testing.T) {
 		return queued
 	}
 
-	require.Equal(t, header+gatewayQueue("1", "", true)+notesQueue("1", "", true)+alignment, command("queue", "--push"), "every member committed and none held: the group goes")
+	require.Equal(t, header+gatewayQueue("1", "", true)+notesQueue("1", "", true), command("queue", "--push"), "every member committed and none held: the group goes")
 
 	command("hold", order)
-	require.Equal(t, header+gatewayQueue("0", waits, false)+notesQueue("0", "  held"+waits, false)+alignment, command("queue", "--push"),
+	require.Equal(t, header+gatewayQueue("0", waits, false)+notesQueue("0", "  held"+waits, false), command("queue", "--push"),
 		"one member held holds the other repository's member too")
 }
 
@@ -547,8 +613,7 @@ func TestRunQueueNamesAForeignCommitAPushWouldCarry(t *testing.T) {
 		"  "+foreign[:7]+" chore: the user's own  foreign: not this run's\n"+
 		"  "+endpoint[:7]+" feat: add the endpoint  add-endpoint\n"+
 		"  carries a commit that is not this run's: "+foreign[:7]+" chore: the user's own\n"+
-		"  push: git -C "+shellWord(gateway)+" push origin "+endpoint+":refs/heads/"+branch+"\n"+
-		"Alignment:\n- notes/order-page: due after "+endpoint[:7]+"\n", stdout)
+		"  push: git -C "+shellWord(gateway)+" push origin "+endpoint+":refs/heads/"+branch+"\n", stdout)
 
 	_, stderr, code = runSplit(t, "run", "hold", foreign)
 	require.Equal(t, 0, code, stderr)
@@ -681,6 +746,14 @@ func TestShellWordQuotesAWordUnlessEveryCharacterIsPlain(t *testing.T) {
 	}
 }
 
+// boundaryIn commits as ele run commit commits a tick that ends a batch, its pending event first: the run's next record
+// of commits takes it as the tab's own boundary.
+func boundaryIn(t *testing.T, tab string, repository string, file string, subject string) string {
+	t.Helper()
+	require.NoError(t, ledger.Append(ledger.Directory(os.Getenv("ELE_HOME"), runTestID), ledger.Event{Boundary: true, Kind: ledger.EventCommitPending, Subject: subject, Tab: tab}))
+	return commitIn(t, repository, file, subject)
+}
+
 func commitIn(t *testing.T, repository string, file string, subject string) string {
 	t.Helper()
 	writeFile(t, filepath.Join(repository, file), subject+"\n")
@@ -711,7 +784,7 @@ func misalignedGateway(t *testing.T, writing bool) (string, string, *fakeLaunche
 	require.NoError(t, ledger.Append(directory, ledger.Event{
 		Base: headOf(t, notesRepository), Checkout: notesRepository, Item: "show-order", Kind: ledger.EventSpawn, Path: "order-page.md", Plan: "notes/order-page", Tab: committer, Writes: true,
 	}))
-	commit := commitIn(t, notesRepository, "order.go", "feat: show the order")
+	commit := boundaryIn(t, committer, notesRepository, "order.go", "feat: show the order")
 	stdout, stderr, code := runSplit(t, "run", "align")
 	require.Equal(t, 0, code, stderr)
 	require.Equal(t, "Opened "+reader+", read-only, to judge gateway/checkout-flow in "+gateway+" after "+commit[:7]+": peer ele-"+runTestID+"-"+reader+".\n", stdout)

@@ -244,6 +244,22 @@ func doneRun(_ context.Context, args []string, stdout io.Writer, stderr io.Write
 		fmt.Fprintf(stderr, "ele: run %s has auto-pilot answers neither confirmed nor overturned: %s\n", resolved.id, strings.Join(ids, ", "))
 		return 1
 	}
+	unanswered, err := unansweredPlans(resolved.state)
+	if err != nil {
+		fmt.Fprintf(stderr, "ele: %v\n", err)
+		return 1
+	}
+	if len(unanswered) > 0 {
+		// Recorded so the commits short of a boundary fall due: the run's end is the last boundary.
+		if resolved.state.EndTried < len(resolved.state.Landed) {
+			if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventEndTried, Landed: len(resolved.state.Landed)}); err != nil {
+				fmt.Fprintf(stderr, "ele: %v\n", err)
+				return 1
+			}
+		}
+		fmt.Fprintf(stderr, "ele: run %s has commits no alignment verdict answers for, tied to %s; ele run align --run %s opens their passes\n", resolved.id, strings.Join(unanswered, ", "), resolved.id)
+		return 1
+	}
 	if err = ledger.Append(resolved.directory, ledger.Event{Kind: ledger.EventDone}); err != nil {
 		fmt.Fprintf(stderr, "ele: %v\n", err)
 		return 1
@@ -882,6 +898,8 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 		}
 		var closed []ledger.Line
 		var marks []ledger.Event
+		// Worded once the ledger holds the closes: closing an align tab can change what is due.
+		closedAt := map[int]ledger.Tab{}
 		for _, tab := range state.Tabs {
 			if !closable(state, tab) {
 				continue
@@ -896,11 +914,18 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 				}
 				continue
 			}
-			closed = append(closed, ledger.Closed(resolved.id, tab))
+			closedAt[len(closed)] = tab
+			closed = append(closed, ledger.Line{})
 		}
 		if len(closed) > 0 {
 			if events, err = ledger.Read(resolved.directory); err != nil {
 				return failRun(stderr, err)
+			}
+		}
+		if len(closedAt) > 0 {
+			alignmentDue := anyDue(ledger.Fold(events))
+			for at, tab := range closedAt {
+				closed[at] = ledger.Closed(resolved.id, tab, alignmentDue)
 			}
 		}
 		wake := ledger.Attention(resolved.directory, resolved.id, events, ledger.Clock())
@@ -928,6 +953,37 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 		case <-time.After(waitPass):
 		}
 	}
+}
+
+// unansweredPlans are the plans with a commit tied to them that no verdict answers for, the run's end taken as a
+// boundary; a standing misaligned verdict answers.
+func unansweredPlans(state ledger.State) ([]string, error) {
+	state.EndTried = len(state.Landed)
+	owedPlans, err := owedNow(state)
+	if err != nil {
+		return nil, err
+	}
+	var unanswered []string
+	for _, owed := range owedPlans {
+		if owed.Verdict == nil {
+			unanswered = append(unanswered, owed.ref)
+		}
+	}
+	return unanswered, nil
+}
+
+// A spec that cannot be read owes none here; ele run status names why.
+func anyDue(state ledger.State) bool {
+	owedPlans, err := owedNow(state)
+	return err == nil && len(owedPlans) > 0
+}
+
+func owedNow(state ledger.State) ([]owedAlignment, error) {
+	if len(state.Landed) == 0 {
+		return nil, nil
+	}
+	refs, err := specRefs(state)
+	return owedAlignments(state, refs), err
 }
 
 func withStopEnds(resolved resolvedRun) (resolvedRun, error) {
@@ -1004,12 +1060,7 @@ func writeRunSections(out *strings.Builder, state ledger.State) ([]owedAlignment
 		fmt.Fprintf(out, "- %s %s: %s (%s)\n", question.ID, question.Tab, question.Text, answered(question))
 	}
 	writeRunActions(out, state)
-	// Nothing is due before a plan's first commit, and only then is the spec read for the plans it lists.
-	if len(state.Landed) == 0 {
-		return nil, nil
-	}
-	refs, err := specRefs(state)
-	owed := owedAlignments(state, refs)
+	owed, err := owedNow(state)
 	writeRunAlignment(out, owed)
 	return owed, err
 }

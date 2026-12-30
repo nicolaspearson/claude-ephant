@@ -121,6 +121,11 @@ func Attention(directory string, id string, events []Event, now time.Time) Wake 
 				line.Text += " (the tab's own, by ele run commit; told before as made outside)"
 				line.Tell = fmt.Sprintf("Tab %s made commit %s after all, by ele run commit, though it was told as made outside the run: %s.", tab.ID, sha, made.Subject)
 			}
+			if made.Boundary {
+				line.Next = "ele run align --run " + id
+				line.Text += " (a boundary)"
+				line.Tell += " It ticks an item another plan waits on or ends its batch, so each plan tied to it is due an alignment pass."
+			}
 			wake.Lines = append(wake.Lines, line)
 		case EventCommitRefused:
 			wake.Lines = append(wake.Lines, Line{
@@ -167,14 +172,20 @@ func Attention(directory string, id string, events []Event, now time.Time) Wake 
 	return wake
 }
 
-// Closed is the line that tells a coordinator a finished tab's window was closed.
-func Closed(id string, tab Tab) Line {
+// Closed is the line that tells a coordinator a finished tab's window was closed; ele run next opens no tab for a due
+// plan, so next names align then.
+func Closed(id string, tab Tab, alignmentDue bool) Line {
 	tell := fmt.Sprintf("Tab %s's item %s is reported and committed, and its window is closed.", tab.ID, named(tab))
 	if !tab.Writes {
 		tell = fmt.Sprintf("Tab %s recorded its verdicts on %s; its window is closed.", tab.ID, strings.Join(tab.Plans, ", "))
 	}
+	next := "ele run next --run " + id
+	if alignmentDue {
+		next = "ele run align --run " + id
+		tell += " A plan is due an alignment pass, which opens before that plan's next item."
+	}
 	return Line{
-		Next: "ele run next --run " + id,
+		Next: next,
 		Tell: tell,
 		Text: fmt.Sprintf("closed: %s (%s)", tab.ID, named(tab)),
 	}

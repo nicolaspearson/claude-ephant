@@ -53,6 +53,7 @@ const (
 	EventCoordinatorEnd    = "coordinator-end"
 	EventDelivered         = "delivered"
 	EventDone              = "done"
+	EventEndTried          = "end-tried"
 	EventGone              = "gone"
 	EventHold              = "hold"
 	EventIdle              = "idle"
@@ -107,7 +108,7 @@ type Action struct {
 	Text string
 }
 
-// Alignment is what a plan is owed after another plan's commit: a verdict on whether it still holds, or, where
+// Alignment is what a plan is owed after another plan's boundary commit: a verdict on whether it still holds, or, where
 // Verdict is set, an answer to a misaligned one.
 type Alignment struct {
 	// Checkout is where Commit was made.
@@ -116,14 +117,29 @@ type Alignment struct {
 	// From is the plan Commit was made for.
 	From string
 	// Order places Commit among the run's commits, a later one higher.
-	Order   int
+	Order int
+	// Range is what a pass opened now answers for: each commit recorded for a plan tied to it past the furthest commit
+	// a verdict on it answers for.
+	Range   []Landed
 	Verdict *Verdict
 }
 
+// Ruled is how many of the run's commits a ruling now answers for: those the standing misaligned verdict's pass read,
+// which an align tab's hold can leave short of a later boundary, else up to the boundary. A later commit is read at the
+// next boundary, not ruled unseen.
+func (a Alignment) Ruled() int {
+	if a.Verdict != nil {
+		return a.Verdict.Since
+	}
+	return a.Order + 1
+}
+
 type Commit struct {
-	At  time.Time
-	By  string
-	SHA string
+	At time.Time
+	// Boundary marks a commit ele run commit made that ticks an item another plan waits on or ends the item's batch.
+	Boundary bool
+	By       string
+	SHA      string
 	// Short marks a commit ele run commit made of an item its tab reported short of done, its box left unticked.
 	Short   bool
 	Subject string
@@ -148,6 +164,7 @@ type Event struct {
 	Answer      string              `json:"answer,omitempty"`
 	Base        string              `json:"base,omitempty"`
 	Block       string              `json:"block,omitempty"`
+	Boundary    bool                `json:"boundary,omitempty"`
 	By          string              `json:"by,omitempty"`
 	Checkout    string              `json:"checkout,omitempty"`
 	Cite        string              `json:"cite,omitempty"`
@@ -189,12 +206,14 @@ type Event struct {
 	Ties        map[string][]string `json:"ties,omitempty"`
 	Transcript  string              `json:"transcript,omitempty"`
 	Verdict     string              `json:"verdict,omitempty"`
+	Waits       map[string][]string `json:"waits,omitempty"`
 	Window      string              `json:"window,omitempty"`
 	Writes      bool                `json:"writes,omitempty"`
 }
 
 // Landed is a commit recorded for a tab's plan; a commit of a tab with no plan is not kept.
 type Landed struct {
+	Boundary bool
 	Checkout string
 	Plan     string
 	SHA      string
@@ -251,6 +270,9 @@ type State struct {
 	Coordinators []Coordinator
 	// Ended is empty while the run is live, else the kind of the event that ended it.
 	Ended string
+	// EndTried counts the commits of Landed recorded when ele run done last refused on unanswered ones: each is a
+	// boundary from then on.
+	EndTried int
 	// Holds has each held commit's reason by its full sha.
 	Holds map[string]string
 	// Landed has the commits of the run's plans in the order recorded, which is the order alignment goes by: two
@@ -275,6 +297,8 @@ type State struct {
 	Verdicts []Verdict
 	// Waited counts the events the last ele run wait to return had read.
 	Waited int
+	// Waits has, by plan ref, the items of that plan another plan's open item waits on, as the last ties event recorded.
+	Waits map[string][]string
 }
 
 type Tab struct {
@@ -337,7 +361,7 @@ type Tab struct {
 }
 
 // Verdict is an alignment verdict on a plan: a read-only tab's holds or misaligned, or the coordinator's ruled, with
-// the commit it answers for and the plan file's sha256 when it was recorded.
+// the commit the plan was due after and the plan file's sha256 when it was recorded.
 type Verdict struct {
 	At       time.Time
 	Checkout string
@@ -349,8 +373,8 @@ type Verdict struct {
 	// Path is the plan file's, relative to Checkout.
 	Path string
 	Plan string
-	// Since counts the commits of State.Landed the verdict answers for: those its tab was opened after, or those
-	// recorded before a ruling.
+	// Since counts the commits of State.Landed the verdict answers for: those its tab was opened after, or for a
+	// ruling the count it was given, every commit before it where none was recorded.
 	Since   int
 	Tab     string
 	Text    string
@@ -584,7 +608,7 @@ func RecordCommits(ctx context.Context, directory string, state State) error {
 			if err == nil {
 				event := Event{At: at, Checkout: tab.Checkout, Commit: sha, Kind: EventCommit, Subject: subject, Tab: tab.ID}
 				if pending != nil && subject == pending.Subject {
-					event.By, event.Short, pending = ByRun, pending.Short, nil
+					event.Boundary, event.By, event.Short, pending = pending.Boundary, ByRun, pending.Short, nil
 				}
 				err = Append(directory, event)
 			}
@@ -597,17 +621,31 @@ func RecordCommits(ctx context.Context, directory string, state State) error {
 	return errors.Join(failed...)
 }
 
-// Alignment is what the plan is owed, and whether it is owed anything. A commit recorded for a plan tied to it makes it
-// due; a holds or a ruled verdict that answers for that commit clears it, a tab's answering for the commits recorded
-// before the tab was opened and a ruling for those before it; a misaligned one leaves it due, and the caller clears
-// that where the plan file no longer has the verdict's hash. A misaligned verdict a live align tab holds answers for
-// later commits too, unless a verdict on the plan followed it.
+// Alignment is what the plan is owed, and whether it is owed anything. A boundary commit recorded for a plan tied to it
+// makes it due. A holds or a ruled verdict that answers for that commit clears it, a tab's answering for the commits
+// recorded before the tab was opened and a ruling for those Alignment.Ruled counted when it was given; a misaligned one
+// leaves it due, and the caller clears that where the plan file no longer has the verdict's hash. A misaligned verdict
+// a live align tab holds answers for later commits too, unless a verdict on the plan followed it.
 func (s State) Alignment(ref string) (Alignment, bool) {
-	at := s.Overtook(ref, len(s.Landed))
+	at := len(s.Landed) - 1
+	for at >= 0 && (!s.tied(ref, s.Landed[at].Plan) || !s.boundary(at)) {
+		at--
+	}
 	if at < 0 {
 		return Alignment{}, false
 	}
 	owed := Alignment{Checkout: s.Landed[at].Checkout, Commit: s.Landed[at].SHA, From: s.Landed[at].Plan, Order: at}
+	from := 0
+	for _, verdict := range s.Verdicts {
+		if verdict.Plan == ref {
+			from = max(from, verdict.Since)
+		}
+	}
+	for index := from; index < len(s.Landed); index++ {
+		if s.tied(ref, s.Landed[index].Plan) {
+			owed.Range = append(owed.Range, s.Landed[index])
+		}
+	}
 	newer := false
 	for index := len(s.Verdicts) - 1; index >= 0; index-- {
 		verdict := &s.Verdicts[index]
@@ -791,7 +829,8 @@ func (s *State) apply(event Event) bool {
 		if event.Tab == "" && event.Verdict != VerdictRuled || event.Tab != "" && !s.applyToTab(event) {
 			return false
 		}
-		since := len(s.Landed)
+		// A ruling written before rulings carried their count answers for every commit before it.
+		since := cmp.Or(event.Landed, len(s.Landed))
 		if tab := s.Tab(event.Tab); tab != nil {
 			since = tab.Landed
 		}
@@ -820,6 +859,8 @@ func (s *State) apply(event Event) bool {
 		}
 		// A session resumed after its end can end again, and the later reason is the one that stands.
 		s.Coordinators[at].Ended = event.Reason
+	case EventEndTried:
+		s.EndTried = max(s.EndTried, event.Landed)
 	case EventHold:
 		if event.Commit == "" {
 			return false
@@ -868,7 +909,7 @@ func (s *State) apply(event Event) bool {
 		s.Launcher, s.PluginDir = cmp.Or(event.Launcher, DefaultLauncher), event.PluginDir
 		s.Ref, s.Root, s.Spec = event.Ref, event.Root, event.Spec
 	case EventTies:
-		s.Ties = event.Ties
+		s.Ties, s.Waits = event.Ties, event.Waits
 	case EventWaited:
 		s.Waited = max(s.Waited, event.Through)
 	case EventBackground, EventBind, EventCleared, EventClosed, EventCommit, EventCommitPending, EventCommitRefused, EventContinued, EventDelivered, EventGone, EventIdle, EventPermission, EventPermissionRequest, EventPrompt, EventQuestion, EventRefused, EventReport, EventStop:
@@ -910,9 +951,12 @@ func (s *State) applyToTab(event Event) bool {
 			if tab.Commits[at].By != "" || event.By == "" {
 				return false
 			}
-			tab.CommitRefused, tab.Commits[at].By, tab.Commits[at].Short, tab.Pending = "", event.By, event.Short, nil
+			tab.CommitRefused, tab.Commits[at].Boundary, tab.Commits[at].By, tab.Commits[at].Short, tab.Pending = "", event.Boundary, event.By, event.Short, nil
 			if event.Short {
 				tab.WentOn = time.Time{}
+			}
+			if landed := slices.IndexFunc(s.Landed, func(one Landed) bool { return one.SHA == event.Commit && one.Plan == tab.Plan }); landed >= 0 {
+				s.Landed[landed].Boundary = event.Boundary
 			}
 			return true
 		}
@@ -922,13 +966,13 @@ func (s *State) applyToTab(event Event) bool {
 		if event.Short {
 			tab.WentOn = time.Time{}
 		}
-		tab.Commits = append(tab.Commits, Commit{At: event.At, By: event.By, SHA: event.Commit, Short: event.Short, Subject: event.Subject})
+		tab.Commits = append(tab.Commits, Commit{At: event.At, Boundary: event.Boundary, By: event.By, SHA: event.Commit, Short: event.Short, Subject: event.Subject})
 		if tab.Plan != "" {
-			s.Landed = append(s.Landed, Landed{Checkout: tab.Checkout, Plan: tab.Plan, SHA: event.Commit})
+			s.Landed = append(s.Landed, Landed{Boundary: event.Boundary, Checkout: tab.Checkout, Plan: tab.Plan, SHA: event.Commit})
 		}
 		return true
 	case EventCommitPending:
-		tab.Pending = &Commit{Short: event.Short, Subject: event.Subject}
+		tab.Pending = &Commit{Boundary: event.Boundary, Short: event.Short, Subject: event.Subject}
 	case EventCommitRefused:
 		tab.CommitRefused, tab.Pending = event.Text, nil
 	case EventDelivered:
@@ -984,6 +1028,10 @@ func (s *State) applyToTab(event Event) bool {
 	}
 	tab.Background, tab.LastEvent = event.Kind == EventBackground, event.At
 	return true
+}
+
+func (s State) boundary(at int) bool {
+	return s.Landed[at].Boundary || at < s.EndTried || !s.Live()
 }
 
 func git(ctx context.Context, root string, args ...string) (string, error) {

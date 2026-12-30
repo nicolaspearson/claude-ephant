@@ -153,8 +153,9 @@ without a session; and builds that pre-filter only on the user's ruling.
   its last answering verdict, and its prompt and plan-audit's alignment
   text name that range, not the last commit alone. A run whose ledger
   predates the change has its unanswered commits fall due at the first
-  boundary once `ele run align` or `spawn` records the group and waited-on
-  events
+  boundary `ele run commit` marks, a waited-on tick counting once
+  `ele run align` or `spawn` has recorded the waited-on items with the
+  ties, or when `ele run done` is tried
 - The pre-filter judges at a boundary, over every commit a verdict there
   would answer for: those landed for tied plans since the plan's last
   answering verdict. It records holds only when none of them touches what
@@ -263,19 +264,22 @@ run done` then refuses while a plan has unanswered commits, and
     `TestRunAnswerByAutoPilotTakesAQuestionWithAnOptionBesideRetryAndHold`
     takes one with a third option; each seen red under a mutation of the
     code it covers. `task check FORCE=1` and `task audit` pass
-- [ ] boundary-align: a tied plan falls due only when an item other plans
+- [x] boundary-align: a tied plan falls due only when an item other plans
       wait on is ticked, a batch ends or `ele run done` is tried, and
       `ele run align` runs at those boundaries over the commits each pass
       answers for, `ele run wait` printing it as the next command only
       there
-  - cmd/ele records the items other plans wait on and each group's items
-    as ledger events, as it records ties, since internal/run parses no
-    plan; internal/run `Landed` gains the committing tab's item and whether
-    the commit was short of done, set in `Fold`'s first commit event and
-    updated by its held-commit branch when `ele run commit`'s event comes
-    after the commit was recorded, so a short commit or an `align-<n>`
-    commit ticks nothing; `State.Alignment` and `State.Overtook` change,
-    and every reader of `due` follows (`alignRun`, `free`, runhook,
+  - asserted in the boundary-align commit: `task check FORCE=1` and
+    `task audit` green at the working tree; fold, `ele run commit`, `wait`,
+    `align`, `aligned` and `done` tests each seen red by `ele mutate` (41
+    mutations) at internal/run `State.Alignment` and `Alignment.Ruled` and
+    the cmd/ele command boundaries; no live run made
+  - cmd/ele records on the `ties` event the items other plans wait on, and
+    `ele run commit` marks a tick that is a boundary, judged from the plan
+    file it commits, on its `commit-pending` and `commit` events and
+    internal/run `Landed`, so a short commit or an `align-<n>` commit ticks
+    nothing; `State.Alignment` changes and `State.Overtook` does not, and
+    every reader of `due` follows (`alignRun`, `free`, runhook,
     `owedAlignments` for `ele run status` and `ele run queue`,
     `alignedRun`'s ruled path and its `Overtook` read, `Attention`);
     `ele run done` refuses as this plan's batch decision says; the super-agent
@@ -286,7 +290,6 @@ run done` then refuses while a plan has unanswered commits, and
     range), `.documentation/specs/super-agent.md` Push queue, Run ledger
     and In the plugin, `docs/commands.md` (Specs and runs, `ele run done`),
     `docs/plans.md` (groups as alignment boundaries), `docs/super-agent.md`
-  - blocked: judge-dispatch
   - done when `task check FORCE=1` and `task audit` pass with tests, each
     seen red, that a commit ticking no waited-on item and ending no batch
     makes no plan due, a short commit on a waited-on item makes none due,
@@ -306,6 +309,33 @@ run done` then refuses while a plan has unanswered commits, and
     longer says nothing narrower is safe to derive; the pages listed
     describe it; and the user has reworded the super-agent plan's
     Requirement 11 and two-repo-run's done-when (D13)
+  - as of 2026-12-30, premise check at 068cfa7: the commit logic is in
+    internal/run `State.applyToTab`, not `Fold`, which only applies each
+    event; a commit event carries no item, and `Short` alone cannot tell a
+    tick from a non-tick, since a second commit of an item already ticked is
+    not short and a commit made outside `ele run commit` has no `By`; a
+    group's end turns on items ticked before the run, which no ledger event
+    holds; an ungrouped plan with open items is refused by internal/spec
+    `Spec.ReadyToRun`, so that case is reachable only below `openGate`;
+    `closed:` printed only `ele run next`; the pass prompt named one commit
+    in one checkout; readers of `due` the body does not name: cmd/ele
+    `nextRun` through `free`, and `writeRunOpen` and session start through
+    `owedAlignments`
+  - as of 2026-12-30, the build, which the body was reworded to at the
+    tick: cmd/ele `tickRefusal` decides the boundary from the plan file
+    `ele run commit` commits, the group's last open action or, with no
+    group, the last open action other than the closing one, or an item in
+    internal/run `State.Waits`, which cmd/ele `planWaits` records on the
+    `ties` event; the mark rides on the
+    `commit-pending` and `commit` events as `Boundary` and on
+    internal/run `Landed`, so `Landed` gains no item or short mark and
+    `State.Overtook` is unchanged; `State.Alignment` names the last tied
+    boundary and gives `Alignment.Range`, the tied commits past those a
+    verdict on the plan answers for, and `Alignment.Ruled`, what a ruling
+    answers for; `ele run done` appends `end-tried`
+    (`State.EndTried`); an ended run counts every commit as a boundary, so
+    `ele run status` lists what an abort left; `closed:` names `ele run
+    align` while a plan is due (internal/run `Closed`)
 
 ### Replay
 

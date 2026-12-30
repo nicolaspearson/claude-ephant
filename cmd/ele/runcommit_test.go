@@ -165,6 +165,50 @@ func TestRunCommitKeepsItsCommitAsTheTabsOwnWhenItsRecordFails(t *testing.T) {
 	}
 }
 
+func TestRunCommitMarksATickThatEndsABatchOrThatAnotherPlanWaitsOnABoundary(t *testing.T) {
+	grouped := func(other string) string {
+		return "---\nkind: plan\n---\n## Actions\n### First\n- [ ] add-endpoint: Add the endpoint\n- [" + other + "] list-orders: List the orders\n### Second\n- [ ] add-total: Show the total\n### Close\n- [ ] Close\n"
+	}
+	waits := ledger.Event{Kind: ledger.EventTies, Waits: map[string][]string{"gateway/checkout-flow": {"add-endpoint"}}}
+	tests := []struct {
+		base     string
+		boundary bool
+		events   []ledger.Event
+		name     string
+		short    bool
+	}{
+		{base: grouped(" "), name: "a group's action with another still open"},
+		{base: grouped("x"), boundary: true, name: "a group's last open action"},
+		{base: commitPlanOpen, events: []ledger.Event{waits, {At: runStart.Add(time.Minute), Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."}}, name: "a short commit of an item another plan waits on", short: true},
+		{base: commitPlanOpen, boundary: true, events: []ledger.Event{waits}, name: "a tick of an item another plan waits on"},
+		{base: commitPlanOpen, name: "a tick that ends no batch, of an item no plan waits on"},
+		{base: strings.Replace(commitPlanOpen, "- [ ] list-orders", "- [x] list-orders", 1), boundary: true, name: "the last open action of a plan with no group"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			plan := strings.Replace(test.base, "- [ ] add-endpoint", "- [x] add-endpoint", 1)
+			if test.short {
+				plan = strings.Replace(test.base, "Add the endpoint\n", "Add the endpoint\n  - as of 2026-12-11: the endpoint answers; staging is next\n", 1)
+			}
+			_, directory := commitTabFrom(t, test.base, plan)
+			for _, event := range test.events {
+				require.NoError(t, ledger.Append(directory, event))
+			}
+			if test.short {
+				require.NoError(t, ledger.Append(directory, ledger.Event{Hash: "abc", Kind: ledger.EventMode, Mode: ledger.ModeAutoPilot}))
+			}
+
+			_, stderr, code := runSplit(t, "run", "commit", "--message", commitSubject, "--", "endpoint.go", commitPlan)
+
+			require.Equal(t, 0, code, stderr)
+			state := foldRun(t, directory)
+			require.Equal(t, test.short, state.Tab("t1").Commits[0].Short)
+			require.Equal(t, test.boundary, state.Tab("t1").Commits[0].Boundary)
+			require.Equal(t, test.boundary, state.Landed[0].Boundary)
+		})
+	}
+}
+
 func TestRunCommitMakesOneCommitOfTheNamedPaths(t *testing.T) {
 	committed := func(t *testing.T, root string, directory string) {
 		t.Helper()
@@ -623,6 +667,12 @@ func TestRunCommitTakesAnAlignmentTabsPlanEditWithNoBoxTicked(t *testing.T) {
 // tab's git runs under the block a tab's environment carries.
 func commitTab(t *testing.T, plan string) (string, string) {
 	t.Helper()
+	return commitTabFrom(t, commitPlanOpen, plan)
+}
+
+// commitTabFrom is commitTab with the plan file last committed as base.
+func commitTabFrom(t *testing.T, base string, plan string) (string, string) {
+	t.Helper()
 	root := hookRepository(t)
 	t.Setenv("HOME", t.TempDir())
 	pinRunClock(t)
@@ -636,7 +686,7 @@ func commitTab(t *testing.T, plan string) (string, string) {
 		name, value, _ := strings.Cut(entry, "=")
 		t.Setenv(name, value)
 	}
-	writeTestFile(t, root, commitPlan, commitPlanOpen)
+	writeTestFile(t, root, commitPlan, base)
 	runGit(t, root, "add", commitPlan)
 	runGit(t, root, "commit", "-qm", "docs: plan the checkout")
 	directory := seedRun(t, runTestID,

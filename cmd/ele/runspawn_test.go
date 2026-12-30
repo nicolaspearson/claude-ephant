@@ -49,6 +49,23 @@ func (f *fakeLauncher) Open(_ context.Context, launch ledger.Launch) (ledger.Lau
 	return ledger.Launched{Block: fmt.Sprintf("b%d", len(f.opened)), Window: fmt.Sprintf("w%d", len(f.opened))}, f.failure
 }
 
+func TestPlanWaitsNameTheItemsAnotherPlansOpenItemWaitsOn(t *testing.T) {
+	parsed := spec.Spec{Plans: []spec.Plan{{Name: "checkout", Project: "gateway"}, {Name: "orders", Project: "notes"}, {Name: "search", Project: "notes"}}}
+	states := map[string]spec.PlanState{
+		"gateway/checkout": {Parsed: plan.Plan{Actions: []plan.Item{{Done: true, Edges: []plan.Edge{{Name: "trail", Plan: "orders", Project: "notes"}}}}}},
+		"notes/orders":     {Parsed: plan.Plan{Actions: []plan.Item{{Edges: []plan.Edge{{Name: "draft"}}}}}},
+		"notes/search": {Parsed: plan.Plan{Actions: []plan.Item{
+			{Edges: []plan.Edge{{Name: "list", Plan: "orders"}, {Name: "pay", Plan: "checkout", Project: "gateway"}}},
+			{Edges: []plan.Edge{{Name: "filter", Plan: "orders"}, {Name: "list", Plan: "orders"}}},
+		}}},
+	}
+
+	waits := planWaits(parsed, states)
+
+	require.Equal(t, map[string][]string{"gateway/checkout": {"pay"}, "notes/orders": {"filter", "list"}}, waits,
+		"a done item waits on nothing, and an item waiting in its own plan is no other plan's wait")
+}
+
 func TestPlanTiesTieARepositoryALockstepGroupAndABlockedLine(t *testing.T) {
 	parsed := spec.Spec{
 		Lockstep: []spec.Group{{Members: []plan.Edge{{Name: "pay", Plan: "invoice", Project: "billing"}, {Name: "list", Plan: "orders", Project: "notes"}}, Name: "pay"}},
@@ -541,7 +558,7 @@ func TestRunNextAndSpawnStopAtAPackagesEndUntilItIsPassed(t *testing.T) {
 		{Checkout: gateway, Item: "add-route", Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
 		{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
 		{Kind: ledger.EventReport, Tab: "t1", Text: "Added the route."},
-		{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the route", Tab: "t1"},
+		{Boundary: true, By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: add the route", Tab: "t1"},
 		{Kind: ledger.EventClosed, Tab: "t1"},
 	} {
 		require.NoError(t, ledger.Append(directory, event))
@@ -582,7 +599,6 @@ func TestRunNextAndSpawnStopAtAPackagesEndUntilItIsPassed(t *testing.T) {
 	ledger.Clock = func() time.Time { return redone.Add(time.Hour) }
 	_, stderr, code = runSplit(t, "run", "passed", "gateway/checkout-flow", "First")
 	require.Equal(t, 0, code, stderr)
-	due = "notes/order-page: notes/order-page is due an alignment pass after c2; ele run align opens it\n"
 
 	planFile("- [x] add-log: Log the route\n", second)
 	stdout, _, _ = runSplit(t, "run", "next")
@@ -720,7 +736,7 @@ func TestRunNextOwesNoPassForAOneItemGroupWithNoTestSteps(t *testing.T) {
 			{Checkout: gateway, Item: item, Kind: ledger.EventSpawn, Path: "checkout-flow.md", Plan: "gateway/checkout-flow", Tab: tab, Window: "w-" + tab, Writes: true},
 			{Kind: ledger.EventBind, Session: "s-" + tab, Tab: tab},
 			{Kind: ledger.EventReport, Tab: tab, Text: "Did " + item + "."},
-			{By: ledger.ByRun, Commit: commit, Kind: ledger.EventCommit, Subject: "feat: " + item, Tab: tab},
+			{Boundary: true, By: ledger.ByRun, Commit: commit, Kind: ledger.EventCommit, Subject: "feat: " + item, Tab: tab},
 			{Kind: ledger.EventClosed, Tab: tab},
 		} {
 			require.NoError(t, ledger.Append(directory, event))
@@ -812,6 +828,7 @@ func TestRunSpawnLaunchesPickupWithTheGateInItsEnvironment(t *testing.T) {
 			Peer: peer("t1"), Plan: "gateway/checkout-flow", Spawned: runStart, State: ledger.TabSpawned, Window: "w1", Writes: true,
 		}}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Tabs)
 		require.Equal(t, map[string][]string{"gateway/checkout-flow": {"notes/order-page"}, "notes/order-page": {"gateway/checkout-flow"}}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Ties)
+		require.Equal(t, map[string][]string{"gateway/checkout-flow": {"add-endpoint"}}, foldRun(t, ledger.Directory(os.Getenv("ELE_HOME"), runTestID)).Waits, "recorded beside the ties, for ele run commit")
 	})
 
 	t.Run("in a checkout whose remote sets a pushurl", func(t *testing.T) {

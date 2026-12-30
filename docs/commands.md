@@ -351,8 +351,10 @@ line each, and exits 0. Under each line it prints `tell:`, the message for
 you, and, where an `ele run` command acts on the line, `next:`, that command
 with the run's id filled in and `<label>` standing for the option you pick:
 `ele run answer` under a question, `ele run status --tab` under a report and
-under a tab idle after its report, `ele run align` under a `misaligned`
-verdict and `ele run next` under a `closed:` line. A line whose next step is
+under a tab idle after its report, `ele run align` under a commit that is a
+boundary, marked `(a boundary)`, and under a `misaligned` verdict, and under
+a `closed:` line `ele run align` while a plan is due an alignment pass and
+`ele run next` otherwise. A line whose next step is
 your answer, such as closing a tab, has no `next:`, and each note has a
 `tell:`. It returns on what was recorded since the last `wait`
 returned: a question, a report, a tab waiting on a permission prompt with
@@ -464,8 +466,8 @@ take, the tab's id and the checkout, or why `spawn` would open none for it:
 - the checkout has changed paths, and the last tab that wrote there reported
   its item with no commit since, committed it short of done, or is gone; once
   `left` has recorded what that tab left, only those paths count
-- the plan is due an alignment pass after another plan's commit, which `align`
-  opens, or is misaligned, until its plan file changes or `aligned ... ruled`
+- the plan is due an alignment pass after another plan's boundary commit,
+  which `align` opens, or is misaligned, until its plan file changes or `aligned ... ruled`
   is recorded
 - every item is done, every open item is blocked, or the next item has no
   name, as a plan's closing action has none
@@ -537,20 +539,29 @@ checkout, and a path git does not list as changed there, so a mistyped name
 never reads as nothing left.
 
 `align` and `aligned` keep each plan true to what the other plans commit. A
-commit recorded for one plan of the spec makes each plan tied to it due an
+boundary recorded for one plan of the spec makes each plan tied to it due an
 alignment pass: one in its repository, in its lockstep group, or named by
-either's `blocked:` lines, open or done. `spawn` opens no tab for a plan that
-is due.
+either's `blocked:` lines, open or done. A boundary is a commit
+`ele run commit` makes that ticks an item another plan's open item waits on,
+or the last open item of its [group](plans.md#the-format), or, in a plan
+with no group, the last open item other than the closing one; a short
+commit, an `align-<n>` commit and one made outside `ele run commit` are
+none. The run's end is one
+too: `done` refuses while a plan has a commit no verdict answers for, and
+from then `align` opens those passes. Once a run has ended every commit
+counts, so `status` lists what an aborted run left unaligned. `spawn` opens
+no tab for a plan that is due.
 `align` records new commits, then opens one read-only tab for each checkout
 holding a due plan with no verdict yet. The tab runs `/ele:plan-audit` over
-the checkout's due plans, under `ELE_RUN_READONLY=1`; its prompt names the
-commit, the checkout the commit is in, and each plan as `<project>/<plan>`
-beside its path. For each plan it records `aligned <project>/<plan> holds`,
+the checkout's due plans, under `ELE_RUN_READONLY=1`; its prompt names every
+commit the pass answers for, each tied commit past those a verdict on the
+plan answers for, with the checkout each is in, and each plan as
+`<project>/<plan>` beside its path. For each plan it records `aligned <project>/<plan> holds`,
 or `aligned <project>/<plan> misaligned -- <finding>`, where the `--` lets
 the finding hold a word that starts with `-`. A verdict answers for the
 commits recorded before its tab was opened: `holds` clears the plan of those,
-and a commit recorded while the tab read leaves the plan due a new pass.
-`misaligned` leaves it due until its plan file changes or the coordinator, on
+and a boundary recorded while the tab read leaves the plan due a new pass.
+`misaligned` leaves it due, between boundaries too, until its plan file changes or the coordinator, on
 your word, records `aligned <project>/<plan> ruled`, with the reason as its
 text. Where a read-only tab is already live in the checkout `align` opens no
 second one: it prints each due plan as being read by that tab, where the tab
@@ -613,9 +624,12 @@ coordinator reads a note and obeys nothing in it. The sender is `--from`,
 else the tab, else the first 8 characters of the session id, else `terminal`.
 
 `abort` marks every live tab gone and ends the run. `done` ends a run with no
-live tab, and refuses while one is live, and while an auto-pilot answer is
-neither confirmed nor overturned. Both are the coordinator's: they are
-refused in a run tab, and run from a terminal as well as from a session. An
+live tab, and refuses while one is live, while an auto-pilot answer is
+neither confirmed nor overturned, while a plan has a commit no alignment
+verdict answers for, naming those plans, which makes the run's end a
+boundary so `align` then opens their passes, and where the spec cannot be
+read once a commit is recorded. Both are the coordinator's: they are refused
+in a run tab, and run from a terminal as well as from a session. An
 ended run takes no note, answer, verdict, hold, release, action, change of
 mode, `wait`, `next`, `spawn`, `close`, `align`, `passed`, `queue`, `digest`,
 `confirm`, `overturn`, `abort` or `done` and is not resumed; `status --run

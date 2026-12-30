@@ -165,7 +165,9 @@ Sync 1,000 transcripts with `time ele sync` and check it reports each one.
   test steps go between its heading and its first item: how to try its work
   locally. A [run](super-agent.md#packages) treats each group as a package,
   stops once the run has finished one, and shows you these steps before asking
-  whether it passed; `ele plan check` warns on a group without them, unless it
+  whether it passed; a group's last tick is also an alignment boundary, where
+  the plans tied to this one are re-read against the commits no verdict on
+  them answers for yet. `ele plan check` warns on a group without them, unless it
   holds no action but the closing one, or a single item. A spec's lockstep
   group is another thing. Groups are optional in a plan you work by hand, and
   required in one with a `programme:` line, which a run takes: `ele spec check
@@ -340,8 +342,9 @@ audit's questions raise no [notes ask](notes-and-recall.md) of their own; its
 edits and other changes still do.
 
 In a read-only run tab, which [`ele run align`](commands.md#specs-and-runs)
-opens after another plan's commit, it is an alignment pass: it judges only
-whether each plan it was given still holds against that commit, asks nothing,
+opens at a boundary, such as another plan's group ending, it is an alignment
+pass: it judges only whether each plan it was given still holds against the
+commits named, those past what a verdict on it answers for, asks nothing,
 edits nothing, and records `holds` or `misaligned` with its finding through
 `ele run aligned`. A tab the run opens for an item named `align-<n>` then
 writes a misaligned plan's edits.

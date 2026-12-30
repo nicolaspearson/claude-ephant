@@ -23,8 +23,86 @@ const (
 	appendHelperVariable = "ELE_RUN_APPEND_HELPER"
 )
 
+func TestAlignmentFallsDueOnlyAtABoundary(t *testing.T) {
+	commit := func(sha string, boundary bool) Event {
+		return Event{Boundary: boundary, By: ByRun, Commit: sha, Kind: EventCommit, Tab: "t1"}
+	}
+	held := Event{Commit: "c1", Kind: EventCommit, Tab: "t1"}
+	verdict := func(id string, verdict string) Event {
+		return Event{ID: id, Kind: EventAligned, Plan: "notes/order", Tab: "t3", Verdict: verdict}
+	}
+	reader := func(landed int) Event {
+		return Event{Kind: EventSpawn, Landed: landed, Plans: []string{"notes/order"}, Tab: "t3"}
+	}
+	type owed struct {
+		commit  string
+		rangeOf []string
+		verdict string
+	}
+	tests := []struct {
+		events []Event
+		name   string
+		owed   *owed
+	}{
+		{events: []Event{commit("c1", false), commit("c2", true)}, name: "a boundary after a commit short of one", owed: &owed{commit: "c2", rangeOf: []string{"c1", "c2"}}},
+		{events: []Event{commit("c1", true), reader(1), verdict("v1", VerdictHolds), commit("c2", false), commit("c3", true)}, name: "a boundary after a holds verdict", owed: &owed{commit: "c3", rangeOf: []string{"c2", "c3"}}},
+		{events: []Event{held, {Boundary: true, By: ByRun, Commit: "c1", Kind: EventCommit, Tab: "t1"}}, name: "a boundary recorded before its ele run commit event", owed: &owed{commit: "c1", rangeOf: []string{"c1"}}},
+		{events: []Event{commit("c1", false), {Kind: EventEndTried, Landed: 1}, commit("c2", false)}, name: "a commit recorded after the end was tried", owed: &owed{commit: "c1", rangeOf: []string{"c1", "c2"}}},
+		{events: []Event{commit("c1", false), {Kind: EventEndTried, Landed: 1}}, name: "a commit recorded before the end was tried", owed: &owed{commit: "c1", rangeOf: []string{"c1"}}},
+		{events: []Event{commit("c1", true), reader(1), verdict("v1", VerdictHolds), commit("c2", false)}, name: "a commit short of a boundary after a holds verdict"},
+		{events: []Event{commit("c1", false), {Kind: EventAbort}}, name: "a commit short of a boundary in an aborted run", owed: &owed{commit: "c1", rangeOf: []string{"c1"}}},
+		{
+			events: []Event{
+				commit("c1", true), reader(1), verdict("v1", VerdictMisaligned),
+				{Findings: []string{"v1"}, Item: "align-1", Kind: EventSpawn, Plan: "notes/order", Tab: "t4", Writes: true}, commit("c2", true),
+				{ID: "v2", Kind: EventAligned, Landed: 1, Plan: "notes/order", Verdict: VerdictRuled},
+			},
+			name: "a ruling on a misaligned verdict an align tab holds past a later boundary",
+			owed: &owed{commit: "c2", rangeOf: []string{"c2"}},
+		},
+		{events: []Event{commit("c1", false)}, name: "a commit that is no boundary"},
+		{events: []Event{{Commit: "c0", Kind: EventCommit, Tab: "t1"}, commit("c1", true)}, name: "a ledger from before boundaries, at its first", owed: &owed{commit: "c1", rangeOf: []string{"c0", "c1"}}},
+		{events: []Event{commit("c1", true), reader(1), verdict("v1", VerdictMisaligned), commit("c2", false)}, name: "a misaligned verdict standing between boundaries", owed: &owed{commit: "c1", rangeOf: []string{"c2"}, verdict: "v1"}},
+		{
+			events: []Event{
+				commit("c1", true), reader(1), verdict("v1", VerdictMisaligned), commit("c2", false),
+				{ID: "v2", Kind: EventAligned, Landed: 1, Plan: "notes/order", Verdict: VerdictRuled}, commit("c3", true),
+			},
+			name: "a ruling on a misaligned verdict standing between boundaries",
+			owed: &owed{commit: "c3", rangeOf: []string{"c2", "c3"}},
+		},
+		{events: []Event{held, {By: ByRun, Commit: "c1", Kind: EventCommit, Short: true, Tab: "t1"}}, name: "a short commit recorded before its ele run commit event"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			state := Fold(append([]Event{
+				{Kind: EventSpawn, Plan: "gateway/checkout", Tab: "t1", Writes: true},
+				{Kind: EventSpawn, Plan: "notes/order", Tab: "t2", Writes: true},
+			}, test.events...))
+
+			alignment, is := state.Alignment("notes/order")
+
+			if test.owed == nil {
+				require.False(t, is)
+				return
+			}
+			require.True(t, is)
+			got := owed{commit: alignment.Commit}
+			for _, one := range alignment.Range {
+				got.rangeOf = append(got.rangeOf, one.SHA)
+			}
+			if alignment.Verdict != nil {
+				got.verdict = alignment.Verdict.ID
+			}
+			require.Equal(t, *test.owed, got)
+		})
+	}
+}
+
 func TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt(t *testing.T) {
-	commit := func(tab string, sha string) Event { return Event{Commit: sha, Kind: EventCommit, Tab: tab} }
+	commit := func(tab string, sha string) Event {
+		return Event{Boundary: true, Commit: sha, Kind: EventCommit, Tab: tab}
+	}
 	verdict := func(tab string, id string, verdict string) Event {
 		return Event{ID: id, Kind: EventAligned, Plan: "notes/order", Tab: tab, Verdict: verdict}
 	}
@@ -86,6 +164,38 @@ func TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt(t *testing.
 				got.verdict = alignment.Verdict.ID
 			}
 			require.Equal(t, *test.owed, got)
+		})
+	}
+}
+
+func TestAlignmentRuledAnswersOnlyForWhatAPassRead(t *testing.T) {
+	commit := func(sha string, boundary bool) Event {
+		return Event{Boundary: boundary, By: ByRun, Commit: sha, Kind: EventCommit, Tab: "t1"}
+	}
+	misaligned := Event{ID: "v1", Kind: EventAligned, Plan: "notes/order", Tab: "t3", Verdict: VerdictMisaligned}
+	reader := func(landed int) Event {
+		return Event{Kind: EventSpawn, Landed: landed, Plans: []string{"notes/order"}, Tab: "t3"}
+	}
+	tests := []struct {
+		events []Event
+		name   string
+		ruled  int
+	}{
+		{events: []Event{commit("c1", true), reader(1), misaligned, {Findings: []string{"v1"}, Item: "align-1", Kind: EventSpawn, Plan: "notes/order", Tab: "t4", Writes: true}, commit("c2", true)}, name: "a misaligned verdict an align tab holds past a later boundary", ruled: 1},
+		{events: []Event{commit("c1", true), commit("c2", false), reader(2), misaligned}, name: "a misaligned verdict a tab read past a commit short of a boundary", ruled: 2},
+		{events: []Event{commit("c1", false), commit("c2", true), commit("c3", false)}, name: "no verdict", ruled: 2},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			state := Fold(append([]Event{
+				{Kind: EventSpawn, Plan: "gateway/checkout", Tab: "t1", Writes: true},
+				{Kind: EventSpawn, Plan: "notes/order", Tab: "t2", Writes: true},
+			}, test.events...))
+
+			alignment, is := state.Alignment("notes/order")
+
+			require.True(t, is)
+			require.Equal(t, test.ruled, alignment.Ruled())
 		})
 	}
 }
