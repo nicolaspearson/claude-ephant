@@ -212,9 +212,11 @@ Sync 1,000 transcripts with `time ele sync` and check it reports each one.
   holds `created`, `kind`, `programme` or `spec` twice or a line that is not
   `key: value`, a `kind` other than `plan`, no `## Actions`, one name on two
   items, or two `after:` lines on one item
-- **Progress** goes in the item's body as dated lines, `as of <date>: …` or
-  `next: …`, so a session stopping mid-item needs no handoff. A tick carries
-  one line saying what was asserted, at which boundary and at which commit
+- **Progress** goes in the item's body as dated lines, an `as of <date>: …`
+  line and a `next: …` line after it, so a session stopping mid-item needs no
+  handoff. A tick carries one line saying what was asserted, at which boundary
+  and at which commit. Both are [status lines](#status-lines), written by
+  `ele plan` subcommands
 - **No ele data**: a note or session id resolves only in its author's data
   directory, so a plan line describes what was observed, and a note the plan
   depends on moves into it; `ele plan check` warns on a note id, a session
@@ -228,6 +230,35 @@ Sync 1,000 transcripts with `time ele sync` and check it reports each one.
   the plan built into it, and its out-of-scope lines as a `Not doing:` list;
   without one, propose each out-of-scope line as a decision note. Then
   `ele plan done`, and delete the file. Git history is its archive
+
+### Status lines
+
+A status line is one of four, each with one form `ele plan check` accepts and
+one `ele plan` subcommand that writes it:
+
+| Line                                 | Form                                                     | Written by          |
+| ------------------------------------ | -------------------------------------------------------- | ------------------- |
+| The tick line under a checked box    | `- asserted <where>: <claim>`, possibly wrapped          | `ele plan tick`     |
+| A progress pair in an item's body    | `- as of <date>: <done>` then `- next: <next>`           | `ele plan progress` |
+| An entry under `## Inbox`            | `- <date>, <text>`, the text saying where it came from   | `ele plan inbox`    |
+| A wait in an item's body             | `- blocked: <names>[; <reason>]`, or `- blocked: <prose>` | `ele plan block`    |
+
+`ele plan tick` writes `asserted in the <name> commit: <claim>`, while
+`ele plan check` takes any `asserted <where>:` with a claim after the colon,
+so a tick naming a sha, several items' commit or a run keeps its words. A
+`next:` line must follow an `as of <date>:` line; an `as of` line alone is a
+dated note, aged as any other and not otherwise checked. Intent stays prose
+you write and review: requirements, decisions and done-whens.
+
+A plan written before these forms draws a warning on each line it must change,
+with the line's number. Hand edits that are not status writes stay by hand:
+dated notes, unticking a closing action ticked early, and inbox triage's moves
+and deletes. Authoring a plan writes no status line through a subcommand: a
+draft's `blocked:` lines are part of its design.
+
+In a session each subcommand records its write beside the checkpoint's run file,
+and `--undo` reverts the last one to an item; [commands.md](commands.md#plans)
+has the flags.
 
 ## Working through one
 
@@ -278,7 +309,7 @@ written only on your approval.
 ```sh
 ele plan show               # the active plan: counts, previous item, blocked items, next item and its group
 ele plan list               # every active plan of the project
-ele plan check              # warnings: stale dates, blockers done or missing, cycles, ticked over an open blocker, old or undated inbox items, missing name or done-when, actions outside a group or a group's heading repeated, groups without test steps, name clashes, ele data cited, ready to close, closing ticked early, lines it cannot read
+ele plan check              # warnings: stale dates, blockers done or missing, cycles, ticked over an open blocker, old or undated inbox items, missing name or done-when, actions outside a group or a group's heading repeated, groups without test steps, name clashes, ele data cited, ready to close, closing ticked early, status lines out of form, lines it cannot read
 ```
 
 ## Auditing plans

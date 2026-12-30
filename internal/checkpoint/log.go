@@ -100,8 +100,10 @@ func Append(ctx context.Context, root string, record map[string]any, logPath str
 	if !timed {
 		return nil
 	}
-	if err = os.Remove(run + ".started"); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	for _, suffix := range []string{".started", writesSuffix} {
+		if err = os.Remove(run + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return removeCopies(run)
 }

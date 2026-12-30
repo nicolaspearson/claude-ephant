@@ -441,7 +441,7 @@ reachable and as dependable under omp as under Claude Code.
       handler logs each Stop as an ele event and `ele stop-check --replay`
       reads them for omp sessions, with `stop-check.md` and design.md's
       Events updated
-  - as of 2026-12-10, from the gate-sessions review: log each Stop under
+  - as of 2026-12-10: from the gate-sessions review, log each Stop under
     `ctx.sessionManager.getSessionId()`, the id omp's Bash tool sets as
     `PI_SESSION_ID`, not the `session_stop` event's id, which omp 19.4.9
     replaces with a fresh UUID on a context reset (read from its bundle, not
@@ -463,6 +463,7 @@ reachable and as dependable under omp as under Claude Code.
       `docs/commands.md` for any new command, updated; design.md records
       that omp's `snapcompact` and `handoff` methods, `/handoff` among them,
       ignore it
+  - as of 2026-12-30: the next: line below was written before this date
   - next: grill at pickup what tells the command the handoff this session
     took up: `notes.MarkShown` stores only a time, with no session, so it
     needs a record linking a session to a handoff (a change to design.md's

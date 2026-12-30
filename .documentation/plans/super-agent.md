@@ -1143,7 +1143,7 @@ auto-pilot that answers what the spec already settles.
     to every coordinator subcommand that writes only the ledger; of the
     smaller gaps, `"$PWD/x"` and `"$(pwd)/x"` are fixed here and the other
     three go to the inbox
-  - asserted in the run-hardening commit, at the unit boundary, each test
+  - asserted in the run-hardening commit: at the unit boundary, each test
     red under a mutation in its checkpoint and green after: internal/run
     `TestGitBlockFailsAPushFromAScript` pushes from a script through a
     remote whose pushurl names a bare repo, and through a pushurl the script
@@ -1201,7 +1201,7 @@ auto-pilot that answers what the spec already settles.
     none. Not checked: that a hand-back's wake fires UserPromptSubmit,
     taken from the run's ledger only; whether a background agent's own
     tool hooks touch the tab's alive file
-  - asserted in the run-idle commit, at the unit boundary, each test red
+  - asserted in the run-idle commit: at the unit boundary, each test red
     under a mutation in its checkpoint: internal/transcript
     `PendingBackground` lists an agent or a Bash command launched in the
     background until a task notification, an agent's hand-back or
@@ -1350,7 +1350,7 @@ auto-pilot that answers what the spec already settles.
     left to the user's permission rules. Tests: cmd/ele `TestGuardVerdict`
     and `TestCommandIsWork`. Docs listing the reads: super-agent.md's Bash
     guard row and docs/commands.md's `bash` bullet
-  - asserted in the guard-reads commit, at the unit boundary: cmd/ele
+  - asserted in the guard-reads commit: at the unit boundary: cmd/ele
     `TestGuardVerdict` passes (no verdict) and `TestCommandIsWork` reads as
     no work `git merge-base`, `describe`, `rev-list`, `cat-file`,
     `show-ref`, `name-rev`, `grep`, and `branch` and `tag` with `--list`,
@@ -1398,7 +1398,7 @@ auto-pilot that answers what the spec already settles.
     `mapfile` or `getopts` into one, a `declare -n` nameref, `set -a`
     before a plain assignment, a sourced file, and an exporter's name
     taken from a variable
-  - asserted in the guard-assignments commit, at the unit boundary: cmd/ele
+  - asserted in the guard-assignments commit: at the unit boundary: cmd/ele
     `TestGuardVerdict` denies, with the git-variable reason,
     `GIT_EXTERNAL_DIFF=./x.sh git diff`, a `GIT_CONFIG_COUNT` prefix before
     `git log -p`, `LC_ALL=C git status`, a `+=` append, a git read after an
@@ -1411,7 +1411,7 @@ auto-pilot that answers what the spec already settles.
     pages, not run
 - [x] guard-deny-unread: a run tab's guard denies, not asks, a command it
       cannot read
-  - asserted in the guard-deny-unread commit, at the unit boundary: cmd/ele
+  - asserted in the guard-deny-unread commit: at the unit boundary: cmd/ele
     `TestRunHookBashPrintsTheGuardsVerdictForAnySessionOfTheTab` shows `ele
     run hook bash` in a run tab printing `permissionDecision` `deny`, never
     `ask`, for a command the scan cannot parse, an `eval`, `echo ls | sh` and
@@ -1482,7 +1482,7 @@ auto-pilot that answers what the spec already settles.
     backticks, which must reach `scan.nested`, and a `\` at a line's end
     can splice the delimiter, so such a body has to be refused;
     stop-check.md and super-agent.md's Bash guard table state today's rules
-  - asserted in the scan-shell-gaps commit, at the unit boundary: cmd/ele
+  - asserted in the scan-shell-gaps commit: at the unit boundary: cmd/ele
     `TestCommandIsWork` reads as no work `echo "cmp=$?"` before `ele
     checkpoint log $PWD <<'EOF'`, `$# $! $-` and a line-ending `$$` before
     a quoted heredoc, `diff <(ls a) <(ls b)`, `cat <<EOF` over plain lines
@@ -1499,7 +1499,7 @@ auto-pilot that answers what the spec already settles.
     backslash-newline in an unquoted body before matching its delimiter
 - [x] guard-git-reads: a run tab's guard lets git stash's and git
       archive's reads through
-  - asserted in the guard-git-reads commit, at the unit boundary: cmd/ele
+  - asserted in the guard-git-reads commit: at the unit boundary: cmd/ele
     `TestCommandIsWork` and `TestGuardVerdict` read `git stash list`, `git
     stash show` (bare and `-p`) and `git archive HEAD` to stdout as no
     work, `TestGuardVerdict` passing `git archive HEAD | tar -x`, and bare
@@ -1538,7 +1538,7 @@ auto-pilot that answers what the spec already settles.
     refused `git archive HEAD | tar -x` export
 - [x] readonly-tar: a read-only tab's guard refuses a `tar` extract into
       its checkout
-  - asserted in the guard-batch commit, at the unit boundary: cmd/ele
+  - asserted in the guard-batch commit: at the unit boundary: cmd/ele
     `TestGuardVerdict` has a read-only tab refused `git archive HEAD | tar
     -x`, `tar xzf`, `-xvf … -C docs`, `--directory=docs`, `--extract`,
     `$(pwd)`, `bsdtar` and `gtar` extracts, a `gtar -xs -C` into it read
@@ -1572,7 +1572,7 @@ auto-pilot that answers what the spec already settles.
     as `tar`, and abbreviated long options a stated limit
 - [x] report-background: a tab with its own background work out reads as
       background, at its stop hook and after its report
-  - asserted in the tab-state commit, at the unit boundary: cmd/ele
+  - asserted in the tab-state commit: at the unit boundary: cmd/ele
     stop-hook tests let a writing tab's first unreported stop pass with its
     own agent or command out, and a read-only tab's first stop short of a
     verdict with its own agent out, and still refuse a writing tab whose
@@ -1601,7 +1601,7 @@ auto-pilot that answers what the spec already settles.
     a dev server, still reads idle and closes
 - [x] commit-after-report: a tab that commits, then reports again, reads as
       committed
-  - asserted in the tab-state commit, at the unit boundary: internal/run
+  - asserted in the tab-state commit: at the unit boundary: internal/run
     `TestTabClosableOnlyOnceItsWorkIsOver` reads a tab that committed after
     its first report and then reported again as closable, cmd/ele
     `TestRunCloseClosesATabThatReportedAgainAfterItsCommit` closes it, and
@@ -1632,7 +1632,7 @@ auto-pilot that answers what the spec already settles.
     to no tab. The user ruled only a new run refuses: resume keeps the
     launcher its start event recorded, and `--launcher claude` passed
     explicitly still starts one
-  - asserted in the start/spec commit, at the unit boundary, seen red:
+  - asserted in the start/spec commit: at the unit boundary, seen red:
     cmd/ele `TestRunStartRefusesANewRunUnderAProfileUntilALauncherIsNamed`
     refuses a new run with `CLAUDE_CONFIG_DIR` set and no `--launcher`,
     naming the flag, starts one under `--launcher claude` or the profile's
@@ -1648,7 +1648,7 @@ auto-pilot that answers what the spec already settles.
     plugin/skills/spec/SKILL.md never names `/ele:super-agent`, while
     docs/specs.md already does; `ele spec check --run` prints only
     `Spec <path>: ready to run.`, a line two skills gate on
-  - asserted in the start/spec commit, by reading the skill only: the spec
+  - asserted in the start/spec commit: by reading the skill only: the spec
     skill names `/ele:super-agent <spec>` as the next step wherever a step
     reaches ready to run, and pickup offers it first; no session has run it
 - [x] closed-delivered: a closed plan whose items were all done reads as
@@ -1669,7 +1669,7 @@ auto-pilot that answers what the spec already settles.
   - as of 2026-12-13: the user ruled the closed record keeps the plan's
     `programme:` too, a delivered plan's checked as an open one's, and a
     record kept before that a problem
-  - asserted in the start/spec commit, at the unit boundary, seen red:
+  - asserted in the start/spec commit: at the unit boundary, seen red:
     cmd/ele `TestRunSpecCheckRunReadsAPlanClosedWithEveryItemDoneAsDelivered`
     reads a plan closed with every named item done as delivered, in this
     repository and another, and one with an item undone, no programme or
@@ -1692,7 +1692,7 @@ auto-pilot that answers what the spec already settles.
     whether or not a push was asked. The user ruled commits batch: no push
     question until the user asks for the queue, or once no tab is live, and
     no ledger state for it
-  - asserted in the push-hold commit, by reading the skill only, against
+  - asserted in the push-hold commit: by reading the skill only, against
     the user's ruling rather than the done-when's "until the user asks"
     alone: a push question is asked only when the user asks for the queue,
     and once at the end, in a turn begun by a wait's exit with no tab live;
@@ -1718,7 +1718,7 @@ auto-pilot that answers what the spec already settles.
     spec or nothing. The user ruled ties recorded in the ledger by the
     commands that load every plan file, and edges on open and done items
     both tie two plans, as do one repository and one lockstep group
-  - asserted in the alignment commit, at the unit boundary: internal/run
+  - asserted in the alignment commit: at the unit boundary: internal/run
     `TestAlignmentIsOwedAfterAnotherPlansCommitUntilAVerdictClearsIt`
     shows a tied plan's commit making the plan due and an untied one's
     not; cmd/ele `TestPlanTiesTieARepositoryALockstepGroupAndABlockedLine`
@@ -1727,7 +1727,7 @@ auto-pilot that answers what the spec already settles.
     plan files. No single test runs plan files through to a plan not due
 - [x] commit-short-of-done: a writing tab commits, through `ele run commit`,
       work that stops short of its tick
-  - asserted in the commit-group commit, at the unit boundary: cmd/ele
+  - asserted in the commit-group commit: at the unit boundary: cmd/ele
     `TestRunCommitMakesOneCommitOfTheNamedPaths` commits a change ticking
     nothing for a tab reported `--short`, marked short and not counted as
     committed, refuses it under auto-pilot until the user's yes, and
@@ -1760,7 +1760,7 @@ auto-pilot that answers what the spec already settles.
     ticked in the committed plan may commit a no-flip change, the
     alignment-fix case
 - [x] commit-time: a recorded commit carries its git commit time
-  - asserted in the commit-group commit, at the unit boundary: internal/run
+  - asserted in the commit-group commit: at the unit boundary: internal/run
     `TestRecordCommitsRecordsACommitPastTheBaseOnce` records a commit at
     git's commit time, `ele run commit` stamps git's time, cmd/ele
     `TestRunOverturnWritesThePlansInboxLine` names the earliest commit made
@@ -1798,7 +1798,7 @@ auto-pilot that answers what the spec already settles.
     changelog, as cached locally, adds `onFailure: "block"` for command
     hooks in 2.1.295, and nothing says what 2.1.292 to 2.1.294 do with the
     key. The user ruled the README's floor rises to 2.1.295
-  - asserted in the small-items commit, by reading the docs, against the
+  - asserted in the small-items commit: by reading the docs, against the
     user's ruling: README's floor is 2.1.295, the release Claude Code's
     changelog gives the key, seen honoured live only on 2.1.332, as the
     super-agent spec's Tab hooks section records; docs/commands.md's two
@@ -1815,7 +1815,7 @@ auto-pilot that answers what the spec already settles.
     it, `ele run status --tab` shows it, the skill re-asks multi-select,
     the answer is recorded as the picker gives it, and auto-pilot answers
     no multi-select question
-  - asserted in the small-items commit, at the unit boundary, each seen
+  - asserted in the small-items commit: at the unit boundary, each seen
     red: cmd/ele `TestRunHookQuestionRecordsItAndRefusesTheDialog` records
     a question's `multiSelect` and `ele run status --tab` shows
     `multi-select:` for it alone; `TestRunAnswerByAutoPilotRefuses` refuses
@@ -1823,7 +1823,7 @@ auto-pilot that answers what the spec already settles.
     asserted by reading only; no session ran them
 - [x] close-race: `ele run close` and a tab's SessionEnd cannot leave the
       tab recorded gone
-  - asserted in the tab-state commit, at the unit boundary: cmd/ele
+  - asserted in the tab-state commit: at the unit boundary: cmd/ele
     `TestRunCloseLeavesATabClosedWhereverItsSessionEndLands` runs the end
     hook while the window closes and after the close, each leaving the tab
     closed with no `gone`, the first red under a mutation closing the
@@ -1851,7 +1851,7 @@ auto-pilot that answers what the spec already settles.
     wrong: internal/run `Rex.Open` fails on a missing `window_id` with no
     id to close. `openTab` returns at once on an `Open` error and closes
     only when recording fails. The user approved the reword above
-  - asserted in the small-items commit, at the unit boundary, each seen
+  - asserted in the small-items commit: at the unit boundary, each seen
     red: cmd/ele `TestRunSpawnClosesAWindowItsLaunchReturnedWithAnError`
     closes the window and records no tab; internal/run
     `TestRexOpenStartsAWindowAndReadsItsIDs` names the label in the
@@ -1859,7 +1859,7 @@ auto-pilot that answers what the spec already settles.
     at f49233d, so the close guards a launcher that would; the label is what
     helps a user now
 - [x] quiet-alive: a working tab silent for 15 minutes does not read stale
-  - asserted in the tab-state commit, at the unit boundary: a cmd/ele wait
+  - asserted in the tab-state commit: at the unit boundary: a cmd/ele wait
     test reads a working tab no hook has run for in 20 minutes, its
     transcript written 10 minutes before, as not stale, and the start
     hook's test sees the bind record the transcript path; each red under a
@@ -1895,7 +1895,7 @@ auto-pilot that answers what the spec already settles.
     has yet to apply. The user ruled the wait tells a verdict only while
     `Alignment` holds it, and the tab's spawn records its verdicts, kept
     listed for it until the plan file changes or the tab ends
-  - asserted in the alignment commit, at the unit boundary, each seen
+  - asserted in the alignment commit: at the unit boundary, each seen
     red: cmd/ele `TestRunWaitReturnsOnEachCallForTheCoordinator`'s row
     of a misaligned verdict a later commit passed tells only the commit;
     `TestRunAlignOpensAOneOffWritingTabWhereNoItemTabIs` records the
@@ -1913,13 +1913,13 @@ auto-pilot that answers what the spec already settles.
     reads the rival before the lock and the subtests pass without the
     path they test. The user ruled a cmd/ele seam, a no-op in production,
     called in `succeedCoordinator` between its read and `lockRun`
-  - asserted in the small-items commit, at the unit boundary: cmd/ele
+  - asserted in the small-items commit: at the unit boundary: cmd/ele
     `TestRunSessionStartListsTheSessionAfterAClearAsCoordinator`'s two
     interleaved subtests wait on `beforeSuccessorLock`, not a sleep, pass
     under `-count=20`, and go red, timing out, with the seam's call removed
 - [x] wait-offset: `ele run wait` reads a stopped tab's transcript from
       where it left off
-  - asserted in the tab-state commit, at the unit boundary: internal/run
+  - asserted in the tab-state commit: at the unit boundary: internal/run
     `TestStopReaderReadsOnlyWhatWasAppendedSinceItsLastCall` keeps a launch
     read on the first call after its bytes are overwritten in place, takes
     no half-written line, takes a whole last line with no newline, and
@@ -1938,7 +1938,7 @@ auto-pilot that answers what the spec already settles.
     `ele run wait` process, keyed by transcript path
 - [x] commit-env: a tab's `ele run commit` runs git without a `GIT_`
       environment the tab set
-  - asserted in the guard-batch commit, at the unit boundary: cmd/ele
+  - asserted in the guard-batch commit: at the unit boundary: cmd/ele
     `TestGuardVerdict` denies a `GIT_CONFIG_COUNT`/`core.hooksPath` prefix
     before `ele run commit`; a `PAGER`, `HOME` or `XDG_CONFIG_HOME` one
     before `ele`; a `GIT_` one before `ele` under `env` and `nice`, and
@@ -1968,7 +1968,7 @@ auto-pilot that answers what the spec already settles.
     denied before `ele` too, since each leads git to another global config
 - [x] restore-own: a writing tab's guard lets it restore named files from
       the index or HEAD
-  - asserted in the guard-batch commit, at the unit boundary: cmd/ele
+  - asserted in the guard-batch commit: at the unit boundary: cmd/ele
     `TestGuardVerdict` passes `git restore a.md`, `-- a.md`,
     `--source=HEAD`, `-s HEAD --`, `checkout -- a.md`, a `-C` restore and
     a loop's `$f` in a writing tab, and denies `restore -- a.md` and
@@ -3042,7 +3042,7 @@ auto-pilot that answers what the spec already settles.
     multi-select, an answer that is not the `(Recommended)` label or a
     cited option, and any answer once the spec's hash differs from the
     grant's (cmd/ele `autoPilotMay`)
-  - as of 2026-12-27, why no auto-pilot answer, read from the ledger of the
+  - as of 2026-12-27: why no auto-pilot answer, read from the ledger of the
     console-2026-roadmap run from adops.tech.docs started 12-22 and its
     coordinator's transcript (one session, read to 12-27 03:11Z, the run
     still live): auto-pilot was granted at 04:45Z on 12-22 and never
@@ -3379,7 +3379,7 @@ auto-pilot that answers what the spec already settles.
     (not checked by a run)
   - as of 2026-12-27: `ele run commit`, its tests (seen red), RUN-TAB.md and
     every spec, doc, skill and help line carry the new rule
-  - asserted in the auto-short-commits commit, its work in 697d977: under
+  - asserted in the auto-short-commits commit: its work in 697d977: under
     auto-pilot `ele run commit` committed a short and an after-tick change
     with no picker yes, while a tab that asked its commit question and a
     control path refused, and with auto-pilot off a no-tick commit refused

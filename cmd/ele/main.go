@@ -71,11 +71,21 @@ const usage = `usage:
   ele owner remove-path [--move] [--move-to <owner>] [--no-sync] <dir>
   ele owner remove-project [--move] [--move-to <owner>] [--no-sync] <name>
   ele plan audit-gate
+  ele plan block <path> <item> "<names>[; <reason>]"
+  ele plan block <path> <item> --reason <text>
+  ele plan block <path> <item> --remove [<names>]
+  ele plan block <path> <item> --undo
   ele plan check [<path>]
   ele plan done [--owner <name>] [--project <name>] <path|id>...
+  ele plan inbox <path> <text>...
+  ele plan inbox <path> --undo
   ele plan list [--all] [--owner <name>] [--project <name>]
+  ele plan progress <path> <item> --done <text> --next <text>
+  ele plan progress <path> <item> --undo
   ele plan show [<path>]
   ele plan start <path>
+  ele plan tick <path> <item> --claim <text> [--commit <name>]
+  ele plan tick <path> <item> --undo
   ele recall [--all | --owner <name>] [--kind <k,k>] [--project <name>] [--since <YYYY-MM-DD|Nd>] [--limit <n>] [--no-sync] <query>
   ele reindex
   ele remember --kind decision|fact|handoff|question|reminder [--done-file <path>] [--due <YYYY-MM-DD[THH:MM]>] [--every <interval>] [--everywhere | --global] [--owner <name>] [--project <name>] [--session <id>] [--supersedes <id>...] <words>

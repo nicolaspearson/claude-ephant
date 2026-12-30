@@ -763,7 +763,7 @@ quality held."
     launch graders with no effort, each red on the old launch in a probe; the
     docs the item names. `task check FORCE=1` and `task audit` pass at the
     checkpoint
-  - as of 2026-12-17 (Claude Code 2.1.345): a real full checkpoint, branch
+  - as of 2026-12-17: under Claude Code 2.1.345, a real full checkpoint, branch
     scope over 1643fe8, ran its Bugs reviewer as `ele:session-reviewer`. `ele
     usage` reports it on claude-opus-5-5, the session's model, at effort high;
     `ele events --kind agent --during checkpoint` lists its launch, while
@@ -786,7 +786,7 @@ quality held."
     `model_session_reviewer`. `internal/checkpoint` `measure.mode` freezes
     small at up to `smallLines` 40 changed lines, or up to `smallDocLines` 100
     when every path is `.md` or `.txt`, with no untracked or binary path
-  - asserted in the session-reviewer commit, with the work in 1643fe8: a real
+  - asserted in the session-reviewer commit: with the work in 1643fe8: a real
     small-mode checkpoint, its freeze printing small mode, ran its one
     reviewer as `ele:session-reviewer`; `ele events --kind agent` records the
     launch on claude-opus-5-5, the session's model, `ele usage`'s subagent
@@ -1014,6 +1014,7 @@ quality held."
       `references/LOG.md`, `references/PLAN-GATE.md`, the review skill's log
       step, the spec's Log bullet, the review spec's log lines,
       `docs/improving-ele.md` and design.md's Mining say what changed
+  - as of 2026-12-30: the next: line below was written before this date
   - next: when this item ticks, propose the correction skill as a plan
     candidate, the list it waited on being there
   - as of 2026-12-23, premise check at 78c3782: record version 3 was current
@@ -1042,7 +1043,7 @@ quality held."
   - as of 2026-12-23: the unmapped share of the existing log's findings, by
     a clone build of `ele checkpoint stats --since 2026-10-01` over a copy of
     the log: 6,243 of 28,923 findings (21%) map to `other`
-  - asserted in the log-vocabulary commit, at `internal/checkpoint`
+  - asserted in the log-vocabulary commit: at `internal/checkpoint`
     (`TestProblemsHoldsARecordOfThisVersionToTheList`,
     `TestProblemsTakesAnOlderRecordsFreeCategoryAndThisVersionsListedOne`,
     `TestGateProblemsHoldsAGateCheckToItsRepositorysManifestOrThePlanCheck`,
@@ -1168,7 +1169,7 @@ quality held."
     checkpoint made 11 mutations; a round needs a batch file and a run
     whatever its size, and rounds here took more, a batch file for each of
     two test commands and reads of the output
-  - asserted in the mutate-command commit, at `cmd/ele`
+  - asserted in the mutate-command commit: at `cmd/ele`
     (`TestRunMutateRefusesACallItCannotRead`) and `internal/checkpoint` (the
     `TestMutate`, `TestDiscardJournal`, `TestClassify` and log `TestProblems`
     and `TestAppend` tests): the six-mutation batch prints inconclusive three

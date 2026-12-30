@@ -807,8 +807,9 @@ func sweep(directory string, cutoff time.Time, stale func(name string) bool) {
 	}
 }
 
-// sweepStale removes what nothing else does: the files of runs abandoned without a record or close, a crashed record's
-// tmp names, ended sessions' mutation credits, and their opt-outs, baselines and edited lists, a killed session's included.
+// sweepStale removes what nothing else does: the files of runs abandoned without a record or close, a status-write record
+// no log cleared, a crashed record's tmp names, ended sessions' mutation credits, and their opt-outs, baselines and
+// edited lists, a killed session's included.
 func sweepStale(ctx context.Context, root string) {
 	file, err := ReviewedFile(ctx, root)
 	if err != nil {
@@ -816,7 +817,7 @@ func sweepStale(ctx context.Context, root string) {
 	}
 	cutoff := time.Now().Add(-staleAfter)
 	sweep(filepath.Dir(file), cutoff, func(name string) bool {
-		return elesName.MatchString(name) && (slices.Contains([]string{copiesSuffix, ".credits", ".frozen", ".mutations", ".open", ".started", ".state"}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
+		return elesName.MatchString(name) && (slices.Contains([]string{copiesSuffix, ".credits", ".frozen", ".mutations", ".open", ".started", ".state", writesSuffix}, filepath.Ext(name)) || strings.Contains(name, ".tmp"))
 	})
 	if directory, err := stateDirectory(); err == nil {
 		sweep(directory, cutoff, func(string) bool { return true })

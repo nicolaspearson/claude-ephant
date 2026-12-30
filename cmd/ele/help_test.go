@@ -23,10 +23,7 @@ var (
 		"ele run:":       "the opening of the run guard's deny reasons",
 		"ele run: sent to the coordinator as <ids>": "the run question hook's deny reason",
 	}
-	unbuiltCommands = map[string]string{
-		"ele plan tick":                      "the tick writer the ele-direction spec's plan-status plan builds",
-		"ele plan tick|progress|inbox|block": "the plan status writers the ele-direction spec's plan-status plan builds",
-	}
+	unbuiltCommands = map[string]string{}
 )
 
 func citesUsage(fields []string) bool {

@@ -329,7 +329,7 @@ status-writers names for an instruction to hand-write a `next:` line, a
 new Inbox entry, a `blocked:` line or a checkbox: none is left but Pickup's
 untick of a closing action.
 
-- [ ] status-subcommands: build `ele plan tick`, `ele plan progress`,
+- [x] status-subcommands: build `ele plan tick`, `ele plan progress`,
       `ele plan inbox` and `ele plan block`, each writing its line in the
       fixed format and recording its write as this plan's provenance
       decision says, and `ele plan check` warning on a status line that
@@ -364,6 +364,22 @@ untick of a closing action.
     warning after the rewrite; and `docs/commands.md`,
     `docs/plans.md` and design.md Plans describe the commands and format,
     each command's flags matching `dist/ele plan <command> --help`
+  - as of 2026-12-30: premise check, read in the session since auto mode
+    refused the explorer launch a hook rewrote: cmd/ele `planCommand`,
+    `unbuiltCommands`, internal/plan `Inboxed` and its cmd/ele
+    `overturnRun` caller, internal/checkpoint `RunFile` (an error with the
+    session variable unset), `freezeCopies`, `startsRun` and `Append`'s run
+    cleanup held as the Context gives them. The active plans held 33 tick
+    lines spelled `commit,`, not 34, and 11 `next:` lines, not 12, 8 of them
+    after no `as of <date>:` line
+  - as of 2026-12-30: the record file is internal/checkpoint `WritesFile`,
+    the run file plus `.writes`, swept with the run's other files after 7
+    days unused. The looser tick form passes any tick entry with a colon
+    after a word following `asserted`, so a hand break that leaves a colon in
+    the claim draws no warning: seen on a scratch copy of rex-mode.md, where
+    `asserted each sub-question …` passed on a later colon and
+    `asserted: …` warned
+  - asserted in the status-subcommands commit: the gate's audit, lint, lint-docs, test, test-omp, tidy-check and unused checks exit 0 over the change; cmd/ele tests per subcommand and per --remove, --reason and --undo form, and internal/plan tests per malformed status line kind and for a lone as of line, each seen red by mutation; the record file is read back after a branch-scope and a start freeze and is empty after ele checkpoint log; with no session each subcommand writes its line and records nothing; dist/ele plan check over every active plan lists no status-line warning; docs/commands.md and design.md Plans name each command's flags as dist/ele plan <command> --help prints them, and docs/plans.md gives the format and links them
 - [ ] status-writers: the skills that write a status line by hand write it
       through `ele plan tick|progress|inbox|block`, their questions kept:
       `/ele:wrap`'s inbox items and progress lines, plan-audit's `next:`

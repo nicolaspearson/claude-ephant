@@ -26,11 +26,15 @@ func planCommand(ctx context.Context, args []string, stdin io.Reader, stdout io.
 		"audit-gate": func(ctx context.Context, args []string, stdout io.Writer, stderr io.Writer) int {
 			return planAuditGate(ctx, args, stdin, stdout, stderr)
 		},
-		"check": checkPlan,
-		"done":  planDone,
-		"list":  listPlans,
-		"show":  showPlan,
-		"start": startPlan,
+		"block":    blockPlan,
+		"check":    checkPlan,
+		"done":     planDone,
+		"inbox":    inboxPlan,
+		"list":     listPlans,
+		"progress": progressPlan,
+		"show":     showPlan,
+		"start":    startPlan,
+		"tick":     tickPlan,
 	}
 	if len(args) == 0 || subcommands[args[0]] == nil {
 		return misuse("plan", args, stdout, stderr)

@@ -380,6 +380,7 @@ func Parse(content []byte) (Plan, error) {
 		}
 		// Unresolved until Resolve: every edge and date still holds the item back.
 		action.Held = !action.Done && (len(action.Blocked) > 0 || !action.After.IsZero() || action.AfterInvalid != "")
+		plan.Malformed = append(plan.Malformed, statusWarnings(*action, label)...)
 	}
 	return plan, nil
 }

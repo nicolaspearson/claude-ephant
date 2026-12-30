@@ -144,6 +144,16 @@ ele plan show [<path>]
 ele plan list [--all] [--owner <name>] [--project <name>]
 ele plan check [<path>]
 ele plan done [--owner <name>] [--project <name>] <path|id>...
+ele plan tick <path> <item> --claim <text> [--commit <name>]
+ele plan tick <path> <item> --undo
+ele plan progress <path> <item> --done <text> --next <text>
+ele plan progress <path> <item> --undo
+ele plan inbox <path> <text>...
+ele plan inbox <path> --undo
+ele plan block <path> <item> "<names>[; <reason>]"
+ele plan block <path> <item> --reason <text>
+ele plan block <path> <item> --remove [<names>]
+ele plan block <path> <item> --undo
 ```
 
 `start` makes a plan file active, refusing an item name another plan holds and
@@ -161,6 +171,32 @@ and keeps their item names, so run it from each plan's checkout once its last
 item is done; it closes a plan with items still open.
 Given a closed plan with no readable record of its names, `done` stores one from
 the plan's file or last commit.
+
+`tick`, `progress`, `inbox` and `block` write a plan's
+[status lines](plans.md#status-lines), each in the one form `check` accepts,
+naming the item by its kebab name. `tick` checks the box and writes
+`- asserted in the <name> commit: <claim>` at the end of the item's body,
+`<name>` the item's own unless `--commit` names the first item of a commit
+closing several. `progress` writes `- as of <today>: <done>` and
+`- next: <next>` there, deleting every earlier `next:` line of the item, whose
+`as of` lines stay as dated notes. `inbox` adds `- <today>, <text>` under
+`## Inbox`, the text saying where the entry came from. `block` writes or
+extends the item's `blocked:` line of names, comma-separated, a reason after a
+semicolon in the same argument, quoted so the shell keeps the semicolon;
+`--reason` alone writes a prose `blocked:` line, which holds the item until
+removed; `--remove` drops the names given, comma-separated, deleting a line
+whose last name goes, or with no names every `blocked:` line of the item.
+
+In a session each write is recorded: every line it wrote, changed or deleted,
+with the item's lines before and after, in a record file beside the
+checkpoint's run file for the plan's repository, which no freeze removes: a
+checkpoint's `ele checkpoint log` clears it, and one a review's log or a close
+leaves is swept after 7 days unused. `--undo` reverts the session's last
+recorded write to the item, or for `inbox` its last recorded entry, refusing
+where that write was another subcommand's or the item changed since, and
+records the revert.
+With no session, as from a plain terminal or CI, each writes its line and
+records nothing.
 
 ## Specs and runs
 

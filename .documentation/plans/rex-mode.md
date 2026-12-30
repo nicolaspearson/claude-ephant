@@ -502,6 +502,7 @@ the user.
 - [ ] rex-options: add `narrow_output` to
       `internal/config` `Options`, with the spec's Configuration section,
       `docs/data-and-privacy.md` and `README.md` in the same change
+  - as of 2026-12-28: the next: line below was written before this date
   - next: settle whether `narrow_output` follows the pane's width, read from
     the block's owner and size through `$REX_BIN_DIR/rex`, before adding the
     option; a hook can read the owner, as the line below says (rex-probe,
@@ -557,7 +558,7 @@ the user.
       custom action that flips `narrow_output`, its title saying what it
       does and placed near the top of the phone's command palette
   - blocked: rex-options; needs the option
-  - as of 2026-12-08, from rex-probe: the action runs only from the palette,
+  - as of 2026-12-08: from rex-probe, the action runs only from the palette,
     no key-bar route found; its `rex.exec` shell has no `CLAUDECODE`, so
     `ele config set` is not refused, and `PATH=/usr/bin:/bin:/usr/sbin:/sbin`
   - next: call `ele` by absolute path from the action
@@ -585,6 +586,7 @@ the user.
       printed; the system cleans the file up
   - blocked: rex-options, rex-narrow-skills; needs the option and the narrow
     forms
+  - as of 2026-12-28: the next: line below was written before this date
   - next: call `rex` from `PATH`, or as `$REX_BIN_DIR/rex` where it is
     not, and say in `docs/rex.md` that `rex open` needs Remote Control on
     in the viewing Rex app (rex-probe, 2026-12-08)

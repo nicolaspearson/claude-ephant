@@ -503,7 +503,7 @@ puts the release back.
     run on a behaviour-adding task (not a bug report, whose first test is
     diagnose's), its mini plan naming its seams and its transcript running
     the first test before the second is written
-  - asserted in the test-antipatterns commit, the build in feb79f5: an
+  - asserted in the test-antipatterns commit: the build in feb79f5: an
     `ele:checkpoint-reviewer` run of bugs.md, with the Output wording feb79f5
     committed, over a scratch Go change reported the three planted instances
     by name (an earlier run, before that wording, gave the coupled test under
@@ -1161,7 +1161,7 @@ that supersedes an ADR: the old record's status reads "Superseded by …".
     from goes in a question's text, since AskUserQuestion refused an option's
     `preview` on 2026-12-17 and again on 2026-12-22. plan's Designs and
     Pickup step 4 and spec's check step follow.
-  - asserted in the asking-reference commit, with the work in 3f334bf:
+  - asserted in the asking-reference commit: with the work in 3f334bf:
     `plugin/reference/asking.md` holds the per-call and rounds rules; the
     twelve files name it and keep only their own rules; a search of
     `plugin/skills/` finds the four-a-call cap in no skill file; a question
