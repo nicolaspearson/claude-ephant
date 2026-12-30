@@ -331,4 +331,11 @@ the run tab's guards still refuse; `ele run spawn` refuses. `git grep
 
 ## Inbox
 
+- 2026-12-30, from plan-review-asks/diff-verbatim's grill:
+  `ele plan diff-gate` adds a PreToolUse `AskUserQuestion` decoder, an omp
+  `tool_call` handler in `plugin/hooks/pre/ele.ts` for `ask`, and a deny
+  output beside `ele plan audit-gate`'s; the Context's hook decoders,
+  outputs and ele.ts event and read-back lists, which hook-protocol covers,
+  need them, and the memory-only list the command, once diff-verbatim lands
+
 ## Out of scope
