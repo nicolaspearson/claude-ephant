@@ -14,7 +14,7 @@ Tool and path names follow `reference/harness.md` in the plugin root.
 
 In each repository the session touched, run `git status --porcelain`; where it lists changes, run `ele checkpoint check <root>`, as it reports a clean tree `not covered`. Changes no checkpoint covers are unfinished. Then list what the conversation left open.
 
-- An unfinished item of an active plan: propose a dated `as of <date>: …` line under it, saying where it stands and what remains
+- An unfinished item of an active plan: propose a progress line under it, where it stands as `as of <date>: …` and what remains as `next: …`
 - Other unfinished work: say what it is and ask whether to finish it now or wrap anyway, before proposing anything else. Finish now: stop here, dropping what was drafted, and wrap again once it is done. Wrap anyway: it becomes deferred work in step 2
 
 Done when every open piece of work is finished, has a progress line proposed, or is deferred.
@@ -47,12 +47,12 @@ Ask the rest as `reference/asking.md` in the plugin root says: one question per 
 
 Write each approved one yourself, never printing the command for the user:
 
-- Inbox item: append it under the plan's `## Inbox`. Progress line: add it under its item
+- Inbox item: `ele plan inbox <plan path> "from <source>: <words>"`, which appends it dated today under the plan's `## Inbox`. Progress line: `ele plan progress <plan path> <item> --done "<where it stands>" --next "<what remains>"`. Run each as `(cd <root> && ele plan …)`, `<root>` the plan's checkout, since each refuses a plan outside the working directory's checkout. An `ele` older than these answers `ele: unknown plan subcommand`: say so, write no more inbox items or progress lines, and name in step 5 each approved one left unwritten and updating `ele`
 - Note: `ele remember` as `/ele:remember` writes one; an open question answered `Note` as a `question`, and one answered `Candidate` as `/ele:remember`'s What a note holds words a plan candidate. Handoff: `ele remember --kind handoff`, with `--project` as `/ele:handoff` says. Write it last, in step 4, restating any skipped item it names
 - Recipe: per `/ele:recipe`'s Write step
 - Reminder: `ele reminder close <id>`
 
-Done when every proposal but the handoff and each open question answered `Grill` is written, skipped or closed as answered.
+Done when every proposal but the handoff and each open question answered `Grill` is written, skipped or closed as answered, or named in step 5 as left unwritten under an older `ele`.
 
 ## 4. Grill
 

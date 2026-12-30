@@ -113,8 +113,17 @@ Done when every plan in scope is listed with its path and its check warnings, or
 - §8: each `as of` line under its age limit still needs its figure re-counted
   where §3 reaches it; a plan's status sentence is checked against its ticks
 - §9: propose each edit, apply it on approval, and read the file back. A ruling
-  that commits an item to an edit not made in this audit is written as a
-  `next:` line in the item's body. Skip the script, the `!` and `--compare`
+  that commits an item to an edit not made in this audit is written with
+  `ele plan progress <path> <item> --done "audit ruled: <ruling>" --next
+  "<edit>"`, which deletes every earlier `next:` line of the item: the
+  proposal shows each line it deletes, and `--next` carries, with the edit,
+  what any of them still holds. A `blocked:` line added to or removed from a
+  started plan goes through `ele plan block`. Run each from the root of the
+  plan's checkout, `(cd <root> && ele plan …)`, since each refuses a plan
+  outside the working directory's checkout. An `ele` older than these answers
+  `ele: unknown plan subcommand`: say so, write no more status lines, and report each
+  approved write left unwritten, naming updating `ele`. Skip the script, the
+  `!` and `--compare`
 - §10: the ledger takes §3 to §8's methods only; this skill's own methods are
   reported, not recorded
 - Elsewhere: `<n>.md` is `<plan>-<nn>.md`; a ticket's comments are its item's
@@ -141,7 +150,8 @@ three likeliest of the rest, each naming its target where it has one.
 - **Finding**: it contradicts a decision; report it as contradicting that
   decision
 - **Move to an action** in its plan, named, with a done-when
-- **Move to another plan's inbox**: it serves that plan's why
+- **Move to another plan's inbox**: it serves that plan's why; move the line
+  by hand, keeping its date, which `ele plan inbox` would reset
 - **Plan candidate**: it serves no active plan's why; a plan candidate, as the
   `ele:remember` skill's What a note holds words one, through its Propose
   section, then delete the line
@@ -172,7 +182,10 @@ one the audit bears on, has a proposal.
 
 Every open `question` note of the project, the `question` lines among
 `ele context`'s live notes, plan candidates being listed apart:
-propose a home. A plan's inbox, when an active plan's why covers it; a plan
+propose a home. A plan's inbox, when an active plan's why covers it, written
+with `ele plan inbox <path> "from an open question: <words>"` on approval,
+run from the plan's checkout as §9 says, which also says what to do where
+`ele` is older, superseding no question whose entry went unwritten; a plan
 candidate, as the `ele:remember` skill's What a note holds words one; or
 staying a question, when it waits on a measurement or a person. A note that
 moves is superseded through `ele remember --supersedes`, on approval. Questions

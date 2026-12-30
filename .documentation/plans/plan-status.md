@@ -380,7 +380,7 @@ untick of a closing action.
     `asserted each sub-question …` passed on a later colon and
     `asserted: …` warned
   - asserted in the status-subcommands commit: the gate's audit, lint, lint-docs, test, test-omp, tidy-check and unused checks exit 0 over the change; cmd/ele tests per subcommand and per --remove, --reason and --undo form, and internal/plan tests per malformed status line kind and for a lone as of line, each seen red by mutation; the record file is read back after a branch-scope and a start freeze and is empty after ele checkpoint log; with no session each subcommand writes its line and records nothing; dist/ele plan check over every active plan lists no status-line warning; docs/commands.md and design.md Plans name each command's flags as dist/ele plan <command> --help prints them, and docs/plans.md gives the format and links them
-- [ ] status-writers: the skills that write a status line by hand write it
+- [x] status-writers: the skills that write a status line by hand write it
       through `ele plan tick|progress|inbox|block`, their questions kept:
       `/ele:wrap`'s inbox items and progress lines, plan-audit's `next:`
       line, `/ele:plan` Pickup's stopping progress line, and
@@ -393,7 +393,6 @@ untick of a closing action.
     `plugin/skills/plan/SKILL.md`, `plugin/skills/spec/SKILL.md`,
     `plugin/skills/wrap/SKILL.md`, `.documentation/specs/design.md` Plans,
     `docs/plans.md`
-  - blocked: status-subcommands
   - done when `task check FORCE=1` and `task audit` pass; a grep of the
     four skill folders finds no instruction to hand-write a `next:` line,
     a new Inbox entry, a `blocked:` line on a started plan or a checkbox,
@@ -401,6 +400,19 @@ untick of a closing action.
     subcommand names what an older `ele` prints; and `docs/plans.md` and
     design.md Plans name the subcommands as the writers and the hand edits
     that stay
+  - as of 2026-12-30: premise check: the writers the item names hold, but
+    `/ele:spec plans`' started-plan `blocked:` write is implicit, in plans
+    step 3's fix "with the user's approval". The four folders also held
+    writers the item does not name, which the done-when's grep reaches and
+    this item converts: plan-audit references/CANDIDATES.md Promote and
+    plan-audit Open questions (new Inbox entries), plan-audit §9's
+    `blocked:` fixes and spec `check` step 3. Pickup step 4's blocker
+    removals go through `ele plan block --remove` too, their question kept
+    for veto-list. wrap's and plan-audit §9's one-line progress and
+    `next:` become `ele plan progress` pairs. Reword left as a note: the
+    Context line on other skills' writers lists none of these. The closing
+    action has no name, so `ele plan tick` cannot tick it
+  - asserted in the status-writers commit: the gate's audit, lint, lint-docs, test (forced), test-omp, tidy-check and unused checks exit 0 over the final tree, the review's fixes included; a grep of plugin/skills/wrap, plan-audit, plan and spec finds no instruction to hand-write a next: line, a new Inbox entry, a blocked: line on a started plan or a checkbox but Pickup's untick of a closing action; wrap, plan-audit and its CANDIDATES.md, plan and spec call ele plan inbox, progress or block from the plan's checkout, in the forms dist/ele plan <command> --help prints, each naming the ele: unknown plan subcommand line an older ele prints; docs/plans.md and design.md Plans name these callers beside the hand edits that stay; skill text read, not run in a live session
 
 ### Checkpoint flow
 

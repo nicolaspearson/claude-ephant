@@ -81,11 +81,14 @@ Recommend one for each, with its reason:
 - **Promote**: the work is worth a plan now
   - Into the inbox of the active plan whose `## Why` it serves, from
     `ele plan list --project <name>`, naming the plans in the question when
-    several could take it. Append
-    `- <date>, from a plan candidate review: <words>` under its `## Inbox`,
-    citing no ele data, as `plan/SKILL.md`'s format says, in the skills
-    directory holding this skill's base directory. Then write a decision
-    superseding the candidate:
+    several could take it. Run
+    `(cd <root> && ele plan inbox <plan path> "from a plan candidate review: <words>")`,
+    `<root>` the plan's checkout, which appends it dated today under its
+    `## Inbox`, citing no ele data, as `plan/SKILL.md`'s format says, in the
+    skills directory holding this skill's base directory. An `ele` older than
+    that answers `ele: unknown plan subcommand`: say so, write no superseding
+    decision, and report the candidate left due, naming updating `ele`.
+    Then write a decision superseding the candidate:
 
     ```sh
     ele remember --kind decision --supersedes <id> "Promoted to <plan path>'s inbox: <gist>"

@@ -256,6 +256,16 @@ dated notes, unticking a closing action ticked early, and inbox triage's moves
 and deletes. Authoring a plan writes no status line through a subcommand: a
 draft's `blocked:` lines are part of its design.
 
+Four skills write their status lines through the subcommands, each still
+asking you first: `/ele:wrap`'s inbox items and progress pairs,
+`/ele:plan-audit`'s `next:` rulings, its `blocked:` fixes and the inbox
+entries it writes for a promoted candidate or an open question, `/ele:plan`
+pickup's blocker removals and a stopping session's progress pair, and
+`/ele:spec`'s `blocked:` fixes on a started plan. The checkpoint still writes
+its ticks and progress lines by hand. Under an `ele` older than the
+subcommands, which answers `ele: unknown plan subcommand`, a skill says so,
+writes no more status lines and names updating `ele`.
+
 In a session each subcommand records its write beside the checkpoint's run file,
 and `--undo` reverts the last one to an item; [commands.md](commands.md#plans)
 has the flags.
