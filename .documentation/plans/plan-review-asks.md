@@ -240,6 +240,29 @@ the next pass review the answer and lets the loop stop at pass 2.
     live miss was settled.md going unused
   - rejected: the check inside `ele subagent-model`, because that hook's one
     job is the model and a deny would share its output
+- draft-code-read: the review loop reads no code beyond plan-audit's drafts
+  audit before `ele plan start`. The plan reviewer keeps leaving code
+  claims to plan-audit, and no bugs reviewer runs over a draft. Code
+  premises stay with the drafts audit (§3, §5) at draft time and with each
+  item's premise check at pickup. The reason: since §3 moved into
+  `ele:explorer` subagents, the 3 plans re-read (agent-baselines,
+  plan-review-asks, gate-done-claims) carried 14 code-premise or
+  required-work misses, and premise checks at pickup caught 11, each before
+  its own item was built. Of the other 3, two lie only partly within §3's
+  text, a latent bug in a dependency and an incomplete requirement list,
+  and one was eval behaviour that showed only in runs. Claims rot between
+  drafting and pickup, so the premise check runs either way, and a further
+  reader adds subagent cost to every loop
+  - rejected: the plan reviewer reading the code each item names, because it
+    duplicates the drafts audit and blurs the split in which code premises
+    are plan-audit's
+  - rejected: a checkpoint's bugs reviewer over the draft before start,
+    because `checkpoint/reviewers/bugs.md` reviews a diff ("Stay inside the
+    change") and would need a draft mode, it costs the most per loop, and
+    its record would mark the file covered for a later checkpoint over the
+    same bytes
+  - rejected: deciding after loop-measure's after set is in, because the
+    premise-check evidence already settles it and waiting adds nothing
 
 ## Actions
 
@@ -735,11 +758,16 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] loop-measure: measure the after set Decisions names, exactly as
       loop-baseline did, until 5 runs are in or 12 weeks past the release,
       whichever is first
-  - blocked: the release carrying loop-ask-rounds and audit-settled and
-    ask-diff and audit-each-pass; the after runs need the change installed,
-    and each run enforced alike
-  - next: once that release ships, delete the release `blocked:` line and add
-    `after:` four weeks past the release date
+  - after: 2027-01-25
+  - as of 2026-12-30, from draft-code-read's premise check: tag v1.11.0
+    (e468849, 2026-12-28) has c01d286, d56d7fb, a2a2e7b and 7ff2851 as
+    ancestors, and the installed `ele version` prints v1.11.0, so the
+    release `blocked:` line was dropped and `after:` set four weeks past
+    the release; the after set counts from 2026-12-28
+  - as of 2026-12-30, from the inbox (2026-12-30, from ele-direction's plans
+    review): trim/audit-merge and skill-budget/style-fixes rewrite
+    plan-audit's and plan's skill text inside loop-measure's window; name
+    the release carrying each and read the runs after it apart
   - done when an after table sits beside the baseline, with a verdict on
     each criterion in Decisions: passes saved and quality for
     loop-ask-rounds, re-raises for audit-settled. With fewer than 3 after
@@ -836,7 +864,7 @@ the next pass review the answer and lets the loop stop at pass 2.
     on 8 `ele:` launches (6 `ele:explorer`, 2 `ele:plan-reviewer`), each
     passing once re-sent with the model `ele subagent-model` writes
   - as of 2026-12-30, same run: both round diffs missed ask-diff's form; the
-    miss is in the Inbox
+    miss is diff-verbatim's
   - done when a test, seen red, fails a review loop pass from pass 2 on that
     ran no `ele:plan-audit` Skill call, and a live `/ele:plan new` run shows
     one Skill call per pass
@@ -847,7 +875,7 @@ the next pass review the answer and lets the loop stop at pass 2.
     Skill call per pass over 2 passes, `settled` from pass 2,
     `ele plan audit-gate` refusing pass 2's plan reviewer launched before its
     audit and passing its relaunch after it
-- [ ] draft-code-read: settle whether the review loop reads the code a draft
+- [x] draft-code-read: settle whether the review loop reads the code a draft
       would change before `ele plan start`, through a checkpoint's bugs
       reviewer over the draft or the plan reviewer reading that code
   - as of 2026-12-28, from the inbox (2026-12-28, from a plan audit, a
@@ -856,25 +884,79 @@ the next pass review the answer and lets the loop stop at pass 2.
     over the plan file found: a live third "Plan candidate," prefix form,
     and a single-source move that would drop wrap's and recipe's own Ask
     rules and break two evals
-  - next: grill which of the two, or neither; a change to what the reviewer
-    reads lands inside loop-measure's after set, so weigh whether it waits
-    for loop-measure or is judged apart there
+  - as of 2026-12-30, premise check: `plan/reviewers/plan.md`'s opening
+    leaves "whether its claims about the code still hold" to plan-audit,
+    and its Read lists no code; design.md's plan-reviewer bullet ("Code premises
+    … stay plan-audit's") and docs/plans.md agree. The `ele:plan-reviewer`
+    agent has Glob, Grep and Read, so only the reviewer file and Review
+    step 2's brief keep it off the code. plan-audit's Drafts mode
+    (`plan-audit/references/DRAFTS.md`) runs ticket-audit §3, premises
+    against the code, over every open action of the drafts, and §5,
+    producers and consumers. Read as written, these would catch a prefix
+    form found by grep and a move that drops rules other skills consume.
+    §3 over drafts was already in plan-audit's Drafts mode at a71d811
+    (2026-11-13), so the miss came from how the audit ran, not from its
+    text. No change since then to the reviewer file or DRAFTS.md adds
+    reading code. d8c210e (2026-12-17) moved audit methods into
+    `ele:explorer` subagents; the 2026-11 loops ran them in the main
+    thread or in `general-purpose` agents
+  - as of 2026-12-30: the checkpoint's bugs reviewer
+    (`checkpoint/reviewers/bugs.md`) reads a frozen diff and says "Stay
+    inside the change". Its Hunt is code-only. `ele checkpoint freeze`
+    takes an untracked file, so a draft can be frozen, but checkpoint §7
+    reads only active plans, and a checkpoint run's record makes a later
+    checkpoint over the same bytes stop as covered. plan/SKILL.md names no
+    checkpoint between the loop and `ele plan start`. In both 2026-11-13
+    cases the checkpoint ran after the loop and after `ele plan start`
+  - as of 2026-12-30, from the 2026-11-13 transcript: both loops called
+    plan-audit drafts every pass, but §3 ran as 2 to 4 main-thread greps per
+    pass and never opened either claim, though each was a stated premise
+    ("Both prefix forms in use today"; wrap and recipe "keep only their own
+    headers"). The skilllint pointer was work no item stated. A bugs
+    reviewer caught all three after `ele plan start`
+  - as of 2026-12-30, plans drafted since d8c210e and re-read since:
+    agent-baselines 8 misses, plan-review-asks 2, gate-done-claims 4. Each
+    item's premise check at pickup caught 11, checkpoints over item work 2,
+    and item work (loop-eval's runs) 1. 12 fall under §3's text. No
+    checkpoint ran over those plan files. Read from each plan's dated lines
+    and git history; findings fixed in a checkpoint and never written to the
+    plan are not counted
+  - as of 2026-12-30: grilled; the user ruled neither, and Decisions holds
+    the ruling with its rejected options. No skill or docs change follows
   - done when the user has ruled between a bugs reviewer over the draft, the
     plan reviewer reading the code, or neither, and a ruling for a change
     has it in `plugin/skills/plan/SKILL.md` or
     `plugin/skills/plan/reviewers/plan.md`, with docs/plans.md and design.md
     agreeing
+  - asserted in the draft-code-read commit: the user ruled neither in a
+    grill, recorded in Decisions with its three rejected options; no skill
+    or docs change follows, and design.md's plan-reviewer bullet and
+    docs/plans.md, read, already keep code premises with plan-audit; the
+    evidence is the dated lines above, read from the 2026-11-13 transcript
+    and from agent-baselines', plan-review-asks' and gate-done-claims' dated
+    lines and git history
+- [ ] diff-verbatim: make the Review loop's rounds show each draft's diff as
+      its `diff -u` hunks, changed lines verbatim and unchanged lines cut to
+      `...`, or relax the rule to what sessions hold
+  - as of 2026-12-30, from the inbox (2026-12-30, from audit-each-pass's
+    live run): both round diffs missed ask-diff's form though ask-diff is
+    ticked. Pass 1's saved diff, 2 hunks in 63 lines, was shown as 4
+    `@@ <section>` blocks, and the end round's, 2 hunks in 77 lines, as 6;
+    both paraphrased changed lines, pass 1 as
+    `+- Lines: / Several files: (labels only)` and the end round as
+    `+ Lines: / Several files: (labelled)`; both put the path before the
+    block. plan/SKILL.md's "every hunk of that diff … then the diff's path"
+    rules that out. Each of ask-diff's three live runs led to a rewording,
+    the third over which diff the end round shows; this run is the first on
+    the last wording
+  - next: grill the means: skill text, a command that prints the cut hunks
+    for the session to paste, a check that runs, or relaxing the rule
+  - done when a live `/ele:plan new` round shows the draft's diff hunks
+    verbatim, through the means the user chose, or the user has relaxed the
+    rule and plan/SKILL.md, docs/plans.md and design.md carry the relaxed
+    form
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
-
-- 2026-12-30, from audit-each-pass's live run: both round diffs missed
-  ask-diff's form though ask-diff is ticked. Pass 1's saved diff, 2 hunks in
-  63 lines, was shown as 4 `@@ <section>` blocks, and the end round's, 2
-  hunks in 77 lines, as 6; both paraphrased changed lines, pass 1 as
-  `+- Lines: / Several files: (labels only)` and the end round as
-  `+ Lines: / Several files: (labelled)`; both put the path before the block.
-  Paraphrase in place of `diff -u` hunks, which plan/SKILL.md's "every hunk
-  of that diff … then the diff's path" rules out
 
 ## Out of scope
