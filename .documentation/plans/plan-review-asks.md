@@ -214,7 +214,8 @@ the next pass review the answer and lets the loop stop at pass 2.
   - rejected: mean passes below the baseline's alone, because with 5 after
     runs a single stop at pass 2 passes it
 - This plan leaves `plugin/reference/asking.md` alone: the change is to when
-  the loop asks, not how a round asks
+  the loop asks and to plan's own round form, in plan/SKILL.md and a gate;
+  asking.md's general rules stay
 - audit-each-pass: a new PreToolUse `Agent|Task` hook entry,
   `ele plan audit-gate`, refuses an `ele:plan-reviewer` launch whose brief
   names `reviewers/plan.md`, when an earlier reviewer batch of the same loop
@@ -263,6 +264,63 @@ the next pass review the answer and lets the loop stop at pass 2.
     same bytes
   - rejected: deciding after loop-measure's after set is in, because the
     premise-check evidence already settles it and waiting adds nothing
+- diff-verbatim: `ele plan diff-gate` checks each existing `.diff` file a
+  question names whose directory also holds `settled.md`, and refuses the
+  question unless every `+` and `-` line of each such diff's hunks, the
+  `---` and `+++` file header lines excluded, appears as a whole line in
+  the text of the question that names it, option fields not counting,
+  compared from its marker to its last non-blank character, so
+  indentation outside the diff text is ignored. Only the loop's `<base>`
+  holds `settled.md`, from pass 1's Verdicts on, so checkpoint questions
+  naming a frozen diff are never checked, and no transcript is read; spec
+  loops take the same `<base>` by pointer, so they are covered too. Hunk
+  order, hunk headers and the path's place are not checked; a round
+  naming no path is not caught. No cap on the diff's size. The deny reason
+  names each failing diff's path and how many of its changed lines are
+  missing, then gives that diff's cut hunks as a fenced block to put in
+  the question unchanged. It runs as its own PreToolUse `AskUserQuestion`
+  entry and fails open; `ele run hook question` keeps its run-tab job.
+  Under omp a guarded `tool_call` handler in `plugin/hooks/pre/ele.ts`
+  sends `ask`'s `{html}` to the same command and turns a deny into
+  `{block: true, reason}`; the command's Go side strips tags and unescapes
+  `&lt;`, `&gt;` and `&amp;` before the one matcher. The reason: four
+  skill wordings failed live, and the 2026-12-30 session paraphrased with
+  the verbatim diff in hand, while audit-gate's refusal fixed its miss in
+  one live run. It ships inside loop-measure's window, since it changes
+  how a round shows its diff, not passes or findings; loop-measure names
+  the release carrying it and reads the runs after it apart
+  - rejected: a fifth skill wording, because four failed in four live runs
+  - rejected: a command printing the cut hunks to paste, because the
+    2026-12-30 session printed exactly that with its own `awk` and
+    paraphrased anyway
+  - rejected: relaxing the rule to the per-section paraphrase sessions
+    write, because an author summarising its own change is lossy: the
+    2026-12-30 end round dropped most `-` lines
+  - rejected: `+` lines only, because deletions would go unseen
+  - rejected: also requiring hunk headers, because with unchanged lines cut
+    they carry little for the reader
+  - rejected: denying a round that names no path, because telling a round
+    from other loop questions takes a heuristic that could deny the start
+    question or the end round's accept
+  - rejected: finding the loop's base from the transcript, because it
+    reconstructs what the session should have diffed, more code and more
+    fragile
+  - rejected: a cap on changed lines, because it reopens the cut design.md
+    rejected as "up to a line cap"
+  - rejected: a facts-only deny reason, because it leaves the session to
+    recompose the block, where paraphrase crept in
+  - rejected: scoping by the transcript's latest `ele:plan` or `ele:spec`
+    call, because a checkpoint inside a pickup sits in that span
+  - rejected: extending `ele run hook question`, because it runs only where
+    `ELE_RUN` is set and always denies, to route the question to the
+    coordinator
+  - rejected: Claude Code only, because omp rounds show the same paraphrase
+    and omp's `tool_call` can carry the gate
+  - rejected: ele.ts unescaping the html, because a second reader of it in
+    TypeScript would drift from the Go matcher
+  - rejected: holding the gate until loop-measure ends, because it would
+    leave up to 12 weeks of paraphrased rounds for a change loop-measure
+    does not judge
 
 ## Actions
 
@@ -768,6 +826,9 @@ the next pass review the answer and lets the loop stop at pass 2.
     review): trim/audit-merge and skill-budget/style-fixes rewrite
     plan-audit's and plan's skill text inside loop-measure's window; name
     the release carrying each and read the runs after it apart
+  - as of 2026-12-30, from diff-verbatim's grill: diff-verbatim's
+    `ele plan diff-gate` changes how rounds show diffs inside the window;
+    name the release carrying it and read the runs after it apart
   - done when an after table sits beside the baseline, with a verdict on
     each criterion in Decisions: passes saved and quality for
     loop-ask-rounds, re-raises for audit-settled. With fewer than 3 after
@@ -935,9 +996,9 @@ the next pass review the answer and lets the loop stop at pass 2.
     evidence is the dated lines above, read from the 2026-11-13 transcript
     and from agent-baselines', plan-review-asks' and gate-done-claims' dated
     lines and git history
-- [ ] diff-verbatim: make the Review loop's rounds show each draft's diff as
-      its `diff -u` hunks, changed lines verbatim and unchanged lines cut to
-      `...`, or relax the rule to what sessions hold
+- [ ] diff-verbatim: build `ele plan diff-gate`, which refuses a review-loop
+      round whose question leaves out a changed line of its draft's diff,
+      under Claude Code and omp
   - as of 2026-12-30, from the inbox (2026-12-30, from audit-each-pass's
     live run): both round diffs missed ask-diff's form though ask-diff is
     ticked. Pass 1's saved diff, 2 hunks in 63 lines, was shown as 4
@@ -949,12 +1010,77 @@ the next pass review the answer and lets the loop stop at pass 2.
     rules that out. Each of ask-diff's three live runs led to a rewording,
     the third over which diff the end round shows; this run is the first on
     the last wording
-  - next: grill the means: skill text, a command that prints the cut hunks
-    for the session to paste, a check that runs, or relaxing the rule
-  - done when a live `/ele:plan new` round shows the draft's diff hunks
-    verbatim, through the means the user chose, or the user has relaxed the
-    rule and plan/SKILL.md, docs/plans.md and design.md carry the relaxed
-    form
+  - as of 2026-12-30, premise check: the run's claims hold against its
+    transcript, but for the end round's 77 lines, which rest on that
+    session's own notes and were not re-measured. Pass 1's diff had real
+    hunks `@@ -8,7 +8,7 @@` and `@@ -18,35 +18,37 @@`, shown as `@@ Why`,
+    `@@ Context`, `@@ Decisions` and `@@ Actions` with changed lines
+    paraphrased and cut mid-line, the path first. The end round's showed 6
+    section headers, most `-` lines dropped. The session had the real diff
+    in hand both times: it ran `cat` on pass 1's diff file just before the
+    question, and before the end round its own `awk` printed the changed
+    lines verbatim with each `@@` cut to `...`; it paraphrased anyway. Each
+    question, measured as escaped JSON with its first option, ran about 4.6k
+    to 4.9k characters and was accepted; no length limit is recorded
+  - as of 2026-12-30: ask-diff's third live run also ran `cat` on its diff,
+    then showed the same `@@ <section>` shape with paraphrased lines, the
+    path after the block; ask-diff's tick line counts that run as showing
+    the form. So the paraphrase passed at tick time, and only the path's
+    place is new on 2026-12-30
+  - as of 2026-12-30, what exists: no `ele` command prints a diff cut to its
+    hunks. `internal/ticket` `writeUnifiedDiff` (a port of CPython's
+    difflib) serves only `ele ticket corpus`; `internal/editcheck`
+    `diffHunks` shells out to `git diff --no-index -U0`. The AskUserQuestion
+    PreToolUse entry in `plugin/hooks/hooks.json` runs `ele run hook
+    question` only where `ELE_RUN` is set. `cmd/ele` `planAuditGate` shows
+    the seam a check would reuse: `tool_input` and `transcript_path` from
+    the hook's stdin, a loop opened by the latest `ele:plan` or `ele:spec`
+    call, a fact-worded deny, failing open. Both rounds named the diff
+    file's path in the question text, which a check could read. omp's
+    `ask` has no ele hook; omp's `tool_call` event could take one, not
+    used today
+  - as of 2026-12-30: grilled; Decisions holds the gate's design and its
+    rejected options, and the title and done-when were reworded to it
+  - next: build `ele plan diff-gate` as Decisions gives it: the Go matcher
+    and its tests first (multiple diffs, file headers excluded,
+    indentation, no `settled.md`, omp html), then the hooks.json entry, the
+    ele.ts `tool_call` handler and its bun test, the docs the done-when
+    lists, and a live `/ele:plan new` round
+  - done when `ele plan diff-gate` runs as a PreToolUse `AskUserQuestion`
+    entry and from a guarded omp `tool_call` handler for `ask`. Tests, each
+    seen red, cover: a question missing a changed line refused with the cut
+    hunks in the reason; one carrying every line passed; a `.diff` with no
+    `settled.md` beside it left alone; omp html unescaped before the match;
+    a question naming two `.diff`s, one short, refused with that diff's
+    hunks; an indented block passed; the `---`/`+++` file headers not
+    required while a removed `---` line is; omp block tags read as line
+    breaks; the handler's block (bun). plan/SKILL.md, docs/plans.md,
+    design.md (the review-loop bullet, the Hooks bullet and the omp ele.ts
+    event list), docs/commands.md, `cmd/ele/help.go` and hooks.json's
+    description string name the gate. `task check FORCE=1` and `task audit`
+    pass. A live `/ele:plan new` round shows the draft's changed lines
+    verbatim, the gate refusing a paraphrased try where one happens
+  - as of 2026-12-30, build notes from the grill's checkpoint: under omp,
+    stripping tags must turn block tags into newlines, or
+    `<h3>x</h3><pre>+foo` joins into `x+foo`; the omp deny's block must
+    escape `<base>`-style text, or the stripper eats it on retry. In a run
+    tab, `ele run hook question` records the refused question too, and
+    matching hooks run in parallel by Claude Code's hooks docs (not checked
+    live for PreToolUse), so hooks.json's entry order sets no order: one
+    entry running both commands in turn, or the question hook calling the
+    gate's check first, is the user's call, the Decision having rejected
+    extending `ele run hook question`. Pin the `---`/`+++` file headers by
+    position, the two lines before the first `@@`: a prefix filter drops a
+    removed `---` rule, shown as `----`
+- [ ] omp-diff-gate-live: run an interactive omp `/ele:plan new` round
+      through the omp-live-check runbook's ask step, and see
+      `ele plan diff-gate` block a paraphrased diff under omp
+  - blocked: diff-verbatim, omp-support/omp-live-paths; the gate must exist
+    and the runbook must have an interactive ask step
+  - done when an omp round's `ask` naming a loop's `.diff` is blocked while
+    it leaves out a changed line, the model's next turn shows the block
+    reason (not checked as of 2026-12-30 whether omp hands it over), and a
+    retry with the hunks verbatim passes; results written under this item
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
