@@ -1085,4 +1085,9 @@ the next pass review the answer and lets the loop stop at pass 2.
 
 ## Inbox
 
+- 2026-12-30, from ele-direction's plans checkpoint: trim/launch-auto-mode
+  also rewrites plan's and plan-audit's launch text inside loop-measure's
+  window; name the release carrying it beside audit-merge's and style-fixes'
+  and read the runs after it apart
+
 ## Out of scope

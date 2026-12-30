@@ -551,4 +551,10 @@ each listed with a veto, and no style lens on a plan file.
 
 ## Inbox
 
+- 2026-12-30, from ele-direction's plans checkpoint: spec D2 says a tick
+  written through `ele plan tick` never needs a §8 re-review, and D4's
+  "only when" list leaves out rereview-scope's fallback where freeze stores
+  no fix kind; plan-status' decision on stored fix kinds narrows both, so
+  fold that narrowing into D2 and D4 when the plan closes
+
 ## Out of scope
