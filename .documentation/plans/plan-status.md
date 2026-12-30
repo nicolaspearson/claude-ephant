@@ -286,19 +286,23 @@ programme's effect, and reads the docs against that release.
   age (ruled 2026-12-30, in the review loop). `ele plan inbox` writes only
   a new entry
 - `ele plan tick` reads the spec reviewer's per-item verdict, recorded
-  through `ele checkpoint verdict` in the record file as the reviewer
-  reports it at §4, only for an item whose tick claim was drafted, and
-  refuses an item without a passing verdict. A claim or item the reviewer
-  faults is fixed and goes back through §8's spec re-review, which a
-  failing verdict always runs, as rereview-scope's decision says, and
-  which records again; such an item is ticked in a step after §8's
-  re-record, before §9, or §10 in a run tab, while the rest are ticked at
-  §7 (ruled 2026-12-30, in the review loop). An item left short after a
-  refusal takes `ele plan progress`, which supersedes its failing record.
+  through `ele checkpoint verdict` as the reviewer reports it at §4, only
+  for an item whose tick claim was drafted, and refuses an item without a
+  passing verdict. A claim or item the reviewer faults is fixed and goes
+  back through §8's spec re-review, which a failing verdict always runs,
+  as rereview-scope's decision says, and which records again; such an
+  item is ticked in a step after §8's re-record, before §9, or §10 in a
+  run tab, while the rest are ticked at §7 (ruled 2026-12-30, in the
+  review loop). An item left short after a refusal takes
+  `ele plan progress`, which supersedes its failing record.
   §12's log stays where it is (ruled 2026-12-30, at the convert). The
   record holds the claim's words with the verdict, a later record for the
   item replacing the earlier, and `tick` writes the recorded claim,
-  refusing a `--claim` that differs from it
+  refusing a `--claim` that differs from it. A verdict record stays out of
+  the status-write replay, in its own file or under a `Kind` that
+  internal/checkpoint `planFixKind` and `LastWrite` skip, every record
+  keeping its `Sequence`, so a recorded verdict leaves a tick-only round
+  wording
   - rejected: ticking a faulted item in the next checkpoint, because every
     faulted claim would cost a second pickup
   - rejected: moving the log write before §7 and reading the record,
@@ -499,15 +503,27 @@ each listed with a veto, and no style lens on a plan file.
       reviewer's per-item verdict and claim at §4, and have `ele plan tick`
       write the tick line from that record and the item-name commit, the
       model drafting only the claim, as this plan's verdict decision says
+  - as of 2026-12-30: since 1b1ba70, internal/checkpoint `planFixKind`
+    replays every record in the `.writes` file since the reviewed freeze
+    naming the plan and an item, whatever its `Kind`, and a record with no
+    item lines fails `lonePlanItem` and makes the round behaviour, so a
+    verdict recorded there would make each ticked round behaviour and
+    claim-first's §8 skip never happen; `LastWrite` would pick a verdict as
+    an item's last write for `--undo`. `keepCopies` stores the count of
+    every record and `writesSince` drops each whose `Sequence` is at or
+    below that count, so a `Sequence` skipping verdicts would drop a later
+    tick from the replay
   - On a refusal the session writes a progress line through
     `ele plan progress`. Once this lands, `docs/commands.md` says
     `ele plan tick` works only inside a checkpoint
+  - The verdict record is kept out of the status-write replay, as the
+    verdict decision says
   - The log rises to version 6, whose rule refuses a skipped re-review
-    while an item's recorded verdict fails in the record file of any
-    repository the session froze; `verdict` joins cmd/ele `eleNotWork`,
-    as checkpoint-cost's Decision has each `ele checkpoint` subcommand that
-    writes only ele's own data do; the skill says what an older `ele`
-    prints, as this plan's older-`ele` decision words it
+    while an item's recorded verdict fails in any repository the session
+    froze; `verdict` joins cmd/ele `eleNotWork`, as checkpoint-cost's
+    Decision has each `ele checkpoint` subcommand that writes only ele's own
+    data do; the skill says what an older `ele` prints, as this plan's
+    older-`ele` decision words it
   - Pages: `plugin/skills/checkpoint/SKILL.md` §4, §5, §7 and §8,
     `references/LOG.md`, `references/PLAN.md`, `references/RUN-TAB.md`,
     `.documentation/specs/checkpoint-and-ticket-audit.md`,
@@ -522,13 +538,18 @@ each listed with a veto, and no style lens on a plan file.
     failing one, with a `--claim` differing from the recorded one and with
     no session, and writes the line from a passing one, that
     `ele plan progress` on a refused item supersedes its failing record,
-    that `ele checkpoint verdict` is not work to cmd/ele `eleNotWork`, and
-    log tests that version 6 refuses a skipped re-review while an item's
-    recorded verdict fails and version 5 does not; the checkpoint skill
-    text records at §4 only for a drafted claim, records again after a spec
-    re-review, and ticks a faulted-then-fixed item after §8 in its own
-    checkpoint; the pages listed describe it; and `ele checkpoint
-    verdict`'s flags in `docs/commands.md` match its `--help`
+    that `ele checkpoint verdict` is not work to cmd/ele `eleNotWork`, that
+    a recorded verdict leaves a round whose only change is a tick written
+    through `ele plan tick` wording, that `ele plan tick --undo` after a
+    recorded verdict reverts the tick, that with verdicts in the status-write
+    record file a tick recorded after a verdict an earlier freeze counted
+    still replays, and log tests that version 6 refuses a skipped re-review
+    while an item's recorded verdict fails and version 5 does not; the
+    checkpoint skill text records at §4 only for a drafted
+    claim, records again after a spec re-review, and ticks a
+    faulted-then-fixed item after §8 in its own checkpoint; the pages
+    listed describe it; and `ele checkpoint verdict`'s flags in
+    `docs/commands.md` match its `--help`
 
 ### Checkpoint flow, live
 
