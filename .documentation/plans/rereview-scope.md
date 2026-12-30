@@ -35,10 +35,10 @@ re-review with its reason.
   `checkpoint-<repo>.fixes.diff` against the reviewed freeze's kept copy and
   returns the moved paths, which `keepMoved` stores and `readMoved` reads
   back. `freezeCopies` writes neither in branch scope, on a capped freeze
-  or with no session. No code classifies a path as docs or code; the
-  nearest relatives are `checkpoint.Freeze`'s Markdown-or-text size flag,
-  internal/editcheck's Markdown filter, regate's plan-path test and cmd/ele
-  `controlPath`
+  or with no session. `writeFixes` classifies each moved path through
+  internal/checkpoint `pathFixKind`, a round being behaviour where any of
+  its paths is, and `keepMoved` stores the round's kind, which
+  `readFixKind` reads back
 - As of 2026-12-30: internal/spec `Parse` refuses a file whose first line
   is not `---` or whose kind is not `spec`; 2 of the 11 files under
   `.documentation/specs/` carry `kind: spec`, and the design specs, such as
@@ -248,7 +248,6 @@ checkpoint `SKILL.md` §5 and §8 and `references/LOG.md`, `PLAN.md`,
     `.documentation/specs/super-agent.md`, `README.md`,
     `docs/checkpoint-and-ticket-audit.md`, `docs/commands.md`,
     `docs/improving-ele.md`
-  - blocked: fix-classifier
   - after: 2027-01-07
   - done when `task check FORCE=1` and `task audit` pass with log tests,
     each seen red, accepting a version 5 skip with a wording kind and
