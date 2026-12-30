@@ -252,10 +252,11 @@ words, which the spec keeps.
   - Rows go from `docs/commands.md`'s tables and usage block and
     `README.md`'s Skills at a glance; internal/transcript `eleSkills` drops
     mine; `omp/ele.test.ts` takes another command as its fixture; the
-    `ele.ts` comment and the checkpoint skill's line go; the spec
-    citations are handled as this plan's citation decision says. An
-    existing `<data>/mining/` is left in place, and
-    `docs/data-and-privacy.md` says it is safe to delete
+    `ele.ts` comment, the checkpoint skill's line and ticket-audit §3's
+    `/ele:ticket-claims` sentence, in plan-audit's folder where audit-merge
+    landed first, go; the spec citations are handled as this plan's
+    citation decision says. An existing `<data>/mining/` is left in place,
+    and `docs/data-and-privacy.md` says it is safe to delete
   - Pages: `.documentation/specs/design.md` Events, Mining, Names and
     Principles,
     `.documentation/specs/checkpoint-and-ticket-audit.md`,
@@ -265,7 +266,9 @@ words, which the spec keeps.
     `CONTRIBUTING.md`, `README.md`, `docs/checkpoint-and-ticket-audit.md`,
     `docs/commands.md`, `docs/data-and-privacy.md`,
     `docs/improving-ele.md`, `docs/notes-and-recall.md`, `docs/review.md`,
-    `plugin/skills/checkpoint/SKILL.md`
+    `plugin/skills/checkpoint/SKILL.md`,
+    `plugin/skills/ticket-audit/SKILL.md`, or where audit-merge moved its
+    §3
   - after: 2027-01-07
   - done when `task check FORCE=1` and `task audit` pass with none of the
     three commands in `dist/ele --help` or `dist/ele ticket --help`, no
