@@ -183,7 +183,6 @@ func saidCommit(state ledger.State, tab ledger.Tab, since time.Time) bool {
 	if asked == nil {
 		return false
 	}
-	unmarked := func(label string) string { return strings.TrimSuffix(label, " "+recommendedMark) }
 	for _, file := range coordinatorTranscripts(state) {
 		content, err := os.ReadFile(file)
 		if err != nil {

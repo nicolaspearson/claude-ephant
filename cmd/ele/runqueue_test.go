@@ -597,6 +597,7 @@ func TestRunSpawnRefusesAMisalignedPlanUntilItChangesOrTheUserRules(t *testing.T
 		require.Len(t, launcher.opened, 1, "the read-only tab, and no item's tab")
 		stdout, _, _ = runSplit(t, "run", "status")
 		require.Contains(t, stdout, "Alignment:\n- gateway/checkout-flow: misaligned: "+misalignedFinding+"\n")
+		require.Contains(t, stdout, "- misaligned: gateway/checkout-flow, by t2: "+misalignedFinding+"\n"+waitTell("Tab t2 found gateway/checkout-flow misaligned: "+misalignedFinding)+waitNext("ele run align --run "+runTestID), "a standing finding is an open line")
 		stdout, _, _ = runSplit(t, "run", "next")
 		require.Contains(t, stdout, "gateway/checkout-flow: "+refusal)
 		return gateway, launcher
@@ -608,9 +609,21 @@ func TestRunSpawnRefusesAMisalignedPlanUntilItChangesOrTheUserRules(t *testing.T
 		require.Equal(t, "Spawned t3 for gateway/checkout-flow add-endpoint in "+gateway+": peer ele-"+runTestID+"-t3.\n", stdout)
 	}
 
+	t.Run("not once the run has ended", func(t *testing.T) {
+		refused(t)
+		_, stderr, code := runSplit(t, "run", "abort")
+		require.Equal(t, 0, code, stderr)
+		stdout, stderr, code := runSplit(t, "run", "status", "--run", runTestID)
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, "Alignment:\n- gateway/checkout-flow: misaligned: ")
+		require.NotContains(t, stdout, "- misaligned: ", "ele run align refuses an ended run")
+	})
+
 	t.Run("until the plan file changes", func(t *testing.T) {
 		gateway, _ := refused(t)
 		writeFile(t, filepath.Join(gateway, "checkout-flow.md"), specGatewayPlan+"  - as of 2026-12-11: the endpoint returns the order's total\n")
+		stdout, _, _ := runSplit(t, "run", "status")
+		require.NotContains(t, stdout, "- misaligned: ", "a changed plan's finding no longer stands")
 		spawned(t, gateway)
 	})
 

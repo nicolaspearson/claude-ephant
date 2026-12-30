@@ -25,8 +25,12 @@ const (
 	askHelperTimes          = 25
 	backgroundAgentLaunch   = `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_a1","content":"Async agent launched successfully."}]},"toolUseResult":{"isAsync":true,"status":"async_launched","agentId":"a1b2c3"},"timestamp":"2026-12-11T09:59:30.000Z"}`
 	backgroundCommandLaunch = `{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_b1","content":"Command running in background with ID: bx1."}]},"toolUseResult":{"stdout":"","stderr":"","backgroundTaskId":"bx1"}}`
-	runRef                  = "gateway:" + specPath
-	runTestID               = "checkout-20261211-1"
+	finishingIdle           = "idle: t3 is idle with neither a report nor an open question\n  tell: Tab t3, window ele-" + runTestID + "-t3, stopped with neither a report nor an open question.\n" +
+		"idle: t4 is idle, reported and not committed\n  tell: Tab t4, window ele-" + runTestID + "-t4, reported gateway/checkout-flow fix-typo and stopped with no commit of its own since.\n  next: ele run status --run " + runTestID + " --tab t4\n" +
+		"idle: t6 is idle with no verdict on notes/order-page\n  tell: Tab t6, window ele-" + runTestID + "-t6, stopped with no verdict on notes/order-page.\n"
+	runRef       = "gateway:" + specPath
+	runTestID    = "checkout-20261211-1"
+	tabOneWindow = "Tab t1, window ele-" + runTestID + "-t1,"
 )
 
 var runStart = time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
@@ -260,14 +264,14 @@ func TestRunHookPermissionNamesTheCallItWaitsOn(t *testing.T) {
 	require.Equal(t, 0, code, stderr)
 	require.Equal(t, "Nothing new in 20ms.\n", stdout, "a dialog answered before its Notification wakes nobody")
 
-	require.Equal(t, "permission: t1 waits on a permission prompt: Bash: git push origin main\n", notify())
+	require.Equal(t, "permission: t1 waits on a permission prompt: Bash: git push origin main\n", waitLines(notify()))
 	status, _, _ := runSplit(t, "run", "status")
 	require.Contains(t, status, "- t1 gateway/checkout-flow add-endpoint: permission (Bash: git push origin main), peer ele-"+runTestID+"-t1\n")
 	tabView, _, _ := runSplit(t, "run", "status", "--tab", "t1")
 	require.Contains(t, tabView, "gateway/checkout-flow add-endpoint, permission (Bash: git push origin main), peer ")
 
 	request(`"tool_name":"Write","tool_input":{"content":"TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789AB","file_path":"/w/gateway/.env"}`)
-	require.Equal(t, "permission: t1 waits on a permission prompt: Write: /w/gateway/.env\n", notify(), "a write names its path, not its content")
+	require.Equal(t, "permission: t1 waits on a permission prompt: Write: /w/gateway/.env\n", waitLines(notify()), "a write names its path, not its content")
 
 	request(`"tool_name":"Bash","tool_input":{"command":"curl -H 'Authorization: token ghp_abcdefghijklmnopqrstuvwxyz0123456789AB' https://api.github.com/` + strings.Repeat("a", 400) + `"}`)
 	notify()
@@ -275,12 +279,12 @@ func TestRunHookPermissionNamesTheCallItWaitsOn(t *testing.T) {
 	require.Equal(t, "Bash: curl -H 'Authorization: token [redacted:github]' https://api.github.com/"+strings.Repeat("a", 300-len("curl -H 'Authorization: token [redacted:github]' https://api.github.com/"))+"…", asks, "a command is stored redacted and cut")
 
 	request(`"tool_name":"mcp__docker__run","tool_input":{"command":["ls","-la"]}`)
-	require.Equal(t, `permission: t1 waits on a permission prompt: mcp__docker__run: {"command":["ls","-la"]}`+"\n", notify(), "a tool's command of another type than the guards read is still recorded")
+	require.Equal(t, `permission: t1 waits on a permission prompt: mcp__docker__run: {"command":["ls","-la"]}`+"\n", waitLines(notify()), "a tool's command of another type than the guards read is still recorded")
 
 	inRunTab(t, "t1", "s1")
 	_, stderr, code = callHook(t, "prompt", `{"session_id":"s1","prompt":"Go on."}`)
 	require.Equal(t, 0, code, stderr)
-	require.Equal(t, "permission: t1 waits on a permission prompt: Claude needs your permission\n", notify(), "a call recorded in an earlier turn is not this dialog's")
+	require.Equal(t, "permission: t1 waits on a permission prompt: Claude needs your permission\n", waitLines(notify()), "a call recorded in an earlier turn is not this dialog's")
 }
 
 func TestRunHookPermissionRecordsOnlyAPermissionPrompt(t *testing.T) {
@@ -1156,6 +1160,8 @@ func TestRunStatusPrintsEachTabFromTheLedgerAlone(t *testing.T) {
 	root := runHome(t)
 	at := time.Date(2026, 12, 11, 9, 0, 0, 0, time.UTC)
 	peer := "ele-" + runTestID + "-"
+	ended := filepath.Join(t.TempDir(), "t7.jsonl")
+	writeFile(t, ended, stopSummaryLine("2026-12-11T09:00:00.500Z", `"hasOutput":false,"hookAdditionalContext":[]`))
 	seedRun(t, runTestID,
 		ledger.Event{At: at, Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
 		ledger.Event{At: at, Kind: ledger.EventCoordinator, Session: "session-one"},
@@ -1163,6 +1169,7 @@ func TestRunStatusPrintsEachTabFromTheLedgerAlone(t *testing.T) {
 		ledger.Event{At: at, Kind: ledger.EventBind, Session: "s1", Tab: "t1"},
 		ledger.Event{At: at, Kind: ledger.EventStop, Tab: "t1"},
 		ledger.Event{At: at, Kind: ledger.EventIdle, Stopped: at, Tab: "t1"},
+		ledger.Event{At: at, Kind: ledger.EventStale, Reason: "idle", Tab: "t1"},
 		ledger.Event{At: at, Item: "show-order", Kind: ledger.EventSpawn, Peer: peer + "t2", Plan: "notes/order-page", Tab: "t2", Writes: true},
 		ledger.Event{At: at, Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
 		ledger.Event{At: at, By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Subject: "feat: show the order", Tab: "t2"},
@@ -1172,24 +1179,49 @@ func TestRunStatusPrintsEachTabFromTheLedgerAlone(t *testing.T) {
 		ledger.Event{At: at, Item: "fix-typo", Kind: ledger.EventSpawn, Peer: peer + "t4", Plan: "gateway/checkout-flow", Tab: "t4", Writes: true},
 		ledger.Event{At: at, Kind: ledger.EventBind, Session: "s4", Tab: "t4"},
 		ledger.Event{At: at, Kind: ledger.EventStop, Tab: "t4"},
+		ledger.Event{At: at, ID: "q1", Kind: ledger.EventQuestion, Tab: "t4", Text: "Tea?"},
+		ledger.Event{At: at, Kind: ledger.EventPermission, Tab: "t2", Text: "Bash: git push origin main"},
 		ledger.Event{At: at, Item: "add-banner", Kind: ledger.EventSpawn, Peer: peer + "t5", Plan: "notes/order-page", Tab: "t5", Writes: true},
+		ledger.Event{At: at, ID: "q2", Kind: ledger.EventQuestion, Tab: "t5", Text: "Coffee?"},
 		ledger.Event{At: at, Kind: ledger.EventGone, Reason: "other", Tab: "t5"},
 		ledger.Event{At: at, Kind: ledger.EventLeft, Paths: []string{"banner.md", "web/banner.go"}, Tab: "t5"},
 		ledger.Event{At: at, Item: "drop-banner", Kind: ledger.EventSpawn, Peer: peer + "t6", Plan: "notes/order-page", Tab: "t6", Writes: true},
 		ledger.Event{At: at, Kind: ledger.EventGone, Reason: "other", Tab: "t6"},
 		ledger.Event{At: at, Kind: ledger.EventLeft, Tab: "t6"},
+		ledger.Event{At: at, Item: "rename-field", Kind: ledger.EventSpawn, Peer: peer + "t7", Plan: "gateway/checkout-flow", Tab: "t7", Writes: true},
+		ledger.Event{At: at, Kind: ledger.EventBind, Session: "s7", Tab: "t7"},
+		ledger.Event{At: at, Kind: ledger.EventStop, Tab: "t7", Transcript: ended},
 		ledger.Event{At: at.Add(65 * time.Minute), From: "session abcdef12", Kind: ledger.EventNote, Text: "Staging is down until noon."},
 	)
-	headline := "Run " + runTestID + " of " + runRef + ": manual, 4 tabs live.\n"
+	headline := "Run " + runTestID + " of " + runRef + ": manual, 5 tabs live.\n"
 	printed := headline + `Tabs:
 - t1 gateway/checkout-flow add-endpoint: idle, peer ele-checkout-20261211-1-t1
-- t2 notes/order-page show-order: working, peer ele-checkout-20261211-1-t2, 2 commits, 1 outside ele run commit, commit refused
+- t2 notes/order-page show-order: permission (Bash: git push origin main), peer ele-checkout-20261211-1-t2, 2 commits, 1 outside ele run commit, commit refused
 - t3 notes/order-page alignment: spawned, peer ele-checkout-20261211-1-t3
-- t4 gateway/checkout-flow fix-typo: stopped, peer ele-checkout-20261211-1-t4
-- t5 notes/order-page add-banner: gone, peer ele-checkout-20261211-1-t5, left banner.md, web/banner.go
+- t4 gateway/checkout-flow fix-typo: stopped, peer ele-checkout-20261211-1-t4, q1 open
+- t5 notes/order-page add-banner: gone, peer ele-checkout-20261211-1-t5, left banner.md, web/banner.go, q2 open
 - t6 notes/order-page drop-banner: gone, peer ele-checkout-20261211-1-t6, left nothing
+- t7 gateway/checkout-flow rename-field: idle, peer ele-checkout-20261211-1-t7
+Questions:
+- q1 t4: Tea? (open)
+- q2 t5: Coffee? (open)
+Open:
+- question q1 from t4 (gateway/checkout-flow fix-typo): Tea?
+  tell: [q1 gateway/checkout-flow fix-typo] Tea?
+  next: ele run answer --run checkout-20261211-1 q1 -- "<label>"
+- permission: t2 waits on a permission prompt: Bash: git push origin main
+  tell: Tab t2, window ele-checkout-20261211-1-t2, waits on a permission prompt: Bash: git push origin main. You answer it in that window; Claude cannot answer it for you.
+- idle: t1 is idle with neither a report nor an open question
+  tell: Tab t1, window ele-checkout-20261211-1-t1, stopped with neither a report nor an open question.
+- stale: t3 has not bound within 2m of its spawn
+  tell: Tab t3, window ele-checkout-20261211-1-t3, has not started its session within 2 minutes of being opened: a trust or login dialog there is yours to answer.
+- stale: t4 stopped 15m ago and its transcript records no end to that stop
+  tell: Tab t4, window ele-checkout-20261211-1-t4, stopped 15 minutes ago and has recorded nothing since: it may be dead; look at that window.
+- idle: t7 is idle with neither a report nor an open question
+  tell: Tab t7, window ele-checkout-20261211-1-t7, stopped with neither a report nor an open question.
 Notes:
 - 2026-12-11 10:05Z from session abcdef12: Staging is down until noon.
+  tell: A note from session abcdef12: Staging is down until noon.
 `
 
 	stdout, stderr, code := runSplit(t, "run", "status")
@@ -1396,8 +1428,10 @@ func TestRunWaitClosesAFinishedTabAndNoOther(t *testing.T) {
 
 	require.Equal(t, 0, code, stderr)
 	require.Empty(t, stderr)
-	require.Equal(t, "idle: t3 is idle with neither a report nor an open question\nidle: t4 is idle, reported and not committed\nidle: t6 is idle with no verdict on notes/order-page\n"+
-		"closed: t1 (gateway/checkout-flow add-endpoint)\nclosed: t2 (alignment)\nclosed: t8 (notes/order-page show-order)\n", stdout)
+	require.Equal(t, finishingIdle+
+		"closed: t1 (gateway/checkout-flow add-endpoint)\n"+waitTell("Tab t1's item gateway/checkout-flow add-endpoint is reported and committed, and its window is closed.")+waitNext("ele run next --run "+runTestID)+
+		"closed: t2 (alignment)\n"+waitTell("Tab t2 recorded its verdicts on gateway/checkout-flow, notes/order-page; its window is closed.")+waitNext("ele run next --run "+runTestID)+
+		"closed: t8 (notes/order-page show-order)\n"+waitTell("Tab t8's item notes/order-page show-order is reported and committed, and its window is closed.")+waitNext("ele run next --run "+runTestID), stdout)
 	require.Equal(t, []string{"w1", "w2"}, launcher.closed, "a tab with no window is closed in the ledger alone")
 	require.Equal(t, []string{"t3", "t4", "t5", "t6", "t7"}, liveTabs(foldRun(t, directory)))
 
@@ -1424,7 +1458,7 @@ func TestRunWaitClosesNoTabOnACommitEleRunCommitDidNotMake(t *testing.T) {
 			stdout, stderr, code := shortWait(t, "--for", "2s")
 
 			require.Equal(t, 0, code, stderr)
-			require.Equal(t, told, stdout)
+			require.Equal(t, told, waitLines(stdout))
 			require.Equal(t, []string{"t1"}, liveTabs(foldRun(t, directory)), "the wait closes a tab only on a commit ele run commit made")
 
 			stdout, stderr, code = runSplit(t, "run", "close", "t1")
@@ -1668,22 +1702,25 @@ func TestRunWaitRefuses(t *testing.T) {
 func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 	question := ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Tab: "t1", Text: "Tea?"}
 	answer := ledger.Event{Answer: "Tea", By: "user", ID: "q1", Kind: ledger.EventAnswer}
+	asked := "question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\n" + waitTell("[q1 gateway/checkout-flow add-endpoint] Tea?") + waitNext("ele run answer --run "+runTestID+` q1 -- "<label>"`)
+	landed := "commit: t1 abc1234 feat: add the endpoint\n" + waitTell("Tab t1's commit abc1234 landed: feat: add the endpoint. It waits in the push queue.")
+	silent := "stale: t1 has recorded nothing for 15m while working\n" + waitTell(tabOneWindow+" has recorded nothing for 15 minutes while working: it may be dead, or idle while a command it started, such as a dev server, keeps running; look at that window.")
 	tests := []struct {
 		after  time.Duration
 		events []ledger.Event
 		name   string
 		stdout string
 	}{
-		{after: 2*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventCleared, Tab: "t1"}}, name: "a cleared tab with no successor past its time", stdout: "stale: t1 has not bound within 2m of its /clear\n"},
-		{events: []ledger.Event{{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit did not make", stdout: "commit: t1 abc1234 feat: add the endpoint (made outside ele run commit)\n"},
-		{events: []ledger.Event{{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit made", stdout: "commit: t1 abc1234 feat: add the endpoint\n"},
+		{after: 2*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventCleared, Tab: "t1"}}, name: "a cleared tab with no successor past its time", stdout: "stale: t1 has not bound within 2m of its /clear\n" + waitTell(tabOneWindow+" has not started its session within 2 minutes of its /clear: a trust or login dialog there is yours to answer.")},
+		{events: []ledger.Event{{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit did not make", stdout: "commit: t1 abc1234 feat: add the endpoint (made outside ele run commit)\n" + waitTell("Commit abc1234 in tab t1's checkout was made outside the run, not by the tab: feat: add the endpoint.")},
+		{events: []ledger.Event{{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}}, name: "a commit ele run commit made", stdout: landed},
 		{
 			events: []ledger.Event{
 				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
 				{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
 			},
 			name:   "a commit recorded with nobody, then as ele run commit's, in one wake",
-			stdout: "commit: t1 abc1234 feat: add the endpoint\n",
+			stdout: landed,
 		},
 		{
 			events: []ledger.Event{
@@ -1691,10 +1728,28 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 				{By: ledger.ByRun, Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"},
 			},
 			name:   "a commit told as made outside, then recorded as ele run commit's",
-			stdout: "commit: t1 abc1234 feat: add the endpoint (the tab's own, by ele run commit; told before as made outside)\n",
+			stdout: "commit: t1 abc1234 feat: add the endpoint (the tab's own, by ele run commit; told before as made outside)\n" + waitTell("Tab t1 made commit abc1234 after all, by ele run commit, though it was told as made outside the run: feat: add the endpoint."),
 		},
-		{events: []ledger.Event{{Kind: ledger.EventGone, Reason: "other", Tab: "t1"}}, name: "a gone tab", stdout: "gone: t1 (other)\n"},
-		{events: []ledger.Event{{Kind: ledger.EventGone, Tab: "t1"}}, name: "a gone tab that gave no reason", stdout: "gone: t1 (no reason given)\n"},
+		{
+			events: []ledger.Event{
+				{Item: "alignment", Kind: ledger.EventSpawn, Plans: []string{"notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
+				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Verdict: ledger.VerdictHolds},
+				{Kind: ledger.EventGone, Reason: "other", Tab: "t2"},
+			},
+			name:   "a gone read-only tab with each verdict recorded",
+			stdout: "gone: t2 (other)\n" + waitTell("Tab t2's session ended after it recorded each verdict."),
+		},
+		{
+			events: []ledger.Event{
+				{Item: "alignment", Kind: ledger.EventSpawn, Plans: []string{"gateway/checkout-flow", "notes/order-page"}, Tab: "t2"}, {Kind: ledger.EventBind, Session: "s2", Tab: "t2"},
+				{ID: "v1", Kind: ledger.EventAligned, Plan: "gateway/checkout-flow", Tab: "t2", Verdict: ledger.VerdictHolds},
+				{Kind: ledger.EventGone, Reason: "other", Tab: "t2"},
+			},
+			name:   "a gone read-only tab with a verdict still owed",
+			stdout: "gone: t2 (other)\n" + waitTell("Tab t2's session ended before it recorded a verdict on notes/order-page."),
+		},
+		{events: []ledger.Event{{Kind: ledger.EventGone, Reason: "other", Tab: "t1"}}, name: "a gone tab", stdout: "gone: t1 (other)\n" + waitTell("Tab t1's session ended before its item gateway/checkout-flow add-endpoint was closed.")},
+		{events: []ledger.Event{{Kind: ledger.EventGone, Tab: "t1"}}, name: "a gone tab that gave no reason", stdout: "gone: t1 (no reason given)\n" + waitTell("Tab t1's session ended before its item gateway/checkout-flow add-endpoint was closed.")},
 		{
 			events: []ledger.Event{
 				{Commit: "abc1234def5678", Kind: ledger.EventCommit, Subject: "feat: add the endpoint", Tab: "t1"}, {Kind: ledger.EventWaited, Through: 4},
@@ -1702,7 +1757,7 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 				{ID: "v1", Kind: ledger.EventAligned, Plan: "notes/order-page", Tab: "t2", Text: "The page reads a field the endpoint dropped.", Verdict: ledger.VerdictMisaligned},
 			},
 			name:   "a misaligned verdict",
-			stdout: "misaligned: notes/order-page, by t2: The page reads a field the endpoint dropped.\n",
+			stdout: "misaligned: notes/order-page, by t2: The page reads a field the endpoint dropped.\n" + waitTell("Tab t2 found notes/order-page misaligned: The page reads a field the endpoint dropped.") + waitNext("ele run align --run "+runTestID),
 		},
 		{
 			events: []ledger.Event{
@@ -1712,31 +1767,31 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 				{By: ledger.ByRun, Commit: "fed9876cba5432", Kind: ledger.EventCommit, Subject: "fix: keep the field", Tab: "t1"},
 			},
 			name:   "a misaligned verdict a later commit passed",
-			stdout: "commit: t1 fed9876 fix: keep the field\n",
+			stdout: "commit: t1 fed9876 fix: keep the field\n" + waitTell("Tab t1's commit fed9876 landed: fix: keep the field. It waits in the push queue."),
 		},
-		{events: []ledger.Event{{Kind: ledger.EventPermission, Tab: "t1", Text: "Claude needs your permission to use Bash"}}, name: "a permission wait", stdout: "permission: t1 waits on a permission prompt: Claude needs your permission to use Bash\n"},
-		{events: []ledger.Event{question}, name: "a question", stdout: "question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\n"},
+		{events: []ledger.Event{{Kind: ledger.EventPermission, Tab: "t1", Text: "Claude needs your permission to use Bash"}}, name: "a permission wait", stdout: "permission: t1 waits on a permission prompt: Claude needs your permission to use Bash\n" + waitTell(tabOneWindow+" waits on a permission prompt: Claude needs your permission to use Bash. You answer it in that window; Claude cannot answer it for you.")},
+		{events: []ledger.Event{question}, name: "a question", stdout: asked},
 		{
 			events: []ledger.Event{{From: "terminal", Kind: ledger.EventNote, Text: "An old note."}, {Kind: ledger.EventWaited, Through: 4}, {From: "tab t1", Kind: ledger.EventNote, Text: "Staging is down."}, question},
 			name:   "a question, with the notes filed since the last wait",
-			stdout: "question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\nNotes:\n- 2026-12-11 10:00Z from tab t1: Staging is down.\n",
+			stdout: asked + "Notes:\n- 2026-12-11 10:00Z from tab t1: Staging is down.\n" + waitTell("A note from tab t1: Staging is down."),
 		},
 		{
 			events: []ledger.Event{{Kind: ledger.EventCommitRefused, Tab: "t1", Text: "run commit: is off; the user turns it on outside a session: ele config set run_commits true"}},
 			name:   "a refused commit",
-			stdout: "refused: t1 (gateway/checkout-flow add-endpoint): ele run commit: is off; the user turns it on outside a session: ele config set run_commits true\n",
+			stdout: "refused: t1 (gateway/checkout-flow add-endpoint): ele run commit: is off; the user turns it on outside a session: ele config set run_commits true\n" + waitTell("Tab t1's commit was refused and nothing was committed: ele run commit: is off; the user turns it on outside a session: ele config set run_commits true. The tab retries once that is settled, or asks you about it."),
 		},
-		{events: []ledger.Event{{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint.\nTests pass."}}, name: "a report, by its first line", stdout: "report from t1 (gateway/checkout-flow add-endpoint): Added the endpoint.\n"},
-		{after: 15*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventStop, Tab: "t1", Transcript: "/p/absent.jsonl"}}, name: "a stopped tab whose stop never ends, past its time", stdout: "stale: t1 stopped 15m ago and its transcript records no end to that stop\n"},
-		{events: []ledger.Event{{Kind: ledger.EventStop, Tab: "t1"}, {Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"}}, name: "a tab idle with neither a report nor a question", stdout: "idle: t1 is idle with neither a report nor an open question\n"},
+		{events: []ledger.Event{{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint.\nTests pass."}}, name: "a report, by its first line", stdout: "report from t1 (gateway/checkout-flow add-endpoint): Added the endpoint.\n" + waitTell("Tab t1 reported on gateway/checkout-flow add-endpoint: Added the endpoint.") + waitNext("ele run status --run "+runTestID+" --tab t1")},
+		{after: 15*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventStop, Tab: "t1", Transcript: "/p/absent.jsonl"}}, name: "a stopped tab whose stop never ends, past its time", stdout: "stale: t1 stopped 15m ago and its transcript records no end to that stop\n" + waitTell(tabOneWindow+" stopped 15 minutes ago and has recorded nothing since: it may be dead; look at that window.")},
+		{events: []ledger.Event{{Kind: ledger.EventStop, Tab: "t1"}, {Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"}}, name: "a tab idle with neither a report nor a question", stdout: "idle: t1 is idle with neither a report nor an open question\n" + waitTell(tabOneWindow+" stopped with neither a report nor an open question.")},
 		{
 			events: []ledger.Event{{Kind: ledger.EventReport, Tab: "t1", Text: "Added the endpoint."}, {Kind: ledger.EventStop, Tab: "t1"}, {Kind: ledger.EventWaited, Through: 5}, {Kind: ledger.EventIdle, Stopped: runStart, Tab: "t1"}},
 			name:   "a tab idle, reported and not committed",
-			stdout: "idle: t1 is idle, reported and not committed\n",
+			stdout: "idle: t1 is idle, reported and not committed\n" + waitTell(tabOneWindow+" reported gateway/checkout-flow add-endpoint and stopped with no commit of its own since.") + waitNext("ele run status --run "+runTestID+" --tab t1"),
 		},
-		{after: 2*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventSpawn, Tab: "t2"}}, name: "a tab not bound past its time", stdout: "stale: t2 has not bound within 2m of its spawn\n"},
-		{after: 15*time.Minute + time.Second, name: "a working tab silent past its time", stdout: "stale: t1 has recorded nothing for 15m while working\n"},
-		{after: 5*time.Minute + time.Second, events: []ledger.Event{question, answer, {Kind: ledger.EventWaited, Through: 5}}, name: "an answer undelivered past its time", stdout: "stale: the answer to q1 has gone undelivered to t1 for 5m\n"},
+		{after: 2*time.Minute + time.Second, events: []ledger.Event{{Kind: ledger.EventSpawn, Peer: "ele-" + runTestID + "-t2", Tab: "t2"}}, name: "a tab not bound past its time", stdout: "stale: t2 has not bound within 2m of its spawn\n" + waitTell("Tab t2, window ele-"+runTestID+"-t2, has not started its session within 2 minutes of being opened: a trust or login dialog there is yours to answer.")},
+		{after: 15*time.Minute + time.Second, name: "a working tab silent past its time", stdout: silent},
+		{after: 5*time.Minute + time.Second, events: []ledger.Event{question, answer, {Kind: ledger.EventWaited, Through: 5}}, name: "an answer undelivered past its time", stdout: "stale: the answer to q1 has gone undelivered to t1 for 5m\n" + waitTell(tabOneWindow+" has not taken its answer to q1 for 5 minutes.")},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1770,7 +1825,7 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 		stdout, stderr, code := shortWait(t, "--for", "2s")
 
 		require.Equal(t, 0, code, stderr)
-		require.Equal(t, "commit: t2 "+head()[:7]+" feat: add the endpoint (made outside ele run commit)\n", stdout)
+		require.Equal(t, "commit: t2 "+head()[:7]+" feat: add the endpoint (made outside ele run commit)\n", waitLines(stdout))
 	})
 
 	t.Run("a stop a hook continued, silent past its time", func(t *testing.T) {
@@ -1783,7 +1838,7 @@ func TestRunWaitReturnsOnEachCallForTheCoordinator(t *testing.T) {
 		stdout, stderr, code := shortWait(t, "--for", "2s")
 
 		require.Equal(t, 0, code, stderr)
-		require.Equal(t, "stale: t1 has recorded nothing for 15m while working\n", stdout)
+		require.Equal(t, "stale: t1 has recorded nothing for 15m while working\n"+waitTell(tabOneWindow+" has recorded nothing for 15 minutes while working: it may be dead, or idle while a command it started, such as a dev server, keeps running; look at that window."), stdout)
 	})
 
 	t.Run("a working tab no hook has run for, its transcript written since", func(t *testing.T) {
@@ -1828,7 +1883,7 @@ func TestRunWaitTellsAStaleConditionOnce(t *testing.T) {
 
 			stdout, stderr, code := shortWait(t, "--for", "2s")
 			require.Equal(t, 0, code, stderr)
-			require.Equal(t, test.stdout, stdout)
+			require.Equal(t, test.stdout, waitLines(stdout))
 
 			stdout, stderr, code = shortWait(t, "--for", "20ms")
 			require.Equal(t, 0, code, stderr)
@@ -1843,7 +1898,7 @@ func TestRunWaitTellsEachThingOnce(t *testing.T) {
 		t.Helper()
 		stdout, stderr, code := shortWait(t, "--for", "20ms")
 		require.Equal(t, 0, code, stderr)
-		require.Equal(t, want, stdout)
+		require.Equal(t, want, waitLines(stdout))
 	}
 	minute := 0
 	turn := func(tab string, events ...ledger.Event) {
@@ -1923,17 +1978,18 @@ func TestRunWaitTellsEachThingOnce(t *testing.T) {
 
 func TestRunWaitTellsOnceOfAWindowThatWouldNotClose(t *testing.T) {
 	directory, launcher := seedFinishing(t)
-	launcher.failure = errors.New("no Rex session")
+	launcher.failure = errors.New("no Rex session\n  rex: exit 1")
 	require.NoError(t, ledger.Append(directory, ledger.Event{ID: "q2", Kind: ledger.EventQuestion, Tab: "t5", Text: "Coffee?"}))
 
 	stdout, stderr, code := shortWait(t)
 
 	require.Equal(t, 0, code, stderr)
 	require.Empty(t, stderr)
-	require.Equal(t, "question q2 from t5 (notes/order-page list-orders): Coffee?\n"+
-		"idle: t3 is idle with neither a report nor an open question\nidle: t4 is idle, reported and not committed\nidle: t6 is idle with no verdict on notes/order-page\n"+
-		"stale: t1 is finished and its window would not close: no Rex session\nstale: t2 is finished and its window would not close: no Rex session\n"+
-		"closed: t8 (notes/order-page show-order)\n", stdout, "another tab's question is still told")
+	require.Equal(t, "question q2 from t5 (notes/order-page list-orders): Coffee?\n"+waitTell("[q2 notes/order-page list-orders] Coffee?")+waitNext("ele run answer --run "+runTestID+` q2 -- "<label>"`)+
+		finishingIdle+
+		"stale: t1 is finished and its window would not close: no Rex session rex: exit 1\n"+waitTell("Tab t1 is finished, but its window ele-"+runTestID+"-t1 would not close: no Rex session rex: exit 1. Close that window yourself.")+
+		"stale: t2 is finished and its window would not close: no Rex session rex: exit 1\n"+waitTell("Tab t2 is finished, but its window ele-"+runTestID+"-t2 would not close: no Rex session rex: exit 1. Close that window yourself.")+
+		"closed: t8 (notes/order-page show-order)\n"+waitTell("Tab t8's item notes/order-page show-order is reported and committed, and its window is closed.")+waitNext("ele run next --run "+runTestID), stdout, "another tab's question is still told")
 	require.Equal(t, []string{"w1", "w2"}, launcher.closed)
 	require.Equal(t, []string{"t3", "t4", "t5", "t6", "t7"}, liveTabs(foldRun(t, directory)), "a tab is recorded closed before its window is")
 
@@ -2015,4 +2071,23 @@ func shortWait(t *testing.T, args ...string) (string, string, int) {
 
 func stopSummaryLine(timestamp string, rest string) string {
 	return `{"type":"system","subtype":"stop_hook_summary","hookCount":6,"hookErrors":[],"preventedContinuation":false,"stopReason":"","timestamp":"` + timestamp + `",` + rest + `}` + "\n"
+}
+
+// waitLines drops each line's tell and next, for a test of what is told rather than how.
+func waitLines(output string) string {
+	var kept strings.Builder
+	for line := range strings.Lines(output) {
+		if !strings.HasPrefix(line, "  tell: ") && !strings.HasPrefix(line, "  next: ") {
+			kept.WriteString(line)
+		}
+	}
+	return kept.String()
+}
+
+func waitNext(command string) string {
+	return "  next: " + command + "\n"
+}
+
+func waitTell(message string) string {
+	return "  tell: " + message + "\n"
 }

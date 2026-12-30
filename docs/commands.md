@@ -278,7 +278,7 @@ for the login shell's.
 A run outlives its coordinator's `/clear`. A session that starts in the
 checkout a live run was started from, at startup, after `/clear` or after a
 compaction, opens with the run in the block ele prints: its id, spec, mode
-and counts, then its tabs, questions, actions and alignment as `status`
+and counts, then its tabs, questions, actions, alignment and open lines as `status`
 prints them, cut with a pointer to `ele run status` when they run long. The
 session a `/clear` starts in the coordinator's place is listed as a
 coordinator in its turn, and told to tell you that you go on with the run by
@@ -306,8 +306,14 @@ tab and its answer, or `open`, an answer
 the tab has not been given marked `undelivered`, and an auto-pilot answer
 marked `provisional`, `confirmed` or `overturned`; each action still open;
 each plan due an alignment pass or misaligned, read from the run's spec once
-a commit is recorded, a spec that cannot be read named on stderr; then the
-notes. A tab is
+a commit is recorded, a spec that cannot be read named on stderr; under
+`Open:`, each line that still stands as `wait` words it, with its `tell:` and
+`next:`, told or not: each open question of a live tab, each tab waiting on
+a permission prompt, each idle tab still owing a report, a commit or a
+verdict, each stale tab, each answer undelivered past its time and, in a
+live run, each misaligned verdict that stands; then the notes. Each stopped
+tab's transcript is read for how its stop ended, as `wait` reads it, so its
+state and its `Open:` lines agree. A tab is
 `spawned` until its session starts, then `working`, `permission` while it
 waits on a permission prompt, shown with the call it waits on, such as
 `permission (Bash: git push origin main)`, or with Claude Code's message
@@ -341,7 +347,14 @@ lines as notes. A tab the run never had is refused, and so is `--tab` where
 several runs are live here and `--run` names none.
 
 `wait` blocks until the run has something for its coordinator, prints it, one
-line each, and exits 0. It returns on what was recorded since the last `wait`
+line each, and exits 0. Under each line it prints `tell:`, the message for
+you, and, where an `ele run` command acts on the line, `next:`, that command
+with the run's id filled in and `<label>` standing for the option you pick:
+`ele run answer` under a question, `ele run status --tab` under a report and
+under a tab idle after its report, `ele run align` under a `misaligned`
+verdict and `ele run next` under a `closed:` line. A line whose next step is
+your answer, such as closing a tab, has no `next:`, and each note has a
+`tell:`. It returns on what was recorded since the last `wait`
 returned: a question, a report, a tab waiting on a permission prompt with
 the call it waits on, a tab
 gone other than by `abort`, a commit, a refused `ele run commit` with its
@@ -422,6 +435,8 @@ tab is gone or closed.
 With `--by auto-pilot` the coordinator answers without asking you. It is
 refused while the run's mode is `manual`; for a commit question, one opening
 `Commit` and a space, since only your own yes lets a tab commit; for a
+question whose options are `Retry` and `Hold`, which a tab asks of a refused
+`ele run commit`, since only you know whether what it names is settled; for a
 question that lets you pick several; unless the answer is the option the tab
 marked recommended or, with `--cite <id>`, another of the question's options,
 the id being a requirement or decision of the run's spec, such as `R2` or

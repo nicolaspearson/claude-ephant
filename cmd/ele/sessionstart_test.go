@@ -426,7 +426,8 @@ func TestRunSessionStartPrintsARunsBlockInItsCheckoutOnly(t *testing.T) {
 		return hookOutput(t, output.String())
 	}
 	headline := "Live run from ele: " + runTestID + " of " + runRef + ", manual: 1 tab live, 1 question open.\n"
-	sections := "Tabs:\n- t1 gateway/checkout-flow add-endpoint: working, peer " + peer + ", q1 open\nQuestions:\n- q1 t1: Tea? (open)\nActions:\n- a1 deploy: Deploy the gateway.\n"
+	sections := "Tabs:\n- t1 gateway/checkout-flow add-endpoint: working, peer " + peer + ", q1 open\nQuestions:\n- q1 t1: Tea? (open)\nActions:\n- a1 deploy: Deploy the gateway.\n" +
+		"Open:\n- question q1 from t1 (gateway/checkout-flow add-endpoint): Tea?\n" + waitTell("[q1 gateway/checkout-flow add-endpoint] Tea?") + waitNext("ele run answer --run "+runTestID+` q1 -- "<label>"`)
 	instruction := "This session coordinates run " + runTestID + ": the user goes on with it by typing /ele:super-agent " + specPath + "; say so.\n"
 
 	shown, message := start(t, "session-two", "clear")

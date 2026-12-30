@@ -368,6 +368,10 @@ func stopHook(hook tabHook, stdout io.Writer) error {
 	return encodeHook(stdout, stopOutput{HookSpecificOutput: continueWith(ask)})
 }
 
+func unmarked(label string) string {
+	return strings.TrimSpace(strings.TrimSuffix(label, recommendedMark))
+}
+
 func (hook tabHook) rules() guardRules {
 	return guardRules{checkout: hook.tab.Checkout, deny: hook.tab.Deny, directory: hook.input.Directory, readOnly: !hook.tab.Writes}
 }

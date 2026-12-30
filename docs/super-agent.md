@@ -66,7 +66,15 @@ The coordinator survives `/clear`. The session that follows opens with the
 run in its start block and tells you how to go on: type
 `/ele:super-agent <spec>` there, since the skill runs only when you type it.
 It resumes the run from its ledger, where the tabs' questions and your
-answers are kept.
+answers are kept, and works each line `ele run status` lists under `Open:`,
+what still waits on it.
+
+Each line `ele run wait` prints has under it the message the coordinator
+gives you and, where one acts on the line, the next `ele run` command, so
+what to run is the binary's and what to ask you is the coordinator's. Where
+the lines come with no message, the `ele` on your `PATH` is older than the
+plugin: the coordinator says so and stops, and
+[updating](../README.md#update) the binary first fixes it.
 
 ## What a tab does, and never does
 
@@ -196,18 +204,21 @@ with another of the tab's options that a requirement or decision of the spec
 settles, naming its id. `ele` refuses any other answer. And it answers only
 inside these bounds; anything else still comes to you:
 
-- never a push, a deploy, a tracker write, a change to live infrastructure,
-  a change to a requirement, or a permission prompt
+- never a push, a deploy, a tracker write, a change to live infrastructure
+  or a change to a requirement
 - never a commit question, nor a question asking for evidence, an acceptance
-  or a ruling only you give
+  or a ruling only you give, nor one asking whether a refused commit is
+  settled, its options `Retry` and `Hold`
 - not where the tab cannot prove its change or its gate cannot pass
 - not a step outside the tab's item
 - not a question ambiguous in a way that changes the result
-- a timeout, an error or silence is never an answer
 
-`ele` checks only the answer's form, the recommended option or a cited id;
-the bounds are the coordinator's to keep, which is why each of its answers
-is provisional. The digest lists them: at each wake the coordinator shows
+`ele` checks the answer's form, the recommended option or a cited id, and
+refuses a commit question, a question that lets you pick several and one
+whose options are `Retry` and `Hold`. A permission prompt is answered only
+in its tab's window, and a timeout, an error or silence records no answer.
+The other bounds are the coordinator's to keep, since only reading the question tells them, which is
+why each of its answers is provisional. The digest lists them: at each wake the coordinator shows
 you the answers it gave, each with what settled it, and asks you to confirm
 or overturn each, after a switch back to manual too. Tabs do not wait on the
 digest. An answer you overturn

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -31,10 +32,18 @@ const (
 	staleUndelivered = "undelivered"
 )
 
+// Line is one thing a coordinator is told: Tell is the message for the user, and Next the ele run command that acts on
+// it, empty where none does.
+type Line struct {
+	Next string
+	Tell string
+	Text string
+}
+
 // Wake is what a waiting coordinator is told: Marks are the stale events that keep a condition in Lines from being
 // told twice.
 type Wake struct {
-	Lines []string
+	Lines []Line
 	Marks []Event
 	Notes []Note
 }
@@ -42,6 +51,12 @@ type Wake struct {
 // StopReader keeps, for each transcript one wait has read, how far it read and what those lines held.
 type StopReader struct {
 	read map[string]*transcriptRead
+}
+
+type condition struct {
+	line  Line
+	mark  Event
+	since time.Time
 }
 
 type transcriptRead struct {
@@ -61,7 +76,7 @@ func Alive(directory string, tab string) time.Time {
 
 // Attention lists each event since the last wait returned that the coordinator acts on, then each condition of a tab
 // or an answer not reported since it arose.
-func Attention(directory string, events []Event, now time.Time) Wake {
+func Attention(directory string, id string, events []Event, now time.Time) Wake {
 	final := Fold(events)
 	waited := final.Waited
 	state := State{Mode: ModeManual}
@@ -83,99 +98,134 @@ func Attention(directory string, events []Event, now time.Time) Wake {
 		tab := state.Tab(event.Tab)
 		switch event.Kind {
 		case EventAligned:
-			// The coordinator runs ele run align on it; a holds verdict asks nothing of anyone. Judged on the final state,
-			// since a later event may have superseded it.
+			// A holds verdict asks nothing of anyone. Judged on the final state, since a later event may have superseded it.
 			if owed, ok := final.Alignment(event.Plan); event.Verdict == VerdictMisaligned && ok && owed.Verdict != nil && owed.Verdict.ID == event.ID {
-				wake.Lines = append(wake.Lines, fmt.Sprintf("misaligned: %s, by %s: %s", event.Plan, event.Tab, event.Text))
+				wake.Lines = append(wake.Lines, Misaligned(id, event.Plan, event.Tab, event.Text))
 			}
 		case EventCommit:
 			// Who made it is judged on the final state: ele run wait can record a commit before ele run commit's own event.
 			made := final.Tab(event.Tab).commit(event.Commit)
-			line := fmt.Sprintf("commit: %s %s %s", tab.ID, event.Commit[:min(7, len(event.Commit))], made.Subject)
+			sha := event.Commit[:min(7, len(event.Commit))]
+			line := Line{
+				Tell: fmt.Sprintf("Tab %s's commit %s landed: %s. It waits in the push queue.", tab.ID, sha, made.Subject),
+				Text: fmt.Sprintf("commit: %s %s %s", tab.ID, sha, made.Subject),
+			}
 			switch {
 			case made.Outside():
-				line += " (made outside ele run commit)"
+				line.Text += " (made outside ele run commit)"
+				line.Tell = fmt.Sprintf("Commit %s in tab %s's checkout was made outside the run, not by the tab: %s.", sha, tab.ID, made.Subject)
 			// The event that says who made it follows in this wake, and tells the commit once.
 			case event.By == "":
 				continue
 			case again && recorded < waited:
-				line += " (the tab's own, by ele run commit; told before as made outside)"
+				line.Text += " (the tab's own, by ele run commit; told before as made outside)"
+				line.Tell = fmt.Sprintf("Tab %s made commit %s after all, by ele run commit, though it was told as made outside the run: %s.", tab.ID, sha, made.Subject)
 			}
 			wake.Lines = append(wake.Lines, line)
 		case EventCommitRefused:
-			wake.Lines = append(wake.Lines, fmt.Sprintf("refused: %s (%s %s): ele %s", tab.ID, tab.Plan, tab.Item, event.Text))
+			wake.Lines = append(wake.Lines, Line{
+				Tell: fmt.Sprintf("Tab %s's commit was refused and nothing was committed: ele %s. The tab retries once that is settled, or asks you about it.", tab.ID, event.Text),
+				Text: fmt.Sprintf("refused: %s (%s %s): ele %s", tab.ID, tab.Plan, tab.Item, event.Text),
+			})
 		case EventGone:
 			// An abort marks every tab gone at once, and the coordinator ran it.
 			if event.Reason != EventAbort {
-				wake.Lines = append(wake.Lines, fmt.Sprintf("gone: %s (%s)", tab.ID, cmp.Or(event.Reason, "no reason given")))
+				tell := fmt.Sprintf("Tab %s's session ended before its item %s was closed.", tab.ID, named(*tab))
+				if unjudged := tab.Unjudged(); !tab.Writes && len(unjudged) > 0 {
+					tell = fmt.Sprintf("Tab %s's session ended before it recorded a verdict on %s.", tab.ID, strings.Join(unjudged, ", "))
+				} else if !tab.Writes {
+					tell = fmt.Sprintf("Tab %s's session ended after it recorded each verdict.", tab.ID)
+				}
+				wake.Lines = append(wake.Lines, Line{
+					Tell: tell,
+					Text: fmt.Sprintf("gone: %s (%s)", tab.ID, cmp.Or(event.Reason, "no reason given")),
+				})
 			}
 		case EventNote:
 			wake.Notes = append(wake.Notes, Note{At: event.At, From: event.From, Text: event.Text})
 		case EventPermission:
-			wake.Lines = append(wake.Lines, fmt.Sprintf("permission: %s waits on a permission prompt: %s", tab.ID, event.Text))
+			wake.Lines = append(wake.Lines, permission(*tab, event.Text))
 		case EventQuestion:
-			wake.Lines = append(wake.Lines, fmt.Sprintf("question %s from %s (%s %s): %s", event.ID, tab.ID, tab.Plan, tab.Item, event.Text))
+			wake.Lines = append(wake.Lines, asked(id, *tab, event.ID, event.Text))
 		case EventReport:
 			first, _, _ := strings.Cut(event.Text, "\n")
-			wake.Lines = append(wake.Lines, fmt.Sprintf("report from %s (%s %s): %s", tab.ID, tab.Plan, tab.Item, first))
+			wake.Lines = append(wake.Lines, Line{
+				Next: fmt.Sprintf("ele run status --run %s --tab %s", id, tab.ID),
+				Tell: fmt.Sprintf("Tab %s reported on %s: %s", tab.ID, named(*tab), first),
+				Text: fmt.Sprintf("report from %s (%s %s): %s", tab.ID, tab.Plan, tab.Item, first),
+			})
 		}
 	}
-	once := func(mark Event, since time.Time, line string) {
-		if marked, reported := state.Stale[staleKey(mark.Reason, cmp.Or(mark.ID, mark.Tab))]; reported && !marked.Before(since) {
-			return
+	for _, standing := range conditions(directory, id, state, now) {
+		mark := standing.mark
+		if marked, reported := state.Stale[staleKey(mark.Reason, cmp.Or(mark.ID, mark.Tab))]; reported && !marked.Before(standing.since) {
+			continue
 		}
 		mark.At, mark.Kind = now, EventStale
-		wake.Lines, wake.Marks = append(wake.Lines, line), append(wake.Marks, mark)
-	}
-	for _, tab := range state.Tabs {
-		switch tab.State {
-		case TabCleared:
-			if now.Sub(tab.LastEvent) > bindWithin {
-				once(Event{Reason: staleBind, Tab: tab.ID}, tab.LastEvent, fmt.Sprintf("stale: %s has not bound within %s of its /clear", tab.ID, minutes(bindWithin)))
-			}
-		case TabIdle:
-			if tab.Report == nil && !tab.Closable() && !state.Awaiting(tab.ID) {
-				line := fmt.Sprintf("idle: %s is idle with neither a report nor an open question", tab.ID)
-				// A read-only tab reports nothing: what it owes is a verdict on each plan it was opened for.
-				if unjudged := tab.Unjudged(); !tab.Writes && len(unjudged) > 0 {
-					line = fmt.Sprintf("idle: %s is idle with no verdict on %s", tab.ID, strings.Join(unjudged, ", "))
-				}
-				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastChange, line)
-			} else if tab.Writes && tab.CommittedShort() && !tab.Committed() && !state.Awaiting(tab.ID) {
-				// Not closed by the wait: the item is left unticked, and whether to leave it is the user's. Its mark is its
-				// own: a commit moves no LastChange, so the mark of a line told before the commit would hide this one.
-				once(Event{Reason: staleShort, Tab: tab.ID}, tab.LastChange, fmt.Sprintf("idle: %s is idle, committed short of done", tab.ID))
-			} else if tab.Writes && !tab.Committed() && !state.Awaiting(tab.ID) {
-				once(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastChange, fmt.Sprintf("idle: %s is idle, reported and not committed", tab.ID))
-			}
-		case TabSpawned:
-			if now.Sub(tab.Spawned) > bindWithin {
-				once(Event{Reason: staleBind, Tab: tab.ID}, tab.Spawned, fmt.Sprintf("stale: %s has not bound within %s of its spawn", tab.ID, minutes(bindWithin)))
-			}
-		case TabStopped:
-			if now.Sub(tab.Stopped) > silentAfter {
-				once(Event{Reason: staleSilent, Tab: tab.ID}, tab.Stopped, fmt.Sprintf("stale: %s stopped %s ago and its transcript records no end to that stop", tab.ID, minutes(silentAfter)))
-			}
-		case TabWorking:
-			since := tab.LastEvent
-			if alive := Alive(directory, tab.ID); alive.After(since) {
-				since = alive
-			}
-			// No hook fires while a turn reads, thinks or waits on an agent, but its transcript grows.
-			if info, err := os.Stat(tab.Transcript); err == nil && info.ModTime().After(since) {
-				since = info.ModTime()
-			}
-			if now.Sub(since) > silentAfter {
-				once(Event{Reason: staleSilent, Tab: tab.ID}, since, fmt.Sprintf("stale: %s has recorded nothing for %s while working", tab.ID, minutes(silentAfter)))
-			}
-		}
-	}
-	for _, question := range state.Questions {
-		if tab := state.Tab(question.Tab); !question.Open() && !question.Delivered && tab.Live() && now.Sub(question.Answered) > deliverWithin {
-			once(Event{ID: question.ID, Reason: staleUndelivered}, question.Answered, fmt.Sprintf("stale: the answer to %s has gone undelivered to %s for %s", question.ID, tab.ID, minutes(deliverWithin)))
-		}
+		wake.Lines, wake.Marks = append(wake.Lines, standing.line), append(wake.Marks, mark)
 	}
 	return wake
+}
+
+// Closed is the line that tells a coordinator a finished tab's window was closed.
+func Closed(id string, tab Tab) Line {
+	tell := fmt.Sprintf("Tab %s's item %s is reported and committed, and its window is closed.", tab.ID, named(tab))
+	if !tab.Writes {
+		tell = fmt.Sprintf("Tab %s recorded its verdicts on %s; its window is closed.", tab.ID, strings.Join(tab.Plans, ", "))
+	}
+	return Line{
+		Next: "ele run next --run " + id,
+		Tell: tell,
+		Text: fmt.Sprintf("closed: %s (%s)", tab.ID, named(tab)),
+	}
+}
+
+// Misaligned is the line that tells a coordinator an alignment pass found the plan misaligned.
+func Misaligned(id string, plan string, tab string, finding string) Line {
+	return Line{
+		Next: "ele run align --run " + id,
+		Tell: fmt.Sprintf("Tab %s found %s misaligned: %s", tab, plan, finding),
+		Text: fmt.Sprintf("misaligned: %s, by %s: %s", plan, tab, finding),
+	}
+}
+
+// Open lists what still stands for the coordinator, told or not: each open question of a live tab, each tab waiting on
+// a permission prompt, each idle tab still owing a report, a commit or a verdict, and each tab or answer past its time.
+// A standing misaligned verdict is the caller's, since whether it stands depends on the plan file.
+func Open(directory string, id string, state State, now time.Time) []Line {
+	var lines []Line
+	for _, question := range state.Questions {
+		if tab := state.Tab(question.Tab); question.Open() && tab != nil && tab.Live() {
+			lines = append(lines, asked(id, *tab, question.ID, question.Text))
+		}
+	}
+	for _, tab := range state.Tabs {
+		if tab.State == TabPermission {
+			lines = append(lines, permission(tab, tab.Asks))
+		}
+	}
+	for _, standing := range conditions(directory, id, state, now) {
+		lines = append(lines, standing.line)
+	}
+	return lines
+}
+
+// StopEnds gives events with how each stopped tab's stop ended appended, read from its transcript, for a reader that
+// records nothing: only a wait records a stop's end, so a tab that stopped with no wait running would otherwise read as
+// stopped without end.
+func StopEnds(events []Event, now time.Time) []Event {
+	var reader StopReader
+	withEnds := slices.Clip(events)
+	for _, tab := range Fold(events).Tabs {
+		if tab.State != TabStopped {
+			continue
+		}
+		if outcome, ended := reader.StopOutcome(tab); ended {
+			outcome.At = cmp.Or(outcome.At, now)
+			withEnds = append(withEnds, outcome)
+		}
+	}
+	return withEnds
 }
 
 // StopOutcome reads the transcript the tab's last stop named for whether that stop has ended, and gives the event that
@@ -244,6 +294,14 @@ func (reader *StopReader) advance(path string) *transcriptRead {
 	return read
 }
 
+func (line Line) String() string {
+	text := line.Text + "\n  tell: " + line.Tell
+	if line.Next != "" {
+		text += "\n  next: " + line.Next
+	}
+	return text
+}
+
 func Touch(directory string, tab string) error {
 	path := alivePath(directory, tab)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -267,11 +325,16 @@ func TryWait(directory string) (unlock func(), held bool, err error) {
 
 // Unclosed is the line that tells a coordinator a finished tab's window would not close, with the stale mark that
 // keeps it from being told twice; tell is false where it has been told since the tab's last event.
-func Unclosed(state State, tab Tab, failure error, now time.Time) (line string, mark Event, tell bool) {
+func Unclosed(state State, tab Tab, failure error, now time.Time) (line Line, mark Event, tell bool) {
 	if marked, told := state.Stale[staleKey(staleClose, tab.ID)]; told && !marked.Before(tab.LastEvent) {
-		return "", Event{}, false
+		return Line{}, Event{}, false
 	}
-	line = fmt.Sprintf("stale: %s is finished and its window would not close: %v", tab.ID, failure)
+	// Rex's stderr can run to several lines, and a line with no tell under it reads as an older ele.
+	reason := strings.Join(strings.Fields(failure.Error()), " ")
+	line = Line{
+		Tell: fmt.Sprintf("Tab %s is finished, but its window %s would not close: %s. Close that window yourself.", tab.ID, tab.Peer, reason),
+		Text: fmt.Sprintf("stale: %s is finished and its window would not close: %s", tab.ID, reason),
+	}
 	return line, Event{At: now, Kind: EventStale, Reason: staleClose, Tab: tab.ID}, true
 }
 
@@ -279,10 +342,121 @@ func alivePath(directory string, tab string) string {
 	return filepath.Join(directory, "tabs", tab+".alive")
 }
 
+func asked(id string, tab Tab, question string, text string) Line {
+	return Line{
+		Next: fmt.Sprintf(`ele run answer --run %s %s -- "<label>"`, id, question),
+		Tell: fmt.Sprintf("[%s %s %s] %s", question, tab.Plan, tab.Item, text),
+		Text: fmt.Sprintf("question %s from %s (%s %s): %s", question, tab.ID, tab.Plan, tab.Item, text),
+	}
+}
+
+// conditions lists each idle tab still owing a report, a commit or a verdict, and each tab or answer past its time,
+// with the stale mark that keeps a wait from telling it twice and when it arose.
+func conditions(directory string, id string, state State, now time.Time) []condition {
+	var found []condition
+	add := func(mark Event, since time.Time, line Line) {
+		found = append(found, condition{line: line, mark: mark, since: since})
+	}
+	for _, tab := range state.Tabs {
+		window := fmt.Sprintf("Tab %s, window %s,", tab.ID, tab.Peer)
+		switch tab.State {
+		case TabCleared:
+			if now.Sub(tab.LastEvent) > bindWithin {
+				add(Event{Reason: staleBind, Tab: tab.ID}, tab.LastEvent, Line{
+					Tell: fmt.Sprintf("%s has not started its session within %s of its /clear: a trust or login dialog there is yours to answer.", window, wordedMinutes(bindWithin)),
+					Text: fmt.Sprintf("stale: %s has not bound within %s of its /clear", tab.ID, minutes(bindWithin)),
+				})
+			}
+		case TabIdle:
+			if tab.Report == nil && !tab.Closable() && !state.Awaiting(tab.ID) {
+				line := Line{
+					Tell: window + " stopped with neither a report nor an open question.",
+					Text: fmt.Sprintf("idle: %s is idle with neither a report nor an open question", tab.ID),
+				}
+				// A read-only tab reports nothing: what it owes is a verdict on each plan it was opened for.
+				if unjudged := tab.Unjudged(); !tab.Writes && len(unjudged) > 0 {
+					line = Line{
+						Tell: fmt.Sprintf("%s stopped with no verdict on %s.", window, strings.Join(unjudged, ", ")),
+						Text: fmt.Sprintf("idle: %s is idle with no verdict on %s", tab.ID, strings.Join(unjudged, ", ")),
+					}
+				}
+				add(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastChange, line)
+			} else if tab.Writes && tab.CommittedShort() && !tab.Committed() && !state.Awaiting(tab.ID) {
+				// Not closed by the wait: the item is left unticked, and whether to leave it is the user's. Its mark is its
+				// own: a commit moves no LastChange, so the mark of a line told before the commit would hide this one.
+				add(Event{Reason: staleShort, Tab: tab.ID}, tab.LastChange, Line{
+					Next: fmt.Sprintf("ele run status --run %s --tab %s", id, tab.ID),
+					Tell: fmt.Sprintf("%s committed %s short of done and stopped, the item left unticked in its plan.", window, named(tab)),
+					Text: fmt.Sprintf("idle: %s is idle, committed short of done", tab.ID),
+				})
+			} else if tab.Writes && !tab.Committed() && !state.Awaiting(tab.ID) {
+				add(Event{Reason: staleIdle, Tab: tab.ID}, tab.LastChange, Line{
+					Next: fmt.Sprintf("ele run status --run %s --tab %s", id, tab.ID),
+					Tell: fmt.Sprintf("%s reported %s and stopped with no commit of its own since.", window, named(tab)),
+					Text: fmt.Sprintf("idle: %s is idle, reported and not committed", tab.ID),
+				})
+			}
+		case TabSpawned:
+			if now.Sub(tab.Spawned) > bindWithin {
+				add(Event{Reason: staleBind, Tab: tab.ID}, tab.Spawned, Line{
+					Tell: fmt.Sprintf("%s has not started its session within %s of being opened: a trust or login dialog there is yours to answer.", window, wordedMinutes(bindWithin)),
+					Text: fmt.Sprintf("stale: %s has not bound within %s of its spawn", tab.ID, minutes(bindWithin)),
+				})
+			}
+		case TabStopped:
+			if now.Sub(tab.Stopped) > silentAfter {
+				add(Event{Reason: staleSilent, Tab: tab.ID}, tab.Stopped, Line{
+					Tell: fmt.Sprintf("%s stopped %s ago and has recorded nothing since: it may be dead; look at that window.", window, wordedMinutes(silentAfter)),
+					Text: fmt.Sprintf("stale: %s stopped %s ago and its transcript records no end to that stop", tab.ID, minutes(silentAfter)),
+				})
+			}
+		case TabWorking:
+			since := tab.LastEvent
+			if alive := Alive(directory, tab.ID); alive.After(since) {
+				since = alive
+			}
+			// No hook fires while a turn reads, thinks or waits on an agent, but its transcript grows.
+			if info, err := os.Stat(tab.Transcript); err == nil && info.ModTime().After(since) {
+				since = info.ModTime()
+			}
+			if now.Sub(since) > silentAfter {
+				add(Event{Reason: staleSilent, Tab: tab.ID}, since, Line{
+					Tell: fmt.Sprintf("%s has recorded nothing for %s while working: it may be dead, or idle while a command it started, such as a dev server, keeps running; look at that window.", window, wordedMinutes(silentAfter)),
+					Text: fmt.Sprintf("stale: %s has recorded nothing for %s while working", tab.ID, minutes(silentAfter)),
+				})
+			}
+		}
+	}
+	for _, question := range state.Questions {
+		if tab := state.Tab(question.Tab); !question.Open() && !question.Delivered && tab.Live() && now.Sub(question.Answered) > deliverWithin {
+			add(Event{ID: question.ID, Reason: staleUndelivered}, question.Answered, Line{
+				Tell: fmt.Sprintf("Tab %s, window %s, has not taken its answer to %s for %s.", tab.ID, tab.Peer, question.ID, wordedMinutes(deliverWithin)),
+				Text: fmt.Sprintf("stale: the answer to %s has gone undelivered to %s for %s", question.ID, tab.ID, minutes(deliverWithin)),
+			})
+		}
+	}
+	return found
+}
+
 func minutes(duration time.Duration) string {
 	return fmt.Sprintf("%dm", int(duration.Minutes()))
 }
 
+func named(tab Tab) string {
+	return strings.TrimSpace(tab.Plan + " " + tab.Item)
+}
+
+func permission(tab Tab, text string) Line {
+	return Line{
+		Tell: fmt.Sprintf("Tab %s, window %s, waits on a permission prompt: %s. You answer it in that window; Claude cannot answer it for you.", tab.ID, tab.Peer, text),
+		Text: fmt.Sprintf("permission: %s waits on a permission prompt: %s", tab.ID, text),
+	}
+}
+
 func staleKey(reason string, subject string) string {
 	return reason + " " + subject
+}
+
+func wordedMinutes(duration time.Duration) string {
+	return fmt.Sprintf("%d minutes", int(duration.Minutes()))
 }

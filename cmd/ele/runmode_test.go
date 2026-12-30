@@ -41,6 +41,14 @@ func TestRunAnswerByAutoPilotRefuses(t *testing.T) {
 			name:   "a multi-select question",
 			stderr: "ele: q3 lets the user pick several options; auto-pilot answers no such question\n",
 		},
+		{
+			args: []string{"--cite", "R1", "q3", "Retry"},
+			change: func(t *testing.T, _ string, directory string) {
+				require.NoError(t, ledger.Append(directory, ledger.Event{ID: "q3", Kind: ledger.EventQuestion, Options: []ledger.Option{{Label: "Retry (Recommended)"}, {Label: "Hold"}}, Recommended: "Retry (Recommended)", Tab: "t1", Text: "ele run commit: run_commits is off. Retry once it is on?"}))
+			},
+			name:   "a question on a refused commit, its options Retry and Hold",
+			stderr: "ele: q3 asks whether a refused ele run commit is settled; auto-pilot answers none, since only the user knows\n",
+		},
 		{args: []string{"q2", "Oat"}, name: "a question with no recommended option and no cite", stderr: "ele: q2 has no recommended option; auto-pilot answers it only with --cite naming the requirement or decision that settles it\n"},
 		{
 			args: []string{"q1", "Tea (Recommended)"},
@@ -81,6 +89,16 @@ func TestRunAnswerByAutoPilotRefuses(t *testing.T) {
 			require.Equal(t, before, after, "a refused answer records nothing")
 		})
 	}
+}
+
+func TestRunAnswerByAutoPilotTakesAQuestionWithAnOptionBesideRetryAndHold(t *testing.T) {
+	_, directory := autoPilotRun(t)
+	require.NoError(t, ledger.Append(directory, ledger.Event{ID: "q3", Kind: ledger.EventQuestion, Options: []ledger.Option{{Label: "Retry (Recommended)"}, {Label: "Hold"}, {Label: "Skip"}}, Recommended: "Retry (Recommended)", Tab: "t1", Text: "Retry the push?"}))
+
+	stdout, stderr, code := runSplit(t, "run", "answer", "--by", "auto-pilot", "q3", "Retry (Recommended)")
+
+	require.Equal(t, 0, code, stderr)
+	require.Equal(t, "Answered q3; ring ele-"+runTestID+"-t1 so tab t1 reads it.\n", stdout)
 }
 
 func TestRunDigestListsEachAutoPilotAnswerUntilTheUserSettlesIt(t *testing.T) {

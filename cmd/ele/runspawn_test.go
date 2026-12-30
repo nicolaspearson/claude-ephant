@@ -165,7 +165,7 @@ func TestRunCloseClosesATabThatCommittedShortOfDoneWhichWaitLeaves(t *testing.T)
 	root := runHome(t)
 	directory := seedRun(t, runTestID,
 		ledger.Event{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath},
-		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
+		ledger.Event{Item: "add-endpoint", Kind: ledger.EventSpawn, Peer: "ele-" + runTestID + "-t1", Plan: "gateway/checkout-flow", Tab: "t1", Window: "w1", Writes: true},
 		ledger.Event{Kind: ledger.EventBind, Session: "s-t1", Tab: "t1"},
 		ledger.Event{Kind: ledger.EventReport, Short: true, Tab: "t1", Text: "Added the endpoint; staging is next."},
 		ledger.Event{By: ledger.ByRun, Commit: "c1", Kind: ledger.EventCommit, Short: true, Subject: "feat: add the endpoint", Tab: "t1"},
@@ -178,7 +178,7 @@ func TestRunCloseClosesATabThatCommittedShortOfDoneWhichWaitLeaves(t *testing.T)
 	stdout, stderr, code := shortWait(t, "--for", "30ms")
 
 	require.Equal(t, 0, code, stderr)
-	require.Equal(t, "idle: t1 is idle, committed short of done\n", stdout)
+	require.Equal(t, "idle: t1 is idle, committed short of done\n"+waitTell(tabOneWindow+" committed gateway/checkout-flow add-endpoint short of done and stopped, the item left unticked in its plan.")+waitNext("ele run status --run "+runTestID+" --tab t1"), stdout)
 	require.Empty(t, launcher.closed, "the wait leaves a short commit's tab for the user")
 
 	stdout, stderr, code = runSplit(t, "run", "close", "t1")
@@ -1500,6 +1500,7 @@ func seedFinishing(t *testing.T) (string, *fakeLauncher) {
 	events := []ledger.Event{{Kind: ledger.EventStart, Ref: runRef, Root: root, Spec: specPath}}
 	tab := func(id string, spawn ledger.Event, rest ...ledger.Event) {
 		spawn.Kind, spawn.Tab = ledger.EventSpawn, id
+		spawn.Peer = "ele-" + runTestID + "-" + id
 		events = append(events, spawn, ledger.Event{Kind: ledger.EventBind, Session: "s-" + id, Tab: id})
 		for _, event := range rest {
 			event.Tab = id
@@ -1516,7 +1517,7 @@ func seedFinishing(t *testing.T) (string, *fakeLauncher) {
 	tab("t1", ledger.Event{Item: "add-endpoint", Plan: "gateway/checkout-flow", Window: "w1", Writes: true}, report, commit, stop, idle)
 	tab("t2", ledger.Event{Item: "alignment", Plans: both, Window: "w2"}, verdict(both[0]), verdict(both[1]), stop, idle)
 	tab("t3", ledger.Event{Window: "w3", Writes: true}, stop, idle)
-	tab("t4", ledger.Event{Window: "w4", Writes: true}, report, stop, idle)
+	tab("t4", ledger.Event{Item: "fix-typo", Plan: "gateway/checkout-flow", Window: "w4", Writes: true}, report, stop, idle)
 	tab("t5", ledger.Event{Item: "list-orders", Plan: "notes/order-page", Window: "w5", Writes: true}, report, commit)
 	tab("t6", ledger.Event{Plans: both, Window: "w6"}, verdict(both[0]), stop, idle)
 	tab("t7", ledger.Event{Window: "w7", Writes: true}, report, commit, ledger.Event{ID: "q1", Kind: ledger.EventQuestion, Text: "Tea?"}, stop, idle)

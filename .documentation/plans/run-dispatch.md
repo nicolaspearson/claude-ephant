@@ -186,7 +186,7 @@ shows no plan due, the waiting plans due, the tied plans due; `dist/ele
 run done` then refuses while a plan has unanswered commits, and
 `dist/ele run align` after it opens each such plan's pass.
 
-- [ ] judge-dispatch: `ele run wait` prints, under each line, the message
+- [x] judge-dispatch: `ele run wait` prints, under each line, the message
       for the user and the next `ele run` command where the line has one,
       and cmd/ele `autoPilotMay` takes each eligibility bullet a rule can
       decide; the Judge keeps only the judgement calls, each named
@@ -210,6 +210,59 @@ run done` then refuses while a plan has unanswered commits, and
     section holds no dispatch an event's printed command already gives,
     and the skill names a wait line with no message as an older `ele`; and
     the pages listed describe it
+  - as of 2026-12-30, premise check: the Context's wait lines omit one,
+    `stale: <tab> is finished and its window would not close`, from
+    internal/run `Unclosed`, which cmd/ele `waitRun` prints; and
+    cmd/ele `autoPilotMay` also refuses, with `--cite`, a spec `readSpec`
+    cannot read, and any answer where `fileHash` finds no spec
+  - as of 2026-12-30, line kinds: command printed for `question`
+    (`ele run answer --run <id> <qid> -- "<label>"`), `report from` and the
+    `idle:` lines reported and not committed or committed short of done
+    (`ele run status --run <id> --tab <tab>`), `misaligned:`
+    (`ele run align --run <id>`) and `closed:` (`ele run next --run <id>`);
+    message only for `commit:` in its three forms, `refused:`, `gone:`,
+    `permission:`, the `idle:` lines with neither a report nor a question
+    and with no verdict, each `stale:` line, the window that would not close
+    included, and each note under `Notes:`. Judgement kept in the Judge,
+    each under its line: whether auto-pilot answers a question; a report's
+    keep lines and steps only the user can take; whether a tab whose commit
+    was made outside can close; what a refusal asks of the user; what to ask
+    at each `idle:`, `gone:` and `stale:` line, since `ele run close`,
+    `ele run abort` or a reopened item runs only on the user's answer; and
+    the second ring of an undelivered answer, which is `SendMessage`
+  - as of 2026-12-30, the nine eligibility bullets: moved, the multi-select
+    and commit-question bullets, already in `autoPilotMay`; moved, a
+    refused commit's question, which `autoPilotMay` now refuses by its
+    options `Retry` and `Hold`; moved, no timeout, error or silence as an
+    answer, which `ele run answer` already holds by needing an open
+    question and an answer's text. Kept, because each turns on what the
+    question means, which no rule over its text and options reads: no push,
+    deploy, tracker write, live infrastructure or requirement change, its
+    permission-prompt clause dropped since no question reaches a permission
+    prompt; no question asking for evidence, an acceptance or a ruling only
+    the user gives; no leave to skip a test, a gate or a review; the step
+    inside the tab's item; and no ambiguity that changes the result
+  - asserted in the judge-dispatch commit: at the command boundary: cmd/ele
+    `TestRunWaitReturnsOnEachCallForTheCoordinator` has a row per line kind
+    `Attention` prints, each printing its `tell:` and, for a question, a
+    report and the misaligned line, its `next:`, the `Notes:` block's
+    `tell:` included; `TestRunWaitClosesAFinishedTabAndNoOther` shows
+    `closed:` for a writing and a read-only tab with `next: ele run next`
+    and the idle no-verdict line,
+    `TestRunWaitTellsOnceOfAWindowThatWouldNotClose` the unclosed window and
+    `TestRunCloseClosesATabThatCommittedShortOfDoneWhichWaitLeaves` the
+    short-commit line with its `--tab` next;
+    `TestRunStatusPrintsEachTabFromTheLedgerAlone` shows `ele run status`'s
+    `Open:` with each open question, permission wait, idle and stale line,
+    told or not, a stopped tab read as idle from its transcript under both
+    `Tabs:` and `Open:` and a gone tab's question left out, and
+    `TestRunSpawnRefusesAMisalignedPlanUntilItChangesOrTheUserRules` the
+    standing misaligned line with `next: ele run align`, gone once the plan
+    changes or the run ends; `TestRunAnswerByAutoPilotRefuses` refuses the
+    `Retry`/`Hold` question and
+    `TestRunAnswerByAutoPilotTakesAQuestionWithAnOptionBesideRetryAndHold`
+    takes one with a third option; each seen red under a mutation of the
+    code it covers. `task check FORCE=1` and `task audit` pass
 - [ ] boundary-align: a tied plan falls due only when an item other plans
       wait on is ticked, a batch ends or `ele run done` is tried, and
       `ele run align` runs at those boundaries over the commits each pass

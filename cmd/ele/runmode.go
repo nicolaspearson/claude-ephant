@@ -32,12 +32,17 @@ var errNoGrant = errors.New("auto-pilot is switched on only by the user's own pr
 
 func autoPilotMay(state ledger.State, asked ledger.Question, answer string, cite string) error {
 	labels := make([]string, len(asked.Options))
+	plain := make([]string, len(asked.Options))
 	for at, option := range asked.Options {
 		labels[at] = option.Label
+		plain[at] = unmarked(option.Label)
 	}
+	slices.Sort(plain)
 	switch {
 	case strings.HasPrefix(asked.Text, commitQuestion):
 		return fmt.Errorf("%s is a commit question; auto-pilot answers none, since only the user's own yes lets the tab commit", asked.ID)
+	case slices.Equal(plain, []string{"Hold", "Retry"}):
+		return fmt.Errorf("%s asks whether a refused ele run commit is settled; auto-pilot answers none, since only the user knows", asked.ID)
 	case asked.MultiSelect:
 		return fmt.Errorf("%s lets the user pick several options; auto-pilot answers no such question", asked.ID)
 	case cite == "" && asked.Recommended == "":

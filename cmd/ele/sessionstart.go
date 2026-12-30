@@ -305,6 +305,10 @@ func runSection(dataDirectory string, source string, session string, room int) (
 			}
 			continue
 		}
+		if resolved, err = withStopEnds(resolved); err != nil {
+			fmt.Fprintf(&out, "ele could not read run %s's ledger for how its tabs' stops ended: %v\n", resolved.id, err)
+		}
+		state = resolved.state
 		open := 0
 		for _, question := range state.Questions {
 			if question.Open() {
@@ -318,9 +322,11 @@ func runSection(dataDirectory string, source string, session string, room int) (
 		out.WriteString(".\n")
 		brief = append(brief, redact.Redact(out.String())+fmt.Sprintf("[ele run status --run %s prints it whole]\n", resolved.id))
 		var body strings.Builder
-		if err = writeRunSections(&body, state); err != nil {
-			fmt.Fprintf(&body, "ele could not read the run's spec for alignment: %v\n", err)
+		owed, sectionsErr := writeRunSections(&body, state)
+		if sectionsErr != nil {
+			fmt.Fprintf(&body, "ele could not read the run's spec for alignment: %v\n", sectionsErr)
 		}
+		writeRunOpen(&body, resolved, owed)
 		if body.Len() > 0 {
 			lines := strings.Split(strings.TrimSuffix(body.String(), "\n"), "\n")
 			written := 0

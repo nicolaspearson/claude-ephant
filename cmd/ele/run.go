@@ -726,15 +726,17 @@ func statusRun(ctx context.Context, args []string, stdout io.Writer, stderr io.W
 	}
 	if resolved.state.Live() {
 		recordCommits(ctx, resolved, stderr)
-		if resolved, err = reread(resolved); err != nil {
+		if resolved, err = withStopEnds(resolved); err != nil {
 			fmt.Fprintf(stderr, "ele: %v\n", err)
 			return 1
 		}
 	}
 	fmt.Fprintln(&out, runHeadline(resolved))
-	if err = writeRunSections(&out, resolved.state); err != nil {
+	owed, err := writeRunSections(&out, resolved.state)
+	if err != nil {
 		fmt.Fprintf(stderr, "%s\n", redact.Redact("ele: alignment is not printed: "+err.Error()))
 	}
+	writeRunOpen(&out, resolved, owed)
 	writeRunNotes(&out, resolved.state.Notes)
 	fmt.Fprint(stdout, redact.Redact(out.String()))
 	return 0
@@ -878,7 +880,7 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 			}
 			state = ledger.Fold(events)
 		}
-		var closed []string
+		var closed []ledger.Line
 		var marks []ledger.Event
 		for _, tab := range state.Tabs {
 			if !closable(state, tab) {
@@ -894,17 +896,19 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 				}
 				continue
 			}
-			closed = append(closed, fmt.Sprintf("closed: %s (%s)", tab.ID, strings.TrimSpace(tab.Plan+" "+tab.Item)))
+			closed = append(closed, ledger.Closed(resolved.id, tab))
 		}
 		if len(closed) > 0 {
 			if events, err = ledger.Read(resolved.directory); err != nil {
 				return failRun(stderr, err)
 			}
 		}
-		wake := ledger.Attention(resolved.directory, events, ledger.Clock())
+		wake := ledger.Attention(resolved.directory, resolved.id, events, ledger.Clock())
 		if lines := append(wake.Lines, closed...); len(lines) > 0 {
 			var out strings.Builder
-			fmt.Fprintln(&out, strings.Join(lines, "\n"))
+			for _, line := range lines {
+				fmt.Fprintln(&out, line)
+			}
 			writeRunNotes(&out, wake.Notes)
 			fmt.Fprint(stdout, redact.Redact(out.String()))
 			for _, mark := range append(append(wake.Marks, marks...), ledger.Event{Kind: ledger.EventWaited, Through: len(events)}) {
@@ -926,16 +930,42 @@ func waitRun(ctx context.Context, args []string, stdout io.Writer, stderr io.Wri
 	}
 }
 
+func withStopEnds(resolved resolvedRun) (resolvedRun, error) {
+	events, err := ledger.Read(resolved.directory)
+	if err != nil {
+		return resolved, err
+	}
+	resolved.state = ledger.Fold(ledger.StopEnds(events, ledger.Clock()))
+	return resolved, nil
+}
+
 func writeRunNotes(out *strings.Builder, notes []ledger.Note) {
 	if len(notes) > 0 {
 		fmt.Fprintln(out, "Notes:")
 	}
 	for _, note := range notes {
 		fmt.Fprintf(out, "- %sZ from %s: %s\n", note.At.UTC().Format("2006-01-02 15:04"), note.From, note.Text)
+		fmt.Fprintf(out, "  tell: A note from %s: %s\n", note.From, note.Text)
 	}
 }
 
-func writeRunSections(out *strings.Builder, state ledger.State) error {
+// An ended run's misaligned verdict prints no line: ele run align refuses an ended run.
+func writeRunOpen(out *strings.Builder, resolved resolvedRun, owed []owedAlignment) {
+	lines := ledger.Open(resolved.directory, resolved.id, resolved.state, ledger.Clock())
+	for _, alignment := range owed {
+		if alignment.Verdict != nil && resolved.state.Live() {
+			lines = append(lines, ledger.Misaligned(resolved.id, alignment.ref, alignment.Verdict.Tab, alignment.Verdict.Text))
+		}
+	}
+	if len(lines) > 0 {
+		fmt.Fprintln(out, "Open:")
+	}
+	for _, line := range lines {
+		fmt.Fprintf(out, "- %s\n", line)
+	}
+}
+
+func writeRunSections(out *strings.Builder, state ledger.State) ([]owedAlignment, error) {
 	if len(state.Tabs) > 0 {
 		fmt.Fprintln(out, "Tabs:")
 	}
@@ -976,11 +1006,12 @@ func writeRunSections(out *strings.Builder, state ledger.State) error {
 	writeRunActions(out, state)
 	// Nothing is due before a plan's first commit, and only then is the spec read for the plans it lists.
 	if len(state.Landed) == 0 {
-		return nil
+		return nil, nil
 	}
 	refs, err := specRefs(state)
-	writeRunAlignment(out, owedAlignments(state, refs))
-	return err
+	owed := owedAlignments(state, refs)
+	writeRunAlignment(out, owed)
+	return owed, err
 }
 
 // Labels print as the ledger holds them, (Recommended) included: the coordinator relays them unchanged, and ele run
