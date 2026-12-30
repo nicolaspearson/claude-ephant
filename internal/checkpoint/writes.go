@@ -112,3 +112,12 @@ func readWrites(file string) ([]StatusWrite, error) {
 	}
 	return writes, scanner.Err()
 }
+
+// An unreadable record replays nothing: its writes read as hand edits, behaviour, rather than failing the freeze.
+func writesSince(run string, kept int) []StatusWrite {
+	writes, err := readWrites(run + writesSuffix)
+	if err != nil {
+		return nil
+	}
+	return slices.DeleteFunc(writes, func(write StatusWrite) bool { return write.Sequence <= kept })
+}

@@ -1194,12 +1194,22 @@ hours after the last, restarts its clock. A freeze that starts a run keeps
 copies of its paths for the session, which outlast `record` until `log` or
 `close`; each later freeze in the run writes `checkpoint-<repo>.fixes.diff`,
 what moved since those copies over the paths of both freezes, a path returned to
-`HEAD` or deleted included, or, where nothing moved, says so and writes none. A
-`--base` freeze, or one past 200 dirty paths, keeps no copies and writes no
-fixes diff. It takes each path literally, never as a glob, diffs its bytes,
-never a textconv, and refuses a root that is not a repository, a `--base` that
-is not a commit, a path with no change, an untracked path that is not a file, a
-directory or an untracked symlink to one, an untracked path inside a nested
+`HEAD` or deleted included, or, where nothing moved, says so and writes none.
+Beside the fixes diff it prints `fixes: wording` or `fixes: behaviour` and
+stores the kind with the moved paths: `wording` only where every moved path is
+Markdown under `docs/` or `.documentation/`, or the root `README.md` or
+`CONTRIBUTING.md`, none a symlink, and no `kind: plan` or `kind: spec` file
+among them changed its front matter, a checkbox, an item's name, order or group,
+a `###` group heading, a `blocked:` or `after:` line, a `## Plans` entry, an id,
+a `plans:`, `deny:` or `blocks:` line, a Lockstep group or a line its parser
+reports as malformed, beyond what this session's `ele plan tick`, `progress`,
+`inbox` and `block` recorded since the copies were kept. A plan or spec added, deleted, renamed, left unparsable or with its
+`kind:` removed or broken is `behaviour`. A `--base` freeze, or one past 200
+dirty paths, keeps no copies and writes no fixes diff. It takes each path
+literally, never as a glob, diffs its bytes, never a textconv, and refuses a
+root that is not a repository, a `--base` that is not a commit, a path with no
+change, an untracked path that is not a file, a directory or an untracked
+symlink to one, an untracked path inside a nested
 repository, a path inside `.git`, a path not relative to the root as git prints
 it, one holding a newline, a repository with no commit yet, and a `<dir>`
 holding another root's checkpoint files. A file git's attributes mark binary

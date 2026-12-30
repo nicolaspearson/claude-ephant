@@ -19,6 +19,14 @@ type runCopies struct {
 	Fingerprint string `json:"fingerprint"`
 	// Present is false for a frozen path the working tree no longer held: a deletion.
 	Present map[string]bool `json:"present"`
+	// Writes counts the status writes recorded at this freeze; only later ones are no fix.
+	Writes int `json:"writes"`
+}
+
+type runFixes struct {
+	kind  fixKind
+	lines int
+	moved []string
 }
 
 func (c runCopies) paths() []string {
@@ -61,7 +69,7 @@ func keepCopies(root string, run string, paths []string, fingerprint string) err
 		return err
 	}
 	defer func() { _ = os.RemoveAll(building) }()
-	kept := runCopies{Fingerprint: fingerprint, Present: map[string]bool{}}
+	kept := runCopies{Fingerprint: fingerprint, Present: map[string]bool{}, Writes: len(writesSince(run, 0))}
 	for _, path := range paths {
 		current := filepath.Join(root, path)
 		kept.Present[path] = fileOrLink(current)
@@ -88,16 +96,22 @@ func keepCopies(root string, run string, paths []string, fingerprint string) err
 	return os.Rename(building, directory)
 }
 
-// A freeze starting a run replaces the copies directory, and this list with it.
-func keepMoved(run string, moved []string) error {
-	file := filepath.Join(run+copiesSuffix, movedFile)
-	if len(moved) == 0 {
+// A freeze starting a run replaces the copies directory, and this list and kind with it. The kind is removed first and
+// written last, so a failure between leaves moved paths with no kind, never an earlier round's.
+func keepMoved(run string, fixes runFixes) error {
+	moved, kind := filepath.Join(run+copiesSuffix, movedFile), filepath.Join(run+copiesSuffix, fixKindFile)
+	for _, file := range []string{kind, moved} {
 		if err := os.Remove(file); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+	}
+	if len(fixes.moved) == 0 {
 		return nil
 	}
-	return os.WriteFile(file, []byte(strings.Join(moved, "\n")+"\n"), 0o600)
+	if err := os.WriteFile(moved, []byte(strings.Join(fixes.moved, "\n")+"\n"), 0o600); err != nil {
+		return err
+	}
+	return os.WriteFile(kind, []byte(string(fixes.kind)+"\n"), 0o600)
 }
 
 func readCopies(run string) (runCopies, bool) {
@@ -130,7 +144,7 @@ func removeCopies(run string) error {
 // writeFixes diffs the reviewed freeze's copies against the working tree over both freezes' paths, so a path a fix
 // returned to HEAD or deleted, which no freeze can name, still shows. A path only this freeze names was reviewed as
 // HEAD held it.
-func writeFixes(ctx context.Context, root string, run string, kept runCopies, paths []string, out string, staging string) ([]string, int, error) {
+func writeFixes(ctx context.Context, root string, run string, kept runCopies, paths []string, out string, staging string, writes []StatusWrite) (runFixes, error) {
 	union := kept.paths()
 	for _, path := range paths {
 		if _, ok := kept.Present[path]; !ok {
@@ -139,14 +153,14 @@ func writeFixes(ctx context.Context, root string, run string, kept runCopies, pa
 	}
 	slices.Sort(union)
 	if err := os.RemoveAll(staging); err != nil {
-		return nil, 0, err
+		return runFixes{}, err
 	}
 	defer func() { _ = os.RemoveAll(staging) }()
 	if err := os.WriteFile(out, nil, 0o600); err != nil {
-		return nil, 0, err
+		return runFixes{}, err
 	}
 	var sizes measure
-	var moved []string
+	fixes := runFixes{kind: fixWording}
 	for _, path := range union {
 		before, after := devNull, devNull
 		baseline := filepath.Join(run+copiesSuffix, "tree", path)
@@ -155,12 +169,12 @@ func writeFixes(ctx context.Context, root string, run string, kept runCopies, pa
 		case frozen && present:
 			before = "a/" + path
 			if err := copyFile(baseline, filepath.Join(staging, before)); err != nil {
-				return nil, 0, err
+				return runFixes{}, err
 			}
 		case !frozen:
 			held, err := headCopy(ctx, root, path, filepath.Join(staging, "a", path))
 			if err != nil {
-				return nil, 0, err
+				return runFixes{}, err
 			}
 			if held {
 				before = "a/" + path
@@ -170,7 +184,7 @@ func writeFixes(ctx context.Context, root string, run string, kept runCopies, pa
 		if fileOrLink(current) {
 			after = "b/" + path
 			if err := copyFile(current, filepath.Join(staging, after)); err != nil {
-				return nil, 0, err
+				return runFixes{}, err
 			}
 		}
 		if before == devNull && after == devNull {
@@ -179,11 +193,23 @@ func writeFixes(ctx context.Context, root string, run string, kept runCopies, pa
 		if before != devNull && after != devNull && sameBytes(filepath.Join(staging, before), filepath.Join(staging, after)) {
 			continue
 		}
-		moved = append(moved, path)
+		fixes.moved = append(fixes.moved, path)
+		beforeSide, err := readSide(staging, before)
+		if err != nil {
+			return runFixes{}, err
+		}
+		afterSide, err := readSide(staging, after)
+		if err != nil {
+			return runFixes{}, err
+		}
+		if pathFixKind(path, beforeSide, afterSide, writes) == fixBehaviour {
+			fixes.kind = fixBehaviour
+		}
 		if err := appendPair(ctx, staging, out, before, after, &sizes); err != nil {
-			return nil, 0, err
+			return runFixes{}, err
 		}
 	}
 	sizes.count()
-	return moved, sizes.lines, nil
+	fixes.lines = sizes.lines
+	return fixes, nil
 }

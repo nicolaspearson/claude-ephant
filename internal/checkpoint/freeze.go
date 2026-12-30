@@ -265,20 +265,20 @@ func freezeCopies(ctx context.Context, root string, options FreezeOptions, start
 	if kept, ok := readCopies(run); ok && !starts {
 		building := fixes + ".tmp"
 		defer func() { _ = os.Remove(building) }()
-		moved, lines, err := writeFixes(ctx, root, run, kept, options.Paths, building, staging)
+		round, err := writeFixes(ctx, root, run, kept, options.Paths, building, staging, writesSince(run, kept.Writes))
 		if err != nil {
 			return "", err
 		}
-		if err = keepMoved(run, moved); err != nil {
+		if err = keepMoved(run, round); err != nil {
 			return "", err
 		}
-		if len(moved) == 0 {
+		if len(round.moved) == 0 {
 			summary = "; nothing moved since the reviewed freeze"
 		} else {
 			if err = os.Rename(building, fixes); err != nil {
 				return "", err
 			}
-			summary = fmt.Sprintf("; %d moved since the reviewed freeze, %d lines: %s", len(moved), lines, fixes)
+			summary = fmt.Sprintf("; %d moved since the reviewed freeze, %d lines: %s; fixes: %s", len(round.moved), round.lines, fixes, round.kind)
 		}
 	}
 	if starts {

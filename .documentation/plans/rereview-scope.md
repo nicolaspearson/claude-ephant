@@ -207,13 +207,12 @@ freeze again: `fixes: behaviour`; the same record is refused. Read
 checkpoint `SKILL.md` §5 and §8 and `references/LOG.md`, `PLAN.md`,
 `RUN-TAB.md` and `OUTSIDE-GIT.md` against D4 and D18.
 
-- [ ] fix-classifier: `ele checkpoint freeze` classifies the round's fixes
+- [x] fix-classifier: `ele checkpoint freeze` classifies the round's fixes
       as wording or behaviour by D4 and this plan's decisions, prints
       `fixes: wording` or `fixes: behaviour`, and stores the kind beside
       the moved paths
   - Pages: `docs/commands.md` (freeze's output),
     `.documentation/specs/checkpoint-and-ticket-audit.md` Checkpoint
-  - blocked: plan-status/status-subcommands
   - done when `task check FORCE=1` and `task audit` pass with a table test,
     each row seen red, placing as wording a `docs/` page fix, a root
     `README.md` fix, a `CONTRIBUTING.md` fix, a design spec with no front
@@ -233,6 +232,7 @@ checkpoint `SKILL.md` §5 and §8 and `references/LOG.md`, `PLAN.md`,
     seen red, that a second
     freeze over a fixture run prints the line and its stored kind reads
     back
+  - asserted in the fix-classifier commit: go test over internal/checkpoint: TestPathFixKind places each wording, behaviour and recorded-write path the done-when lists, each row seen red under ele mutate or the batch and combination runs; TestFreezePrintsTheFixKindAndStoresIt shows a second freeze over a fixture run printing fixes: wording or behaviour, readFixKind reading it back, and a round touching both kinds as behaviour in either sort order; TestFreezeTakesARecordedTickAsWordingOnlyAfterTheReviewedFreeze shows a recorded tick as wording on a plan the reviewed freeze named and on one it did not; task check FORCE=1 and task audit pass
 - [ ] wording-skip: §8 runs only on a behaviour fix, nits are reported
       unfixed, and log rule version 5 records a skipped re-review with its
       reason, refusing a skip the stored kind does not allow
