@@ -748,7 +748,7 @@ the next pass review the answer and lets the loop stop at pass 2.
     any run. A failed quality or re-raise criterion proposes, through the
     user, reverting the item it points at; a failed passes-saved criterion
     follows Decisions
-- [ ] audit-each-pass: a review loop pass from pass 2 on that runs no
+- [x] audit-each-pass: a review loop pass from pass 2 on that runs no
       `ele:plan-audit` Skill call is caught by something that runs, not by
       the skill text alone
   - as of 2026-12-28: from the inbox (2026-12-27, from ask-diff's first live
@@ -815,7 +815,6 @@ the next pass review the answer and lets the loop stop at pass 2.
     refusal proves nothing alone, only a pass with its Skill call does. The
     `audit-skill-each-pass` grader is
     `plugin/evals/plan-new-review/graders/audit-skill-each-pass.md`
-  - after: 2026-12-29 14:00Z
   - as of 2026-12-28: live run held until the weekly limit resets, the
     session's banner showing 89% used. Stage the repo by copying
     `plugin/evals/plan-new-review/scaffold.sh`'s files only, from
@@ -824,13 +823,30 @@ the next pass review the answer and lets the loop stop at pass 2.
     AskUserQuestion sentence, answering each picker with its first option.
     The session starts in auto mode, where an `ele:` agent launch may get no
     verdict, since `ele subagent-model` rewrites its input after review
-  - next: `task install`, then a live `/ele:plan new` in a Rex window with the
-    clone's plugin, checking one plan-audit Skill call per pass, `settled`
-    from pass 2, no refusal of a correctly audited pass, and the round diff in
-    ask-diff's final form; `task upgrade` puts the release back
+  - as of 2026-12-30, live run (Claude Code 2.1.352, clone build af4dab8,
+    `--plugin-dir` the clone's plugin, auto mode on, the plan-new-review
+    case's repo and prompt): the loop stopped after pass 2. Pass 1 ran one
+    `ele:plan-audit` Skill call, `drafts <path>`, before its reviewer. Pass
+    2's first `ele:plan-reviewer` launch came before any audit and was
+    refused with `auditGateReason`; the session then called plan-audit as
+    `drafts <path> settled <base>/settled.md`, and the relaunch passed the
+    gate. Two Skill calls for two passes, `settled` from pass 2. The refusal
+    shows PreToolUse input for `Agent` carries a readable `transcript_path`,
+    and a denied launch stays an `Agent` tool_use. Auto mode gave no verdict
+    on 8 `ele:` launches (6 `ele:explorer`, 2 `ele:plan-reviewer`), each
+    passing once re-sent with the model `ele subagent-model` writes
+  - as of 2026-12-30, same run: both round diffs missed ask-diff's form; the
+    miss is in the Inbox
   - done when a test, seen red, fails a review loop pass from pass 2 on that
     ran no `ele:plan-audit` Skill call, and a live `/ele:plan new` run shows
     one Skill call per pass
+  - asserted in the audit-each-pass commit:
+    TestPlanAuditGateRefusesAPassWhoseAuditIsMissing's refuse and pass rules
+    went red under mutation (c01d286); a live interactive `/ele:plan new` on
+    Claude Code 2.1.352 with the clone's plugin ran one `ele:plan-audit`
+    Skill call per pass over 2 passes, `settled` from pass 2,
+    `ele plan audit-gate` refusing pass 2's plan reviewer launched before its
+    audit and passing its relaunch after it
 - [ ] draft-code-read: settle whether the review loop reads the code a draft
       would change before `ele plan start`, through a checkpoint's bugs
       reviewer over the draft or the plan reviewer reading that code
@@ -851,5 +867,14 @@ the next pass review the answer and lets the loop stop at pass 2.
 - [ ] Fold each Decision through `/ele:plan-audit close .documentation/plans/plan-review-asks.md`, then what this plan built and its out-of-scope lines as `Not doing:` into the spec, run `ele plan done .documentation/plans/plan-review-asks.md`, and delete this plan
 
 ## Inbox
+
+- 2026-12-30, from audit-each-pass's live run: both round diffs missed
+  ask-diff's form though ask-diff is ticked. Pass 1's saved diff, 2 hunks in
+  63 lines, was shown as 4 `@@ <section>` blocks, and the end round's, 2
+  hunks in 77 lines, as 6; both paraphrased changed lines, pass 1 as
+  `+- Lines: / Several files: (labels only)` and the end round as
+  `+ Lines: / Several files: (labelled)`; both put the path before the block.
+  Paraphrase in place of `diff -u` hunks, which plan/SKILL.md's "every hunk
+  of that diff … then the diff's path" rules out
 
 ## Out of scope
