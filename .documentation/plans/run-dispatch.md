@@ -339,7 +339,7 @@ run done` then refuses while a plan has unanswered commits, and
 
 ### Replay
 
-- [ ] verdict-replay: replay the recorded alignment verdicts against the
+- [x] verdict-replay: replay the recorded alignment verdicts against the
       reference pre-filter, as this plan's pre-filter decision words it,
       and bring the figures to the user for a ruling on building it
   - From a script in the session scratchpad over
@@ -362,47 +362,70 @@ run done` then refuses while a plan has unanswered commits, and
     rule as replayed (how a path, a `blocked:` target and an identifier are
     matched) are written here, dated, and the user has ruled on building
     the pre-filter with them in hand
-
-### Pre-filter
-
-Run `go test -count=1 ./cmd/ele/... ./internal/run/...`. With `dist/ele`,
-feed a scratch ledger a batch whose commits touch none of a tied plan's
-paths, `blocked:` targets or identifiers, then a batch where only an
-earlier commit touches a cited path: `dist/ele run align` records holds
-with no tab for the first and opens the tab for the second.
-
-- [ ] align-prefilter: at a boundary, `ele run align` records a holds
-      verdict without opening a tab when no commit it answers for touches
-      anything a tied plan cites, by the rule verdict-replay wrote
-  - A ruling against building it moves this item to Out of scope, drops it
-    from dispatch-live's `blocked:` line and dispatch-live's first clause
-    and from skill-budget/word-budget's `blocked:` line, and leaves R3's
-    first clause to the user to reword
-  - Pages: `plugin/skills/super-agent/SKILL.md` `## 4. Align` (what the
-    coordinator does with a holds recorded with no tab),
-    `.documentation/specs/super-agent.md` Push queue, Run ledger and In the
-    plugin, `docs/commands.md`, `docs/super-agent.md`
-  - blocked: verdict-replay, boundary-align
-  - done when `task check FORCE=1` and `task audit` pass with tests, each
-    seen red, that a batch touching none of a plan's paths, `blocked:`
-    targets or identifiers records holds with no tab, a batch whose
-    earlier commit touches a cited path while its boundary commit does not
-    opens the tab, a checkout where `Code` errors opens the tab, and a plan
-    with an identifier-shaped span `Code` does not read opens the tab; the
-    pages listed describe it; and the user has reworded the
-    super-agent plan's Decision that an alignment pass runs in a read-only
-    tab of its own
+  - as of 2026-12-30, the replay: 3,200 verdicts from the 8 of 11 runs'
+    ledgers holding any, 2026-12-12 to 2026-12-30, 2,905 holds and 295
+    misaligned (to 2026-12-27 UTC, 2,200 verdicts and 185 misaligned,
+    against the spec's 2,189 and 184), each over the commits it answered
+    for: those the run recorded for a tied plan between the plan's last
+    holds or ruled verdict and the tab's spawn, ties as they stood at the
+    verdict. The rule as decided records 0 holds, since
+    no verdict is replayable: `Code` errors for 1,839 (1,649 holds, 190
+    misaligned), each in a checkout without both `cmd/` and `internal/`, and
+    the plan of every other but 14 holds an identifier-shaped span `Code`
+    does not read, 1,347 (1,248, 99), each holding at least 7 such spans
+    (median 96), such as an identifier named without its package, `decision`
+    from the closing action ele writes (in 1,240), a file name with no `/`,
+    a `pkg.Ident` from a package `Code` does not index, a table, column or
+    config name, or an identifier wrapped onto the line after its package;
+    13 (7, 6) name a plan file not in history at a commit, and 1 holds
+    verdict answered for no commit, an earlier verdict having answered for
+    its range
+  - as of 2026-12-30, two looser variants, measured for the ruling: with
+    the unread-span exclusion waived, 987 of the 2,905 holds (34.0%) are
+    recorded without a session, and 28 of the 99 replayable misaligned are
+    recorded as holds; with `Code`'s error waived too, matching paths,
+    `blocked:` targets and the plan's own file alone where it errors, 2,002
+    (68.9%), and 90 of the 289 replayable misaligned. Each hit rate is an
+    upper bound: 2,700 verdicts answered for one commit, fewer than the
+    batch a boundary judges. 1,405 holds and 104 misaligned answered only
+    for commits in another checkout, where no path or identifier can match
+  - as of 2026-12-30, the misaligned the variants would have held, read by
+    hand: 20 of the first variant's 28 are a premise the plan's text states,
+    changed by a commit touching nothing it cites: a deploy another plan
+    records as done, a decision or measurement recorded in another plan's
+    file, a `blocked:` line dropped elsewhere, or code the plan names by
+    `file:line` or in prose rather than in a form `Code` reads; the other 8
+    are a standing defect the judged commit did not touch, such as a
+    contradicted ruling or a rule misstated against the code. The second
+    variant's other 62 hold both kinds, 5 of them a `blocked:` line naming a
+    done item, which `ele plan check` flags
+  - as of 2026-12-30, the rule as replayed, from a test overlaid into
+    internal/doclint with `go test -overlay`, so it calls `Code` and
+    internal/run `Fold` themselves, nothing added to the repository: a path
+    matches a changed file equal to it or under it, in the plan's own
+    checkout; a `blocked:` target matches a commit in the target's checkout
+    whose diff of the target plan's file changes a line of the named item,
+    old or new; an identifier matches a changed line of a Go file directly
+    in its package (for a `pkg.Ident`, any `internal/` directory with the
+    package's name) that names any part of its dotted name after the
+    package, or falls inside the declaration of the first such part or a
+    method on it; a commit changing the plan's own file always matches. The
+    plan is read as of the commit in its own checkout, and otherwise as of
+    its checkout's last commit before the commit's time
+  - asserted in the verdict-replay commit: the figures above, from a
+    scratchpad replay of the 3,200 recorded verdicts through the real `Code`
+    and `Fold`, each recomputed from its output by two reviewers; the user
+    ruled on 2026-12-31 against building the pre-filter with them and the
+    held list's path in hand
 
 ### Dispatch, live
 
 - [ ] dispatch-live: a live super-agent run, with the clone's plugin and
       build installed by the user, the coordinator loading the clone's
       plugin, shows R3
-  - blocked: boundary-align, align-prefilter
   - done when, in one live run over a spec the user names with two tied
-    plans in a checkout `Code` reads, read back from its ledger and the
-    coordinator's transcript, a batch touching nothing a tied plan cites
-    recorded holds with no tab opened, at least one alignment pass opened
+    plans, read back from its ledger and the coordinator's transcript, at
+    least one alignment pass opened
     at a boundary and none elsewhere, and `ele run wait` printed each
     recorded event's message and its next command where it has one
 
@@ -426,3 +449,9 @@ with no tab for the first and opens the tab for the second.
 ## Inbox
 
 ## Out of scope
+
+- align-prefilter, `ele run align` recording a holds verdict at a boundary
+  without a tab when no commit it answers for touches anything a tied plan
+  cites: the replay found the decided rule records no holds, and its looser
+  forms record as holds about 30% of the misaligned verdicts each could
+  replay (28 of 99, 90 of 289) (ruled 2026-12-31, from verdict-replay)

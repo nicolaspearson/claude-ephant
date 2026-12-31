@@ -140,7 +140,7 @@ findings and fixes against every skill folder and `plugin/reference/`.
     identifier holding the budgets), `.documentation/specs/design.md` Doc
     checks
   - blocked: plan-status/binary-tick, run-dispatch/boundary-align,
-    run-dispatch/align-prefilter, trim/cuts, trim/launch-auto-mode
+    trim/cuts, trim/launch-auto-mode
   - done when `task check FORCE=1` and `task audit` pass with
     internal/skilllint tests, each seen red, failing a folder one word over
     its budget, Markdown under `assets/` counting, `plugin/reference/` one
