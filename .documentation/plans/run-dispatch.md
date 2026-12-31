@@ -422,6 +422,9 @@ run done` then refuses while a plan has unanswered commits, and
 - [ ] dispatch-live: a live super-agent run, with the clone's plugin and
       build installed by the user, the coordinator loading the clone's
       plugin, shows R3
+  - blocked: this run cannot show it; the user starts a new super-agent
+    run under task dev with the clone's plugin once this run ends, or
+    rewords the done-when
   - done when, in one live run over a spec the user names with two tied
     plans, read back from its ledger and the coordinator's transcript, at
     least one alignment pass opened
@@ -459,7 +462,7 @@ run done` then refuses while a plan has unanswered commits, and
     `due` finds due, and, for one a standing misaligned verdict keeps due,
     between boundaries too, an `align-<n>` tab that edits the plan, unless a
     writing tab is live in its checkout
-  - next: once this run ends, the user runs `task dev`, then
+  - as of 2026-12-31: once this run ends, the user runs `task dev`, then
     `/ele:super-agent` over a spec they name with two tied plans, naming
     the clone's `plugin/` as the tabs' plugin directory so
     `ele run start --plugin-dir` hands it to every tab, and the ledger and
@@ -471,6 +474,12 @@ run done` then refuses while a plan has unanswered commits, and
     another plan waits on or that ends its batch, so it would show the
     run's end as a boundary but not cmd/ele `commitRun`'s boundary mark:
     whether that shows R3 is the user's ruling
+  - as of 2026-12-31: t21 found nothing new: a107a4a, t20's commit short
+    of done, carries no boundary mark and no alignment tab opened after it;
+    no code changed since the premise check at bac5b8d
+  - next: once a new run starts on the clone's build, remove the blocked:
+    line and read its ledger and the coordinator's transcript against the
+    done-when
 
 ### Docs read
 
