@@ -1,6 +1,7 @@
 ---
 argument-hint: "[medium] [for whom] [what they must do] [since when] | pr [<base>]"
-description: Use when asked for a PR or MR body; leave any other report to the user typing /ele:write-report. Drafts a pull or merge request body from the branch's diff, plan ticks and gate runs, printing its create command, never run; typed, it drafts one report of a session's work for one reader, in your report voice, for Slack, WhatsApp or a Markdown, HTML or PDF file. Every claim is checked against the evidence before you see it; nothing is sent.
+description: Draft one report of a session's work for one reader, in your report voice, for Slack, WhatsApp or a Markdown, HTML or PDF file, or, with `pr`, a pull or merge request body from the branch's diff, plan ticks and gate runs, printing its create command, never run. Every claim is checked against the evidence before you see it; nothing is sent.
+disable-model-invocation: true
 name: write-report
 ---
 
@@ -13,11 +14,10 @@ confirms.
 
 Tool and path names follow `reference/harness.md` in the plugin root.
 
-A pull or merge request body, asked for in words, as `pr [<base>]`, or as the
-medium step 3 asks for, is the pull request format: follow
-`references/pull-request.md` in place of the numbered steps below. Loaded as
-the `ele:write-report` skill rather than typed by the user, for anything else:
-say a report runs from the typed `/ele:write-report`, and stop.
+A pull or merge request body, invoked as `pr [<base>]`, asked for in the
+invocation's words or picked as the medium step 3 asks for, is the pull
+request format: follow `references/pull-request.md` in place of the numbered
+steps below.
 
 One report at a time, a pull request body counting as one. An earlier report
 is in progress while its turn is still running or its own review still runs

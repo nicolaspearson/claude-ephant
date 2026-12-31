@@ -530,10 +530,11 @@ the user.
     constant exempt, and that both show the marker, and the spec's
     SessionStart
     injection section and `docs/rex.md` describe the narrow block
-- [ ] rex-narrow-skills: under `narrow_output`, plan, review, checkpoint, pr,
-      write-report and recipe's scope table give tables as lists and diffs as
-      a summary of what changed, and recall prints its resume as two lines,
-      `cd ~/'<rest>'` (the absolute path where it is outside home), then
+- [ ] rex-narrow-skills: under `narrow_output`, plan, review, checkpoint,
+      write-report, its pull request format included, and recipe's scope
+      table give tables as lists and diffs as a summary of what changed, and
+      recall prints its resume as two lines, `cd ~/'<rest>'` (the absolute
+      path where it is outside home), then
       `claude --resume <uuid>`, or for an omp session a narrow form of
       `omp --resume '<transcript path>'`, with `export CLAUDE_CONFIG_DIR=…`
       on a line of its own first where the spec's Recall section gives a
@@ -547,13 +548,14 @@ the user.
     designed
   - done when, with `narrow_output` on, a checkpoint and a review viewed on
     the iPhone show no table and no code block, command or path wider than
-    the constant; plan's, pr's and write-report's skill text, and recipe's for
-    its scope table, gate their wide forms on `ele config get narrow_output`;
+    the constant; plan's and write-report's skill text,
+    `references/pull-request.md` included, and recipe's for its scope table,
+    gate their wide forms on `ele config get narrow_output`;
     a recall test asserts the resume lines, profile line and an omp session's
     included; `/ele:recipe scope` shows its table as a list; and the spec's
     Recall, Plans and Recipes sections, `checkpoint-and-ticket-audit.md`,
-    `review.md`, `pr.md`, `report.md`, `docs/recipes.md` and `docs/rex.md`
-    describe the narrow forms
+    `review.md`, `report.md`, `docs/recipes.md` and `docs/rex.md` describe
+    the narrow forms
 - [ ] rex-narrow-toggle: `docs/rex.md` gives the `init.lua` steps for a Rex
       custom action that flips `narrow_output`, its title saying what it
       does and placed near the top of the phone's command palette
@@ -579,7 +581,8 @@ the user.
     rows, the `eleSkills` entry, the spec's Names table Skills row, its
     Integration skill list and a `docs/rex.md` section are in
 - [ ] rex-open: under `narrow_output` with `REX_BLOCK` set, checkpoint's
-      report, review's findings, a pr body and plan's diffs go to a file an
+      report, review's findings, a write-report pull request body and plan's
+      diffs go to a file an
       `ele` command writes through `internal/redact` into the system temp
       directory, never the checkout, opened with
       `rex open`; otherwise, or when `rex open` fails, the file's path is
@@ -595,11 +598,11 @@ the user.
     path is printed when `rex open` exits non-zero, as it exits 1 on "not
     accepting actions"; a test asserts a
     seeded token is redacted and the file lies outside the checkout; review's,
-    pr's and plan's skill text route their long output through the command;
-    and the specs of
-    the four skills (`checkpoint-and-ticket-audit.md`, `review.md`, `pr.md`,
-    the spec's Plans section) and `docs/rex.md` describe the opened and
-    printed forms
+    write-report's pull request format's and plan's skill text route their
+    long output through the command; and the specs of
+    the four skills (`checkpoint-and-ticket-audit.md`, `review.md`,
+    `report.md`, the spec's Plans section) and `docs/rex.md` describe the
+    opened and printed forms
 - [ ] rex-picker-recheck: a live run with `rex-live-check` that, on the
       iPhone, picks a non-default option with arrows and Enter in a
       multi-question call and the first option of a single-question

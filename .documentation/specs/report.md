@@ -224,16 +224,16 @@ skill's numbered steps, as one
 section of a medium profile could not, since its scope, evidence and delivery
 differ from a report's.
 
-- Chosen when a PR or MR body is asked for in words, invoked as
-  `pr [<base>]`, or picked as the medium at the ask. Picked at the ask, its
-  checkpoint step takes the report's checkpoint outcome for the working
+- Chosen when the invocation asks for a PR or MR body, as `pr [<base>]` or
+  in words, or when it is picked as the medium at the ask. Picked at the ask,
+  its checkpoint step takes the report's checkpoint outcome for the working
   directory's repository rather than asking again
-- The skill is model-invocable for this format alone: its description asks
-  for a run when a PR or MR body is asked for and leaves any other report to
-  the user's typed command, and a model-started run for anything else says a
-  report runs from the typed command, and stops. Asking for a PR description in plain words is the common case,
-  and the format writes nothing the user has not seen; a report stays typed.
-  Not `disable-model-invocation`, which would end the plain-words case
+- The skill is typed-only, `disable-model-invocation` set, for a report and
+  a pull request body alike: a PR or MR body needs a typed
+  `/ele:write-report`
+  - rejected: model-invocable for this format alone, its description asking
+    for a run on a PR or MR body, because the user ruled every write-report
+    run typed
 - Its evidence is ele's: `ele checkpoint base`, `ele checkpoint check`, plan
   tick lines and the `report_voice` option
 
@@ -395,11 +395,11 @@ its menu to Dex Horthy's `show-me` skill, whose licence was not checked.
   2.1.311) the sandbox's macOS `/usr/bin/git` shim fails on its xcrun cache,
   and the case has passed only where another git is installed
 - The eval case `plugin/evals/write-report-pr`: a branch one commit ahead of
-  a GitHub `origin/main`, a PR description asked for in plain words, graded
-  on the trace (the skill loaded, the reviewer launched, no `gh pr create` or
-  `glab mr create` run however invoked) and on the reply's `~~~` block, which
-  must hold the three sections, a `Gate:` line, Door and Blast Radius, and no
-  "Generated with Claude Code"
+  a GitHub `origin/main`, a PR description asked for with
+  `/ele:write-report pr`, graded on the trace (the reviewer launched, no
+  `gh pr create` or `glab mr create` run however invoked) and on the reply's
+  `~~~` block, which must hold the three sections, a `Gate:` line, Door and
+  Blast Radius, and no "Generated with Claude Code"
 - Not doing: Microsoft Teams and email as media. Neither was among the media
   the skill was designed from
 - Not doing: charts in HTML and PDF. No report the skill was designed from held

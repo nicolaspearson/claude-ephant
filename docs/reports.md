@@ -12,10 +12,9 @@ written where you say.
 /ele:write-report pr [<base>]
 ```
 
-A report runs only when you type it. Say as much as you like when you do; it
-asks for the rest in one question, where you can also pick a
-[pull request body](#pull-request-bodies) as the medium. A pull request body is
-the exception: Claude starts it when you ask for a PR or MR description.
+It runs only when you type it, a pull request body included. Say as much as
+you like when you do; it asks for the rest in one question, where you can also
+pick a [pull request body](#pull-request-bodies) as the medium.
 
 ## A run
 
@@ -83,11 +82,12 @@ file is the voice of [pull request bodies](#pull-request-bodies).
 
 ## Pull request bodies
 
-Asked for a PR or MR description, or typed as `/ele:write-report pr [<base>]`,
-it drafts the body of a pull or merge request for the branch you are on: what
-changed, the evidence that it works, and what a merge risks. It fills each
-from what the session holds, the branch's diff, the plan items it ticks and
-the tests and gate you ran, and leaves out any claim it has no evidence for.
+Typed as `/ele:write-report pr [<base>]`, asked for in the command's words,
+or picked as the medium, it drafts the body of a pull or merge request for
+the branch you are on: what changed, the evidence that it works, and what a
+merge risks. It fills each from what the session holds, the branch's diff,
+the plan items it ticks and the tests and gate you ran, and leaves out any
+claim it has no evidence for.
 It opens nothing: you get the body and the command to open the request
 yourself. With no `<base>` it describes the branch since it left your default
 branch, `origin/HEAD`.

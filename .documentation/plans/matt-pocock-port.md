@@ -146,7 +146,8 @@ burn less time and fewer tokens, with no drop in quality."
   a second ask for each decision adds a picker and no judgement
   - rejected: always asking Write or Skip, because of that
 - Grill's docs mode writes only where the repository already keeps ADRs or a
-  `GLOSSARY.md` at its root, the file `/ele:pr` reads; elsewhere outcomes stay
+  `GLOSSARY.md` at its root, the file `/ele:write-report pr` reads; elsewhere
+  outcomes stay
   notes. An outcome that is an active plan's Decision gets no ADR draft, since
   that plan's close writes it. domain-modeling is not ported
   - rejected: porting its ADR and glossary formats, because it is one more
@@ -1615,9 +1616,10 @@ measured before and after the uninstall.
 - wayfinder and code-review as skills: wayfinder was last used on 2026-10-29,
   and checkpoint and `/ele:review` already do code-review's work; only its
   smell list is taken (ruled 2026-12-16, from the research)
-- pr, grill-me, the setup skill and improve-codebase-architecture: `/ele:pr`
-  already stands for pr and grill-skill's `/ele:grill` will for grill-me, the
-  setup skill goes with its plugin, and the last was used once (ruled
+- pr, grill-me, the setup skill and improve-codebase-architecture:
+  `/ele:write-report pr` already stands for pr and grill-skill's
+  `/ele:grill` will for grill-me, the setup skill goes with its plugin, and
+  the last was used once (ruled
   2026-12-16, from the review loop)
 - A way to pull later upstream changes: the port is one-time, and each
   credit's commit is the base for a diff (ruled 2026-12-16, from the review

@@ -351,10 +351,16 @@ words, which the spec keeps.
     internal/transcript `eleSkills`, cmd/ele `draftNames`, `report_voice`'s
     description and the pages follow; `task check FORCE=1` and `task audit`
     pass, and a grep of the item's paths finds only R4's words
+  - as of 2026-12-31: by the user's ruling that write-report stays
+    typed-only, PR and MR bodies included, its front matter carries
+    `disable-model-invocation` again, its description, SKILL.md and
+    `references/pull-request.md` ask for no model-started run, the
+    `write-report-pr` eval prompts with `/ele:write-report pr` and has no
+    `loads-write-report` grader, and `report.md`, `docs/reports.md` and
+    `README.md` say it is typed-only; D14's rewords of rex-mode and
+    matt-pocock-port are made; the CI gate is green
   - next: the user runs `task eval` on `write-report-pr` or declines, its
-    result listed here; rewords rex-mode/rex-narrow-skills, rex-mode/rex-open
-    and matt-pocock-port's lines where they name pr (D14); and rules on
-    write-report starting itself for a PR or MR body
+    result listed here
 
 ### Handshake and launches
 

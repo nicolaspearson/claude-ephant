@@ -60,8 +60,8 @@ before it is called done.
 - **Reports shaped to where they go.** `/ele:write-report` drafts one report of
   a session's work for one reader, in your voice, for Slack, WhatsApp or a
   Markdown, HTML or PDF file, every claim checked against the session's
-  evidence first; it never sends. Asked for a PR or MR body, it drafts one the
-  same way, from the branch's diff and the session's test and gate runs
+  evidence first; it never sends. `/ele:write-report pr` drafts a PR or MR body
+  the same way, from the branch's diff and the session's test and gate runs
 - **Tickets checked against the code.** `/ele:ticket-audit` finds the tickets
   whose premises the code no longer holds, before you pick one up
 
@@ -149,8 +149,7 @@ omp:
 Claude starts most of these when what you say calls for one. `/ele:plan`,
 `/ele:spec`, `/ele:super-agent`, `/ele:dev`, `/ele:review`,
 `/ele:ticket-claims`, `/ele:write-report`, `/ele:checkpoint-stats` and
-`/ele:mine` run only when you type them; Claude starts `/ele:write-report`
-itself only when you ask for a PR or MR body.
+`/ele:mine` run only when you type them.
 
 ## Prerequisites
 

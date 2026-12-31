@@ -42,7 +42,7 @@ gated `<root>`: take its outcome for `<root>` and skip this step.
   described by its commits, and there is nothing to gate
 - It lists changes: `ele checkpoint check <root>`. Exit 0, the changes are
   reviewed. Exit 1, offer `/ele:checkpoint` first, in a question-tool call.
-  Accepted, stop here; the user asks for the body again once it is done.
+  Accepted, stop here; the user runs the same command again once it is done.
   Declined, every such change is written in Evidence as "changed, not yet
   reviewed", never as done or fixed
 
