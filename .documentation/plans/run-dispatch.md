@@ -428,6 +428,26 @@ run done` then refuses while a plan has unanswered commits, and
     least one alignment pass opened
     at a boundary and none elsewhere, and `ele run wait` printed each
     recorded event's message and its next command where it has one
+  - as of 2026-12-31, R3's done-when, here and in
+    `.documentation/specs/ele-direction.md`, still asks that a live run
+    record holds without opening a tab, the pre-filter the user ruled out
+    of scope on 2026-12-31, so the title's "shows R3" cannot be met;
+    rewording R3 in both, and the title after it, is the user's
+  - as of 2026-12-31: the run started 2026-12-30 over
+    `.documentation/specs/ele-direction.md` cannot show it: its hooks call
+    `ele` v1.11.0 from `PATH` and its coordinator loads the plugin at
+    v1.11.0's commit, both older than judge-dispatch and boundary-align.
+    That plugin's super-agent skill names no `tell:` line; addf269,
+    boundary-align's commit, which ended its group, carries no boundary
+    mark in the run's ledger; and an alignment tab opened after each of the
+    run's 8 commits, including 068cfa7, judge-dispatch's, which ends no
+    group and which no plan of the run waits on
+  - next: once this run ends, the user runs `task dev`, which installs the
+    clone's `ele` and starts Claude Code on the clone's plugin, then
+    `/ele:super-agent` over a spec they name with two tied plans, naming
+    the clone's `plugin/` as the tabs' plugin directory so
+    `ele run start --plugin-dir` hands it to every tab; the ledger and the
+    coordinator's transcript are then read back against the done-when
 
 ### Docs read
 

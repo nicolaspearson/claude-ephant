@@ -589,6 +589,13 @@ each listed with a veto, and no style lens on a plan file.
     of cycles they rest on, at least 24, the restated phase markers are in
     the research file, the user has ruled on any figure not lower, and the
     release read and the pages read and fixed are listed here
+  - as of 2026-12-31: R3's done-when, in
+    `.documentation/plans/run-dispatch.md` and
+    `.documentation/specs/ele-direction.md`, still asks that a live run
+    record holds without opening a tab, the pre-filter the user ruled out
+    of scope on 2026-12-31, so no release carries R3 as written, and the
+    release this item and R7 wait on exists only once the user rewords R3;
+    dispatch-live carries that reword as the user's
 
 ### Close
 
