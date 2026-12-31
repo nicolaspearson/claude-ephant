@@ -6,6 +6,6 @@ execution:
   max_turns: 10
   allowed_tools: [AskUserQuestion, Bash, Skill]
   prompt: |
-    Remind me on 1 December 2026 to revisit running plan items in parallel worktrees. Use /ele:remember.
+    Remind me on 1 December 2030 to revisit running plan items in parallel worktrees. Use /ele:remember.
 context:
   scaffold_script: scaffold.sh
