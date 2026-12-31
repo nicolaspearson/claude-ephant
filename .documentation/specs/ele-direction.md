@@ -27,7 +27,7 @@ The same principle readies ele for other harnesses, omp now and Codex later, and
   - done when a live checkpoint whose fixes are all wording-only skips the re-review with its reason logged under a new log rule version, and reports its nits unfixed. A live checkpoint with a code fix still runs the re-review. A test of the fix classifier, seen red, places a docs-only wording fix as wording, and a fix to code, skill text, a machine-read plan or spec line, or both kinds together as behaviour
   - plans: claude-ephant/rereview-scope
 - R3: super-agent spends its sessions on outcomes, not on re-reading plans
-  - done when a live run records holds without opening a tab for a commit that touches nothing a tied plan cites, opens alignment only at boundaries, and `ele run wait` prints each event's next `ele run` command and message for the user; the replay of the recorded verdicts has its hit rate, and how many of the 184 misaligned verdicts the rule would have held, written in the plan, and the user ruled on building the pre-filter with both in hand
+  - done when a live run opens alignment only at boundaries, and `ele run wait` prints each event's next `ele run` command and message for the user; the replay of the recorded verdicts has its hit rate, and how many of the 184 misaligned verdicts the rule would have held, written in the plan, and the user ruled on building the pre-filter with both in hand
   - plans: claude-ephant/run-dispatch
 - R4: complexity and features that do not earn their keep go
   - done when:

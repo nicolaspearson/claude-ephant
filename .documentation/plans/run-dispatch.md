@@ -21,13 +21,12 @@ without a session; and builds that pre-filter only on the user's ruling.
 ## Requirements
 
 - R3: super-agent spends its sessions on outcomes, not on re-reading plans
-  - done when a live run records holds without opening a tab for a commit
-    that touches nothing a tied plan cites, opens alignment only at
-    boundaries, and `ele run wait` prints each event's next `ele run`
-    command and message for the user; the replay of the recorded verdicts
-    has its hit rate, and how many of the 184 misaligned verdicts the rule
-    would have held, written in the plan, and the user ruled on building
-    the pre-filter with both in hand
+  - done when a live run opens alignment only at boundaries, and
+    `ele run wait` prints each event's next `ele run` command and message
+    for the user; the replay of the recorded verdicts has its hit rate,
+    and how many of the 184 misaligned verdicts the rule would have held,
+    written in the plan, and the user ruled on building the pre-filter
+    with both in hand
 
 ## Context
 
@@ -428,11 +427,6 @@ run done` then refuses while a plan has unanswered commits, and
     least one alignment pass opened
     at a boundary and none elsewhere, and `ele run wait` printed each
     recorded event's message and its next command where it has one
-  - as of 2026-12-31, R3's done-when, here and in
-    `.documentation/specs/ele-direction.md`, still asks that a live run
-    record holds without opening a tab, the pre-filter the user ruled out
-    of scope on 2026-12-31, so the title's "shows R3" cannot be met;
-    rewording R3 in both, and the title after it, is the user's
   - as of 2026-12-31: the run started 2026-12-30 over
     `.documentation/specs/ele-direction.md` cannot show it: its hooks call
     `ele` v1.11.0 from `PATH` and its coordinator loads the plugin at
