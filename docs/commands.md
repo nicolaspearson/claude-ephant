@@ -38,7 +38,6 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | `/ele:mine`             | Judge past checkpoint runs and review cycles, for tuning the checkpoint skill; see [Mining](improving-ele.md#mining) |
 | `/ele:plan`             | Pick up the active plan, or `new <name>` or `convert <spec>`; see [Plans](plans.md)              |
 | `/ele:plan-audit`       | Audit active plans against the code and each other, `drafts` before a start, `close` a plan's Decisions, or promote, snooze or drop due plan `candidates`; see [Auditing plans](plans.md#auditing-plans) |
-| `/ele:pr`               | Draft a PR or MR body for the branch from its diff, plan ticks and the session's test and gate runs, and print the create command, never run; see [Pull request bodies](pr.md) |
 | `/ele:recall`           | Search earlier sessions; see [Recall](notes-and-recall.md#recall)                                 |
 | `/ele:recipe`           | Keep a procedure the session ran as a skill of your own, or `audit` your skills for stale commands; see [Recipes](recipes.md) |
 | `/ele:remember`         | Save a decision, question, fact or reminder; see [Saving one](notes-and-recall.md#saving-one)     |
@@ -50,7 +49,7 @@ handoffs, flags and plans listed newest first are ordered by `time`.
 | `/ele:ticket-audit`     | Audit a tracker's ticket map against the code; see [Ticket-audit](checkpoint-and-ticket-audit.md#ticket-audit) |
 | `/ele:ticket-claims`    | Flag open GitHub tickets mistyped as a task or granting themselves execution; see [Ticket claims](checkpoint-and-ticket-audit.md#ticket-claims) |
 | `/ele:wrap`             | At a session's end, ask what to keep, a recipe included, what to do with each open question, which reminders to close and whether to hand off; see [Wrapping up](handoffs-and-reminders.md#wrapping-up) |
-| `/ele:write-report`     | Draft one report of a session's work for one reader, shaped to Slack, WhatsApp or a Markdown, HTML or PDF file, each claim checked against the evidence; see [Reports](reports.md) |
+| `/ele:write-report`     | Draft one report of a session's work for one reader, shaped to Slack, WhatsApp or a Markdown, HTML or PDF file; with `pr [<base>]`, a PR or MR body for the branch with its create command, never run; each claim checked against the evidence; see [Reports](reports.md) |
 
 ## Notes
 
@@ -818,8 +817,8 @@ each.
 | `ele run aligned`                               | `/ele:plan-audit` in a read-only run tab: its verdict on each plan |
 | `ele spec check`                                | `/ele:spec`, for both readiness levels; `/ele:super-agent`, with `--run`, before it starts or resumes a run |
 | `ele run start`, `status`, `mode`, `wait`, `answer`, `digest`, `confirm`, `overturn`, `next`, `spawn`, `close`, `align`, `aligned` for `ruled`, `passed`, `queue`, `hold`, `release`, `action`, `abort`, `done` | `/ele:super-agent`, in the run's coordinator; each is under [Specs and runs](#specs-and-runs) |
-| `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:pr`                    |
-| `ele checkpoint check`                          | `/ele:pr`, `/ele:wrap` and `/ele:write-report` |
+| `ele checkpoint base`                           | `/ele:checkpoint` and `/ele:write-report`          |
+| `ele checkpoint check`                          | `/ele:wrap` and `/ele:write-report`            |
 | `ele checkpoint ci`, `close`, `commits`, `conventions`, `density`, `freeze`, `gate-run`, `hash`, `optout`, `record`, `regate`, `scope` | `/ele:checkpoint` |
 | `ele checkpoint log`                            | `/ele:checkpoint` and `/ele:review`                |
 | `ele checkpoint stats`                          | `/ele:checkpoint-stats`                            |

@@ -1,7 +1,6 @@
 ---
-argument-hint: "[medium] [for whom] [what they must do] [since when]"
-description: Draft one report of what a session researched, changed and found, for one reader, in your report voice, shaped to Slack, WhatsApp, a Markdown, HTML or PDF file. Every claim is checked against the session's evidence before you see it; nothing is sent.
-disable-model-invocation: true
+argument-hint: "[medium] [for whom] [what they must do] [since when] | pr [<base>]"
+description: Use when asked for a PR or MR body; leave any other report to the user typing /ele:write-report. Drafts a pull or merge request body from the branch's diff, plan ticks and gate runs, printing its create command, never run; typed, it drafts one report of a session's work for one reader, in your report voice, for Slack, WhatsApp or a Markdown, HTML or PDF file. Every claim is checked against the evidence before you see it; nothing is sent.
 name: write-report
 ---
 
@@ -14,7 +13,13 @@ confirms.
 
 Tool and path names follow `reference/harness.md` in the plugin root.
 
-One report at a time, an `/ele:pr` draft counting as one. An earlier report
+A pull or merge request body, asked for in words, as `pr [<base>]`, or as the
+medium step 3 asks for, is the pull request format: follow
+`references/pull-request.md` in place of the numbered steps below. Loaded as
+the `ele:write-report` skill rather than typed by the user, for anything else:
+say a report runs from the typed `/ele:write-report`, and stop.
+
+One report at a time, a pull request body counting as one. An earlier report
 is in progress while its turn is still running or its own review still runs
 in the background; one that stopped, at step 2's checkpoint offer, an error
 or the user's word, holds nothing up, its own reviewer still running or not.
@@ -29,7 +34,7 @@ report held does no work of its own:
   then did as of 2026-11-17, or typed as the answer to its question, which is
   then asked again since the answer chose nothing: that turn carries on. After
   a file delivery the new one runs in the same turn, from step 1. A Slack or
-  WhatsApp block, or an `/ele:pr` body, must close its turn, so after one the
+  WhatsApp block, or a pull request body, must close its turn, so after one the
   line under it names the new one for the user to run next
 - Arriving in a new turn: one line naming what holds it, the earlier report's
   review or the checkpoint, and to run it again once that is done, is the
@@ -41,8 +46,8 @@ repository in scope: `mkdir <scratchpad>/write-report-<time>`, `<time>` from
 shell call may keep no variable for the next: carry values in files. `mkdir` without `-p` fails on
 an existing directory rather than reuse its evidence. Then
 `mkdir <scratch>/evidence <scratch>/raw`, since curl creates no directory. It
-holds the core, the evidence and the renders, for the reviewer, which sees no
-conversation and runs no command.
+holds the core or the body, the evidence and the renders, for the reviewer,
+which sees no conversation and runs no command.
 
 Everything shown to the user before the closing reply goes inside a question,
 asked as `reference/asking.md` in the plugin root says.
@@ -85,7 +90,8 @@ reviewed.
 
 One question-tool call asks only what the invocation has not already said:
 
-- **Medium**: Slack, WhatsApp, Markdown file, HTML file, PDF
+- **Medium**: Slack, WhatsApp, Markdown file, HTML file, PDF, or a pull or
+  merge request body; picked, the two answers below go unused
 - **What the reader must do**: decide, approve, act or know. It sets the
   opening line: the decision, the approval, the action with its owner, or the
   bottom line
@@ -257,7 +263,7 @@ rows added; stop and report in the running conversation.
 
 | Error contains | Class | One fix |
 | --- | --- | --- |
-| `report-reviewer' not found` | Plugin agent not loaded | Stop: a reviewer with Bash could be steered by a fetched page; say the plugin needs reloading |
+| `report-reviewer' not found` | Plugin agent not loaded | Stop: a reviewer with Bash could be steered by a fetched page, a commit message or a changed file; say the plugin needs reloading |
 | `not a git repository` | A path out of scope | Drop it from step 1's list and go on |
 | `command not found` for pandoc, Chrome or weasyprint | Renderer missing | Follow the profile's fallback, and say so in the closing reply |
 | `command not found` for curl | Downloader missing | Use step 4's fallback for every source, and say so in the closing reply |

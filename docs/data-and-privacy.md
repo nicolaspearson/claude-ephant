@@ -53,7 +53,6 @@ review on the model your session uses.
 | `/ele:plan`         | The draft's reviewer                                     | Opus           | High           | `model_plan_reviewer`       |
 | `/ele:plan`         | Explorers                                                | Sonnet         | Medium         | `model_explorer`            |
 | `/ele:plan-audit`   | Explorers, one or more per method                        | Sonnet         | Medium         | `model_explorer`            |
-| `/ele:pr`           | Report reviewer                                          | Sonnet         | Medium         | `model_report_reviewer`     |
 | `/ele:research`     | Researcher                                               | Sonnet         | Medium         | `model_researcher`          |
 | `/ele:review`       | Bugs reviewer                                            | your session's | Medium         |                             |
 | `/ele:review`       | Conventions and spec reviewers                           | Sonnet         | Medium         | `model_review_reader`       |
@@ -327,11 +326,12 @@ scratchpad goes. A file report is written where you confirm, by default
 `~/Downloads/<slug>-<date>.<ext>`, outside the data directory and outside
 `ele backup`.
 
-`/ele:pr` writes its evidence the same way, into a new directory in the session
-scratchpad: the branch's diff and log, the working tree's diff, the plan diff,
-each test and gate run, and the steps your CI config runs, with the body beside
-them. It cuts a token, key or password before saving, as `/ele:write-report`
-does, and fetches nothing. The files stay until the scratchpad goes.
+For a pull request body, `/ele:write-report` writes its evidence the same way,
+into a new directory in the session scratchpad: the branch's diff and log, the
+working tree's diff, the plan diff, each test and gate run, and the steps your
+CI config runs, with the body beside them. It cuts a token, key or password
+before saving, as for a report, and fetches nothing. The files stay until the
+scratchpad goes.
 
 ## Backup
 
@@ -393,7 +393,7 @@ omp 19.4.9. `ele config list` names the profile it reports on: pass
 | `recipe_dir`       | empty   | An absolute or `~/` path to a folder an approved recipe is written to once, each profile's `skills/<name>` linked to it; empty writes a copy into each profile. `set` refuses a path that is not a folder |
 | `recipes`          | `true`  | Off, `/ele:wrap` offers no recipe; a typed `/ele:recipe` still proposes one |
 | `reminders`        | `true`  | Off, no reminder shows at session start except the candidate review nudge; due plan candidates still do                        |
-| `report_voice` | empty | An absolute or `~/` path to your own voice file, which `/ele:write-report` and `/ele:pr` draft from in place of the shipped one; set per owner with `--owner`. `set` refuses a path naming no readable file, and `unset` returns to the shipped one |
+| `report_voice` | empty | An absolute or `~/` path to your own voice file, which `/ele:write-report` drafts reports and pull request bodies from in place of the shipped one; set per owner with `--owner`. `set` refuses a path naming no readable file, and `unset` returns to the shipped one |
 | `review_voice`     | empty   | An absolute or `~/` path to your own voice file, which `/ele:review` drafts comments from in place of the shipped one; set per owner with `--owner`. `set` refuses a path naming no readable file, and `unset` returns to the shipped one |
 | `run_commits`      | `false` | On, a [run](commands.md#specs-and-runs) tab may commit its item with `ele run commit`, after its checkpoint and on your yes in the coordinator or under auto-pilot; off, it refuses. It is your setting, not a security boundary: `set` refuses only where `CLAUDECODE` is set, and a session that drives Rex can run it in a shell tab. [Super-agent](super-agent.md#letting-tabs-commit) has the exception to add to your own Git rule |
 | `run_tab_model` | empty | The model a [run](commands.md#specs-and-runs)'s tabs start on, passed as `--model` to each tab's launcher, read in the coordinator's profile when the tab opens; empty, or a launcher that carries its own `--model`, leaves the launcher's |

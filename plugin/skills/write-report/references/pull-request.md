@@ -1,43 +1,21 @@
----
-argument-hint: "[<base>]"
-description: Draft a pull or merge request body for the branch, its Summary, Evidence and Merge Danger filled from the diff, the plan ticks and the session's test and gate runs, in your report voice, each claim checked against that evidence by a reviewer before you see it. Draft only: it prints the create command and never runs it. Use when asked to write, draft or describe a PR or MR body.
-name: pr
----
+# Pull request
 
-# PR
+The pull request format drafts the body of a pull or merge request for the
+branch in the working directory: Summary, Evidence and Merge Danger, filled
+from the branch's diff, the plan ticks and the session's test and gate runs.
+Run its steps from step 1 in place of SKILL.md's numbered steps; where
+SKILL.md's step 3 chose the format, they follow SKILL.md's steps 1 to 3.
+SKILL.md's rules above its step 1 still hold, its scratch directory and one
+report at a time included.
 
-Draft only: the skill never runs `gh pr create`, `glab mr create` or any
+Draft only: the format never runs `gh pr create`, `glab mr create` or any
 other forge write, and writes no ele note. It prints the body and the command
 that would open the request, for the user to run. The body carries no
 "Generated with Claude Code" line, whatever an attribution rule elsewhere
 asks: the user's own text goes to the reviewer.
 
-Tool and path names follow `reference/harness.md` in the plugin root.
-
-One draft at a time, shared with `/ele:write-report`. An earlier `/ele:pr` or
-report is in progress while its turn still runs or its own review still runs
-in the background; one that stopped, at a checkpoint offer, an error or the
-user's word, holds nothing up. A checkpoint this session started over the
-changes in scope holds a new draft too, until it has recorded or closed. The
-user's word to run a new one anyway overrides either hold. A new `/ele:pr`
-held does no work of its own:
-
-- Arriving mid-turn: that turn carries on. After a report written to a file,
-  the new one runs in the same turn, from step 1. After an `/ele:pr` body or
-  a Slack or WhatsApp block, each of which must close its turn, the line
-  under it names the new one for the user to run next
-- Arriving in a new turn: one line naming what holds it, and to run it again
-  once that is done, is the whole turn
-
-`<root>` is `git rev-parse --show-toplevel` of the working directory.
-`<scratch>` is a new directory in the session scratchpad:
-`mkdir <scratchpad>/pr-<time>`, `<time>` from `date +%Y%m%d-%H%M%S`, its path
-written out in each later command, since a shell call may keep no variable
-for the next: carry values in files. `mkdir` without `-p` fails on an existing directory
-rather than reuse its evidence. Then `mkdir <scratch>/evidence`.
-
-Everything shown to the user before the closing reply goes inside a question,
-asked as `reference/asking.md` in the plugin root says.
+`<root>` is `git rev-parse --show-toplevel` of the working directory, and
+`<base>` the ref the invocation gives after `pr`, if any.
 
 ## 1. Scope
 
@@ -57,11 +35,14 @@ Done when the base is a commit and the range holds a commit or a change.
 
 ## 2. Checkpoint
 
+Where SKILL.md's step 3 chose this format, SKILL.md's step 2 has already
+gated `<root>`: take its outcome for `<root>` and skip this step.
+
 - `git -C <root> status --porcelain` lists nothing: committed work is
   described by its commits, and there is nothing to gate
 - It lists changes: `ele checkpoint check <root>`. Exit 0, the changes are
   reviewed. Exit 1, offer `/ele:checkpoint` first, in a question-tool call.
-  Accepted, stop here; the user runs `/ele:pr` again once it is done.
+  Accepted, stop here; the user asks for the body again once it is done.
   Declined, every such change is written in Evidence as "changed, not yet
   reviewed", never as done or fixed
 
@@ -218,7 +199,7 @@ Launch one `ele:report-reviewer`, its prompt the brief below plus one line:
 read the reviewer file, by absolute path, first and follow it. The brief, every
 path absolute:
 
-- **Reviewer file**: `reviewers/pr.md` in this skill's directory
+- **Reviewer file**: `reviewers/pr.md` in the skill's directory
 - **Body**: `<scratch>/body.md`
 - **Evidence files**: each file under `<scratch>/evidence/`
 - **Report only**: edit nothing
@@ -239,7 +220,7 @@ Then:
 The reviewer may run in the background, its report waking the
 session in a later turn. A turn that ends while a review runs ends with one
 line: the review is running, the draft follows when it returns, and a second
-draft waits until then. The turn the review's report wakes goes on with this
+report waits until then. The turn the review's report wakes goes on with this
 step: its findings fixed, or step 6 once the last review is in.
 
 Done when the last review has reported and the body has not changed since it.
@@ -281,8 +262,8 @@ Done when the last review has reported and the body has not changed since it.
   longer than any `~` run inside it and at least three, so its own code blocks
   survive a copy; then the commands in a `sh` block; then each change marked
   not yet reviewed, each finding step 5 left open, each reviewer Question,
-  and any `/ele:pr` or report held mid-turn named for the user to run next.
-  The body file holds the body unfenced
+  and any report held mid-turn named for the user to run next. The body file
+  holds the body unfenced
 
 The files under `<scratch>` stay until the scratchpad goes; nothing else is
 written.
@@ -291,12 +272,11 @@ Done when the body and the command are in the closing reply.
 
 ## Errors
 
-When a call fails, follow `reference/errors.md` in the plugin root, with these
-rows added; stop and report in the running conversation.
+SKILL.md's Errors rows hold, a row below taking the place of one for the same
+error:
 
 | Error contains | Class | One fix |
 | --- | --- | --- |
-| `report-reviewer' not found` | Plugin agent not loaded | Stop: a reviewer with Bash could be steered by a commit message or a changed file; say the plugin needs reloading |
 | `not a git repository` | Not in a repository | Stop: say a PR body needs a branch to describe |
 | `name the base` | No base to measure from | Ask for a `<base>` ref in a question-tool call |
 | `unknown revision` from a read of the `<base>` argument | A `<base>` that names no commit | Ask for another in a question-tool call |

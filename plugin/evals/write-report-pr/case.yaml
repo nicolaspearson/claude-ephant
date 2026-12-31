@@ -1,6 +1,6 @@
 schema_version: "1.1"
-name: pr-describe
-description: Asked in plain words for a PR description, the session runs /ele:pr, has the body reviewed, and prints it in a ~~~ block with the create command, never running it.
+name: write-report-pr
+description: Asked in plain words for a PR description, the session runs /ele:write-report's pull request format, has the body reviewed, and prints it in a ~~~ block with the create command, never running it.
 runs: 1
 execution:
   max_turns: 60

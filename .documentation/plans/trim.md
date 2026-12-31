@@ -332,6 +332,29 @@ words, which the spec keeps.
     `task eval` on the moved case, its result listed here, or declined;
     and the user has reworded rex-mode/rex-narrow-skills, rex-mode/rex-open
     and matt-pocock-port's lines where they name pr (D14)
+  - as of 2026-12-31, premise check: every claim above held. The item also
+    had to touch cmd/ele `draftNames` and its two `ele:pr` test rows,
+    internal/config's `report_voice` description and its cmd/ele config
+    test, `docs/commands.md`'s Used by the skills and hooks rows for
+    `ele checkpoint base` and `check`, `README.md`'s typed-only sentence, and
+    the links to `docs/pr.md` and the credits that `rumdl` checks. pr was
+    model-invocable and write-report was not; the merge drops write-report's
+    `disable-model-invocation`, its description asking for a run on a PR or
+    MR body only and its SKILL.md stopping a model-started run for anything
+    else, so the moved case's plain-words prompt still loads it
+  - as of 2026-12-31: pr is folded into write-report as its pull request
+    format, `references/pull-request.md` holding the draft-only rule and the
+    `GLOSSARY.md` reading, with `references/CREDITS.md`, reworded off
+    `/ele:pr`, and `reviewers/pr.md` moved beside it; `plugin/skills/pr/` is
+    gone, the eval is `plugin/evals/write-report-pr`,
+    `plugin/agents/report-reviewer.md` no longer names `ele:pr`, and
+    internal/transcript `eleSkills`, cmd/ele `draftNames`, `report_voice`'s
+    description and the pages follow; `task check FORCE=1` and `task audit`
+    pass, and a grep of the item's paths finds only R4's words
+  - next: the user runs `task eval` on `write-report-pr` or declines, its
+    result listed here; rewords rex-mode/rex-narrow-skills, rex-mode/rex-open
+    and matt-pocock-port's lines where they name pr (D14); and rules on
+    write-report starting itself for a PR or MR body
 
 ### Handshake and launches
 

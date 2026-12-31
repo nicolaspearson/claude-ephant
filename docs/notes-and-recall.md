@@ -33,8 +33,8 @@ and again an hour after it asked if work has happened since.
 Your terminal shows the ask as `Stop hook feedback:` under Claude Code's
 `Ran <n> stop hooks` line, not as a hook error, and the turn carries on.
 It never asks during a checkpoint, or a `/ele:review` once its reviewers start,
-since both end turns mid-run. A [`/ele:write-report`](reports.md) or
-[`/ele:pr`](pr.md) run's own questions and files raise no ask, but work done
+since both end turns mid-run. A [`/ele:write-report`](reports.md) run's own
+questions and files, a pull request body's included, raise no ask, but work done
 before it still does. It never asks in a run tab either: its notes go into its
 report for the run's coordinator to propose; see
 [Plans](plans.md#working-through-one). The questions a run's coordinator

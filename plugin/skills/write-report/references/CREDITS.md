@@ -1,6 +1,7 @@
 # Credits
 
-`/ele:pr` adapts the `pr` skill of Matt Pocock's mattpocock-skills, version
+`/ele:write-report`'s pull request format, `references/pull-request.md`,
+adapts the `pr` skill of Matt Pocock's mattpocock-skills, version
 1.3.1, at `skills/engineering/pr/SKILL.md`: its body template of Summary,
 Evidence and Merge Danger, Door and Blast Radius, and its use of the
 repository's `GLOSSARY.md`. The Summary visuals menu is ele's own, written
