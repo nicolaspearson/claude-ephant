@@ -436,12 +436,41 @@ run done` then refuses while a plan has unanswered commits, and
     mark in the run's ledger; and an alignment tab opened after each of the
     run's 8 commits, including 068cfa7, judge-dispatch's, which ends no
     group and which no plan of the run waits on
-  - next: once this run ends, the user runs `task dev`, which installs the
-    clone's `ele` and starts Claude Code on the clone's plugin, then
+  - as of 2026-12-31: this run still cannot show it, though its later part
+    runs the new build: `ele` on `PATH` is 1976437 since 03:30Z, and the
+    coordinator restarted at 03:49Z in a session loading the plugin at
+    1976437. Since then `ele run wait` printed a `tell:` under each line the
+    coordinator read, and a `next:` under the report of the tab working
+    trim's pr-merge, its commit question and the idle line for its commit
+    short of done (`ele run status --tab <tab>`, `ele run answer …`); the
+    commit line, no boundary, carried none. That tab's commits 7c7bdc0 and
+    83b412a, made outside `ele run commit`, and bac5b8d, committed short of
+    done, carry no `boundary` mark, and no alignment tab opened after any of
+    them. No boundary fell after 03:30Z, so no pass opened at one, and
+    the run's earlier part opened a pass after each commit, so none
+    elsewhere fails for the run as a whole. Premise check at bac5b8d:
+    `Taskfile.yml` `dev` installs the clone's `ele` and runs
+    `claude --plugin-dir ./plugin`; cmd/ele `startRun` records
+    `--plugin-dir` and `tabLaunch`, through `tabGate.openTab`, hands it to
+    every tab; internal/run `Event.Boundary` is the `boundary` key on both
+    commit events; internal/run `Line` prints `tell:` and `next:`;
+    `plugin/skills/super-agent/SKILL.md` reads a line with no `tell:` as an
+    older `ele`; cmd/ele `alignRun` opens a read-only pass only for a plan
+    `due` finds due, and, for one a standing misaligned verdict keeps due,
+    between boundaries too, an `align-<n>` tab that edits the plan, unless a
+    writing tab is live in its checkout
+  - next: once this run ends, the user runs `task dev`, then
     `/ele:super-agent` over a spec they name with two tied plans, naming
     the clone's `plugin/` as the tabs' plugin directory so
-    `ele run start --plugin-dir` hands it to every tab; the ledger and the
-    coordinator's transcript are then read back against the done-when
+    `ele run start --plugin-dir` hands it to every tab, and the ledger and
+    the coordinator's transcript are read back against the done-when; or
+    the user rewords the done-when to read this run from the coordinator's
+    03:49Z restart, where trying `ele run done` once no tab is live makes
+    every commit before it a boundary, and the `ele run align` its refusal
+    names opens the passes they owe. That window has had no tick that
+    another plan waits on or that ends its batch, so it would show the
+    run's end as a boundary but not cmd/ele `commitRun`'s boundary mark:
+    whether that shows R3 is the user's ruling
 
 ### Docs read
 
