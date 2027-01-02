@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.12.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.11.0...v1.12.0) (2027-01-02)
+
+
+### Features
+
+* **checkpoint:** classify a freeze round's fixes as wording or behaviour ([1b1ba70](https://github.com/nicolaspearson/claude-ephant/commit/1b1ba706638ac858b1c9b94b9e1b989bf807541c))
+* **plan:** write status lines with ele plan tick, progress, inbox and block ([14549f5](https://github.com/nicolaspearson/claude-ephant/commit/14549f52f22734417185e061f477fad35786f51e))
+* **run:** make tied plans due an alignment pass only at a waited-on tick, a batch's last tick or the run's end ([addf269](https://github.com/nicolaspearson/claude-ephant/commit/addf26965f20bcbe9c120cb88b6ce4a847cbb5bd))
+* **run:** print each wait line's message and next command, list standing lines under status Open:, and refuse a refused commit's question under auto-pilot ([068cfa7](https://github.com/nicolaspearson/claude-ephant/commit/068cfa71f4362afd77a927df0535ac395e9298c7))
+* **skills:** write plan status lines through ele plan inbox, progress and block ([a0cf468](https://github.com/nicolaspearson/claude-ephant/commit/a0cf4687d895f7cb9f1b8f5550eb289e2cbe502e))
+* **write-report:** fold pr in as a pull request format and remove /ele:pr ([bac5b8d](https://github.com/nicolaspearson/claude-ephant/commit/bac5b8d07a931cdc98ca5c648bb1de0c7a907fdc))
+
+
+### Bug Fixes
+
+* **write-report:** keep the skill typed-only for pull request bodies ([041beb1](https://github.com/nicolaspearson/claude-ephant/commit/041beb1dcd2933ee67afcf59fe9eb53452e27b0f))
+
 ## [1.11.0](https://github.com/nicolaspearson/claude-ephant/compare/v1.10.0...v1.11.0) (2026-12-28)
 
 
