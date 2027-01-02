@@ -534,12 +534,11 @@ the user.
       write-report, its pull request format included, and recipe's scope
       table give tables as lists and diffs as a summary of what changed, and
       recall prints its resume as two lines, `cd ~/'<rest>'` (the absolute
-      path where it is outside home), then
-      `claude --resume <uuid>`, or for an omp session a narrow form of
-      `omp --resume '<transcript path>'`, with `export CLAUDE_CONFIG_DIR=…`
-      on a line of its own first where the spec's Recall section gives a
-      prefix; the resume line is exempt from the constant as an unbreakable
-      token
+      path where it is outside home), then `claude --resume <uuid>`, or for
+      an omp session a narrow form of `omp --resume '<transcript path>'`,
+      with `export CLAUDE_CONFIG_DIR=…` on a line of its own first where the
+      spec's Recall section gives a prefix; the resume line is exempt from
+      the constant as an unbreakable token
   - blocked: rex-options, recipe-scope/recipe-scope-skill; needs the option
     and the scope table
   - as of 2026-12-19: from the inbox (2026-12-09, from the omp-support plan
@@ -582,9 +581,8 @@ the user.
     Integration skill list and a `docs/rex.md` section are in
 - [ ] rex-open: under `narrow_output` with `REX_BLOCK` set, checkpoint's
       report, review's findings, a write-report pull request body and plan's
-      diffs go to a file an
-      `ele` command writes through `internal/redact` into the system temp
-      directory, never the checkout, opened with
+      diffs go to a file an `ele` command writes through `internal/redact`
+      into the system temp directory, never the checkout, opened with
       `rex open`; otherwise, or when `rex open` fails, the file's path is
       printed; the system cleans the file up
   - blocked: rex-options, rex-narrow-skills; needs the option and the narrow

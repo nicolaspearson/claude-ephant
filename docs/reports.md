@@ -128,16 +128,18 @@ branch, `origin/HEAD`.
 
 The body carries no "Generated with Claude Code" line.
 
-The pull request format is adapted from the `pr` skill of Matt Pocock's
-[mattpocock-skills](https://github.com/mattpocock/skills), under the MIT
-licence; the notice is in the skill's `references/CREDITS.md`.
-
 ## What it leaves behind
 
 The core or the body, the saved evidence and the renders stay in the session
-scratchpad until it goes. Nothing is written to ele's data, and no note is kept: only you
-know whether the report was sent. A report raises no notes ask of its own, but
-work the session did before it still does.
+scratchpad until it goes. Nothing is written to ele's data, and no note is
+kept: only you know whether the report was sent. A report raises no notes ask
+of its own, but work the session did before it still does.
 
 To build HTML it needs `pandoc`; without it the HTML is written by hand. A PDF
 needs Chrome or `weasyprint`; with neither, you get the HTML and are told why.
+
+## Credits
+
+Pull request bodies are adapted from the `pr` skill of Matt Pocock's
+[mattpocock-skills](https://github.com/mattpocock/skills), under the MIT
+licence; the notice is in `/ele:write-report`'s `references/CREDITS.md`.

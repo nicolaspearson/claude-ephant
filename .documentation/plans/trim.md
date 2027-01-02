@@ -310,7 +310,7 @@ words, which the spec keeps.
     `.documentation/specs/`, `README.md` and `CONTRIBUTING.md` finds no
     `/ele:ticket-audit`, `ele:ticket-audit` or `skills/ticket-audit` but
     R4's words
-- [ ] pr-merge: fold pr into write-report as a pull request format, its
+- [x] pr-merge: fold pr into write-report as a pull request format, its
       draft-only rule kept and its reading of `GLOSSARY.md` with it, and
       remove `/ele:pr`
   - `references/CREDITS.md`, its MIT notice kept and reworded off
@@ -359,8 +359,7 @@ words, which the spec keeps.
     `loads-write-report` grader, and `report.md`, `docs/reports.md` and
     `README.md` say it is typed-only; D14's rewords of rex-mode and
     matt-pocock-port are made; the CI gate is green
-  - next: the user runs `task eval` on `write-report-pr` or declines, its
-    result listed here
+  - asserted in the pr-merge commit: bac5b8d and 041beb1 fold pr into write-report as its pull request format, typed-only, with the draft-only rule, the GLOSSARY.md reading, the credits and reviewers/pr.md under plugin/skills/write-report/, and plugin/skills/pr/ gone; the CI gate (audit, lint, lint-docs, test FORCE=1, test-omp, tidy-check, unused) is green over them; a grep of plugin/, docs/, .documentation/specs/, README.md and CONTRIBUTING.md finds only R4's words; task eval at 041beb1, run by the user on 2026-12-31, scored write-report-pr 1.00, 1 run, all 7 graders; D14's rex-mode and matt-pocock-port rewords landed in 041beb1, taken as the user's on the user's Commit answer to it
 
 ### Handshake and launches
 
@@ -407,7 +406,7 @@ into `dist/ele subagent-model`: each prints nothing.
     SKILL.md, `.documentation/specs/design.md` Integration,
     `CONTRIBUTING.md`, `docs/commands.md` (`ele subagent-model`),
     `docs/data-and-privacy.md` Models
-  - blocked: audit-merge, pr-merge
+  - blocked: audit-merge
   - after: 2027-01-07
   - done when `task check FORCE=1` and `task audit` pass with tests, each
     seen red, that `ele subagent-model` emits nothing for an `ele:explorer`

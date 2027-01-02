@@ -147,9 +147,8 @@ burn less time and fewer tokens, with no drop in quality."
   - rejected: always asking Write or Skip, because of that
 - Grill's docs mode writes only where the repository already keeps ADRs or a
   `GLOSSARY.md` at its root, the file `/ele:write-report pr` reads; elsewhere
-  outcomes stay
-  notes. An outcome that is an active plan's Decision gets no ADR draft, since
-  that plan's close writes it. domain-modeling is not ported
+  outcomes stay notes. An outcome that is an active plan's Decision gets no
+  ADR draft, since that plan's close writes it. domain-modeling is not ported
   - rejected: porting its ADR and glossary formats, because it is one more
     port for a mode that has not been used
 - Docs mode needs no asking: every grill run looks for ADRs and `GLOSSARY.md`,
@@ -1619,8 +1618,7 @@ measured before and after the uninstall.
 - pr, grill-me, the setup skill and improve-codebase-architecture:
   `/ele:write-report pr` already stands for pr and grill-skill's
   `/ele:grill` will for grill-me, the setup skill goes with its plugin, and
-  the last was used once (ruled
-  2026-12-16, from the review loop)
+  the last was used once (ruled 2026-12-16, from the review loop)
 - A way to pull later upstream changes: the port is one-time, and each
   credit's commit is the base for a diff (ruled 2026-12-16, from the review
   loop)
